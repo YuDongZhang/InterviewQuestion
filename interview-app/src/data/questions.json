@@ -662,5 +662,237 @@
       "answer": "这是开放性问题，但必须准备好，要体现深度。建议从以下几个方向选一个展开讲：\n\n**难点一：AIDL传输图像帧的性能瓶颈**\n\n问题：最初用AIDL直接传byte[]图像数据，帧率从30fps降到了5fps。\n排查：通过Systrace发现Binder传输耗时严重，每帧6MB数据的序列化和拷贝耗时约180ms。\n解决：改用SharedMemory + ParcelFileDescriptor方案，只传文件描述符（几十字节），图像数据走共享内存零拷贝。优化后传输延迟降到<5ms，帧率恢复到30fps。\n收获：理解了Binder的1MB事务限制和共享内存机制。\n\n**难点二：JNI层内存泄漏导致OOM**\n\n问题：长时间运行后（约2小时），应用OOM崩溃。\n排查：\n- Java堆正常，怀疑Native内存泄漏\n- 用Android Studio Profiler的Native Memory跟踪\n- 发现每次JNI调用GetByteArrayElements后没有调ReleaseByteArrayElements\n- 同时OpenCV的Mat对象在循环中不断创建但没释放\n解决：\n- 所有Get操作配对Release\n- Mat使用预分配缓冲区复用\n- 增加Native内存监控，超过阈值主动GC和告警\n收获：Native内存不受Java GC管理，必须手动管理生命周期。\n\n**难点三：多线程竞争导致画面撕裂**\n\n问题：Unity展示的画面偶尔出现上半帧和下半帧不一致（撕裂）。\n原因：采集线程正在写Buffer时，传输线程同时在读同一块内存。\n解决：\n- 实现双缓冲（Double Buffer）机制\n- 采集线程写Buffer A时，传输线程读Buffer B\n- 写完后交换AB（只交换指针，不拷贝数据）\n- 交换操作用原子操作保证线程安全\n收获：实时图像处理中的生产者-消费者模型和缓冲策略。\n\n**回答技巧**：\n选一个讲深讲透，要包含：问题现象 -> 排查过程 -> 根因分析 -> 解决方案 -> 效果数据 -> 收获总结",
       "detail": ""
     }
+  ],
+  "framework": [
+    {
+      "question": "1. Android 系统整体架构分为哪几层？各层职责是什么？",
+      "answer": "自下而上分为五层：\n\n1. **Linux 内核层**：进程/内存管理、Binder 驱动、电源管理、ALSA、显示驱动（DRM/HWC）等\n2. **HAL 层（硬件抽象层）**：以 HIDL/AIDL 定义的标准化接口屏蔽芯片差异，如 Camera HAL、Audio HAL、Vehicle HAL（车载）\n3. **Native 库 + ART 运行时**：libc/bionic、SurfaceFlinger、MediaPlayer、Skia、OpenGL ES；ART 负责 dex 的 AOT+JIT 执行与 GC\n4. **Java API Framework 层**：AMS、PMS、WMS、IMS 等系统服务 + App 可用的 API（这是面试说的 “Framework 层”）\n5. **应用层**：系统 App 与三方 App\n\n分层目的：**接口隔离 + 可替换**。上层只依赖下层抽象（如 App 只调 Car API，不关心是 CAN 还是以太网）。",
+      "detail": ""
+    },
+    {
+      "question": "2. Project Treble 与 Mainline（APEX）分别解决了什么问题？",
+      "answer": "**Treble（Android 8.0）解决「升级链路太长」**：\n- 在 Framework 与 HAL 之间引入稳定接口（先是 HIDL，Android 11+ 逐步迁到 AIDL），厂商实现被隔离进 /vendor 分区\n- 新增 vendor.img / system.img 分离，配合 **VINTF** 清单做接口版本校验：system 升级时只校验接口兼容性，不必整包重编\n- 结果是 Google 能不依赖芯片厂推动大版本升级，GSI（通用系统镜像）还可用来做兼容性回归\n\n**Mainline（Android 10+）解决「系统模块不能单独更新」**：\n- 把 Media、Networking、Permission、Tethering 等模块从 system 分区抽成 **APEX** 包（Android Pony EXpress），可随商店单独更新\n- APEX 本质是带签名的镜像（内含 dex/so/配置），开机由 apexd 挂载到 /apex，粒度比整机 OTA 小得多\n- 对车机/定制 ROM 的意义：安全补丁与框架修复不必回 4S 店刷机\n\n面试延伸：Treble 之后再想改 Framework 与 vendor 的交互，只能在既有 AIDL 接口上做加法（不能破坏 ABI），这是定制车机常被卡住的地方。",
+      "detail": ""
+    },
+    {
+      "question": "3. Android 系统启动流程是怎样的？（从按下电源键到 Launcher）",
+      "answer": "关键链路：\n\n1. **BootROM → Bootloader**：加载并校验内核\n2. **Linux Kernel**：初始化驱动，挂载根文件系统，启动第一个用户态进程 **init**\n3. **init**：解析 init.rc，启动 servicemanager（Binder 大管家）、vold、logd、healthd，并拉起 **Zygote**\n4. **Zygote**：预加载框架类与资源，创建 Socket 等待 AMS 请求；fork 出 **SystemServer**\n5. **SystemServer**：启动 AMS/PMS/WMS 等上百个系统服务，最后回调 `AMS.systemReady()`\n6. **AMS**：通过 Zygote 启动 Launcher（Home）\n\n优化点：Zygote 预加载减少每个 App 的初始化成本；Android 10+ 用 SystemServerInitThreadPool 并发启动服务；BootAnimation 与 SurfaceFlinger 并行；车机常用“休眠唤醒”替代冷启动以满足 <5s 要求。",
+      "detail": ""
+    },
+    {
+      "question": "4. init 进程做了什么？Zygote 是怎么被 init 拉起来的？",
+      "answer": "**init 是内核启动后的第一个用户态进程（PID 1）**，职责有四块：\n\n1. **解析 rc 配置**：/system/etc/init/hw/init.rc 与 /vendor/etc/init/*.rc、/odm/etc/init/*.rc，语法只有三类 —— `service`（可执行程序）、`on ＜trigger＞`（动作）、`import`\n2. **属性服务（property service）**：在共享内存里维护属性表，处理 setprop/getprop，并用 `on property:xxx=1` 驱动启动时序（如 `sys.boot_completed`）\n3. **挂载与设备节点**：挂载 system/vendor/data，创建 /dev 下设备节点，配合 ueventd\n4. **进程守护**：service 声明 `class core`/`class main`，进程死了由 init 重新拉起\n\n**Zygote 的拉起**：init.rc 中把 zygote 声明为一个 service（`/system/bin/app_process -Xzygote ...`），在 `on init` / `on late-init` 阶段的 class_start 里被 fork+exec；Android 10+ 有 second stage init（ramdisk 切到 system 后继续解析）。\n\n**注意**：Zygote 本身也被 init 守护，但 Zygote 死会连带重启 system_server，所以表现为整机软重启，而不是简单重拉一个进程。\n\n调试：`getprop`、`adb shell ps -A | grep -E \"init|zygote\"`、`adb shell dmesg | grep init`。",
+      "detail": ""
+    },
+    {
+      "question": "5. Zygote 是什么？为什么要用「预加载 + fork」而不是直接起新进程？",
+      "answer": "Zygote 是 init fork 出来的**第一个 Java 进程**，是 Android 应用进程的“母体”。\n\n它做三件事：\n1. 预加载约 1 万多核心类（TextUtils、View、ActivityThread 等）\n2. 预加载 framework-res.apk 资源与常用 native 库\n3. 监听 Socket（/dev/socket/zygote），收到 AMS 请求后 fork 出子进程，子进程里跑 ActivityThread.main\n\n**为什么 fork：**\n- **COW（写时复制）共享内存**：预加载的类与资源在所有 App 进程间共享同一份物理页，几百个进程只占一份内存\n- **启动快**：fork 比 exec 起一个 JVM + 重新加载 dex 快一个数量级\n- **状态一致**：所有进程共享同一套初始化好的运行时\n\nAndroid 10+ 引入 **USAP 进程池**（预 fork 的空进程），进一步把 fork 开销从冷启动路径上挪走。",
+      "detail": ""
+    },
+    {
+      "question": "6. SystemServer 的启动流程？它启动了哪些关键服务？",
+      "answer": "Zygote fork 后进入 `SystemServer.main()` → `run()`：\n\n1. 设置 Binder 线程池（`BinderInternal.setMaxThreads`）\n2. 创建 `SystemServiceManager`\n3. 分阶段启动服务：\n   - **startBootstrapServices**：ActivityManagerService、PowerManagerService、PackageManagerService、DisplayManagerService、UserManagerService\n   - **startCoreServices**：DropBoxManagerService、BatteryService、UsageStatsService、WebViewUpdateService\n   - **startOtherServices**：WindowManagerService、InputManagerService、NetworkManagementService、CameraService、AlarmManagerService 等\n4. 进入 `SystemServer` 的 `PHASE_*` 生命周期（Android 10+ 把 100+ 服务切成 6 个 phase，便于并行与解耦）\n5. 最后 `AMS.systemReady()` → 启动 Launcher\n\n注意：SystemServer 里跑的都是**系统服务对象**，它们最终都注册到 `ServiceManager`（native）供 App 通过 Binder 获取。",
+      "detail": ""
+    },
+    {
+      "question": "7. AMS 与 ATMS 的职责分别是什么？（Android 10 之后为什么拆分）",
+      "answer": "Android 10 起把 Activity/任务栈相关逻辑从 AMS 拆到 **ATMS（ActivityTaskManagerService）**，AMS 只保留进程与组件调度。\n\n**ATMS 负责**：\n- Activity 的启动/销毁、任务栈（Task）与启动模式（standard/singleTop/singleTask/singleInstance）\n- 多窗口、分屏、画中画、多显示器（车机的多屏异显很依赖这块）\n- Activity 生命周期状态机的服务端决策（Resumed/Paused）\n\n**AMS 负责**：\n- 进程管理（ProcessRecord/ProcessList）、进程创建与回收\n- Service、Broadcast、ContentProvider 的调度\n- OOM adj 计算、内存回收、ANR 触发与上报\n- 崩溃处理（crashDialog）\n\n拆分原因：AMS 代码量爆炸（单类 4 万行），锁竞争严重；拆开后 app 启动路径上少一次 AMS 全局锁争抢，是 Android 10 启动速度提升的重要原因。",
+      "detail": ""
+    },
+    {
+      "question": "8. launchMode、Intent Flag、taskAffinity 如何共同决定 Task 的复用？",
+      "answer": "**优先级：Intent Flag > Manifest launchMode > 默认行为**（Flag 会覆盖甚至改写 launchMode 的语义）。\n\n**四种 launchMode**：\n| 模式 | 行为 |\n|---|---|\n| standard | 每次新建实例，压入当前 Task |\n| singleTop | 栈顶已是则复用，回调 onNewIntent |\n| singleTask | 整个 Task 内唯一，复用并清空其上的 Activity |\n| singleInstance | 独占一个 Task，其他 Activity 不能进入该栈 |\n\n**关键 Flag**：\n- `FLAG_ACTIVITY_NEW_TASK`：找 taskAffinity 匹配的已有 Task，没有则新建 —— 这是唯一能让 taskAffinity 生效的入口\n- `FLAG_ACTIVITY_CLEAR_TOP`：清掉目标之上的实例（配合 singleTask 常一起用）\n- `FLAG_ACTIVITY_SINGLE_TOP`、`FLAG_ACTIVITY_REORDER_TO_FRONT`：控制复用与置前\n\n**taskAffinity**：默认等于包名；只在 NEW_TASK 或 `allowTaskReparenting=true` 时起作用，决定新建的 Task 归属哪个「栈组」。\n\n**车机场景**：导航、媒体一般用 singleTask + 独立 Task，这样多窗口/多屏可以各占一个任务栈；仪表盘上的 Activity 常用 singleInstance 避免被别的页面覆盖。\n\n排查：`adb shell dumpsys activity activities` 看 ActivityRecord 的 launchMode / taskAffinity / Task 层级。",
+      "detail": ""
+    },
+    {
+      "question": "9. 从 startActivity 到 Activity 真正显示出来，完整调用链是怎样的？",
+      "answer": "**客户端 → 服务端 → 客户端**三段：\n\n1. `Activity.startActivity` → `Instrumentation.execStartActivity`\n2. 通过 Binder 调 `ATMS.startActivity`（携带 Intent、caller、resultTo）\n3. ATMS → `ActivityTaskSupervisor.startActivity`：解析 Intent 找到目标 ActivityInfo、检查权限与 exported、决定复用还是新建 Task、暂停当前 Activity\n4. ATMS 通过 `ApplicationThread.scheduleLaunchActivity`（Binder 回到 App 进程）\n5. `ActivityThread.handleLaunchActivity` → `performLaunchActivity`：ClassLoader 加载 Activity 类、创建 Context、`attach`、回调 `onCreate` → `onStart`\n6. `handleResumeActivity` → `onResume` → `WindowManager.addView(decorView)`\n7. `ViewRootImpl.setView` → `Session.addToDisplay` → WMS 创建 WindowState 与 Surface → `requestLayout` → `performTraversals` → 绘制\n\n冷启动还要插入一步：ATMS 发现无进程 → `AMS.startProcessLocked` → Zygote fork → `ActivityThread.main` → `attachApplication`。",
+      "detail": ""
+    },
+    {
+      "question": "10. startService 与 bindService 在 AMS 里的区别？Service 启动流程与后台限制？",
+      "answer": "**两条路径，两套引用计数**：\n\n**startService**：\n`ActiveServices.startServiceLocked` → 创建 ServiceRecord → 进程不存在先 `bringUpServiceLocked` → `ApplicationThread.scheduleCreateService` → onCreate → onStartCommand。与调用方无生命周期绑定，必须 stopSelf/stopService 结束。\n\n**bindService**：\n维护 `Intent.FilterComparison → ServiceMap` 的**引用计数**：`bindServiceLocked` → onBind 返回 IBinder → 通过 IServiceConnection 回调客户端；引用计数归零且无 start 时销毁。解绑必须成对，否则 Service 泄漏。\n\n**混合使用**：start 让 Service 常驻，bind 拿接口 —— 常见于播放器、定位服务。\n\n**版本限制（必考）**：\n- Android 8.0：后台进程 `startService` 直接抛 `IllegalStateException`，必须用 `startForegroundService()` 并在 5s 内 `startForeground()`，否则 ANR（RemoteServiceException）\n- Android 12：**禁止从后台启动前台服务**，只有若干豁免（高优先级 FCM、闹钟、正在通话等）\n- Android 14：必须声明 `foregroundServiceType` 并持有对应权限（如 `FOREGROUND_SERVICE_LOCATION`），类型与权限不匹配会崩\n\n**保活本质**：提升进程 adj（前台服务 → adj 200 左右），对抗 LMKD；Android 8 之后常规后台保活基本失效，只剩白名单（`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）与系统级豁免。",
+      "detail": ""
+    },
+    {
+      "question": "11. WMS 的职责是什么？一个 Window 是如何被添加到 WMS 的？",
+      "answer": "**WMS 职责**：管理所有窗口的层级（Z-order）、位置与尺寸、焦点窗口、输入通道（InputChannel）、窗口动画、屏幕旋转与多屏、壁纸、截图（Surface 抓取）。\n\n**addWindow 流程**：\n1. App 侧 `ViewRootImpl.setView` → 跨进程 `Session.addToDisplayAsUser`\n2. `WMS.addWindow`：校验窗口类型与 token（Activity 窗口必须带 ActivityRecord token，否则抛 BadTokenException）\n3. 创建 `WindowState`，加入 `WindowState.mWindowMap`，按 type/layer 排序插入窗口树\n4. 分配 `SurfaceSession`（连接 SurfaceFlinger）与 `InputChannel`（与 InputDispatcher 的 socketpair）\n5. 若为焦点窗口则更新焦点、输入分发目标\n6. 回调 `IWindow.onFirstWindowDrawn` / 通过 `relayout` 把 Surface 交给 App 绘制\n\n常见坑：`WindowManager.BadTokenException`（在 onCreate 之前 showDialog）、`isYourActivityRunning` 为 false 时添加窗口。",
+      "detail": ""
+    },
+    {
+      "question": "12. Window、WindowManager、WMS、Surface 之间是什么关系？",
+      "answer": "四者是一条“**抽象 → 客户端代理 → 服务端管理 → 真正画布**”的链路：\n\n- **Window**：抽象概念，描述“一块显示区域 + 属性”（type、flag、format、gravity），实现类是 PhoneWindow\n- **WindowManager**：App 侧接口，实现 WindowManagerImpl → 委托 WindowManagerGlobal → 通过 `Session`（IWindowSession，Binder）调用 WMS\n- **WMS**：服务端，为每个窗口创建 WindowState，分配 layer（Z 序）与 Surface，决定谁能获得焦点与输入\n- **Surface**：native 层的绘制缓冲区句柄（含 BufferQueue 的生产端），由 WMS 创建并回传给 App，App 往里画，SurfaceFlinger 负责取走合成\n\n一句话：**Window 是合同，WindowManager 是代办，WMS 是房管局，Surface 是真正的地皮。**",
+      "detail": ""
+    },
+    {
+      "question": "13. PMS 的职责？APK 的安装流程是怎样的？",
+      "answer": "**PMS 职责**：APK 解析（AndroidManifest → Package/ActivityInfo/ServiceInfo）、签名校验、权限授予与校验、四大组件登记、`queryIntentActivities` 等组件查询、共享库管理。\n\n**安装流程（Android 8+ 会话式）**：\n1. `PackageInstaller` 创建 Session，把 APK 流式写入 `/data/app/vmdl＜sessionId＞.tmp`\n2. `commit()` 后由 `PackageInstallerService` 校验（签名、minSdk、包名冲突、权限）\n3. `PackageManagerService.installPackageLI` → `InstallPackageHelper` 拷贝到最终目录 `/data/app/~~xxx/包名-xxx/base.apk`\n4. **dexopt**：调 `installd` → `dex2oat` 把 dex 编译成 oat/vdex（speed/speed-profile/quicken 模式）\n5. 解析并写入 `packages.xml`、`packages.list`\n6. 发送 `ACTION_PACKAGE_ADDED` 广播，通知 Launcher 刷新\n\n耗时大头：**dex2oat 编译**，所以首装往往比后续启动慢。",
+      "detail": ""
+    },
+    {
+      "question": "14. BroadcastReceiver 如何注册与分发？有序广播和并行分发有什么区别？",
+      "answer": "**注册**：\n- 静态：Manifest 声明，PMS 安装时解析进 Package 的 receivers 表（Android 8+ 隐式广播大多禁止静态注册）\n- 动态：`registerReceiver` → `AMS.registerReceiverWithFeature` → 存进 `mRegisteredReceivers`，进程死亡即失效\n\n**分发**：\n`sendBroadcast` → `AMS.broadcastIntentLocked` → 用 IntentResolver 匹配出 BroadcastFilter（动态）与 ResolveInfo（静态）→ 按 priority 排序后入 **BroadcastQueue**\n\n**串行 vs 并行**：\n- Android 10 之前全部**串行**：一个 receiver 处理完才分发下一个，某个 receiver 慢会拖累整条队列，容易触发 Broadcast ANR（前台 10s / 后台 60s）\n- Android 10+ 起**前台队列并行、后台队列串行**（`BROADCAST_FOREGROUND`/`BROADCAST_BACKGROUND` 两个队列），显著降低 ANR 率\n\n**有序广播**：`sendOrderedBroadcast` 按 priority 逐个分发，receiver 可以 `abortBroadcast()`、`setResultData()` 影响后续接收者，结果通过 `BroadcastReceiver.PendingResult` 链式返回。\n\n**实践要点**：\n- onReceive 里不能做耗时（在 Binder 线程/主线程），大任务要转 Service 或 WorkManager\n- 粘性广播（`sendStickyBroadcast`）已废弃，用 LiveData/Flow 或 `registerReceiver` 时主动查状态替代\n- 进程内通信优先用 LocalBroadcastManager 风格的事件总线，避免走 AMS",
+      "detail": ""
+    },
+    {
+      "question": "15. ContentProvider 是在什么时候创建的？installProvider 流程是怎样的？",
+      "answer": "**它比 Application.onCreate 更早**，这是最常考的点。\n\n顺序：`ActivityThread.handleBindApplication` → `attachBaseContext` → **installContentProviders（回调每个 provider 的 onCreate）** → `Application.onCreate`。\n\n**installProvider 流程**：\n1. AMS 在 `handleBindApplication` 前通过 `getContentProvider` 拿到要发布的 provider 列表\n2. App 侧 `ActivityThread.installProvider`：ClassLoader 反射创建 Provider 实例 → `attachInfo`（注入 Context、authority）→ 回调 `onCreate`\n3. `AMS.publishProvider` 把 IContentProvider 登记到 `mProviderMap`，其他进程即可通过 `ContentResolver` 访问\n4. 从 provider 发布到完成有 **10s** 超时，超时即 ContentProvider 发布超时 ANR\n\n**跨进程启动副作用**：访问一个未启动进程的 provider，会先把那个进程拉起来 —— 这是很多「莫名其妙的后台拉起」的根因。\n\n**工程含义**：\n- Jetpack **App Startup** 就是利用这一点，把所有库的初始化合并成一个 InitializationProvider，减少 provider 数量\n- 反过来，provider 里做重活会直接拖慢整个应用启动（它在主线程）\n- `multiprocess=true` 让 provider 在多进程下各自实例化，注意数据一致性\n\n**authority 全局唯一**，冲突会导致安装失败（INSTALL_FAILED_CONFLICTING_PROVIDER）。",
+      "detail": ""
+    },
+    {
+      "question": "16. 为什么 Android 选 Binder 作为主 IPC？相比其他 IPC 的优势？",
+      "answer": "四个维度对比（socket / 共享内存 / 管道 / Binder）：\n\n1. **性能**：Binder 只需 **1 次拷贝**（mmap 映射），socket/管道要 2 次；共享内存虽然 0 拷贝但需要额外的同步机制\n2. **安全**：Binder 由内核在驱动层携带并校验 **UID/PID**，接收方可 `getCallingUid()` 验证身份；socket 无法可靠识别，共享内存谁都能读\n3. **易用**：C/S 架构 + 面向对象调用，支持方法调用语义、引用计数、**死亡通知（linkToDeath）**、跨进程传递文件描述符\n4. **线程管理**：驱动维护每个进程的 Binder 线程池（默认最多 16 线程），天然支持并发请求，调用方阻塞等待即同步语义\n\n补充：Binder 也支持 oneway（异步），以及通过 Parcel 传 fd（如 ashmem）传大块数据。",
+      "detail": ""
+    },
+    {
+      "question": "17. Binder 的「一次拷贝」是怎么实现的？",
+      "answer": "核心是 **mmap 让内核缓冲区与接收进程的用户空间指向同一块物理页**。\n\n1. 进程创建时，Binder 驱动通过 `mmap` 把内核中一块缓冲区映射到该进程的用户地址空间（`binder_mmap`）\n2. 发送方 `transact` 时，数据先通过一次 `copy_from_user` 从发送方用户空间拷到**接收方的这块内核缓冲区**\n3. 接收方线程被唤醒后，直接读自己用户空间的映射地址就能拿到数据 —— 不需要第二次拷贝\n\n所以整体是 **发送方用户空间 →（1 次拷贝）→ 内核/接收方共享缓冲区**，接收方 0 拷贝。这也是 Binder 快于 socket 的根本原因。",
+      "detail": ""
+    },
+    {
+      "question": "18. Binder 一次完整通信的流程？（Client / Server / ServiceManager / 驱动）",
+      "answer": "以 App 调用 AMS 为例：\n\n1. **注册**：AMS 启动时通过 `IServiceManager.addService(“activity”, this)` 把 Binder 实体注册到 ServiceManager，驱动在内核建立 `binder_node`\n2. **获取**：Client 调 `ServiceManager.getService(“activity”)`，拿回一个 **BinderProxy**（持有 handle 引用）\n3. **调用**：`BinderProxy.transact(code, data, reply, flags)` → 写入 Parcel → 陷入内核 `binder_ioctl(BINDER_WRITE_READ)`\n4. **驱动**：根据 handle 找到目标 `binder_node`，把事务插入**目标进程**某条空闲 Binder 线程的 todo 队列，唤醒它\n5. **执行**：Server 线程从 `binder_thread_read` 拿到事务，回调 `Binder.onTransact`（Stub 里按 code 分发到具体方法）\n6. **回包**：结果写入 reply Parcel，同路径返回，Client 解除阻塞\n\n注意：Client 线程在同步调用期间是**阻塞**的；oneway 则立即返回。",
+      "detail": ""
+    },
+    {
+      "question": "19. AIDL 生成的代码结构是怎样的？oneway 与 in/out/inout 的语义和开销？",
+      "answer": "**生成物三件套**（以 IBookManager 为例）：\n1. `IBookManager` 接口（继承 IInterface）\n2. `IBookManager.Stub extends Binder`：服务端实现，`onTransact` 按 `TRANSACTION_xxx` 的 code 从 Parcel 反序列化参数并调用实现\n3. `IBookManager.Stub.Proxy`：客户端代理，`transact()` 把参数写进 Parcel、阻塞等 reply 再反序列化\n\n**参数方向语义**：\n| 方向 | 含义 | 开销 |\n|---|---|---|\n| in | 客户端 → 服务端，单向传值（默认） | 1 次序列化 |\n| out | 服务端写回客户端，客户端传的是空占位容器 | 反向 1 次 |\n| inout | 双向，进出都要走 Parcel | 最贵，2 次读写 |\n\n**oneway**：\n- 异步：客户端 `transact` 立即返回，不等 reply；同一 Binder 上保证 FIFO 顺序\n- 适合日志、埋点、状态上报；**不适合**需要返回结果、需要确认送达、需要与调用顺序严格同步的场景\n- 坑：oneway 大量堆积会占满对端 Binder 线程池（默认 16），之后同步调用全部排队 → 客户端主线程卡住 → ANR\n\n**性能原则**：AIDL 要「粗粒度」，批量接口优于逐条调用（每次跨进程都有序列化 + 上下文切换成本）；大对象用 fd 传共享内存而不是塞进 Parcel。",
+      "detail": ""
+    },
+    {
+      "question": "20. Binder 传输为什么有 1MB 左右的大小限制？超了怎么办？",
+      "answer": "**原因**：每个进程的 Binder mmap 缓冲区是 `1MB - 8KB`（减掉两个保护页）。一次事务的 Parcel 数据不能超过该缓冲区的一半左右，否则驱动返回 `BR_FAILED_REPLY`，上层抛 **TransactionTooLargeException**。\n\n限制的本质是：那块缓冲区是**全进程所有 Binder 线程共享**的，不能给单个事务吃满，否则其他并发调用会饿死。\n\n**规避方案**：\n- 大块数据走 **ashmem / 共享内存**，只把 fd 通过 Parcel 传过去（Bitmap、大 JSON、音视频帧）\n- 分片传输 + 服务端拼接\n- 用 `ParcelFileDescriptor` + 管道流式传输\n\n典型踩坑：`getRunningTasks` 返回过多、`Intent` 里塞 Bitmap、Bundle 传超大 ArrayList 都会触发此异常。",
+      "detail": ""
+    },
+    {
+      "question": "21. Binder 死亡通知怎么用？Binder 线程池耗尽会有什么现象？",
+      "answer": "**死亡通知（linkToDeath）**：\n- `binder.linkToDeath(recipient, 0)`：对端进程死亡时回调 `binderDied()`，用于清理连接、注销回调、触发重连\n- 用完必须 `unlinkToDeath`，否则 recipient 被 Binder 驱动持有 → **内存泄漏**（这是线上常见的 native 泄漏源）\n- 也可用 `asBinder().isBinderAlive()` 做存活探测；`pingBinder()` 会真实发起一次空事务\n\n**线程池耗尽**：\n- 每个进程默认最多 **16** 个 Binder 线程（`BinderInternal.setMaxThreads`），进和出都占线程\n- 若服务端所有 Binder 线程都在跑慢请求（IO、等锁、等另一个 Binder），新请求只能排队 → 客户端 `transact` 阻塞\n- 客户端如果在主线程调用 → 主线程停在 `BinderProxy.transactNative` / `IPCThreadState.transact` → 表现为「无响应但没崩溃」，最后 ANR\n- 典型堆栈特征：主线程 `nativePollOnce` 而某个 Binder 线程卡在 `Socket.read` / `monitor`\n\n**治理**：\n1. 服务端 Binder 线程里只做轻量调度，重活转 HandlerThread/线程池\n2. 避免「A 的 Binder 线程同步调用 B，B 又同步调回 A」的环路死锁\n3. 客户端给调用加超时（Binder 本身无超时机制，只能自己用 Future.get(timeout) 包一层）",
+      "detail": ""
+    },
+    {
+      "question": "22. Framework 层的 Handler/Looper/MessageQueue 与 Native 层是什么关系？",
+      "answer": "Java 层是**壳**，真正的阻塞与唤醒在 Native 层：\n\n- `MessageQueue.next()` 里调 `nativePollOnce(ptr, timeout)`，最终是 Native 的 `Looper::pollOnce` → **`epoll_wait`**\n- 队列里有消息且无延时 → `nativeWake()` 写 **eventfd** 唤醒阻塞的 epoll\n- Native 层 `MessageQueue` 是**无锁**的（`mMessages` 单链表 + 原子操作），还额外支持 `addFd()` 监听文件描述符 —— InputDispatcher、DisplayEventReceiver（VSYNC）、SensorService 都靠它\n\n**为什么这么设计**：主线程空闲时必须是真正的 sleep（不耗 CPU），同时又要能同时等待“消息”和“fd 事件”，epoll 天然满足；这也是为什么主线程卡死时你看到的是 `epoll_wait` 而非 sleep。\n\n排查技巧：`Looper.loop()` 里 `mLogging != null` 时会打印 `>>>>> Dispatching to ...`，BlockCanary 就挂在这里。",
+      "detail": ""
+    },
+    {
+      "question": "23. IdleHandler 是什么？有哪些典型用途和坑？",
+      "answer": "**定义**：`MessageQueue.addIdleHandler(IdleHandler)` 注册的回调，在**队列暂时没有可立即执行的消息时**（`next()` 里即将进入 epoll_wait 前）被调用；`queueIdle()` 返回 false 表示只执行一次。\n\n**执行特征**：\n- 仍在主线程，不能做长耗时，否则等于自己制造卡顿\n- 多个 IdleHandler 按注册顺序**串行**执行\n- 时机由「队列空闲」决定，不是固定延时\n\n**典型用途**：\n1. **启动优化**：把非关键初始化（日志上报、预取配置、DB 预热）从 Application.onCreate 挪到首帧之后\n2. **延迟检查**：LeakCanary 的 Activity 泄漏检测就是「空闲时 GC + 检查引用」\n3. 首屏后的预加载（下一屏数据、图片缓存）\n\n**坑**：\n- 队列一直有消息（动画、输入、频繁 Handler）时 **IdleHandler 永远不会跑** → 必须加兜底超时（超时就直接在主线程或子线程执行）\n- 里面抛异常会直接崩主线程\n- 不要把它当定时器用（不保证执行时间）\n\n**与 Choreographer.postFrameCallback 的区别**：后者按 **VSYNC 节拍**回调，前者按**队列空闲**回调 —— 做「首帧后初始化」用 IdleHandler 更早，做「动画/逐帧」用 Choreographer。",
+      "detail": ""
+    },
+    {
+      "question": "24. 什么是同步屏障（SyncBarrier）？异步消息解决什么问题？",
+      "answer": "**同步屏障**是 MessageQueue 里一条 `target == null` 的特殊消息。它的作用：\n\n> 一旦队头是屏障，Looper 会**跳过所有同步消息**，只执行 `isAsynchronous == true` 的异步消息，直到屏障被移除。\n\n**为什么需要**：VSYNC 到来时 UI 绘制消息必须**立刻**执行，否则这一帧就掉了。如果队列里堆了上百条普通消息（点击、下载回调），绘制就会排到它们后面。\n\n**典型用法**：`ViewRootImpl.scheduleTraversals()` 里 `postSyncBarrier()` → 把 `mTraversalRunnable` 作为**异步消息**入队 → `doTraversal()` 最后 `removeSyncBarrier()`。\n\n**副作用**：屏障泄漏会导致主线程“假死”（消息不执行但没崩溃），是线上偶发 ANR 的经典原因；`Handler.sendMessageAtFrontOfQueue` 常被用来“救”这种场景。",
+      "detail": ""
+    },
+    {
+      "question": "25. Choreographer 是什么？VSYNC 如何驱动一帧的渲染？",
+      "answer": "**Choreographer** 是 UI 线程的“节拍器”，把工作对齐到屏幕刷新（VSYNC）。\n\n**注册**：构造时创建 `DisplayEventReceiver`（与 SurfaceFlinger 的 BitTube），`scheduleVsync()` 向 SF 申请下一次 VSYNC；SF 在 VSYNC 时刻通过 eventfd 回调 `onVsync`。\n\n**doFrame 执行顺序（一个 VSYNC 内）**：\n1. `CALLBACK_INPUT`：处理输入事件\n2. `CALLBACK_ANIMATION`：执行动画（`ViewRootImpl.doTraversal` 就注册在这里）\n3. `CALLBACK_COMMIT`：提交\n\n**为什么这样设计**：如果没有 VSYNC 对齐，UI 线程可能在屏幕刷新的任意时刻提交 buffer，造成画面撕裂或帧率抖动。Choreographer 让“生产”与“消费”严格同频，配合 triple buffering 把掉帧控制在一个 VSYNC 内。\n\n卡顿监控就是在 `CALLBACK_ANIMATION/COMMIT` 前后打点算帧耗时。",
+      "detail": ""
+    },
+    {
+      "question": "26. 一帧画面从 View 到屏幕，经过了哪些模块？",
+      "answer": "完整链路（硬件加速路径）：\n\n1. **UI 线程**：`performMeasure/Layout/Draw` —— 注意 draw 在硬件加速下**不真正画**，只是把绘制指令记录进 `RenderNode`（DisplayList）\n2. **同步到 RenderThread**：`ThreadedRenderer.syncAndDrawFrame`，UI 线程把 DisplayList 交给 RenderThread（独立线程，避免绘制阻塞主线程）\n3. **RenderThread**：调 Skia（Vulkan/GL）把 DisplayList 渲染到 Surface 对应的 `GraphicBuffer`\n4. **queueBuffer**：把 buffer 塞进 `BufferQueue`\n5. **SurfaceFlinger**：下一个 VSYNC 时 `acquireBuffer` 所有可见 layer，按 Z 序合成（HWC 硬件合成优先，否则 GPU 合成）\n6. **HWC / Display Driver**：把合成结果送到屏幕\n\n软件绘制路径则跳过 2、3，在 UI 线程直接用 Skia 画到 buffer —— 所以软件绘制的 View 层级深时极易卡顿。",
+      "detail": ""
+    },
+    {
+      "question": "27. 硬件加速下 draw 为什么不真正绘制？RenderNode / DisplayList 起什么作用？",
+      "answer": "**因为硬件加速时 `View.draw(Canvas)` 拿到的是 RecordingCanvas**：它只把绘制指令**记录**进该 View 的 `RenderNode`（DisplayList），不产生任何像素。\n\n**RenderNode 的价值**：\n- 每个 View 对应一个 RenderNode，是一棵可复用的指令树\n- `invalidate` 只让**变化的 View** 重新录制，其余节点直接复用 —— 这是局部刷新高效的根源\n- 属性动画（translation/alpha/rotation）只改 RenderNode 的**属性**，连重新录制都不需要，直接交给 RenderThread 变换\n\n**真正的绘制在 RenderThread**：`ThreadedRenderer.syncAndDrawFrame` 把整棵 DisplayList 同步过去，由 Skia（GPU）一次性回放到 Surface 的 GraphicBuffer。UI 线程因此不必等 GPU 画完，可以继续处理下一帧的输入。\n\n**降级路径**：某些 Canvas API 在硬件层不支持（复杂 clipPath 组合、`drawPicture` 嵌套过深、超大 Bitmap 变换），会触发「不支持的绘制操作」日志，该节点回退到软件层重绘或整层降级 —— 表现为个别 View 特别慢。\n\n**软件绘制对比**：直接在 UI 线程用 Skia 画到 Bitmap，每次变化都要重画整棵树，层级深时必定掉帧。\n\n调试：`adb shell dumpsys gfxinfo ＜pkg＞ framestats`、开发者选项「显示 GPU 渲染模式分析 / 显示视图更新」。",
+      "detail": ""
+    },
+    {
+      "question": "28. SurfaceFlinger 的作用？BufferQueue 的生产者-消费者模型是怎样的？",
+      "answer": "**SurfaceFlinger** 是系统合成服务（native 进程），负责：\n- 维护 layer 树（每个 Window 对应一个 layer）\n- 按 Z 序、透明度、裁剪、transform 合成所有可见 buffer\n- 决定哪些 layer 交给 HWC 硬件合成、哪些自己用 GPU 合成\n- 输出到物理屏/虚拟屏（车机多屏即多个 display）\n\n**BufferQueue 是典型的生产者-消费者**：\n- 生产端：App 的 RenderThread（`dequeueBuffer` 取空 buffer → 绘制 → `queueBuffer` 归还）\n- 消费端：SurfaceFlinger（`acquireBuffer` 取有内容的 buffer → 合成 → `releaseBuffer` 还回）\n\n**为什么用队列**：生产与消费速率不一致时用多缓冲解耦。默认 triple buffering（3 个 buffer），既能容忍一次掉帧，又不会引入过大延迟（4 缓冲以上会增加输入延迟，游戏场景很敏感）。",
+      "detail": ""
+    },
+    {
+      "question": "29. 如何判定掉帧（jank）？可变刷新率对帧率统计有什么影响？",
+      "answer": "**一帧预算 = 1s / 刷新率**：60Hz → 16.6ms，90Hz → 11.1ms，120Hz → 8.3ms。\n\n**jank 的准确定义**：某一帧的**预期呈现时间（expected present time）**被错过，导致它在下一个 VSYNC 才上屏。注意不是「耗时超过 16.6ms」这么粗 —— 一个 20ms 的帧在 60Hz 上可能刚好没掉，在 120Hz 上必掉。\n\n**FrameTimeline**（Android 10+）会给出三段归因：\n- `App Deadline Missed`：UI 线程/RenderThread 超时（应用侧问题）\n- `SurfaceFlinger Deadline Missed`：合成压力大（系统侧，如 layer 太多）\n- `Dropped Frame`：buffer 排队导致的丢帧（生产快于消费）\n\n**统计口径**：\n- `gfxinfo` 的 `Janky frames` 比例（含 95th/99th 分位）\n- `FrameMetrics`：totalDuration / deadline / gpuDuration\n- Perfetto 的 Frame Timeline 轨道，逐帧对齐看\n\n**VRR（可变刷新率）的影响**：刷新率在 60/90/120 间动态切换，帧预算随之变化；用固定 16.6ms 阈值会**误判**（120Hz 下的 12ms 已经是掉帧）。正确做法是按该帧所属的 refresh rate 换算预算，或直接依赖 FrameTimeline 的 expected present time。\n\n**排查顺序**：先看 jank 率与 P90/P99 帧耗时 → 再区分 App/SF 归因 → 最后用 Perfetto 定位具体是锁竞争、RenderThread 慢、还是合成压力。",
+      "detail": ""
+    },
+    {
+      "question": "30. View 的 measure/layout/draw 到底是被谁触发的？",
+      "answer": "触发源是 **ViewRootImpl**，时机由 Choreographer 决定：\n\n**requestLayout 链路**：\n`View.requestLayout()` → 沿 parent 向上标记 `PFLAG_FORCE_LAYOUT` → 到 `ViewRootImpl.requestLayout()` → `scheduleTraversals()`（插入同步屏障 + `mTraversalRunnable` 作为异步消息）→ VSYNC 到来时 `doTraversal()` → **`performTraversals()`** → `performMeasure` → `performLayout` → `performDraw`\n\n**invalidate 链路**：\n`View.invalidate()` → 向上传播 dirty 区域 → `ViewRootImpl.scheduleTraversals()` → 只走 `performDraw`（不重新 measure/layout）\n\n关键点：**同一帧内的多次 requestLayout/invalidate 会被合并**（`mTraversalScheduled` 标志位），这是 UI 性能优化的基础；所以“循环里改 100 次 View 属性”并不会绘制 100 次。",
+      "detail": ""
+    },
+    {
+      "question": "31. 冷启动、温启动、热启动有什么区别？冷启动的优化手段有哪些？",
+      "answer": "**三种启动**：\n| 类型 | 状态 | 耗时构成 |\n|---|---|---|\n| 冷启动 | 进程不存在、无 Activity 实例 | fork + Application 创建 + 资源加载 + 首帧绘制 |\n| 温启动 | 进程存活、Activity 已销毁 | 只重建 Activity（省进程与 Application） |\n| 热启动 | Activity 还在（仅 onRestart） | 几乎只剩 onResume 与重绘 |\n\n**冷启动优化（按收益排序）**：\n1. **启动窗口**：避免白/黑屏。Android 12 起用官方 `SplashScreen` API，别再自定义 Theme + windowBackground 硬顶\n2. **砍主线程初始化**：ContentProvider 自动初始化合并（Jetpack App Startup）、IdleHandler 延迟、按需初始化（懒加载 SDK）\n3. **布局与主题**：减少层级、ViewStub 懒加载、避免启动阶段主题切换（会触发额外 relayout）\n4. **Baseline Profile / 云编译**：预生成热点方法的 profile 交给 dex2oat 做 AOT，减少启动期 JIT\n5. **类预加载与 dex 优化**：`Class.forName` 预热热点类、`dex2oat --compiler-filter=speed`\n6. **并行化**：把有依赖的初始化拆成有向图，无依赖的并行（启动器框架如 AnchorTask）\n\n**度量口径（必须统一，否则优化无从对比）**：\n- `adb shell am start -W -n pkg/Activity`：ThisTime（最后一个 Activity 启动耗时）、TotalTime（含进程创建）、WaitTime\n- `logcat | grep Displayed`（系统自己统计的首帧时间）\n- Perfetto 的 `launching` / `cold startup` 轨道，能拆到 bindApplication、inflate、first frame 各阶段\n\n**注意**：优化目标应是「首帧可见时间」，而不是「Application.onCreate 执行完」—— 用户感知的是画面。",
+      "detail": ""
+    },
+    {
+      "question": "32. ANR 的触发原理是什么？四类 ANR 如何区分和定位？",
+      "answer": "**原理**：AMS 在分发耗时操作前埋一个延时消息（`AnrTimer`/`AnrHelper`），超过阈值未收到完成回调则判定 ANR，dump 各进程栈写入 `/data/anr/traces.txt` 并弹框。\n\n**四个阈值**：\n| 类型 | 前台 | 后台 |\n|---|---|---|\n| Input 事件 | 5s | 5s |\n| Broadcast | 10s | 60s |\n| Service | 20s | 200s |\n| ContentProvider 发布 | 10s | 10s |\n\n**定位思路（看 trace 里主线程状态）**：\n- 主线程在 `MessageQueue.nativePollOnce` → 消息队列空了/被屏障卡住，或是在等别的线程（看其他线程锁）\n- 主线程在 `monitor` 状态 → 等锁，找锁的持有者\n- 主线程在 Binder.transact → 对方服务慢（如 PMS 扫描、SF 卡住）\n- 主线程在 IO（`read/write`）→ 主线程做文件/网络操作\n\n线上常用 ANRWatchdog（子线程定时给主线程发消息，超时未执行则判定卡顿）。",
+      "detail": ""
+    },
+    {
+      "question": "33. 线上如何监控主线程卡顿？Framework 层有哪些可利用的 Hook 点？",
+      "answer": "**主流方案**：\n\n1. **Looper Printer（BlockCanary）**：`Looper.getMainLooper().setMessageLogging(printer)`，在 dispatch 前后打点，超过阈值就 dump 主线程栈 —— 精确到“哪条消息慢”\n2. **Choreographer 掉帧监控**：`postFrameCallback` 里记录两帧间隔，超过 `2 * frameInterval` 判定掉帧\n3. **主线程采样**：子线程周期性（如 1s）抓主线程栈，聚合出热点方法（Matrix 的 TraceCanary）\n4. **epoll/syscall Hook**：PLT Hook `__epoll_pwait`，精确测量 `nativePollOnce` 耗时\n5. **Systrace / Perfetto**：分析阶段耗时，`trace_begin(“doTraversal”)` 打 tag\n\n**可 Hook 点清单**：`Looper.mMessageLogging`、`Looper.mQueue.mMessages`、`Choreographer.mCallbackQueues`、`ViewRootImpl.mTraversalRunnable`、`Handler.mCallback`、`ActivityThread.mH`。\n\n注意：Printer 方案在消息执行期间会一直持有字符串拼接开销，线上要控制阈值与采样率。",
+      "detail": ""
+    },
+    {
+      "question": "34. StrictMode 能检测什么？原理是什么？线上怎么用？",
+      "answer": "**能检测三类问题**：\n1. **线程策略（ThreadPolicy）**：主线程磁盘读写、网络访问、自定义慢方法（`detectCustomSlowCall`）、`detectUnbufferedIo`\n2. **VM 策略（VmPolicy）**：未关闭的 Cursor/Closeable、Activity 实例泄漏、FileUriExposed、未注册的 receiver 泄漏\n3. **类加载**：`detectClassInstanceLimit`（某类实例数超阈值，可用来抓内存泄漏）\n\n**原理**：libcore 的 **BlockGuard** 在 IO / Binder 关键路径上埋了检查点，例如磁盘写会走 `BlockGuard.onWriteToDisk()`，里面判断当前线程是否主线程，是则回调已安装的 StrictMode 策略。本质是「编译期插桩在系统库里 + 运行时线程校验」，不是采样。\n\n**用法**：\n```\nStrictMode.setThreadPolicy(new StrictMode.ThreadPolicy.Builder()\n    .detectDiskReads().detectDiskWrites().detectNetwork()\n    .penaltyLog().build());\n```\n\n**线上策略**：\n- 只开 `penaltyLog` + 采样（如 1% 启动），聚合上报；**绝不能** `penaltyDeath`（直接崩）\n- 通常在 debug 包或灰度包开启，用它发现「启动阶段的主线程 IO」这类隐蔽问题\n\n**局限**：只能抓到**直接**调用，间接路径（Log 落盘、SharedPreferences 首次加载触发的磁盘读、native 层 IO）覆盖不全；有性能开销，不适合长期全量开启。",
+      "detail": ""
+    },
+    {
+      "question": "35. Android 进程优先级与 LMKD 的回收机制？adj 是怎么算的？",
+      "answer": "**oom_score_adj** 决定被杀顺序，值越小越“重要”：\n\n| 场景 | adj 范围 |\n|---|---|\n| 前台进程（可见 Activity） | 0 |\n| 可见但不可交互 | 100~200 |\n| 后台 Service / 常驻 | 500~700 |\n| 缓存进程（LRU） | 900~999 |\n\n**计算公式**：AMS 在 `updateOomAdjLocked` 中综合：进程状态（是否有前台 Activity / 前台 Service / 正在被 Binder 调用 / 是否持有 provider）→ 基准 adj + 各种“加成”（如 `adjType`、`hasTopUi`、`hasOverlayUi`、绑定关系）→ 写入 `/proc/＜pid＞/oom_score_adj`。\n\n**LMKD**：用户态守护进程，监听内核 **PSI（pressure stall information）**/ vmpressure，内存紧张时在 adj >= 某阈值的进程里按 adj 与内存占用选一个 kill（优先杀 cache 进程，且倾向杀“大而不活跃”的）。\n\n**Framework 层影响**：Binder 调用会让对方进程 adj 临时提升（`BIND_*`），这就是“链式拉起”导致后台进程杀不干净的原因。",
+      "detail": ""
+    },
+    {
+      "question": "36. Java crash、native crash、ANR 分别是怎么被捕获的？tombstone 是什么？",
+      "answer": "**三条完全不同的捕获路径**：\n\n**1. Java crash**：异常未被捕获 → `Thread.dispatchUncaughtException` → `ThreadGroup.uncaughtException` → `RuntimeInit.KillApplicationHandler.uncaughtException` 打印堆栈、写 DropBox、`Process.killProcess`。三方 SDK 只需 `Thread.setDefaultUncaughtExceptionHandler` 包一层再转交原 handler。\n\n**2. native crash**：SIGSEGV/SIGABRT/SIGBUS 等信号被 **debuggerd** 的信号处理器接管 → 生成 **tombstone** 文件（/data/tombstones/tombstone_XX，包含寄存器快照、各线程 backtrace、/proc/maps 内存映射）→ 进程被杀。\n- tombstone 里的地址是**偏移量**，需要带符号的 so（debug_info）+ `ndk-stack` / `addr2line` 才能还原函数名与行号\n- 崩溃现场还要看 `logcat` 里的 `Fatal signal 11 (SIGSEGV), code 1, fault addr 0x0`\n\n**3. ANR**：AMS 的 **AnrHelper** 按类型超时（Input 5s / Broadcast 10s、60s / Service 20s、200s / Provider 发布 10s）→ dump 所有线程栈到 `/data/anr/traces.txt`（或 anr_ 前缀文件）→ 弹框或直接杀进程。trace 里主线程的状态就是答案（epoll_wait = 队列空或被屏障卡住；monitor = 等锁；transact = 等 Binder）。\n\n**统一收集方案**：Android 11+ 的 **`ApplicationExitInfo`** 是最推荐的事后归因方式 —— `ActivityManager.getHistoricalProcessExitInfos()` 能拿到 `REASON_CRASH_NATIVE` / `REASON_ANR` / `REASON_LOW_MEMORY` / `REASON_SIGNALED`，并通过 `getTraceInputStream()` 直接读到 tombstone 或 ANR trace，不必依赖第三方 hook。",
+      "detail": ""
+    },
+    {
+      "question": "37. 触摸事件从屏幕到 View 的完整分发流程？",
+      "answer": "跨三个进程/线程的接力：\n\n1. **内核**：触摸屏驱动上报 input_event\n2. **InputReader**（system_server 的 InputDispatcher 线程）：通过 `EventHub`（epoll + inotify 监听 /dev/input）读取原始事件，按设备配置解析为 `MotionEvent`\n3. **InputDispatcher**：根据焦点窗口/触摸坐标找到目标窗口的 `InputChannel`（WMS 在 addWindow 时创建的 socketpair 一端），通过该 fd 发送事件，并启动 5s ANR 计时\n4. **App 侧**：`InputEventReceiver`（ViewRootImpl 内部，跑在 UI 线程 Looper 的 fd 监听上）收到事件 → `ViewRootImpl.deliverInputEvent` → `DecorView.dispatchTouchEvent` → `ViewGroup.dispatchTouchEvent`（onInterceptTouchEvent → onTouchEvent 冒泡）\n\n**关键点**：Input 事件走的是 **native Looper 的 addFd**，与 Message 共用同一个 epoll —— 所以 UI 线程卡住时输入事件也进不来，直接触发 Input ANR。",
+      "detail": ""
+    },
+    {
+      "question": "38. 为什么子线程不能更新 UI？「只能在主线程更新 UI」的本质是什么？",
+      "answer": "**不是内核限制，是 Framework 的线程校验**：\n\n`ViewRootImpl.checkThread()` 在 `requestLayout()` / `invalidate()` 时比较 `mThread == Thread.currentThread()`，不等就抛 `CalledFromWrongThreadException: Only the original thread that created a view hierarchy can touch its views.`\n\n**注意两个细节**：\n1. 校验发生在 **View 已 attach 到 Window 之后**（此时 ViewRootImpl 存在）。所以“onCreate 之前子线程改 View”不会崩——但这是隐患，不是许可\n2. 校验粒度是**整个 View 树**，与创建它的线程绑定，不是“必须主线程”\n\n**根本原因**：\n- View 的属性、绘制缓存（RenderNode）、`mDirty` 区域都是**非线程安全**的共享状态\n- 绘制要跨到 RenderThread 并最终 commit 给 SurfaceFlinger，跨线程修改会破坏“一帧内状态一致”的假设，导致撕裂、错帧、甚至 native crash\n\n所以本质是：**UI 状态必须串行修改**。用 `Handler`/`view.post`/协程切主线程，就是在恢复这个串行性。",
+      "detail": ""
+    },
+    {
+      "question": "39. Android 多进程方案怎么选？AIDL、ContentProvider、MMKV、共享内存各适合什么场景？",
+      "answer": "**选型看四个维度**：数据类型、访问频率、是否需要跨进程回调、是否要求强一致。\n\n| 方案 | 适合 | 代价 |\n|---|---|---|\n| AIDL / Binder | 方法调用语义、实时控制（播放器、传感器、车控） | 要管线程模型、死亡通知、序列化 |\n| ContentProvider | 结构化数据共享与查询，天然带权限控制 | 调用较重，访问即拉起对方进程 |\n| MMKV / 文件 | 配置、小 KV，读写极快 | 无跨进程通知，需自己加 Binder 回调或 FileObserver |\n| 共享内存（ashmem/MemoryFile） | 大块二进制：图像帧、音视频、大 JSON | 零拷贝但**无同步机制**，要自己做锁与生命周期 |\n| Messenger / Handler 消息 | 简单的一对多命令下发 | 只支持 Message，不适合复杂返回 |\n\n**兜底原则**：\n1. **能不跨进程就不跨** —— 单进程内单例 + 内存共享最便宜\n2. 必须跨时，先问「要不要回调」：要 → Binder/AIDL；只是读写 → MMKV 或 provider\n3. 大块数据永远走 fd + 共享内存，别塞 Parcel（1MB 限制）\n\n**多进程必须接受的现实**：静态变量不共享、单例不共享、Application 每个进程各一份、SharedPreferences 多进程不可靠（首次加载还会阻塞）、内存会翻倍。\n\n**常见翻车点**：Application.onCreate 被调用多次导致初始化重复；同一份 SP 被两个进程同时写导致覆盖；Binder 回调没做线程切换直接更新 UI。",
+      "detail": ""
+    },
+    {
+      "question": "40. 什么是 Hook？如何 Hook AMS / PMS？动态代理在 Framework 中的典型应用？",
+      "answer": "**Hook = 在运行时替换系统对象或方法，改变原有行为**（反射 + 动态代理为主）。\n\n**Hook AMS**（典型：插件化、启动拦截）：\n- Android 8+：`ActivityThread.sDefaultThread` 字段已移除，改为 Hook `ActivityTaskManager.getService()` 返回的 `IActivityTaskManager`，用 `Proxy.newProxyInstance` 包装，拦截 `startActivity` 把 Intent 换成占坑 Activity\n- 也可 Hook `Instrumentation.execStartActivity`（更稳）\n\n**Hook PMS**：\n- 拿 `ApplicationPackageManager` 的 `mPM` 字段（IPackageManager 代理），替换为动态代理，拦截 `getPackageInfo` / `getActivityInfo`，让系统“以为”插件里的组件存在（`PackageParser` 欺骗）\n\n**Hook 消息**：替换 `Handler.mCallback`（如 ActivityThread.mH），拦截 `LAUNCH_ACTIVITY` 等消息。\n\n**约束**：动态代理只能代理**接口**；Android 9+ 的非 SDK 接口限制（hidden API 灰/黑名单）需用 `Unsafe` / `VMRuntime.setHiddenApiExemptions` 绕过（三方 App 上架后风险高）。",
+      "detail": ""
+    },
+    {
+      "question": "41. 插件化和热修复分别依赖哪些 Framework 机制？",
+      "answer": "**共同底座**：`DexPathList` / `BaseDexClassLoader`、`AssetManager.addAssetPath`、Hook。\n\n**插件化三件事**：\n1. **代码加载**：为插件创建 `DexClassLoader`，把插件的 dexElements **插到宿主 dexElements 前面**（或合并数组）\n2. **组件欺骗**：Manifest 里预埋 StubActivity，启动时 Hook AMS 把目标替换为 Stub，回程再换回，用 `LoadedApk`/`ClassLoader` 偷换成插件的\n3. **资源加载**：反射 `AssetManager` 的 `addAssetPath` 把插件 apk 加进去，新建 Resources 供插件使用（Android 7+ 需要替换 ResourcesImpl）\n\n**热修复三条路线**：\n- **类替换**（Tinker）：差分生成 patch.dex，运行时插到 dexElements 最前面；缺点是必须重启（或让已有实例失效）\n- **底层替换**（AndFix/阿里 Sophix）：native 层替换方法 ArtMethod 的入口指针，即时生效但兼容性差\n- **插桩**（Qzone）：编译期在每个方法插入 `if (change) 走补丁` 逻辑\n\n**资源/so 修复**：分别走 addAssetPath 和 `System.load` 前替换 so 路径（Tinker 的 so 差分）。",
+      "detail": ""
+    },
+    {
+      "question": "42. 系统 App 与普通 App 到底差在哪？（签名、sharedUserId、priv-app、SELinux）",
+      "answer": "差异集中在**权限与运行环境**：\n\n1. **系统签名**：用 platform key 签名，才能声明 `signature` 级权限、`android:protectionLevel=“signatureOrSystem”`\n2. **sharedUserId=“android.uid.system”**：与 system_server 同 uid，可直接访问其私有数据、调用 `@hide` API（Android 10+ 已弃用 sharedUserId）\n3. **priv-app 目录**：`/system/priv-app` 下的 App 才能拿到 `signature|privileged` 权限（如 `WRITE_SECURE_SETTINGS`、`INTERACT_ACROSS_USERS`）\n4. **SELinux**：即使有权限，还需域名（domain）与 `sepolicy` 规则放行 —— 车机定制最常卡在这里\n5. **生命周期**：系统 App 默认不自启也需要 AMS 白名单；不能被普通用户卸载；可监听 `BOOT_COMPLETED` 之外的系统级广播\n\n**车机场景补充**：CarService（`CarPropertyManager`）要求 `PERMISSION_CAR_*`，属于 privileged 权限，所以车载应用基本都要走 priv-app + 平台签名这条路。",
+      "detail": ""
+    },
+    {
+      "question": "43. SELinux 的三要素是什么？遇到 avc denied 怎么排查和修复？",
+      "answer": "**三要素**：\n- **主体（subject）**：发起访问的进程所属的 **domain**，如 `system_app`、`priv_app`、`untrusted_app`、`hal_vehicle_default`\n- **客体（object）**：被访问的资源，如 file、socket、binder service、property，各有 **type**\n- **策略（policy）**：`allow ＜domain＞ ＜type＞:＜class＞ { ＜permissions＞ }`\n\n**核心原则：默认拒绝（deny by default）** —— 没有明确 allow 的操作一律失败，这是「明明有 Android 权限却还是不行」的根源。Android 权限和 SELinux 是**两道闸门，都要过**。\n\n**排查**：\n```\nadb shell dmesg | grep avc\n# 或\nadb logcat | grep avc\n```\n输出形如：\n```\navc: denied { call } for scontext=u:r:untrusted_app:s0 tcontext=u:r:foo_service:s0 tclass=binder permissive=0\n```\n读出 **scontext（主体）/ tcontext（客体）/ tclass / denied 的权限** 四要素。\n\n**修复**：\n1. 用 `audit2allow -i avc.log` 生成规则草案\n2. 写进对应 .te（如 `system_app.te`、`hal_vehicle.te`），注意域要选对，不要图省事给 `untrusted_app` 放宽\n3. 新增 binder service 还要 `service_manager_type` + `add_service` / `find` 规则\n\n**验证**：userdebug 上 `setenforce 0` 若恢复正常 → 确认是缺规则；但**绝不能**把 permissive 当发布方案。\n\n**Treble 的坑**：vendor 侧 sepolicy 不能引用 system 侧的 type（两侧策略独立编译），跨分区的规则要通过 `vendor_*` 公共属性中转。",
+      "detail": ""
+    },
+    {
+      "question": "44. 在定制 ROM 里如何新增一个系统服务，让 App 能通过 Binder 调用？",
+      "answer": "**标准五步（以 FooService 为例）**：\n\n1. **定义 AIDL**：`frameworks/base/core/java/android/os/IFoo.aidl`，然后 `make update-api` 更新 `api/current.txt`（否则编译报 API 变更）\n2. **写实现**：\n   - `FooService extends IFoo.Stub`（服务端，跑在 system_server）\n   - `FooManager`（App 侧壳，持有 IFoo 代理，封装成友好 API）\n3. **启动服务**：在 `SystemServer.startOtherServices()` 里 `mSystemServiceManager.startService(FooService.class)`\n4. **注册到 Context**：在 `SystemServiceRegistry` 加 `registerService(Context.FOO_SERVICE, FooManager.class, ...)`，App 才能 `getSystemService`\n5. **SELinux**：`service_manager_type foo_service`、`add_service(system_server, foo_service)`、`find(＜client_domain＞, foo_service)`，否则 App 调用直接被 avc denied\n\n**验证**：`adb shell service list | grep foo`、`dumpsys foo`、`logcat | grep -E \"avc|FooService\"`。\n\n**设计注意事项**：\n- 服务方法里不能做重活（占 Binder 线程），要转内部 HandlerThread\n- 必须做权限校验：`mContext.enforceCallingPermission(PERMISSION_FOO, null)`，否则任意 App 都能调，安全评审过不了\n- AIDL 接口一旦发布就要考虑兼容（VINTF / API 稳定性），尽量用加参数的方式演进\n\n**车机关联**：CarService 新增车辆属性走的是同一套思路 —— AIDL 接口 + CarPropertyService + vendor 侧 VehicleHal 实现。",
+      "detail": ""
+    },
+    {
+      "question": "45. 车机上读一个车辆属性（例如车速），Framework 侧的完整链路是怎样的？",
+      "answer": "**五段链路（App → CarService → VehicleHal → vendor → 回调）**：\n\n1. **App 侧**：`Car.createCar()` 拿到 Car 对象 → `CarPropertyManager.getProperty(Car.PERF_VEHICLE_SPEED)`\n2. **CarService**：`CarPropertyService` 校验调用方是否持有 `Car.PERMISSION_SPEED`（privileged 权限），再按属性配置检查 access 模式（READ / WRITE / READ_WRITE）\n3. **VehicleHal（HalClient）**：把 get 请求转成 `IVehicle.get(VehiclePropValue)`，通过 AIDL 调 vendor 侧的 `android.hardware.automotive.vehicle` 服务（Android 11 之前是 HIDL `IVehicle`）\n4. **vendor 实现**：映射到 CAN 信号 / SOME-IP / LIN，返回带 `timestamp`、`areaId`、`status` 的 `VehiclePropValue`\n5. **订阅回调**：`subscribe` 模式下，属性变化由 vendor 主动 `IVehicleCallback.onPropertyEvent` → CarPropertyService → App 的 `CarPropertyEventCallback`（回调在 Binder 线程，要自己切主线程）\n\n**关键点**：\n- 车载属性几乎全是 **privileged 权限**，App 必须平台签名 + 装到 priv-app，否则 `SecurityException`\n- 属性 ID 是 int（如车速 `0x11600207`），定义在 `VehiclePropertyIds`，与 vendor 侧必须严格一致（不一致表现为「读不到值」而不是报错）\n- 车速这类高频属性要走订阅 + 采样率配置，别轮询\n\n**调试**：`adb shell dumpsys car_service`、`adb shell cmd car_service get-property-value 0x11600207 0`、`adb shell cmd car_service list-properties | grep speed`。",
+      "detail": ""
+    },
+    {
+      "question": "46. system_server 挂了会怎样？Watchdog 是做什么的？",
+      "answer": "**system_server 挂了 = 整机重启**。因为它承载 AMS/PMS/WMS 等所有系统服务，进程一死，所有 App 的 Binder 引用失效（`DeadObjectException`），界面黑屏；Zygote 检测到 system_server 退出后执行 `kill -9` 自身 → init 重启 zygote → 系统软重启（Android 12 起部分场景改为“只重启 system_server + 保留 App 进程”的 rescue party 机制）。\n\n**Watchdog**：system_server 内的独立监控线程，默认每 **30s** 检查一遍关键服务的 `Monitor`（AMS、PMS、WMS 等的锁是否被长时间持有）：\n1. 逐个 `monitor()` 尝试拿锁（带超时）\n2. 拿不到说明有死锁/长耗时\n3. 超时则 dump 所有线程栈到 `/data/anr/`，打印 `WATCHDOG KILLING SYSTEM PROCESS`\n4. `kill -9` 自己，触发上面的重启链条\n\n**线上价值**：Watchdog trace 是分析“整机重启”类问题的一手材料，重点看 `Blocked in handler on xxx (thread)` 那行以及锁的持有者。",
+      "detail": ""
+    }
   ]
 }

@@ -8,11 +8,13 @@ const Sidebar = ({ activeCategory, onSelectCategory, mode, onSwitchMode }) => {
         { id: 'kotlin', label: 'Kotlin 面试题' },
         { id: 'flutter', label: 'Flutter 面试题' },
         { id: 'vehicle', label: '车载面试题' },
+        { id: 'framework', label: 'Framework 面试题' },
         { id: 'animations', label: '动画演示' },
     ];
 
     const knowledgeCategories = [
         { id: 'flutter', label: 'Flutter' },
+        { id: 'framework', label: 'Framework' },
         { id: 'compose', label: 'Compose' },
         { id: 'go', label: 'Go' },
         { id: 'bigModel', label: 'bigModel' },

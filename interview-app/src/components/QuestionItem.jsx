@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import MarkdownView from './MarkdownView';
 import { marked } from 'marked';
 
 const TOOLBAR_COLORS = [
@@ -9,14 +8,25 @@ const TOOLBAR_COLORS = [
   '#0ea5e9', '#6366f1', '#a855f7', '#ec4899',
 ];
 
-const textToHtml = (text) => {
+// 老数据是手写 HTML（<br> + 实体），新数据是 markdown，两种格式都要能正常显示
+const HTML_TAG_RE = /<\/?(?:br|hr|p|div|span|b|strong|i|em|u|s|h[1-6]|ul|ol|li|table|thead|tbody|tr|td|th|caption|code|pre|blockquote|a|img|font|sub|sup)\b[^>]*>/i;
+const MD_BLOCK_RE = /^\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+\.\s|>\s|\|.*\|)/m;
+const MD_INLINE_RE = /(\*\*[^*\n]+\*\*)|(`[^`\n]+`)/;
+
+const escapeHtml = (text) => text
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;');
+
+const renderAnswerHtml = (text) => {
   if (!text) return '';
-  if (/<[a-z][\s\S]*>/i.test(text)) return text;
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br>');
+  // 已经是 HTML 的直接用（保持老数据表现不变）
+  if (HTML_TAG_RE.test(text)) return text;
+  // 看起来像 markdown 就按 markdown 渲染
+  if (MD_BLOCK_RE.test(text) || MD_INLINE_RE.test(text)) {
+    return marked.parse(text, { breaks: true, gfm: true });
+  }
+  return escapeHtml(text).replace(/\n/g, '<br>');
 };
 
 const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelected, onSelect }) => {
@@ -34,7 +44,7 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
 
   useEffect(() => {
     if (isEditing && answerRef.current) {
-      answerRef.current.innerHTML = textToHtml(editData.answer);
+      answerRef.current.innerHTML = renderAnswerHtml(editData.answer);
     }
   }, [isEditing]);
 
@@ -146,7 +156,12 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
             placeholder="输入题目..."
           />
         ) : (
-          <h3 className="question-title">{data.question}</h3>
+          <>
+            {data.seq && (
+              <span className={`q-seq q-level-${data.level || 'default'}`}>{data.seq}</span>
+            )}
+            <h3 className="question-title">{data.question}</h3>
+          </>
         )}
 
         {!isBatchMode && (
@@ -170,6 +185,13 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
 
       {isOpen && !isBatchMode && (
         <div className="question-content" onClick={(e) => e.stopPropagation()}>
+          {data.chapter && (
+            <div className="q-meta">
+              <span className="q-meta-chapter">{data.chapter}</span>
+              {data.level && <span className={`q-meta-level q-level-${data.level}`}>{data.level}</span>}
+              {data.prereq && <span className="q-meta-prereq">前置：{data.prereq}</span>}
+            </div>
+          )}
           <div className="answer-section">
             <div className="answer-header">
               <h4>参考答案：</h4>
@@ -275,7 +297,7 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
             ) : (
               <div key="display" className="answer-text">
                 {data.answer ? (
-                  <div className="answer-html" dangerouslySetInnerHTML={{ __html: textToHtml(data.answer) }} />
+                  <div className="answer-html" dangerouslySetInnerHTML={{ __html: renderAnswerHtml(data.answer) }} />
                 ) : (
                   <p className="no-answer">暂无答案</p>
                 )}
@@ -303,11 +325,7 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
                       rows={15}
                     />
                   ) : (
-                    <div className="markdown-body">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {data.detail}
-                      </ReactMarkdown>
-                    </div>
+                    <MarkdownView>{data.detail}</MarkdownView>
                   )}
                 </div>
               )}
