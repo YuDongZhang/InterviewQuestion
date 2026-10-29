@@ -1127,6 +1127,7 @@ pre {
 .q-level-进阶 { background-color: #dbeafe; color: #1d4ed8; }
 .q-level-深入 { background-color: #fef3c7; color: #b45309; }
 .q-level-实战 { background-color: #ffe4e6; color: #be123c; }
+.q-level-高阶 { background-color: #ede9fe; color: #5b21b6; }
 
 .q-meta {
   display: flex;
