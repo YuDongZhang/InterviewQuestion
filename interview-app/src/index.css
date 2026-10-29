@@ -1161,3 +1161,97 @@ pre {
   content: '↳ ';
   color: #94a3b8;
 }
+
+.q-meta-lab {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background-color: #dcfce7;
+  color: #15803d;
+  font-weight: 600;
+  border: 1px solid #bbf7d0;
+}
+
+.q-meta-lab::before {
+  content: '⌘ ';
+  font-weight: 400;
+}
+
+/* ============ 动手验证（lab） ============ */
+.lab-section-wrapper {
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border-color);
+}
+
+.lab-toggle-btn {
+  background: transparent;
+  border: 1px solid #16a34a;
+  color: #15803d;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+}
+
+.lab-toggle-btn:hover {
+  background-color: #16a34a;
+  color: #fff;
+}
+
+.lab-content {
+  margin-top: 1rem;
+  padding: 1rem 1.15rem;
+  background-color: #f7fdf9;
+  border: 1px solid #cdebd8;
+  border-radius: 0.5rem;
+}
+
+.lab-content > h4 {
+  color: #15803d;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* 验证目标引言块 */
+.lab-content .markdown-body blockquote {
+  border-left-color: #16a34a;
+  background-color: rgba(22, 163, 74, 0.07);
+  font-style: normal;
+  color: #14532d;
+}
+
+/* 终端风代码块：跟正文的浅灰块区分开，一眼认出「这是要敲的命令」 */
+.lab-content .markdown-body pre {
+  background-color: #0f172a;
+  border-color: #1e293b;
+  border-radius: 0.55rem;
+  padding: 0.85rem 1rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.lab-content .markdown-body pre code {
+  color: #d8e3f0;
+  font-size: 0.845rem;
+  line-height: 1.62;
+}
+
+.lab-content .markdown-body :not(pre) > code {
+  background-color: rgba(22, 163, 74, 0.1);
+  color: #15803d;
+}
+
+.lab-content .markdown-body table {
+  background-color: #fff;
+}
+
+.lab-content .markdown-body strong {
+  color: #14532d;
+}
+
+.lab-content .markdown-body h2 {
+  color: #166534;
+  border-bottom-color: #d7f0e0;
+}

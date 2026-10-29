@@ -34,6 +34,7 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
   const [isEditing, setIsEditing] = useState(false);
   const [editData, setEditData] = useState(data);
   const [showDetail, setShowDetail] = useState(false);
+  const [showLab, setShowLab] = useState(false);
   const [showHeadings, setShowHeadings] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const answerRef = useRef(null);
@@ -64,6 +65,11 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
   const toggleDetail = (e) => {
     e.stopPropagation();
     setShowDetail(!showDetail);
+  };
+
+  const toggleLab = (e) => {
+    e.stopPropagation();
+    setShowLab(!showLab);
   };
 
   const handleEditClick = (e) => {
@@ -190,6 +196,7 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
               <span className="q-meta-chapter">{data.chapter}</span>
               {data.level && <span className={`q-meta-level q-level-${data.level}`}>{data.level}</span>}
               {data.prereq && <span className="q-meta-prereq">前置：{data.prereq}</span>}
+              {data.lab && <span className="q-meta-lab">含动手验证</span>}
             </div>
           )}
           <div className="answer-section">
@@ -327,6 +334,21 @@ const QuestionItem = ({ data, onUpdate, onDelete, onInsert, isBatchMode, isSelec
                   ) : (
                     <MarkdownView>{data.detail}</MarkdownView>
                   )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {data.lab && (
+            <div className="lab-section-wrapper">
+              <button className="lab-toggle-btn" onClick={toggleLab}>
+                {showLab ? '收起动手验证' : '查看动手验证'}
+              </button>
+
+              {showLab && (
+                <div className="lab-content">
+                  <h4>动手验证：</h4>
+                  <MarkdownView>{data.lab}</MarkdownView>
                 </div>
               )}
             </div>
