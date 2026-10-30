@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# 脚本产出的临时预览页 / 截图 / 打包中间文件
+.tmp*
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

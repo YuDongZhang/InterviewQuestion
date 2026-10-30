@@ -15,6 +15,7 @@ const Sidebar = ({ activeCategory, onSelectCategory, mode, onSwitchMode }) => {
     const knowledgeCategories = [
         { id: 'flutter', label: 'Flutter' },
         { id: 'framework', label: 'Framework' },
+        { id: 'kotlin', label: 'Kotlin' },
         { id: 'compose', label: 'Compose' },
         { id: 'go', label: 'Go' },
         { id: 'bigModel', label: 'bigModel' },

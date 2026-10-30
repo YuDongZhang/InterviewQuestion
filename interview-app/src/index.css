@@ -961,7 +961,11 @@ pre {
 .mermaid-canvas {
   min-width: 0;
   display: flex;
+  /* safe center：图比容器窄时居中，比容器宽时可横向滚动且左端不会被裁掉
+     （普通 center 会让溢出内容两端各溢出，滚动条到不了最左边）
+     前一行给不支持 safe 关键字的浏览器兜底 */
   justify-content: center;
+  justify-content: safe center;
   overflow-x: auto;
 }
 

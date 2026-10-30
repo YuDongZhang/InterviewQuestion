@@ -1,0 +1,803 @@
+@@Q suspend 函数编译后变成了什么？为什么"挂起"不阻塞线程？
+@@SEQ 4-1
+@@CHAPTER 第 4 章 · 协程的本质
+@@LEVEL 深入
+@@PREREQ 协程基本用法、回调
+@@ANSWER
+`suspend` 函数编译后会变成**带一个额外 `Continuation` 参数的方法，返回类型变成 `Any?`**（要么是结果，要么是哨兵值 `COROUTINE_SUSPENDED`）。
+
+函数体被改写成**状态机**：每个挂起点对应一个 `label`，局部变量被提升成状态机对象的字段。挂起时保存状态并 `return COROUTINE_SUSPENDED`（**真的从函数返回了**），恢复时用保存的 `label` 跳到对应位置继续执行。
+
+**"不阻塞线程"的真相就是：挂起时函数直接返回了，线程可以去干别的。** 没有线程在等，所以不阻塞。
+@@DETAIL
+## 一、编译前后的对比
+
+```kotlin
+suspend fun fetchUser(id: String): User {
+    val token = getToken()        // 挂起点 1
+    val user = api.get(id, token) // 挂起点 2
+    return user
+}
+```
+
+编译后（简化，真实签名更复杂）：
+
+```java
+Object fetchUser(String id, Continuation<User> cont) {
+    // 第一次进来 cont 是外层传入的
+    // 之后恢复时 cont 是状态机自己
+}
+```
+
+**返回值是 `Object`**，因为要能返回两种东西：正常结果 `User`，或哨兵 `COROUTINE_SUSPENDED`。
+
+## 二、状态机长什么样
+
+编译器生成一个内部类，实现 `Continuation`：
+
+```java
+class FetchUserStateMachine extends ContinuationImpl {
+    int label = 0;
+    Object result;
+    String id;          // 局部变量提升为字段
+    String token;       // 同上
+
+    @Override
+    public Object invokeSuspend(Object $result) {
+        this.result = $result;
+        switch (label) {
+            case 0: {
+                label = 1;
+                token = getToken(this);          // 传自己作为 Continuation
+                if (token == COROUTINE_SUSPENDED) return COROUTINE_SUSPENDED;
+                break;
+            }
+            case 1: {
+                token = (String) result;          // 从恢复点取回结果
+                break;
+            }
+            case 2: {
+                return (User) result;
+            }
+        }
+        label = 2;
+        Object u = api.get(id, token, this);
+        if (u == COROUTINE_SUSPENDED) return COROUTINE_SUSPENDED;
+        return u;
+    }
+}
+```
+
+```mermaid
+flowchart TD
+  A["label=0<br/>调 getToken"] --> B{"返回<br/>COROUTINE_SUSPENDED?"}
+  B -->|是| C["保存状态<br/>return SUSPENDED"]
+  B -->|否| D["label=1<br/>继续"]
+  C --> E["恢复时<br/>invokeSuspend(label=1)"]
+  E --> D
+```
+
+## 三、挂起时"真的返回了"
+
+这是理解协程的关键。看这段调用方代码：
+
+```kotlin
+fun main() = runBlocking {
+    println("A")
+    val user = fetchUser("1")    // 假设这里挂起
+    println("B")
+}
+```
+
+如果 `fetchUser` 挂起了：
+
+1. `fetchUser` **return 了** `COROUTINE_SUSPENDED`
+2. `runBlocking` 收到这个哨兵，知道"还没完，先别继续"
+3. **当前线程被释放**，回到事件循环（或线程池）
+4. 数据到了之后，某个线程调用 `stateMachine.invokeSuspend(result)`
+5. 状态机按 `label` 跳到挂起点之后，继续执行 `println("B")`
+
+**第 3 步是全部秘密**：线程没有 `wait()`，没有 `sleep()`，它只是**从函数返回后继续做别的事**。
+
+## 四、和线程阻塞的对比
+
+| | 阻塞（Thread.sleep / 同步 IO） | 挂起（suspend） |
+|---|---|---|
+| 线程状态 | 被占用（WAITING / BLOCKED） | **空闲**，可执行其他任务 |
+| 恢复方式 | 时间到 / IO 完成，由 OS 唤醒 | 回调触发，由调度器派发 |
+| 栈 | 保留完整调用栈 | **栈被丢弃**，状态存到堆上的状态机 |
+| 并发能力 | 线程数 = 并发数 | 协程数可以远大于线程数 |
+
+**"栈被丢弃"是协程轻量的根本原因**：一个协程挂起后只占用一个状态机对象（几百字节），而一个阻塞线程要占用 1MB 栈。
+
+## 五、三个必须知道的推论
+
+**推论 1：`suspend` 函数不能在普通函数里调用**
+
+因为普通函数没有 `Continuation` 可以传。所以 `suspend` 会"传染"——调用链上每一层都得是 `suspend`。
+
+**推论 2：挂起点才有开销，非挂起路径几乎零开销**
+
+状态机对象只在**真正挂起时**分配。如果 `getToken()` 立即返回（缓存命中），整个调用不创建状态机，退化成普通方法调用。
+
+**推论 3：`suspend` 不等于"切线程"**
+
+`suspend` 只描述"可能暂停"，**不决定在哪个线程恢复**。线程切换是 `Dispatchers` 的事（见 4-5）。很多人误以为 `suspend` 就一定异步，其实在同一个 `Dispatchers.Main.immediate` 里挂起再恢复，可能还在主线程。
+
+## 六、一个常见的误解：`suspend` 函数里不能有阻塞调用？
+
+**能写，但不该写**。写了不会报错，但会阻塞当前线程：
+
+```kotlin
+suspend fun bad() {
+    Thread.sleep(1000)        // 阻塞了承载协程的线程！
+    File("a").readText()      // 同步 IO，同样阻塞
+}
+```
+
+正确做法是用 `withContext(Dispatchers.IO) { ... }` 把阻塞调用挪到 IO 线程池。
+
+**`suspend` 只给你"暂停的能力"，不给你"不阻塞的保证"** —— 这是 Kotlin 协程里最容易混淆的一点。
+
+## 七、面试追问
+
+**Q：协程的状态机是每次调用都创建吗？**
+
+不是。**只有真正挂起时才创建**。编译器生成的状态机是"按需实例化"的（`create` 方法里判断），如果一路无挂起直接返回结果，就只有方法调用开销。
+
+**Q：为什么 `suspend` 函数的返回值类型是 `Any?`？**
+
+因为它要能表示两种语义：正常结果、或 `COROUTINE_SUSPENDED` 哨兵。Kotlin 用 `Object` 统一承载，调用方（编译器生成的代码）负责判断并拆箱。
+
+**Q：协程的栈去哪了？**
+
+被**打散存到堆上的状态机字段里**了。所以协程挂起后你可以 dump 出它的状态（`kotlinx-coroutines-debug` 的 `DebugProbes` 能做到），但看不到传统意义的调用栈。
+
+**Q：`suspend` 函数能被 Java 调用吗？**
+
+能，但很难看：需要手动传 `Continuation`，并处理 `COROUTINE_SUSPENDED`。所以一般给 Java 侧包一层回调 API，或者用 `Future`。
+
+@@Q 结构化并发是什么？CoroutineScope、Job、SupervisorJob 三者什么关系？
+@@SEQ 4-2
+@@CHAPTER 第 4 章 · 协程的本质
+@@LEVEL 深入
+@@PREREQ 协程作用域、Job
+@@ANSWER
+**结构化并发**是一条规则：**协程必须在某个作用域内启动，作用域结束时，里面所有子协程也必须结束**。父协程会等所有子协程完成才真正结束。
+
+三个概念的关系：
+
+- **`CoroutineScope`** = `CoroutineContext` 的容器，决定协程的"生命周期边界"和"默认调度器"
+- **`Job`** = 一个协程的句柄，管理状态（Active / Cancelling / Cancelled / Completed）和父子关系
+- **`SupervisorJob`** = 一种特殊的 `Job`，**子协程失败不影响兄弟**
+
+一句话：**Scope 提供上下文，Job 管生命周期，SupervisorJob 决定失败是否向上传播。**
+@@DETAIL
+## 一、没有结构化并发会怎样
+
+```kotlin
+// 反例：全局 scope，没人管
+fun load() {
+    GlobalScope.launch {
+        val data = api.fetch()      // 页面已经销毁了，这里还在跑
+        updateUi(data)              // 崩溃或泄漏
+    }
+}
+```
+
+`GlobalScope` 的协程**没有父**，没人能取消它，也没人等它。这就是"协程泄漏"。
+
+结构化并发把 `launch` 限制在 `CoroutineScope` 上：
+
+```kotlin
+fun load(scope: CoroutineScope) {
+    scope.launch { ... }    // scope 取消时，这个协程自动取消
+}
+```
+
+## 二、父子关系是怎么建立的
+
+```mermaid
+flowchart LR
+  A["CoroutineScope<br/>Job + Dispatcher"] --> B["launch 子协程 1"]
+  A --> C["launch 子协程 2"]
+  B --> D["等待两者<br/>都完成"]
+  C --> D
+  D --> E["父协程完成"]
+```
+
+**规则**：
+
+1. `launch` / `async` 会**继承** scope 的 `Job`，作为自己的**父 Job**
+2. 父协程**不会**在自己完成前丢下子协程 —— 它会等（`join` 语义）
+3. 父协程**取消**时，所有子协程递归取消
+4. 子协程**失败**时，默认向上传播，取消父协程（连带兄弟）
+
+第 4 条是关键分歧点，引出 `SupervisorJob`。
+
+## 三、Job 的状态机
+
+```mermaid
+flowchart LR
+  A["New"] --> B["Active"] --> C["Completing"] --> D["Completed"]
+  B --> E["Cancelling"] --> F["Cancelled"]
+```
+
+- `isActive`：还能干活
+- `isCompleted`：真的结束了（成功或失败）
+- `isCancelled`：被取消了（`Cancelling` 或 `Cancelled`）
+- **`Completing` 是"自己在等子协程"的状态** —— 这个状态最容易误解：父协程的代码已经跑完了，但还没 `Completed`
+
+```kotlin
+val job = scope.launch {
+    launch { delay(1000) }
+    // 这里代码执行完了，但 job 处于 Completing，还在等子协程
+}
+println(job.isCompleted)   // false
+```
+
+## 四、SupervisorJob 的差异
+
+```kotlin
+// 普通 Job：一个子协程失败 → 取消父 → 取消所有兄弟
+val scope1 = CoroutineScope(Job())
+scope1.launch { error("boom") }
+scope1.launch { delay(1000); println("我也不会执行") }   // 被连带取消
+
+// SupervisorJob：子协程失败不影响兄弟
+val scope2 = CoroutineScope(SupervisorJob())
+scope2.launch { error("boom") }
+scope2.launch { delay(1000); println("我照常执行") }
+```
+
+**注意**：`supervisorScope { }` 只对**直接子协程**生效。孙协程之间仍然互相影响：
+
+```kotlin
+supervisorScope {
+    launch {                      // 直接子，受保护
+        launch { error("x") }      // 孙，失败会取消它的父（第一个 launch）
+        launch { delay(1000) }     // 兄弟，可能被连带
+    }
+}
+```
+
+## 五、四种常用 Scope 的差别
+
+| Scope | 失败传播 | 生命周期 | 典型用途 |
+|---|---|---|---|
+| `CoroutineScope(Job())` | 子失败取消全体 | 手动 cancel | 自定义组件 |
+| `CoroutineScope(SupervisorJob())` | **子失败互不影响** | 手动 cancel | ViewModel / Repository |
+| `viewModelScope` | SupervisorJob | 随 ViewModel 销毁 | Android ViewModel |
+| `lifecycleScope` | SupervisorJob | 随 Lifecycle 销毁 | Activity / Fragment |
+
+**`viewModelScope` 用的是 `SupervisorJob`** —— 所以一个请求失败不会让整个 ViewModel 的协程全挂。这个细节经常被问到。
+
+## 六、一个必须知道的陷阱：`async` 的异常会"延迟爆炸"
+
+```kotlin
+supervisorScope {
+    val d = async { error("boom") }     // 此时不抛
+    delay(100)                          // 这里会抛！
+}
+```
+
+`async` 的异常**不在启动时抛，而在 `await()` 时抛**（或者作用域结束时）。所以在 `supervisorScope` 里 `async` 失败，父作用域仍然会收到 —— 这不是 bug，是设计。
+
+要彻底隔离，用 `async` + `runCatching`，或者把 `async` 放进独立的 `supervisorScope`。
+
+## 七、面试追问
+
+**Q：`GlobalScope` 为什么被标记为 `@DelicateCoroutinesApi`？**
+
+因为它破坏了结构化并发 —— 没有父、不能取消、异常直接打到全局 handler。用它的地方几乎都有更好的方案（`viewModelScope`、`applicationScope`）。
+
+**Q：父协程会等子协程多久？**
+
+无条件等，**除非父被取消**。所以如果子协程里有死循环，父协程永远不结束。这也是"协程泄漏"的常见形态。
+
+**Q：`Job.cancel()` 之后 `join()` 还有意义吗？**
+
+有。`cancel()` 是**请求**取消，不是立即生效（取消是协作式的，见 4-3）。`join()` 会等取消真正完成，确保资源已释放。
+
+**Q：`CoroutineScope` 和 `coroutineScope { }` 有什么区别？**
+
+- `CoroutineScope(...)` 是**构造**一个 scope（工厂函数）
+- `coroutineScope { }` 是**在当前协程里开一个子作用域**，等里面全部完成后才返回，且失败会传播
+
+前者用于创建长期存活的作用域，后者用于"临时并行 + 等待"。
+
+@@Q 为什么说协程的取消是"协作式"的？哪些代码不会被取消？
+@@SEQ 4-3
+@@CHAPTER 第 4 章 · 协程的本质
+@@LEVEL 深入
+@@PREREQ 协程取消、finally
+@@ANSWER
+`cancel()` **只是把 Job 状态改成 `Cancelling`**，并不会强杀线程。协程必须在**挂起点**（或显式检查 `isActive` 的地方）自己发现"我被取消了"然后退出。
+
+**为什么不强杀**：强杀线程会让资源处于不一致状态（锁没释放、文件没关、事务没提交）。协作式取消让代码有机会在 `finally` 里清理。
+
+**不会被取消的代码**：`Thread.sleep`、同步 IO、纯 CPU 循环、`catch (e: Exception)` 里吞掉 `CancellationException` 的地方 —— 这些都没有挂起点，检查不到取消信号。
+@@DETAIL
+## 一、取消的三步
+
+```mermaid
+flowchart LR
+  A["job.cancel()"] --> B["状态变<br/>Cancelling"]
+  B --> C["挂起点抛出<br/>CancellationException"]
+  C --> D["finally 执行<br/>状态变 Cancelled"]
+```
+
+关键点：**第 2 步需要协程自己配合**。如果协程正在跑一段没有挂起点的代码，第 2 步会推迟到下一次挂起。
+
+```kotlin
+val job = launch {
+    while (true) {
+        delay(100)      // 挂起点：这里会抛 CancellationException
+        println("tick")
+    }
+}
+delay(250)
+job.cancel()            // 标记取消
+job.join()              // 等它真的结束
+```
+
+## 二、挂起点是怎么"检查"取消的
+
+所有 `kotlinx.coroutines` 的挂起函数（`delay`、`await`、`emit`、`withContext` 等）内部都会调用 `ensureActive()`：
+
+```kotlin
+suspend fun delay(timeMillis: Long) {
+    // 内部实现（简化）
+    if (timeMillis <= 0) return
+    return suspendCancellableCoroutine { cont ->
+        // 注册取消回调：取消时移除定时器并 resume 异常
+        // 检查 cont.isActive
+    }
+}
+```
+
+`ensureActive()` 检查 Job 状态，如果已取消就抛 `CancellationException`。
+
+## 三、四类"取消不掉"的代码
+
+**1. 阻塞调用**
+
+```kotlin
+launch {
+    Thread.sleep(10_000)      // 睡满 10 秒，期间收不到取消
+    println("醒了我才知道被取消")
+}
+```
+
+**2. 同步 IO**
+
+```kotlin
+launch {
+    File("big").readBytes()    // 阻塞读，无法中断
+}
+```
+
+**3. CPU 密集循环**
+
+```kotlin
+launch {
+    var sum = 0L
+    for (i in 0..1_000_000_000) sum += i    // 没有挂起点，取消不了
+}
+```
+
+**4. 吞掉了 CancellationException**
+
+```kotlin
+launch {
+    try {
+        delay(1000)
+    } catch (e: Exception) {      // 错误：把取消异常也吞了
+        println("出错了")
+    }
+}
+```
+
+第 4 条最隐蔽。`CancellationException` 是 `Exception` 的子类，`catch (e: Exception)` 会捕获它，导致协程**看不到取消信号**，继续执行。
+
+**正确写法**：
+
+```kotlin
+try {
+    delay(1000)
+} catch (e: CancellationException) {
+    throw e                        // 必须重新抛出
+} catch (e: Exception) {
+    println("真正的错误")
+}
+```
+
+## 四、CPU 循环怎么支持取消
+
+```kotlin
+launch {
+    for (i in 0..1_000_000_000) {
+        if (!isActive) break       // 显式检查
+        sum += i
+    }
+}
+```
+
+或者用 `ensureActive()`（会抛异常，走正常的取消流程）：
+
+```kotlin
+for (i in 0..1_000_000_000) {
+    ensureActive()                 // 取消时抛 CancellationException
+    sum += i
+}
+```
+
+`yield()` 也是常用手段：它既是挂起点（可取消），又让出执行权。
+
+## 五、finally 里的清理必须用 NonCancellable
+
+```kotlin
+launch {
+    try {
+        delay(1000)
+    } finally {
+        withContext(NonCancellable) {
+            // 取消状态下，普通的挂起函数会立刻失败
+            // 必须用 NonCancellable 才能执行清理逻辑
+            api.reportCancelled()
+            closeResource()
+        }
+    }
+}
+```
+
+**为什么**：协程处于 `Cancelling` 状态时，所有挂起函数都会立刻抛 `CancellationException`。`finally` 里如果有 `suspend` 调用（比如上报、关闭连接），会失败。`NonCancellable` 是一个特殊的 `Job`，永远 `isActive`。
+
+**这是协程资源清理的标准写法**，面试里能说出来很加分。
+
+## 六、`cancelAndJoin` 与超时
+
+```kotlin
+// 取消并等待完成
+job.cancelAndJoin()
+
+// 带超时（超时会抛 TimeoutCancellationException）
+withTimeout(1000) {
+    api.fetch()
+}
+
+// 超时返回 null 而不是抛异常
+withTimeoutOrNull(1000) {
+    api.fetch()
+}
+```
+
+**注意 `withTimeout` 的实现**：它启动一个子协程，超时就 `cancel()` 它。所以**你仍然需要协作式取消才能让它真的停下** —— 如果一个 `withTimeout` 里跑的是 `Thread.sleep`，超时后协程并不会立刻结束。
+
+## 七、面试追问
+
+**Q：`CancellationException` 为什么不打印堆栈？**
+
+它是**正常控制流**，不是错误。`kotlinx.coroutines` 里的 `CancellationException` 重写了 `fillInStackTrace` 返回空，避免高频创建时开销过大。这也提示你：**不要把它当异常上报**。
+
+**Q：`job.cancel()` 之后 `isActive` 是什么？**
+
+`false`（`Cancelling` 状态下 `isActive` 已经是 false）。但 `isCompleted` 也还是 `false` —— 只有真正结束后才是 true。
+
+**Q：取消一个已经完成的 Job 会怎样？**
+
+无操作，不抛异常。但取消一个已经 `Cancelled` 的 Job 也不会报错，是幂等的。
+
+**Q：`cancel()` 和 `cancel(CancellationException("原因"))` 的区别？**
+
+后者带上原因，可以在 `finally` 里通过 `coroutineContext.job.getCancellationException()` 拿到，用于区分"用户取消"和"超时取消"。
+
+@@Q launch 和 async 的异常传播有什么区别？CoroutineExceptionHandler 什么时候不生效？
+@@SEQ 4-4
+@@CHAPTER 第 4 章 · 协程的本质
+@@LEVEL 深入
+@@PREREQ 结构化并发（4-2）、协程异常处理
+@@ANSWER
+**`launch` 的异常会立刻抛出，走"未捕获异常"路径**：向上传给父协程 → 取消父 → 最终交给 `CoroutineExceptionHandler`（或默认 handler 打日志 + 崩溃）。
+
+**`async` 的异常不会自动抛**：它被存进 `Deferred`，直到你调用 `await()` 才抛出。如果不 await，异常可能永远被"吞掉"。
+
+**`CoroutineExceptionHandler` 只对「根协程」生效** —— 也就是它必须是 `launch` 直接启动的、没有父协程的那个。在 `async` 里、或者 `supervisorScope` 的子协程里，它都不按你预期工作。
+@@DETAIL
+## 一、两条路径的对比
+
+```mermaid
+flowchart LR
+  A["launch 抛出异常"] --> B["向上找父协程"] --> C["取消父与兄弟"] --> D["根协程<br/>CoroutineExceptionHandler"]
+  E["async 抛出异常"] --> F["存入 Deferred"] --> G["await() 时才抛"]
+```
+
+```kotlin
+// launch：异常立刻触发
+scope.launch {
+    throw RuntimeException("boom")     // 立刻走 handler，父被取消
+}
+
+// async：异常被保存
+val d = scope.async {
+    throw RuntimeException("boom")     // 此时不抛
+}
+// ... 稍后
+d.await()                              // 这里才抛
+```
+
+## 二、**为什么 async 要设计成延迟抛出**
+
+因为 `async` 的语义是"我要求一个结果" —— 而结果可能在**多个并行任务中的一个**里失败。如果立刻抛，父协程会被取消，其他还在跑的任务就白费了。延迟到 `await()` 让你有机会用 `try-catch` 处理，或者用 `awaitAll` 一起收。
+
+```kotlin
+val results = listOf(
+    async { api.a() },
+    async { api.b() },      // 假设这个失败
+).awaitAll()                // 在这里统一处理（抛第一个异常）
+```
+
+## 三、`CoroutineExceptionHandler` 的四个"不生效"场景
+
+```kotlin
+val handler = CoroutineExceptionHandler { _, e -> log(e) }
+val scope = CoroutineScope(handler)
+```
+
+**场景 1：在 `supervisorScope` 里**
+
+```kotlin
+supervisorScope {
+    launch(handler) { throw RuntimeException() }   // handler 不生效
+}
+```
+
+因为 `supervisorScope` 里的子协程**不是根协程**，异常会传给 `supervisorScope` 的作用域，而不是 handler。
+
+**场景 2：在 `async` 里**
+
+```kotlin
+scope.async(handler) { throw RuntimeException() }   // handler 不生效
+```
+
+`async` 的异常存在 `Deferred` 里，不走 handler 路径。
+
+**场景 3：异常被 `try-catch` 捕获了**
+
+显然。
+
+**场景 4：`launch` 不是 scope 的直接子级**
+
+```kotlin
+scope.launch {
+    launch(handler) { throw RuntimeException() }    // 不是根，handler 不生效
+}
+```
+
+**规则**：`CoroutineExceptionHandler` 只处理「**无人接管的、最顶层的**」异常。判断标准是：这个协程的 `Job.parent` 是不是 null。
+
+## 四、正确的错误处理结构
+
+```kotlin
+// 方案 1：每个协程自己处理（最可控）
+scope.launch {
+    runCatching { api.fetch() }
+        .onSuccess { render(it) }
+        .onFailure { showError(it) }
+}
+
+// 方案 2：全局兜底（只兜住意外的、没人管的）
+val scope = CoroutineScope(
+    SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e ->
+        crashReporter.report(e)
+    }
+)
+
+// 方案 3：并存（最常见）
+// 业务错误就地处理；漏网的走 handler
+```
+
+## 五、一个经典错误：`try-catch` 包不住 `launch`
+
+```kotlin
+// 错误！
+try {
+    scope.launch {
+        api.fetch()      // 这里的异常，外层 try 抓不到
+    }
+} catch (e: Exception) {
+    // 永远不会执行
+}
+```
+
+原因：`launch` 是**异步启动**的，`try` 块在 `launch` 返回时就结束了，而异常发生在之后的某个时刻，且运行在另一个上下文里。
+
+**正确做法**：把 `try-catch` 放进 `launch` 内部，或者用 `runCatching` 包住 `await`。
+
+## 六、`runCatching` 的两个坑
+
+**坑 1：它会吞掉 `CancellationException`**
+
+```kotlin
+launch {
+    runCatching { delay(1000) }      // 取消异常被捕获，协程继续跑！
+}
+```
+
+`runCatching` 捕获 `Throwable`，包括 `CancellationException`。这会破坏取消。正确写法：
+
+```kotlin
+runCatching { delay(1000) }
+    .onFailure { if (it is CancellationException) throw it }
+```
+
+**坑 2：`runCatching` 里的 `suspend` 调用不会有特殊处理**
+
+它在协程里就是普通的 try-catch，行为一致。但它的返回值 `Result<T>` 会隐藏异常类型，调试时不如显式 catch 直观。
+
+## 七、面试追问
+
+**Q：默认的 `CoroutineExceptionHandler` 做什么？**
+
+在 JVM/Android 上，它把异常交给 `Thread.currentThread().uncaughtExceptionHandler`，也就是**默认会崩溃**。所以 `launch` 里的未捕获异常 = 崩溃，这一点和 RxJava 的 `onError` 完全不同。
+
+**Q：`async` 不 await 会怎样？**
+
+异常被静默丢弃，但**父协程仍然会被取消**（如果用的是普通 `Job`）。所以"忘了 await"既丢错误又搞挂父协程，是最坑的组合。用 `SupervisorJob` 可以隔离。
+
+**Q：`supervisorScope` 里 launch 失败会怎样？**
+
+失败的那个协程结束，**不会**影响兄弟。异常会传播到 `supervisorScope` 的外层（也就是 `supervisorScope` 本身会抛），所以外层仍然需要 try-catch。
+
+**Q：`coroutineScope { }` 和 `supervisorScope { }` 的选择标准？**
+
+**要么全成功，要么全失败** 用 `coroutineScope`（比如并发请求三个接口，任一失败就整体失败）；**允许部分失败** 用 `supervisorScope`（比如首页多个模块独立加载，一个挂了不影响其他）。
+
+@@Q Dispatchers 有哪几个？Default 和 IO 的线程池到底差在哪？
+@@SEQ 4-5
+@@CHAPTER 第 4 章 · 协程的本质
+@@LEVEL 实战
+@@PREREQ 协程上下文、线程池
+@@ANSWER
+四个常用调度器：
+
+| 调度器 | 线程数 | 适用 |
+|---|---|---|
+| `Main` | 1（Android 主线程） | UI 操作 |
+| `Main.immediate` | 1，**不排队直接执行** | 已在主线程时避免重新 post |
+| `Default` | **CPU 核数**（最少 2） | CPU 密集计算 |
+| `IO` | **64**（或 `max(64, 核数)`） | 阻塞 IO |
+| `Unconfined` | 不切换线程 | 几乎不用，测试/特殊场景 |
+
+**核心差异是"线程数为什么不同"**：`Default` 的线程数是 CPU 核数，因为 CPU 密集任务并行超过核数只会增加切换开销；`IO` 给 64，因为阻塞 IO 的线程大部分时间在**等**，多开线程才能提高吞吐。
+@@DETAIL
+## 一、`Default` 的线程数为什么等于 CPU 核数
+
+CPU 密集任务（排序、加解密、图像处理）在跑的时候**占满一个核**。如果线程数超过核数：
+
+- 操作系统要频繁做上下文切换
+- 缓存局部性变差
+- 实际吞吐反而下降
+
+所以 `Default` 用 `max(2, Runtime.getRuntime().availableProcessors())`。**注意最少是 2**，因为单核设备上如果只有 1 个线程，协程之间会互相饿死（一个在运行，其他永远等）。
+
+## 二、`IO` 为什么是 64
+
+阻塞 IO（读文件、网络请求）在等待时**不占 CPU**。这时多开线程能提高吞吐：
+
+```mermaid
+flowchart LR
+  A["Default<br/>核数个线程"] --> B["每个都占满 CPU<br/>再多也没用"]
+  C["IO<br/>64 个线程"] --> D["大部分在等待<br/>多开提高吞吐"]
+```
+
+64 是 `kotlinx.coroutines` 的默认上限（`systemProp.kotlinx.coroutines.io.parallelism` 可配）。**为什么不是无限**：每个线程要 1MB 栈 + 内核调度开销，太多会 OOM。
+
+**重要细节**：在 4.0 之前，`IO` 和 `Default` 是**共享线程池**的（`IO` 的线程不够时会借用 `Default` 的）。现在它们是独立的，但都基于 `CoroutineScheduler`。
+
+## 三、`Main.immediate` 的价值
+
+```kotlin
+// 已经在主线程时
+withContext(Dispatchers.Main) {
+    // 会 post 一个消息到主线程队列，等下一个 loop 才执行
+}
+
+withContext(Dispatchers.Main.immediate) {
+    // 如果当前就在主线程，立刻执行，不 post
+}
+```
+
+**收益**：避免一次"无意义的主线程调度"，减少一帧内的延迟。**这是 Android 上很实用的细节** —— 比如 `viewModelScope.launch` 默认在主线程，里面再 `withContext(Main)` 就会白白绕一圈。
+
+**判断标准**：如果你不确定当前线程，用 `Main`（安全）；如果确定在主线程且需要立刻执行，用 `Main.immediate`。
+
+## 四、`withContext` 的真实成本
+
+```kotlin
+suspend fun load() = withContext(Dispatchers.IO) {
+    api.fetch()
+}
+```
+
+一次 `withContext` 的开销：
+
+1. **如果不是同一个调度器**：创建 `DispatchedCoroutine` 对象、把任务丢进目标线程池队列、挂起当前协程
+2. **如果已经是同一个调度器**：直接执行，几乎零开销（`Dispatchers.IO` 里再 `withContext(IO)` 不会切换）
+
+**所以不要无脑包 `withContext`**：在已经是 IO 线程的地方再包一层是浪费。
+
+## 五、四个常见错误用法
+
+**错误 1：在 `Default` 里做阻塞 IO**
+
+```kotlin
+withContext(Dispatchers.Default) {
+    File("a").readText()      // 阻塞了宝贵的 CPU 线程
+}
+```
+
+`Default` 只有几个线程，一个阻塞就废掉一个核。**阻塞必须用 IO**。
+
+**错误 2：在 `IO` 里做 CPU 密集计算**
+
+```kotlin
+withContext(Dispatchers.IO) {
+    heavySort(list)           // 占满一个 IO 线程，但 IO 池很大，不至于饿死
+}
+```
+
+不致命，但语义不对，且会让 IO 池膨胀。**CPU 密集用 Default**。
+
+**错误 3：嵌套 `withContext` 导致频繁切换**
+
+```kotlin
+withContext(IO) {
+    a()
+    withContext(Main) { updateUi() }
+    withContext(IO) { b() }        // 又切回来，来回四次
+}
+```
+
+应该在边界处切换一次，内部保持同一调度器。
+
+**错误 4：认为 `suspend` 就自动切线程**
+
+```kotlin
+suspend fun load() {
+    api.fetch()      // 在主线程！如果 fetch 内部是同步 IO 就卡死
+}
+```
+
+`suspend` **不切线程**。必须显式 `withContext(IO)`。
+
+## 六、`Unconfined` 什么时候用
+
+```kotlin
+launch(Dispatchers.Unconfined) { ... }
+```
+
+它**不切换线程**：在哪个线程恢复就在哪个线程继续。行为难以预测，只在两种场景用：
+
+1. **测试**：避免调度器带来的不确定性
+2. **立即执行的轻量逻辑**：确实需要"就在当前线程跑完"
+
+**生产代码里基本不用**。默认 `launch` 继承父协程的调度器，这已经是最合理的行为。
+
+## 七、面试追问
+
+**Q：`Dispatchers.IO` 的线程是复用的吗？**
+
+是。它基于一个共享的 `CoroutineScheduler`，线程在任务之间复用，不会每次都新建。所以"64 个线程"是上限，不是每次都创建 64 个。
+
+**Q：`runBlocking` 用什么调度器？**
+
+它创建自己的**单线程事件循环**（`BlockingEventLoop`），阻塞当前线程直到内部协程全部完成。**只能在 main 函数或测试里用**，Android 主线程用会 ANR。
+
+**Q：`coroutineScope` 会切线程吗？**
+
+不会。它继承父协程的上下文（包括调度器），只是建立父子关系。想切线程必须显式 `withContext`。
+
+**Q：`Dispatchers.Main` 在测试里为什么报错？**
+
+因为单元测试环境没有 Android 主线程 Looper。解决：用 `Dispatchers.setMain(TestDispatcher())`（`kotlinx-coroutines-test` 提供），或者用 `runTest` 替代 `runBlocking`。

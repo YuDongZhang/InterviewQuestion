@@ -1,0 +1,683 @@
+@@Q 属性委托的本质是什么？by 背后到底调用了什么？
+@@SEQ 3-1
+@@CHAPTER 第 3 章 · 委托：用组合替代模板代码
+@@LEVEL 进阶
+@@PREREQ 属性访问器、接口
+@@ANSWER
+`by` 是一个**编译器约定**：它把你的 getter / setter 转交给一个实现了 `ReadWriteProperty`（或 `ReadOnlyProperty`）的对象。
+
+```kotlin
+val x: Int by delegate
+// 等价于
+val x: Int get() = delegate.getValue(this, ::x)
+```
+
+**关键在于 `::x` 这个 `KProperty` 参数** —— 委托对象靠它区分"自己在代理哪个属性"。所以一个委托实例可以同时服务多个属性（比如 `by lazy` 不能共享，但 `by preference()` 可以）。
+
+编译器只做一件事：把属性访问改写成接口调用。**没有魔法，没有反射，全是普通方法调用。**
+@@DETAIL
+## 一、编译后长什么样
+
+```kotlin
+class Foo {
+    var name: String by Delegate()
+}
+```
+
+编译器展开（简化）：
+
+```java
+class Foo {
+    private final Delegate name$delegate = new Delegate();
+
+    public String getName() {
+        return name$delegate.getValue(this, $$delegatedProperties[0]);
+    }
+    public void setName(String v) {
+        name$delegate.setValue(this, $$delegatedProperties[0], v);
+    }
+}
+```
+
+三个细节值得注意：
+
+1. **委托对象存在一个隐藏字段里**（`name$delegate`），每个属性一个
+2. `$$delegatedProperties` 是一个静态数组，存 `KProperty` 元数据（**懒加载**，第一次访问才创建）
+3. 所有访问都变成接口调用，**有虚分派开销**（但很小）
+
+```mermaid
+flowchart LR
+  A["foo.name"] --> B["getName()"]
+  B --> C["delegate.getValue<br/>(this, ::name)"]
+  C --> D["委托对象<br/>真实逻辑"]
+```
+
+## 二、两个接口的分工
+
+```kotlin
+interface ReadWriteProperty<in T, V> {
+    fun getValue(thisRef: T, property: KProperty<*>): V
+    fun setValue(thisRef: T, property: KProperty<*>, value: V)
+}
+
+interface ReadOnlyProperty<in T, V> {
+    fun getValue(thisRef: T, property: KProperty<*>): V
+}
+```
+
+- `val` 只需要 `getValue` → 用 `ReadOnlyProperty`
+- `var` 需要两个 → 用 `ReadWriteProperty`
+- `T` 是**接收者类型**（属性属于哪个类），`V` 是属性类型
+
+**为什么 `thisRef` 是必需的**：委托对象可能被多个实例共享（比如在伴生对象里定义一个委托实例），必须知道"现在问的是哪个对象"。
+
+## 三、手写一个最简委托
+
+```kotlin
+class UpperCaseDelegate : ReadWriteProperty<Any?, String> {
+    private var value = ""
+
+    override fun getValue(thisRef: Any?, property: KProperty<*>): String = value
+
+    override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) {
+        println("${property.name} 被赋值为 $value")
+        this.value = value.uppercase()
+    }
+}
+
+class User {
+    var name: String by UpperCaseDelegate()
+}
+
+User().apply { name = "abc" }     // 打印 "name 被赋值为 abc"，实际存 "ABC"
+```
+
+这段代码用到了 `property.name` —— 这就是 `KProperty` 的用处。**如果你不需要属性名，可以不关心它**（大部分标准库委托也不用）。
+
+## 四、`provideDelegate`：委托对象也可以"懒创建"
+
+```kotlin
+class ResourceDelegate<T> : ReadOnlyProperty<Any?, T> { ... }
+
+class ResourceLoader<T>(private val id: Int) {
+    operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): ResourceDelegate<T> {
+        // 在属性初始化时执行一次（可用于校验、注册）
+        return ResourceDelegate(id)
+    }
+}
+
+val image by ResourceLoader<Bitmap>(R.drawable.icon)
+```
+
+`provideDelegate` 在**属性所在对象初始化时**调用，可以在这里做参数校验、注册监听。这是 `by` 的第三层机制（`getValue` / `setValue` / `provideDelegate`）。
+
+## 五、委托的四个真实用途
+
+| 用途 | 例子 | 收益 |
+|---|---|---|
+| 懒初始化 | `by lazy` | 线程安全 + 只算一次 |
+| 观察变化 | `Delegates.observable` | 不用手写 setter |
+| 读写外部存储 | `by preference()` | 属性访问即读写 SP |
+| 组合行为 | `class A : B by impl` | 替代继承 |
+
+## 六、性能代价（要能说出来）
+
+| 操作 | 普通字段 | 委托属性 |
+|---|---|---|
+| 读 | `getfield` | `getfield` + `invokeinterface` + 可能创建 `KProperty` |
+| 写 | `putfield` | 同上 |
+
+**第一个属性访问时**会懒创建 `KProperty` 对象（`$$delegatedProperties[0]` 的初始化），之后复用。所以**首次访问有一次性开销**，之后只是多一次虚调用。
+
+**热点循环里不要用委托属性**：比如 `for (i in 0..100000) total += delegatedValue` 会比直接字段慢几倍。改用局部变量缓存。
+
+## 七、面试追问
+
+**Q：委托属性能是 `private` 吗？**
+
+能，但 `private` 属性的委托仍然会生成 `KProperty`（因为 `getValue` 需要它）。用 `@JvmField` 之类也解决不了 —— 委托和字段是互斥的。
+
+**Q：一个委托实例能给多个属性用吗？**
+
+能，但**语义要对**。`by lazy` 每次都要写 `by lazy { }`（每次创建新的 `Lazy` 实例），因为一个 `Lazy` 只缓存一个值。而 `by preference("key")` 这类无状态委托可以共享。
+
+**Q：`by` 能委托给一个函数吗？**
+
+不能直接委托给函数，但可以委托给实现了 `getValue` 操作符的对象。**Kotlin 的约定是"操作符函数"而不是"接口"** —— 只要你的类有 `operator fun getValue(...)`，就能用 `by`，不一定要实现接口（接口只是方便）。
+
+**Q：委托属性能不能 inline？**
+
+不能。委托是运行时对象，内联需要编译期确定性。
+
+@@Q by lazy 的三种模式有什么区别？Delegates.observable 和 vetoable 该用哪个？
+@@SEQ 3-2
+@@CHAPTER 第 3 章 · 委托：用组合替代模板代码
+@@LEVEL 进阶
+@@PREREQ 属性委托（3-1）、线程安全基础
+@@ANSWER
+**`by lazy` 有三种线程模式**，默认是 `SYNCHRONIZED`：
+
+| 模式 | 线程安全 | 开销 | 适用 |
+|---|---|---|---|
+| `SYNCHRONIZED`（默认） | 是 | 每次读都要加锁（首次） | 多线程访问，默认选它 |
+| `PUBLICATION` | 是（可能初始化多次，但只保留一个） | 无锁，用 CAS | 初始化幂等且昂贵 |
+| `NONE` | 否 | 最小 | 单线程确定（如主线程 UI） |
+
+**`observable` vs `vetoable`**：前者只能"监听变化"（回调里能读到新旧值），后者还能"否决变化"（回调返回 false 就撤销这次赋值）。要拦截非法赋值用 `vetoable`，只做副作用用 `observable`。
+@@DETAIL
+## 一、`lazy` 的三种模式，实现差异很大
+
+```kotlin
+val a by lazy { compute() }                                  // SYNCHRONIZED
+val b by lazy(LazyThreadSafetyMode.PUBLICATION) { compute() } // 无锁
+val c by lazy(LazyThreadSafetyMode.NONE) { compute() }        // 最轻
+```
+
+**SYNCHRONIZED 的实现**：
+
+```kotlin
+class SynchronizedLazyImpl<T>(initializer: () -> T) : Lazy<T> {
+    private var _value: Any? = UNINITIALIZED
+    private val lock = Any()
+
+    override val value: T
+        get() {
+            val v = _value
+            if (v !== UNINITIALIZED) return v as T
+            return synchronized(lock) {
+                val v2 = _value
+                if (v2 !== UNINITIALIZED) v2 as T
+                else initializer().also { _value = it }
+            }
+        }
+}
+```
+
+**双重检查锁（DCL）** —— 第一次读不加锁（快路径），只有未初始化才进锁。这个模式在 JVM 上能成立，依赖 `_value` 的可见性由 `synchronized` 保证。
+
+**PUBLICATION 的实现**：用 `AtomicReference` + CAS，多个线程可能**都执行** `initializer`，但只有一个结果被采用。所以初始化函数必须是**幂等**的（比如都从网络拉一次，浪费但结果一样）。
+
+**NONE**：就是一个普通 `var` + null 判断，**没有任何同步**。多线程下可能初始化多次，甚至看到半初始化对象。
+
+```mermaid
+flowchart LR
+  A["lazy"] --> B["SYNCHRONIZED<br/>DCL 加锁"]
+  A --> C["PUBLICATION<br/>CAS 无锁"]
+  A --> D["NONE<br/>裸判断"]
+```
+
+## 二、为什么默认是 SYNCHRONIZED，但 Android 里常常该用 NONE
+
+`by lazy` 的默认模式是**线程安全**的，代价是**每次读都要过一次 volatile 读 + 分支**。在 UI 代码里（确定只在主线程跑），`NONE` 更快：
+
+```kotlin
+// Fragment / Activity 里，确定主线程访问
+private val adapter by lazy(LazyThreadSafetyMode.NONE) { UserAdapter() }
+```
+
+**判断标准**：这个属性会不会被别的线程读？不会就用 `NONE`。会的话用默认值。
+
+## 三、`observable`：监听变化
+
+```kotlin
+var name: String by Delegates.observable("init") { prop, old, new ->
+    println("${prop.name}: $old -> $new")
+}
+```
+
+签名是 `(property: KProperty<*>, oldValue: T, newValue: T) -> Unit`。**回调在赋值已经生效之后执行**，所以你在回调里改 `name` 会递归触发（要小心死循环）。
+
+## 四、`vetoable`：拦截变化
+
+```kotlin
+var age: Int by Delegates.vetoable(0) { _, old, new ->
+    new >= 0          // 返回 false 就撤销这次赋值
+}
+
+age = -1     // 被拒绝，age 仍是 0
+```
+
+签名的返回值是 `Boolean`：`true` 允许，`false` 拒绝。
+
+**实现差异**：`vetoable` 的 `setValue` 是"先问再改"，`observable` 是"先改再通知"。
+
+## 五、`observable` 的两个坑
+
+**坑 1：初始化赋值不触发回调**
+
+```kotlin
+var x: Int by Delegates.observable(10) { _, _, _ -> println("changed") }
+// 此时不会打印，因为初始值是通过构造器直接设的
+```
+
+**坑 2：回调里再赋值会递归**
+
+```kotlin
+var x: Int by Delegates.observable(0) { _, _, new ->
+    if (new > 100) x = 100      // 递归！又触发一次回调
+}
+```
+
+正确做法是用 `vetoable` 或加标志位。
+
+## 六、什么时候真的需要它们
+
+| 场景 | 方案 |
+|---|---|
+| 属性变化要通知 UI | `observable` + 手动通知，或直接用 `StateFlow` |
+| 需要校验赋值合法性 | `vetoable` |
+| 需要"新旧值对比" | `observable` |
+| 大量属性需要观察 | 不要用委托，用 `MutableStateFlow` / `LiveData` |
+
+**重要提醒**：`observable` 是**同步回调**，在 setter 里做耗时操作会阻塞赋值方。现代 Android 更推荐用 `StateFlow` 做状态变化通知（异步、可合并、生命周期友好）。`observable` 更适合"轻量的局部校验/日志"。
+
+## 七、面试追问
+
+**Q：`lazy` 属性能不能重置？**
+
+不能，标准 `Lazy` 没有 reset。要重置只能自己实现委托：
+
+```kotlin
+class ResettableLazy<T>(private val init: () -> T) : ReadWriteProperty<Any?, T> {
+    private var value: T? = null
+    override fun getValue(thisRef: Any?, property: KProperty<*>): T =
+        value ?: init().also { value = it }
+    fun reset() { value = null }
+    // setValue 不允许，或用 var
+}
+```
+
+**Q：`lazy` 抛异常后还能再初始化吗？**
+
+能。`SynchronizedLazyImpl` 在 `initializer()` 抛异常时**不会写入 `_value`**，所以下次访问还会再试。这是有意的设计（避免永久失败）。
+
+**Q：`lateinit var` 和 `by lazy` 怎么选？**
+
+| | `lateinit var` | `by lazy` |
+|---|---|---|
+| 可变 | 是 | 否（val） |
+| 线程安全 | 否 | 可配 |
+| 支持基本类型 | **否**（Int/Long 不行） | 是 |
+| 未初始化访问 | `UninitializedPropertyAccessException` | 自动初始化 |
+| 适用 | 依赖注入、`onCreate` 里赋值 | 首次用时才算 |
+
+**`lateinit` 不支持基本类型的根本原因**：它靠"字段为 null 表示未初始化"，而 `int` 不能是 null。
+
+@@Q 怎么用自定义委托把 SharedPreferences 的读写封装成一行？
+@@SEQ 3-3
+@@CHAPTER 第 3 章 · 委托：用组合替代模板代码
+@@LEVEL 实战
+@@PREREQ 属性委托（3-1）、Android SharedPreferences
+@@ANSWER
+核心算式：**写一个带 key 和默认值的委托工厂，返回 `ReadWriteProperty`**，get 时读 SP，set 时写 SP 并 apply。
+
+```kotlin
+fun <T> preference(key: String, default: T): ReadWriteProperty<Any, T>
+```
+
+难点不在委托本身，而在**类型擦除**：`getString` / `getInt` / `getBoolean` 是不同方法，你必须按值的实际类型分派。标准做法是用 `when (default)` 按运行时类型走不同分支，或者给每种类型写一个 `preferenceInt` / `preferenceString`。
+@@DETAIL
+## 一、最直接的实现
+
+```kotlin
+class PreferenceDelegate<T>(
+    private val context: Context,
+    private val key: String,
+    private val default: T,
+) : ReadWriteProperty<Any, T> {
+
+    private val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getValue(thisRef: Any, property: KProperty<*>): T {
+        val value: Any? = when (default) {
+            is String  -> prefs.getString(key, default)
+            is Int     -> prefs.getInt(key, default)
+            is Long    -> prefs.getLong(key, default)
+            is Float   -> prefs.getFloat(key, default)
+            is Boolean -> prefs.getBoolean(key, default)
+            else -> throw IllegalArgumentException("不支持的类型: ${default::class}")
+        }
+        return value as T
+    }
+
+    override fun setValue(thisRef: Any, property: KProperty<*>, value: T) {
+        prefs.edit().apply {
+            when (value) {
+                is String  -> putString(key, value)
+                is Int     -> putInt(key, value)
+                is Long    -> putLong(key, value)
+                is Float   -> putFloat(key, value)
+                is Boolean -> putBoolean(key, value)
+            }
+        }.apply()      // 异步落盘，不阻塞
+    }
+}
+
+// 工厂
+fun <T> preference(context: Context, key: String, default: T) =
+    PreferenceDelegate(context, key, default)
+
+// 使用
+class Settings(context: Context) {
+    var isDarkMode by preference(context, "dark_mode", false)
+    var fontSize by preference(context, "font_size", 14)
+    var token by preference(context, "token", "")
+}
+```
+
+```mermaid
+flowchart LR
+  A["settings.fontSize"] --> B["getValue"]
+  B --> C["prefs.getInt<br/>(key, default)"]
+  C --> D["返回值"]
+  E["settings.fontSize = 16"] --> F["setValue"]
+  F --> G["prefs.edit().putInt<br/>.apply()"]
+```
+
+## 二、这个实现有五个问题，逐个说
+
+**问题 1：每次 get 都走 SP（磁盘/内存缓存查找）**
+
+`SharedPreferences` 首次读取会把整个 XML 加载进内存，之后是内存查找 —— 所以不算慢，但**高频读取仍然浪费**。改进：加一层内存缓存，或对高频属性改用 `by lazy` 读一次。
+
+**问题 2：`context` 泄漏风险**
+
+如果 `Settings` 是单例且持有 `Activity` context，就泄漏了。**必须用 `applicationContext`**。
+
+**问题 3：`edit().apply()` 每次都创建 Editor 对象**
+
+`apply()` 是异步写（推荐），但每次 set 都 `edit()` 一个新 Editor。可以用 `edit { }` 扩展批量写。
+
+**问题 4：类型不匹配的隐患**
+
+如果代码里同一个 key 先存 `Int` 后取 `String`，会 `ClassCastException`。SP 本身不校验类型。**约定优于配置**：key 用常量集中管理。
+
+**问题 5：没有 null 语义**
+
+`String?` 类型无法表达。`getString(key, null)` 可以返回 null，但 `default` 是 `T` 非空类型就装不下。需要单独的 `nullablePreference`。
+
+## 三、改进版：加缓存 + 支持可空
+
+```kotlin
+class PreferenceDelegate<T>(
+    private val prefs: SharedPreferences,
+    private val key: String,
+    private val default: T,
+) : ReadWriteProperty<Any, T> {
+
+    private var cached: T? = null
+    private var loaded = false
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getValue(thisRef: Any, property: KProperty<*>): T {
+        if (!loaded) {
+            cached = readFromPrefs()
+            loaded = true
+        }
+        return cached as T
+    }
+
+    override fun setValue(thisRef: Any, property: KProperty<*>, value: T) {
+        cached = value
+        loaded = true
+        writeToPrefs(value)
+    }
+}
+```
+
+**代价**：外部改了 SP（比如另一个进程），缓存就失效了。所以只在**单进程、且 SP 只由本应用写**的场景用缓存。
+
+## 四、更彻底的方案：DataStore + Flow
+
+SharedPreferences 的官方替代是 **DataStore**。用委托封装它时，get 是 `suspend` 的，所以委托只能做"内存缓存 + 异步同步"：
+
+```kotlin
+class DataStoreDelegate<T>(
+    private val store: DataStore<Preferences>,
+    private val key: Preferences.Key<T>,
+    private val default: T,
+    private val scope: CoroutineScope,
+) : ReadWriteProperty<Any, T> {
+
+    @Volatile private var cached: T = default
+    init {
+        scope.launch {
+            store.data.collect { cached = it[key] ?: default }
+        }
+    }
+    override fun getValue(thisRef: Any, property: KProperty<*>) = cached
+    override fun setValue(thisRef: Any, property: KProperty<*>, value: T) {
+        scope.launch { store.edit { it[key] = value } }
+    }
+}
+```
+
+**注意**：这里的 get 同步返回缓存值，所以**首次读取可能拿到 default**（数据还没加载完）。这是"同步 API 包装异步存储"的固有矛盾，必须在文档里写清楚。
+
+## 五、Value class + 委托：类型安全的 key
+
+```kotlin
+@JvmInline value class PrefKey<T>(val name: String)
+
+fun <T> preference(key: PrefKey<T>, default: T) = PreferenceDelegate(key.name, default)
+```
+
+这样 key 可以集中定义，避免拼写错误：
+
+```kotlin
+object Keys {
+    val darkMode = PrefKey<Boolean>("dark_mode")
+    val fontSize = PrefKey<Int>("font_size")
+}
+```
+
+## 六、面试追问
+
+**Q：为什么用 `apply()` 不用 `commit()`？**
+
+`apply()` 异步写磁盘，不阻塞调用线程；`commit()` 同步写，返回是否成功。**主线程必须用 `apply()`**（否则 ANR 风险）。只有需要确认写入成功（比如写关键配置后立刻重启）时才用 `commit()`，且要放子线程。
+
+**Q：`SharedPreferences` 是线程安全的吗？**
+
+`get` 是线程安全的（内部有锁 + 内存缓存）。`edit()` 返回的 Editor 不是线程安全的，但每次 `edit()` 都是新实例，所以并发写不会互相干扰 —— **后写的覆盖先写的**，这是需要业务层规避的。
+
+**Q：委托能处理 `Set<String>` 吗？**
+
+能，`getStringSet` / `putStringSet`。但要注意：**SP 返回的 Set 不能在外部修改**，必须复制一份再用，否则会破坏内部缓存。
+
+**Q：为什么不直接用一个 `Prefs` 工具类，非要用委托？**
+
+委托的收益是**语法层面**的：`settings.fontSize = 16` 比 `prefs.putInt("font_size", 16)` 更短、更类型安全、IDE 能补全和跳转。代价是理解成本（新人看到 `by preference(...)` 需要知道原理）。
+
+**一句话**：委托适合"**属性化访问外部存储**"这种模式，不适合"批量读写"（批量还是 `edit { }` 更清楚）。
+
+@@Q 类委托（class A : B by impl）编译后是什么？它比继承好在哪、坑在哪？
+@@SEQ 3-4
+@@CHAPTER 第 3 章 · 委托：用组合替代模板代码
+@@LEVEL 进阶
+@@PREREQ 接口、组合与继承
+@@ANSWER
+`class A : B by impl` 让编译器**自动生成所有 B 接口方法的转发实现**，每个方法体就是 `impl.method(...)`。
+
+它本质是**语言级的装饰器（Decorator）**：你获得了 B 的完整接口实现，却不用写几十个转发方法，也不用继承。
+
+**最大的好处**是避免继承的耦合 —— 你可以只重写需要改的方法，其余全部转发，而且**任何时候都能换实现**（构造参数传入）。**最大的坑**是：委托只转发**接口方法**，且转发到的是**构造时传入的那个对象**，不会跟随外部替换。
+@@DETAIL
+## 一、编译后是什么
+
+```kotlin
+interface Printer {
+    fun print(msg: String)
+    fun flush()
+}
+
+class ConsolePrinter : Printer {
+    override fun print(msg: String) = println(msg)
+    override fun flush() = println("flushed")
+}
+
+class LoggingPrinter(p: Printer) : Printer by p {
+    override fun print(msg: String) {
+        println("[LOG] $msg")
+        // 这里怎么调 p.print？见下面"坑 1"
+    }
+}
+```
+
+编译器为 `LoggingPrinter` 生成：
+
+```java
+public final class LoggingPrinter implements Printer {
+    private final Printer $$delegate_0;
+
+    public LoggingPrinter(Printer p) { this.$$delegate_0 = p; }
+
+    public void flush() { $$delegate_0.flush(); }        // 自动转发
+    public void print(String msg) { /* 你写的重写版本 */ }  // 你覆盖了
+}
+```
+
+**只有你没重写的方法才生成转发**。重写的方法完全由你控制。
+
+```mermaid
+flowchart LR
+  A["LoggingPrinter"] --> B["print()<br/>自己实现"]
+  A --> C["flush()<br/>转发给 impl"]
+  C --> D["ConsolePrinter<br/>.flush()"]
+```
+
+## 二、它解决的真正问题：装饰器的样板代码
+
+没有类委托时，写一个装饰器要这样：
+
+```kotlin
+class LoggingPrinter(private val p: Printer) : Printer {
+    override fun print(msg: String) { ... }
+    override fun flush() = p.flush()          // 手写转发
+    // 如果接口有 20 个方法，就要写 20 个
+}
+```
+
+有类委托后，只有需要改的方法要写。**接口越大，收益越大**（比如包装 `List`、`Flow`、`OkHttp` 的 `Interceptor`）。
+
+## 三、和继承的对比
+
+| | 继承 | 类委托 |
+|---|---|---|
+| 耦合 | 强（绑定父类实现） | 弱（只依赖接口） |
+| 能否换实现 | 不能（编译期固定） | **能**（运行时可传入不同对象） |
+| 能否多继承行为 | 不能（单继承） | **能**（多个 `by`） |
+| 是否暴露父类所有方法 | 是（包括不该暴露的） | 只暴露接口方法 |
+| 是否受父类实现变化影响 | 是（脆弱基类问题） | 否 |
+
+```kotlin
+// 多个委托：同时获得两个接口的实现
+class Repo(
+    api: Api by retrofitApi,
+    cache: Cache by memoryCache,
+) : Api, Cache
+```
+
+## 四、四个坑（都很真实）
+
+**坑 1：重写的方法里没法直接调被委托对象**
+
+```kotlin
+class LoggingPrinter(p: Printer) : Printer by p {
+    override fun print(msg: String) {
+        p.print(msg)      // 编译错误：p 只是构造参数，不是成员
+    }
+}
+```
+
+**必须把 `p` 存成属性**：
+
+```kotlin
+class LoggingPrinter(private val delegate: Printer) : Printer by delegate {
+    override fun print(msg: String) {
+        println("[LOG]")
+        delegate.print(msg)
+    }
+}
+```
+
+这个坑几乎每个人都会踩一次，而且报错信息不直观。
+
+**坑 2：委托对象的生命周期是"构造时"**
+
+```kotlin
+var p: Printer = ConsolePrinter()
+class Wrapper : Printer by p     // 编译错误：p 必须是构造参数
+```
+
+只能在构造时传入，之后换不了。想动态换就得自己写转发（或者用一个可变的 holder）。
+
+**坑 3：多个委托有同名方法时，必须显式重写**
+
+```kotlin
+class Both(a: A by implA, b: B by implB) : A, B   // A、B 都有 foo()
+// 编译错误：必须显式 override foo()
+```
+
+**坑 4：默认方法（接口里的实现）也会被转发**
+
+如果接口方法有默认实现，`by` 仍然转发给委托对象，**不会**用接口的默认实现。这一点容易和 Java 的 `default method` 混淆。
+
+## 五、实战：Android 里最典型的用法
+
+```kotlin
+// 1. 包装 Flow，加日志/计时
+class TimedFlow<T>(private val upstream: Flow<T>) : Flow<T> by upstream {
+    override fun collect(collector: FlowCollector<T>): Nothing = TODO()
+    // 实际上更常用的是操作符，不是委托
+}
+
+// 2. 包装 List，做只读视图
+class ReadOnlyList<T>(private val inner: List<T>) : List<T> by inner
+
+// 3. 包装 TextWatcher（接口方法多）
+class SimpleTextWatcher(
+    private val onChanged: (String) -> Unit,
+) : TextWatcher by NoOpTextWatcher {
+    override fun afterTextChanged(s: Editable?) = onChanged(s?.toString() ?: "")
+}
+
+object NoOpTextWatcher : TextWatcher {
+    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+    override fun afterTextChanged(s: Editable?) = Unit
+}
+```
+
+**第三个例子最能说明价值**：`TextWatcher` 有三个方法，通常只关心一个。用类委托 + 空实现，代码从 8 行降到 3 行。
+
+## 六、什么时候不该用
+
+| 场景 | 原因 |
+|---|---|
+| 接口只有一个方法 | 手写转发更快，引入委托反而绕 |
+| 需要动态替换实现 | 类委托做不到，用组合 + 手写转发 |
+| 需要访问委托对象的内部状态 | 接口没暴露，只能自己持有 |
+| 只是想"少写代码"但语义不清 | 委托让调用链变长，调试时多一层跳转 |
+
+## 七、面试追问
+
+**Q：类委托能委托给 `this` 吗？**
+
+不能（循环依赖）。`class A : B by this` 编译不过。
+
+**Q：类委托和属性委托的区别？**
+
+- **类委托**：`class A : B by impl` —— 委托**接口实现**，生成方法转发
+- **属性委托**：`val x by delegate` —— 委托**属性读写**，调用 `getValue`/`setValue`
+
+两者共用 `by` 关键字，但机制完全不同。
+
+**Q：`by` 委托的对象可以是 `null` 吗？**
+
+如果接口类型可空，可以（`class A : B by nullableImpl!!`），但运行时一调用就 NPE。实践中不要这么做。
+
+**Q：Kotlin 的类委托和 Go 的 embed 有什么区别？**
+
+Go 的嵌入是**结构体组合 + 方法提升**，方法调用直接转发到嵌入字段，且能访问字段。Kotlin 的类委托只转发**接口方法**，不能访问委托对象的其他成员，也不提升字段。Kotlin 更严格，但更安全。

@@ -1,0 +1,1010 @@
+@@Q inline 到底省掉了什么？为什么它不是"性能优化开关"？
+@@SEQ 2-1
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 进阶
+@@PREREQ 高阶函数、lambda、JVM 方法调用
+@@ANSWER
+`inline` 省掉的是**三样东西**：lambda 对象分配、接口虚调用、以及（在某些场景）装箱。
+
+但它的价值**从来不是「跑得更快」**。JIT 本来就会做方法内联，你把 Kotlin 的 `inline` 去掉，热点代码照样会被 JIT 内联。真正只有 `inline` 能做的事只有三件：**`reified` 泛型**、**非局部返回**、**在字节码层面消除 lambda 分配**（对启动期、冷路径有意义，因为 JIT 还没热起来）。
+
+所以判断标准不是"这个函数热不热"，而是"我需不需要 reified / 非局部返回 / 确定性零分配"。
+@@DETAIL
+## 一、不用 inline 时，lambda 付出了什么
+
+```kotlin
+fun repeatAction(times: Int, action: () -> Unit) {
+    for (i in 0 until times) action()
+}
+
+fun main() {
+    repeatAction(3) { println("hi") }
+}
+```
+
+编译后（简化）：
+
+```java
+// 调用点：分配一个 Function0 对象
+repeatAction(3, new Function0() {
+    public Object invoke() { System.out.println("hi"); return Unit.INSTANCE; }
+});
+
+// repeatAction 内部：接口调用
+for (...) action.invoke();   // invokeinterface
+```
+
+三层开销：
+
+1. **对象分配**：每次调用创建一个匿名类实例（可能被逃逸分析消掉，但不保证）
+2. **虚调用**：`invokeinterface` 无法内联进调用方，除非 JIT 把它单态化了
+3. **`Unit` 装箱**：返回 `Unit.INSTANCE`，虽然不是真的装箱，但多一层间接
+
+## 二、加了 inline 之后
+
+```kotlin
+inline fun repeatAction(times: Int, action: () -> Unit) {
+    for (i in 0 until times) action()
+}
+```
+
+调用点直接变成：
+
+```java
+for (int i = 0; i < 3; i++) {
+    System.out.println("hi");     // lambda 体被复制进来
+}
+```
+
+```mermaid
+flowchart LR
+  A["普通高阶函数"] --> B["分配 lambda 对象"] --> C["invokeinterface<br/>虚调用"]
+  D["inline 高阶函数"] --> E["函数体复制"] --> F["直接执行<br/>代码"]
+```
+
+**没有任何对象，没有任何调用**。这是确定性的，不依赖 JIT 的心情。
+
+## 三、三个只有 inline 能做到的事
+
+**1. reified 泛型**（第 1 章讲过）
+
+```kotlin
+inline fun <reified T> Any.isA() = this is T
+```
+
+没有 inline，`T` 在运行时不存在。
+
+**2. 非局部返回（non-local return）**
+
+```kotlin
+inline fun forEachSafely(list: List<Int>, block: (Int) -> Unit) {
+    for (item in list) block(item)
+}
+
+fun test() {
+    forEachSafely(listOf(1, 2, 3)) { n ->
+        if (n == 2) return      // 直接从 test() 返回！
+    }
+    println("不会执行")
+}
+```
+
+`return` 在 lambda 里，但因为它被内联了，"返回"的语义变成了**从外层函数返回**。非 inline 函数做不到这点（lambda 是一个独立对象，返回值只能退出 `invoke`）。
+
+**3. 让 lambda 里的 `this` / 泛型在编译期确定**
+
+这是 DSL 能做到零开销的基础（见 2-5）。
+
+## 四、代价：代码膨胀是真实存在的
+
+```kotlin
+inline fun huge(a: Int, b: Int): Int {
+    // 假设 200 行逻辑
+}
+
+// 在 50 个地方调用
+```
+
+字节码里这 200 行被复制 50 次 = 1 万行。后果：
+
+- **dex 变大**（Android 上直接影响安装包）
+- **方法数增加**（64K 限制的间接压力）
+- **指令缓存命中率下降**（代码分散，I-cache miss 增加）
+
+第二条尤其反直觉：**inline 用得过多可能让程序变慢**，因为指令缓存装不下了。这是"性能优化"变成"性能劣化"的经典场景。
+
+## 五、什么时候该用、什么时候不该用
+
+| 场景 | 用 inline？ | 理由 |
+|---|---|---|
+| 需要 reified | **必须** | 没有替代方案 |
+| 需要非局部返回（如 `runCatching`、`synchronized`） | **应该** | 语义价值 |
+| 函数体 1~3 行的工具函数 | 可以 | 膨胀可控 |
+| 函数体几十行、调用点很多 | **不要** | 膨胀大于收益 |
+| 公共库 API | **谨慎** | 二进制兼容问题 |
+| 只是"觉得会更快" | **不要** | JIT 会处理 |
+
+**公共库的二进制兼容问题**（最容易被忽略）：
+
+```kotlin
+// 库 v1
+inline fun log(msg: String) { println("v1: $msg") }
+
+// 库 v2 改成
+inline fun log(msg: String) { println("v2: $msg") }
+```
+
+使用者的 app **不重新编译**，跑的还是 v1 的逻辑 —— 因为 v1 的代码已经复制进他们的字节码了。这违反了"升级依赖就修复"的常识，是 Kotlin 库作者必须知道的约束。
+
+## 六、一个容易被忽视的收益：内联让 JIT 更容易优化
+
+虽然不是主要理由，但确实存在：内联之后，编译器/JIT 能看到"lambda 体 + 外层循环"的完整体，于是可以做**逃逸分析、循环展开、常量传播**。而隔着 `invokeinterface` 时，这些优化要等 JIT 的 profile 数据热起来才敢做。
+
+所以 **Android 冷启动路径**（JIT 还没热）上，inline 的确定性与收益最明显。这也是为什么 `kotlin.collections` 里那些 `forEach`、`filter` 都标了 inline。
+
+## 七、面试追问
+
+**Q：`inline` 能让递归函数更快吗？**
+
+不能，而且递归函数**不能**标 `inline`（编译器会警告 "expected performance impact is insignificant" 并拒绝）。因为递归会无限展开。要优化递归用 `tailrec`（见 2-6）。
+
+**Q：为什么 `inline` 函数不能是 `open`？**
+
+内联发生在编译期，调用点直接被替换掉了，根本不存在"运行时决定调用哪个实现"这回事。虚分派与内联在语义上冲突。
+
+**Q：`inline` 的函数体里能用 `try-catch` 吗？**
+
+能，但要注意：如果 `try` 块里调用了内联 lambda，而 lambda 里有 `return`，行为会很微妙（返回会跳出 try）。编译器会限制这种情况，通常需要 lambda 标 `crossinline`。
+
+**Q：`@PublishedApi` 是什么？**
+
+内联函数的 `internal` 成员被外部模块调用时，需要 `@PublishedApi` 标注才能暴露成 public 的字节码。你在 `inline` 函数里调用 `internal` 辅助函数时，编译器会报错并提示加这个注解。
+
+@@Q noinline 和 crossinline 分别解决什么问题？不写会怎样？
+@@SEQ 2-2
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 深入
+@@PREREQ inline 的工作方式（2-1）
+@@ANSWER
+两个修饰符对应两种「内联带来的副作用」：
+
+**`noinline`**：这个 lambda **不要**内联。因为你要把它**存起来、传给别人、或作为返回值返回** —— 内联的 lambda 没有独立对象，做不到这些。
+
+**`crossinline`**：这个 lambda **仍然内联**，但**禁止非局部返回**。因为你要把它放到**另一个执行上下文**里（比如 `Runnable`、`try-catch` 块、另一个对象的方法），这时"直接 return 外层函数"会破坏控制流。
+
+一句话：**`noinline` 是「我需要它是个真对象」，`crossinline` 是「我需要它别乱返回」。**
+@@DETAIL
+## 一、先看编译器为什么报错
+
+```kotlin
+inline fun wrapper(block: () -> Unit) {
+    val r = Runnable { block() }    // 编译错误
+}
+```
+
+报错：`Can't inline 'block' here: it may contain non-local returns. Add 'crossinline' modifier to parameter declaration 'block'.`
+
+原因有两层：
+
+1. `block` 被放进 `Runnable`，**执行时机不确定**（可能稍后才跑，甚至在别的线程）
+2. 如果 `block` 里有 `return`，它到底返回到哪？`Runnable.run()` 的 `return` 语义和 `wrapper()` 完全不同
+
+编译器没法保证安全，所以拦住你。
+
+## 二、noinline：放弃内联，换回对象能力
+
+```kotlin
+inline fun callbackLater(noinline block: () -> Unit) {
+    postDelayed(block, 1000)      // 需要真的函数对象
+}
+```
+
+标了 `noinline` 后，`block` 变成一个**普通的 `Function0` 对象**，于是：
+
+- 可以赋值给变量、存进集合
+- 可以传给别人
+- 可以 `return block`
+- 可以取 `::block`
+
+代价：**恢复了对象分配和虚调用**。所以 `noinline` 等于说"这个参数我放弃内联带来的收益"。
+
+**典型场景**：
+
+```kotlin
+// 1. 延迟执行 / 异步回调
+inline fun debounce(delayMs: Long, noinline action: () -> Unit): () -> Unit { ... }
+
+// 2. 注册监听器
+inline fun View.onClickOnce(noinline handler: (View) -> Unit) { ... }
+
+// 3. 需要返回 lambda
+inline fun <T> lazyWrapper(noinline factory: () -> T): () -> T = factory
+```
+
+## 三、crossinline：保持内联，但禁止非局部返回
+
+```kotlin
+inline fun ensureRun(crossinline block: () -> Unit) {
+    try {
+        block()
+    } catch (e: Exception) {
+        // 吞掉
+    }
+}
+```
+
+`crossinline` 的含义：`block` 仍然被内联（无对象分配），但**里面的 `return` 不再允许返回外层函数**（编译器直接禁止写裸 `return`，必须写 `return@ensureRun`）。
+
+```kotlin
+fun test() {
+    ensureRun {
+        return          // 编译错误：crossinline 参数不允许非局部返回
+    }
+    ensureRun {
+        return@ensureRun   // OK，只退出 lambda
+    }
+}
+```
+
+## 四、三种模式的完整对比
+
+```mermaid
+flowchart LR
+  A["普通 inline"] --> B["无对象分配<br/>允许非局部返回"]
+  C["crossinline"] --> D["无对象分配<br/>禁止非局部返回"]
+  E["noinline"] --> F["有对象分配<br/>可存可取可返回"]
+```
+
+| | 分配对象 | 非局部返回 | 能存起来/传出去 | 典型用途 |
+|---|---|---|---|---|
+| 默认（inline） | 否 | **允许** | 不能 | `forEach`、`also`、`use` |
+| `crossinline` | 否 | 禁止 | 不能 | 放到 `Runnable` / `try` / 其他对象里执行 |
+| `noinline` | **是** | 允许 | **能** | 延迟回调、注册监听、返回 lambda |
+
+## 五、为什么 crossinline 就够了，不需要 noinline
+
+关键洞察：**放进 `Runnable` 里执行，并不要求 lambda 是对象**。如果 lambda 在 `Runnable` 的 `run()` 里只被调用一次，内联后代码照样能塞进 `run()` 的字节码里：
+
+```kotlin
+inline fun wrapper(crossinline block: () -> Unit) {
+    val r = object : Runnable {
+        override fun run() { block() }     // block 的代码直接复制进 run()
+    }
+    handler.post(r)
+}
+```
+
+`crossinline` 让编译器放心地把代码复制进 `run()`，因为它知道**不会有 return 试图跳出 `run()`**。
+
+只有当你想**保存 lambda 引用**（比如 `val saved = block`）时，才必须 `noinline` —— 内联的代码片段不是一个"值"，没法存。
+
+## 六、真实标准库里的用法
+
+```kotlin
+// kotlin.concurrent.kt —— 用了 crossinline
+public inline fun <T> synchronized(lock: Lock, block: () -> T): T {
+    lock.lock()
+    try {
+        return block()
+    } finally {
+        lock.unlock()
+    }
+}
+```
+
+这里的 `block` 其实也是普通 inline（没有 crossinline），因为 `return block()` 的返回值被 `synchronized` 的返回值接住了，`finally` 保证解锁。但如果 block 里有 `return`，会先执行 finally 再返回 —— 语义是对的。
+
+```kotlin
+// kotlinx.coroutines 里大量 crossinline
+public fun CoroutineScope.launch(
+    context: CoroutineContext = EmptyCoroutineContext,
+    start: CoroutineStart = CoroutineStart.DEFAULT,
+    block: suspend CoroutineScope.() -> Unit
+): Job
+```
+
+`launch` 本身不是 inline，所以这里不涉及。但 `withContext`、`runCatching` 这些 inline 版本会看到 crossinline 的身影。
+
+## 七、三个坑
+
+**坑 1：`crossinline` 参数的函数引用会失效**
+
+```kotlin
+inline fun f(crossinline g: () -> Unit) {
+    val ref = ::g        // 编译错误
+}
+```
+
+因为 `g` 不是真对象。要取引用必须 `noinline`。
+
+**坑 2：`noinline` 参数在 inline 函数内调用会有额外开销**
+
+```kotlin
+inline fun f(noinline g: () -> Unit) {
+    g()     // 这行是 invokeinterface，没有内联
+}
+```
+
+所以 `noinline` 参数**永远不要放在热路径上**。
+
+**坑 3：default 参数与 inline 的交互**
+
+```kotlin
+inline fun f(block: () -> Unit = {}) { block() }
+```
+
+默认值会在调用点展开，如果默认 lambda 里捕获了外部变量，可能产生意外的对象。一般避免给 inline 函数的 lambda 参数设默认值。
+
+## 八、面试追问
+
+**Q：`noinline` 和 `crossinline` 能同时用吗？**
+
+不能，语义冲突（一个说不内联，一个说内联但禁止返回）。编译器会报错。
+
+**Q：为什么 `runCatching` 的 block 不需要 crossinline？**
+
+看签名：
+
+```kotlin
+public inline fun <R> runCatching(block: () -> R): Result<R>
+```
+
+它的实现是把 `block()` 包在 `try` 里，**直接调用，不放进另一个执行上下文**。所以非局部返回是安全的（`try` 里 return 会正常执行 finally，而这里没有 finally 需要清理）。只有当 lambda 被塞进一个**独立的执行单元**（对象方法、异步任务）时，才需要 crossinline。
+
+**Q：`suspend` lambda 能标 inline 吗？**
+
+能，但要小心。`inline` 的 suspend 函数在协程里展开后，挂起点仍然正常工作。不过 `noinline` 的 suspend lambda 会失去"挂起时不装箱"的优化，因为 suspend lambda 本身是个状态机对象。
+
+@@Q Kotlin 契约（contract）是什么？为什么它能让编译器"相信"你？
+@@SEQ 2-3
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 高阶
+@@PREREQ 智能转换（smart cast）、可空类型
+@@ANSWER
+契约是**写给编译器看的承诺**：你告诉编译器"如果这个函数正常返回，那么某个参数一定不为 null / 某个条件一定成立"，编译器据此放宽智能转换的限制。
+
+它解决的是一个很憋屈的问题：**你把判空逻辑抽成函数后，智能转换就失效了**。
+
+```kotlin
+fun isValid(s: String?): Boolean = s != null && s.isNotEmpty()
+
+fun use(s: String?) {
+    if (isValid(s)) {
+        println(s.length)     // 编译错误：s 仍是 String?
+    }
+}
+```
+
+编译器不知道 `isValid` 返回 true 意味着 `s != null`。契约就是补上这个信息。
+@@DETAIL
+## 一、没有契约时，编译器只能"保守"
+
+```kotlin
+fun use(s: String?) {
+    if (s != null && s.isNotEmpty()) {
+        println(s.length)     // OK，编译器自己推导出 s 非空
+    }
+}
+
+fun use2(s: String?) {
+    if (isValid(s)) {         // 逻辑一样，但编译器看不见函数内部
+        println(s.length)     // 编译错误
+    }
+}
+```
+
+**为什么编译器不内联这个函数去看？** 因为 `isValid` 可能是 `open` 的、可能被重写、可能是另一个模块编译好的。编译器不能假设它的实现。契约就是让作者**显式声明**承诺，而不是靠推断。
+
+## 二、契约的写法
+
+```kotlin
+fun isValid(s: String?): Boolean {
+    contract {
+        returns(true) implies (s != null)
+    }
+    return s != null && s.isNotEmpty()
+}
+```
+
+现在 `if (isValid(s))` 里面 `s` 就被智能转换成 `String` 了。
+
+```mermaid
+flowchart LR
+  A["调用方<br/>if (isValid(s))"] --> B["契约声明<br/>true 意味着非空"]
+  B --> C["编译器<br/>智能转换 s 为 String"]
+  C --> D["s.length<br/>不再报错"]
+```
+
+## 三、四种契约形式
+
+| 形式 | 含义 |
+|---|---|
+| `returns(false) implies (x != null)` | 返回 false 时 x 非空 |
+| `returns(true) implies (x != null)` | 返回 true 时 x 非空 |
+| `returns() implies (x != null)` | **只要正常返回**（不抛异常）x 就非空 |
+| `returnsNotNull() implies (x != null)` | 返回非 null 时 x 非空 |
+
+```kotlin
+// 最常用：requireNotNull 的简化版
+inline fun <T : Any> T?.requireNotNull(message: String): T {
+    contract { returns() implies (this@requireNotNull != null) }
+    return this ?: throw IllegalArgumentException(message)
+}
+```
+
+## 四、真实场景：为什么标准库需要它
+
+```kotlin
+// kotlin.contracts 存在的理由：让这些函数的调用者获得智能转换
+public inline fun <T> Iterable<T>.forEach(action: (T) -> Unit) { ... }
+```
+
+标准库里用到契约的地方不多，典型的是 `run`、`with`、`apply` 的 `callsInPlace`：
+
+```kotlin
+inline fun <R> run(block: () -> R): R {
+    contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }
+    return block()
+}
+```
+
+`callsInPlace` 告诉编译器：**这个 lambda 会被立即、且恰好执行一次**。有了这个信息，编译器才能做"在 lambda 里赋值的变量之后可以用"的推断：
+
+```kotlin
+val x: Int
+run { x = 42 }     // 没有契约会报错"x 未初始化"
+println(x)         // 有契约就能通过
+```
+
+这条规则叫**确定赋值**（definite assignment）分析。`also`、`apply`、`let` 都声明了 `callsInPlace`，所以你才能在 lambda 里初始化 `val`。
+
+## 五、契约的四条硬限制
+
+**1. 必须是函数体的第一条语句**
+
+```kotlin
+fun f(s: String?): Boolean {
+    println("log")              // 编译错误：contract 必须是第一条
+    contract { returns(true) implies (s != null) }
+    return s != null
+}
+```
+
+**2. 只能引用函数自己的参数**
+
+```kotlin
+fun f(s: String?): Boolean {
+    contract { returns(true) implies (other != null) }   // 编译错误
+}
+```
+
+**3. 参数必须是 `val`（不能是 `var`）**
+
+可变参数的"非空"承诺在函数返回后可能失效。
+
+**4. 只在调用点是编译期可见时生效**
+
+跨模块时，契约信息写在 `@Metadata` 里，需要调用方重新编译才能拿到。所以老版本依赖 + 新版本库，契约可能不生效。
+
+## 六、契约与 `require` / `check` 的关系
+
+标准库的 `require` 系列已经有了契约：
+
+```kotlin
+public inline fun require(value: Boolean, lazyMessage: () -> Any) {
+    contract { returns() implies value }
+    if (!value) { ... throw IllegalArgumentException }
+}
+```
+
+所以：
+
+```kotlin
+fun process(s: String?) {
+    require(s != null)     // 有了契约，下面 s 自动非空
+    println(s.length)
+}
+```
+
+**这是 `require` 相比手写 `if (s == null) throw` 的隐藏优势** —— 不只是语义清晰，还保留了智能转换。
+
+## 七、什么时候该自己写契约
+
+| 场景 | 值得写契约？ |
+|---|---|
+| 判空校验工具函数 | **值得**，直接影响调用方体验 |
+| 封装 `require` / `check` | 值得 |
+| 集合"非空"判断（如 `isNotEmpty` 后取 `first()`） | 值得 |
+| 业务逻辑函数 | 一般不必要，除非确实要消除强转 |
+| 库的公共 API | 值得，但要注意跨模块生效问题 |
+
+**一个实用例子**：
+
+```kotlin
+fun <T> List<T>?.orEmptyIfNull(): List<T> {
+    contract { returns() implies (this@orEmptyIfNull != null) }
+    return this ?: emptyList()
+}
+```
+
+不过注意：返回值已经是 `List<T>` 非空类型，契约在这里多余了。**契约只在"参数自身的可空性"需要被证明时才有意义**。
+
+## 八、面试追问
+
+**Q：契约是运行时检查吗？**
+
+不是。它纯粹是**编译期给编译器的提示**，运行时零开销（编译后完全消失）。所以写错了契约（承诺了实际不成立的）编译器不会发现，运行时也没有保护 —— 这是一个"用正确性换表达力"的特性。
+
+**Q：为什么契约现在还是 `@ExperimentalContracts`？**
+
+因为它的规则还很受限（只能第一句、只能引用参数），且编译器实现不完整（跨模块传播、更复杂条件的推导都没做）。Kotlin 团队不想在不成熟的形态上承诺稳定性。
+
+**Q：`callsInPlace` 的 `InvocationKind` 有哪几种？**
+
+`EXACTLY_ONCE`、`AT_LEAST_ONCE`、`AT_MOST_ONCE`、`UNKNOWN`。`run`/`with`/`apply`/`also` 都是 `EXACTLY_ONCE`。`forEach` 是 `AT_LEAST_ONCE`（可能一次都不执行），所以 `forEach` 里赋值的 `val` 之后**不能**直接用 —— 这正是"至少一次不等于确定赋值"的体现。
+
+@@Q 扩展函数是静态还是动态的？为什么它不能被重写？
+@@SEQ 2-4
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 进阶
+@@PREREQ 继承、虚函数
+@@ANSWER
+扩展函数是**纯静态**的：它编译成一个静态方法，接收者变成第一个参数。所以它**没有虚分派，不能被重写，也不参与多态**。
+
+调用哪个扩展函数，**在编译期就由「变量的声明类型」决定了**，跟运行时实际对象是什么无关。
+
+这就是为什么说：**扩展函数是"给类型加了个便利方法"，不是"给类加了成员"。** 它的分派规则和成员函数完全相反。
+@@DETAIL
+## 一、编译后是什么
+
+```kotlin
+fun String.lastChar(): Char = this[length - 1]
+```
+
+编译后（相当于）：
+
+```java
+public static final char lastChar(String $this$lastChar) {
+    return $this$lastChar.charAt($this$lastChar.length() - 1);
+}
+```
+
+**没有修改 String 类**（也改不了，String 是 final），只是生成了一个静态工具方法。
+
+## 二、静态分派：声明类型决定一切
+
+```kotlin
+open class Animal
+class Dog : Animal()
+
+fun Animal.speak() = "animal"
+fun Dog.speak() = "dog"
+
+fun main() {
+    val a: Animal = Dog()
+    println(a.speak())      // "animal"  ← 不是 "dog"！
+}
+```
+
+```mermaid
+flowchart LR
+  A["val a: Animal<br/>= Dog()"] --> B["编译期看<br/>声明类型 Animal"]
+  B --> C["调用 Animal.speak()"]
+  D["运行时是 Dog"] --> E["完全不起作用"]
+```
+
+**这是扩展函数最容易踩的坑**：你以为写了多态，实际是静态绑定。
+
+## 三、为什么不能重写
+
+成员函数的虚分派依赖**vtable**（虚方法表），每个对象带一个类型指针，调用时查表。扩展函数是静态方法，不在对象的 vtable 里，自然无法重写。
+
+```kotlin
+// 看起来像"重写"，实际是"两个无关的静态方法"
+open class Base
+class Child : Base()
+
+open fun Base.hello() = "base"
+fun Child.hello() = "child"       // 不是 override，是另一个函数
+```
+
+编译器甚至不会警告 —— 它认为你在写一个新的扩展函数。
+
+## 四、成员函数优先于扩展函数
+
+```kotlin
+class Foo {
+    fun bar() = "member"
+}
+fun Foo.bar() = "extension"
+
+Foo().bar()      // "member"
+```
+
+**规则：成员永远赢。** 所以如果你给一个已有同名方法的类写扩展，永远不会被调用（IDE 会提示但编译通过）。
+
+**这个规则的一个实用推论**：给 `String` 加扩展时，如果 `String` 本身有同名方法，你的扩展是死代码。所以扩展命名要避免和平台方法冲突（比如不要写 `String.length()`）。
+
+## 五、扩展能做什么、不能做什么
+
+| 能 | 不能 |
+|---|---|
+| 给任何类加方法（包括 final 类、第三方类） | 访问私有/受保护成员 |
+| 加属性（但**不能有 backing field**） | 在扩展属性里存状态 |
+| 加伴生对象扩展 `Companion.foo()` | 被重写、参与多态 |
+| 加可空接收者 `T?.foo()` | 影响 Java 调用方（除非用 `@JvmStatic` 之类） |
+
+```kotlin
+// 扩展属性没有 backing field
+val String.lastChar: Char
+    get() = this[length - 1]        // 必须写 getter，不能写 = 字段
+
+// 可空接收者：调用时不用判空
+fun Context?.toast(msg: String) {
+    this?.let { Toast.makeText(it, msg, Toast.LENGTH_SHORT).show() }
+}
+```
+
+## 六、成员扩展：唯一有"多态"的扩展
+
+如果扩展声明在类内部，它就是**成员扩展函数**，可以标 `open` 并被重写：
+
+```kotlin
+open class Base {
+    open fun String.shout() = "base: $this"
+}
+
+class Child : Base() {
+    override fun String.shout() = "child: $this"
+}
+
+fun use(b: Base) {
+    with(b) {
+        "hi".shout()      // 看 b 的运行时类型！
+    }
+}
+```
+
+这时的分派规则：**接收者（外层类）是虚分派的，扩展接收者（String）仍然是静态的**。所以成员扩展有两层接收者，只有外层参与多态。
+
+**为什么这么设计**：外层类是 `this`，自然走虚分派；内层类型在编译期确定，只能静态。
+
+## 七、实战：为什么 Android 里到处是扩展
+
+```kotlin
+// View 扩展：把样板代码变成一行
+fun View.visible() { visibility = View.VISIBLE }
+fun View.gone() { visibility = View.GONE }
+
+// Context 扩展
+fun Context.dp(px: Int): Float = px * resources.displayMetrics.density
+```
+
+**好处**：不侵入原类、按需引入、IDE 补全友好。
+
+**代价**（要知道）：
+
+1. **不能多态**：`View.gone()` 对所有子类行为一样，想按类型区分就得 `when`
+2. **容易污染**：扩展写在顶层，全项目可见，命名冲突时靠 import 解决
+3. **静态方法膨胀**：一个文件几十个扩展 = 几十个静态方法，dex 会变大
+
+**规范建议**：扩展放在专门的 `ext/` 包，按接收者类型分文件（`ViewExt.kt`、`ContextExt.kt`），避免一个 `Extensions.kt` 装几百个。
+
+## 八、面试追问
+
+**Q：扩展函数能被 Java 调用吗？**
+
+能，但形式难看：`StringExtKt.lastChar("abc")`。如果想让 Java 端也像成员方法，可以用 `@JvmStatic` + `@file:JvmName("StringUtils")` 指定类名。
+
+**Q：扩展函数里能访问 `private` 成员吗？**
+
+不能。扩展函数是外部静态方法，只能访问 public / internal（同模块）成员。这也证明它"不是成员"。
+
+**Q：为什么不能有 backing field 的扩展属性？**
+
+因为 backing field 需要对象里有一块存储空间，而扩展不修改类结构。所以扩展属性只能是 `get()`（计算属性），或者借用别的地方存（如 `WeakHashMap`，但那是 hack，会泄漏）。
+
+**Q：`apply` / `run` / `with` 为什么能改变 `this`？**
+
+它们是**带接收者的 lambda**（`T.() -> Unit`），不是普通 lambda。详见下一条（2-5 DSL）。
+
+@@Q 带接收者的 lambda（T.() -> Unit）和普通 lambda 有什么本质区别？DSL 怎么做才安全？
+@@SEQ 2-5
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 高阶
+@@PREREQ 高阶函数、扩展函数（2-4）
+@@ANSWER
+`T.() -> Unit` 和 `(T) -> Unit` 在**能力上完全等价**，区别只有一个：**带接收者的版本把 `T` 变成了隐式 `this`**。
+
+所以你能直接写 `name = "x"` 而不是 `it.name = "x"`。这让"配置块"读起来像**语言内置语法**，这就是 DSL 的全部秘密 —— 它不是新特性，是**调用语法的美化**。
+
+安全的关键在 `@DslMarker`：它阻止你在嵌套的 DSL 块里访问外层接收者的成员，避免 `this` 悄悄漂移。
+@@DETAIL
+## 一、两者在字节码上是一样的
+
+```kotlin
+fun plain(block: (StringBuilder) -> Unit) { block(StringBuilder()) }
+fun receiver(block: StringBuilder.() -> Unit) { block(StringBuilder()) }
+
+// 调用
+plain { it.append("a") }
+receiver { append("a") }      // this 被省略
+```
+
+编译后都是 `Function1<StringBuilder, Unit>`。**接收者只是第一个参数**，编译器在 lambda 里把 `this` 指向它。
+
+```mermaid
+flowchart LR
+  A["(T) -> Unit"] --> B["显式参数 it"]
+  C["T.() -> Unit"] --> D["隐式接收者 this"]
+  B --> E["同一个 Function1"]
+  D --> E
+```
+
+## 二、DSL 的三个要件
+
+```kotlin
+// 1. 带接收者的 lambda 参数
+fun html(block: HtmlBuilder.() -> Unit): String =
+    HtmlBuilder().apply(block).toString()
+
+// 2. 一个能收集状态的接收者类
+class HtmlBuilder {
+    private val sb = StringBuilder()
+    fun body(block: BodyBuilder.() -> Unit) { ... }
+}
+
+// 3. 用起来像语法
+html {
+    body {
+        text("hello")
+    }
+}
+```
+
+**为什么用 `apply` 而不是 `also`**：`apply` 的接收者是 `this`，能直接调 `block()`；而 `block` 是扩展函数，需要在 `HtmlBuilder` 的上下文里执行 —— `apply` 正好提供了这个上下文。
+
+## 三、`@DslMarker`：解决 `this` 漂移
+
+问题场景：
+
+```kotlin
+html {
+    body {
+        text("a")
+        html { }        // 编译通过！但语义上不应该
+    }
+}
+```
+
+没有标记时，内层 `html { }` 能访问外层 `HtmlBuilder` 的成员，导致语义混乱（你在 body 里又套了一个 html）。
+
+```kotlin
+@DslMarker
+annotation class HtmlDsl
+
+@HtmlDsl class HtmlBuilder { ... }
+@HtmlDsl class BodyBuilder { ... }
+```
+
+加了之后，**内层 DSL 块无法访问外层 DSL 接收者的成员**，只能访问最近的。编译器直接报错。
+
+**规则**：所有 DSL 接收者类都标同一个 `@DslMarker` 注解，它们之间就形成"作用域隔离"。
+
+## 四、真实例子：一个类型安全的路由 DSL
+
+```kotlin
+@DslMarker annotation class RouteDsl
+
+@RouteDsl
+class RouteBuilder(private val path: String) {
+    val children = mutableListOf<Route>()
+    fun get(handler: () -> Unit) { children += Route("GET", path, handler) }
+}
+
+@RouteDsl
+class RouterBuilder {
+    val routes = mutableListOf<Route>()
+    fun route(path: String, block: RouteBuilder.() -> Unit) {
+        routes += RouteBuilder(path).apply(block).children
+    }
+}
+
+fun router(block: RouterBuilder.() -> Unit): List<Route> =
+    RouterBuilder().apply(block).routes
+
+// 使用
+val r = router {
+    route("/user") {
+        get { /* 处理 */ }
+    }
+}
+```
+
+对比 JSON 或注解配置，**DSL 的优势是编译期检查 + IDE 补全 + 可调试**。
+
+## 五、性能：DSL 有开销吗
+
+**取决于是否 inline**。
+
+```kotlin
+// 有开销：每次调用分配一个 lambda 对象
+fun html(block: HtmlBuilder.() -> Unit): String
+
+// 零开销：inline 后代码直接展开
+inline fun html(block: HtmlBuilder.() -> Unit): String {
+    val b = HtmlBuilder()
+    b.block()
+    return b.toString()
+}
+```
+
+但注意：**inline 的 DSL 不能有 `noinline` 参数**，且如果 DSL 层级很深，展开后代码量暴涨。所以 Compose 的 `Column { }` 用了 `@Composable` 的编译器插件（不是普通 inline），是另一套机制。
+
+## 六、DSL 的四个设计原则
+
+| 原则 | 反例 | 正例 |
+|---|---|---|
+| 接收者只暴露"该暴露的" | `class Builder { var internalState }` | 用 `private set` 收窄 |
+| 每个块一个 `@DslMarker` | 没有标记，`this` 乱窜 | 统一注解 |
+| 提供必填项的校验 | 允许漏写关键字段 | `build()` 时 `require` |
+| 避免过度嵌套 | 5 层大括号 | 拆成多个函数 |
+
+**"必填校验"最容易被忽略**：DSL 让漏写变得很容易，所以要在 `build()` 里集中校验：
+
+```kotlin
+fun build(): Route {
+    require(path.startsWith("/")) { "path 必须以 / 开头" }
+    return Route(...)
+}
+```
+
+## 七、什么时候不该用 DSL
+
+- **配置项少于 3 个**：直接传参数更清楚
+- **需要序列化/跨进程传输**：DSL 是代码，不能当数据
+- **团队不熟悉**：DSL 的学习成本是非线性的，新人看不懂"为什么大括号里能直接写方法"
+- **需要动态构建**：DSL 是静态的，运行时拼装不如 `List<Config>`
+
+## 八、面试追问
+
+**Q：`apply`、`run`、`with`、`also`、`let` 到底怎么选？**
+
+| 函数 | 接收者 | 返回值 | 典型用途 |
+|---|---|---|---|
+| `apply` | `this` | 接收者本身 | 配置对象 |
+| `run` | `this` | lambda 结果 | 计算 + 用 this |
+| `with` | `this`（是函数不是扩展） | lambda 结果 | 多次调用同一对象 |
+| `also` | `it` | 接收者本身 | 副作用（日志、校验） |
+| `let` | `it` | lambda 结果 | 可空处理、作用域隔离 |
+
+判断口诀：**要返回自己用 apply/also；要返回结果用 run/with/let；要用 this 用前三个，要用 it 用后两个。**
+
+**Q：DSL 和 Builder 模式的关系？**
+
+DSL 是 Builder 的**语法糖版本**。传统 Builder 是链式调用（`new Builder().setA().setB().build()`），DSL 是嵌套块。后者更适合**有层级结构**的配置（HTML、路由、UI 树），前者更适合**扁平配置**。
+
+**Q：为什么 Compose 的 `Column { }` 不是 inline？**
+
+因为 `@Composable` 函数需要编译器插件生成重组逻辑（`Composer` 参数、`$changed` 位掩码），inline 展开会破坏这套机制。Compose 走的是**编译器插件 + 运行时**路线，和普通 DSL 不同。
+
+@@Q tailrec 是怎么把递归变成循环的？什么时候它不生效？
+@@SEQ 2-6
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 进阶
+@@PREREQ 递归、栈帧
+@@ANSWER
+`tailrec` 要求函数**最后一步操作就是调用自己**（尾调用），编译器把这处调用改写成**给参数重新赋值 + 跳回函数开头**，于是递归变成了 `while (true)` 循环，**栈深度恒定为 1**，不会 StackOverflow。
+
+它不生效的情况很明确：**只要递归调用后面还有任何操作**（包括 `+`、`return xxx`、`try` 包裹），就不是尾调用，编译器会警告 `A function is marked as tail-recursive but no tail calls are found`。
+@@DETAIL
+## 一、先看非尾递归为什么爆栈
+
+```kotlin
+fun sum(list: List<Int>): Int =
+    if (list.isEmpty()) 0
+    else list.first() + sum(list.drop(1))     // 递归后还要做加法
+```
+
+每层调用都要**保留现场**（`list.first()` 的结果等着加），所以栈帧不能释放。10 万个元素 = 10 万层栈 → StackOverflowError。
+
+```mermaid
+flowchart LR
+  A["sum([1,2,3])"] --> B["1 + sum([2,3])"] --> C["1 + (2 + sum([3]))"]
+  C --> D["栈帧累积<br/>无法释放"]
+```
+
+## 二、尾递归形态
+
+```kotlin
+tailrec fun sum(list: List<Int>, acc: Int = 0): Int =
+    if (list.isEmpty()) acc
+    else sum(list.drop(1), acc + list.first())    // 递归是最后一步
+```
+
+关键是**用累加器 acc 把"待做的计算"提前做掉**，于是递归调用之后没有任何剩余操作。
+
+编译后大致是：
+
+```java
+public static final int sum(List list, int acc) {
+    while (true) {
+        if (list.isEmpty()) return acc;
+        acc = acc + (Integer) list.first();
+        list = list.drop(1);
+        // 跳回 while 开头
+    }
+}
+```
+
+**没有递归，没有新栈帧**。
+
+## 三、什么情况会失效
+
+| 写法 | 是否尾调用 | 原因 |
+|---|---|---|
+| `return f(x - 1)` | 是 | 直接返回 |
+| `f(x - 1)`（Unit 函数最后一句） | 是 | 隐式 return |
+| `return f(x - 1) + 1` | **否** | 返回后还要加 |
+| `return 2 * f(x - 1)` | 否 | 同上 |
+| `try { return f(x - 1) } finally { ... }` | **否** | finally 需要执行 |
+| `return if (c) f(a) else f(b)` | 是 | 分支都是尾调用 |
+| `return list.map { f(it) }` | 否 | f 不是尾调用 |
+
+编译器**不会**自动帮你变换（不像某些函数式语言），必须显式标 `tailrec`，且必须是尾调用形态，否则警告。
+
+## 四、为什么必须有 `tailrec` 关键字
+
+因为编译器**不能擅自改变语义**。尾递归优化会把"递归"变成"循环"，虽然结果一样，但：
+
+- 堆栈信息变了（崩溃时的调用栈只剩一层，调试困难）
+- 如果函数是 `open` 的，子类重写可能破坏假设
+- JIT 自己的尾调用优化策略可能有不同判断
+
+所以 Kotlin 要求你**明确表示"我知道这会失去栈信息，但我需要常数栈"**。
+
+## 五、实际应用：什么时候值得改成尾递归
+
+| 场景 | 值得吗 |
+|---|---|
+| 深度可达数万层的递归（解析嵌套结构、链表遍历） | **值得** |
+| 深度很浅（< 1000 层） | 不值得，普通递归更易读 |
+| 树的遍历（DFS） | 一般不值得，树深可控；改用显式栈更清晰 |
+| 需要保留调用栈做诊断 | 不要用 |
+
+**更常见的替代方案**：直接用循环。Kotlin 的 `while` 比 `tailrec` 更直白，除非你想保留"递归的表达力"（比如函数式的写法）。
+
+```kotlin
+// 大多数时候这样更清楚
+fun sum(list: List<Int>): Int {
+    var acc = 0
+    for (n in list) acc += n
+    return acc
+}
+```
+
+## 六、一个隐蔽的坑：非局部返回会让 tailrec 失效
+
+```kotlin
+tailrec fun f(n: Int): Int {
+    if (n == 0) return 0
+    run { return f(n - 1) }        // run 是 inline 的，展开后可能仍是尾调用
+    // 但如果 run 里有别的逻辑，就不是了
+}
+```
+
+复杂的内联 + 控制流会让编译器无法确认尾调用。**遇到"明明写了 tailrec 却警告"的情况，先看最后一句是不是纯粹的 `return f(...)`**。
+
+## 七、面试追问
+
+**Q：JVM 有尾调用优化吗？**
+
+**没有**。JVM 规范不支持 TCO（这是 Clojure、Scala 在 JVM 上的老问题）。所以 Kotlin 的 `tailrec` 是**编译器层面的源码变换**，不是依赖 JVM。这也意味着：Java 写的尾递归，Kotlin 编译器管不了。
+
+**Q：`tailrec` 函数能是 `suspend` 吗？**
+
+不能。`suspend` 函数会被编译成状态机，递归调用本身就是一个挂起点，无法简单改写成循环。编译器会报错。
+
+**Q：为什么 `fold` / `reduce` 不需要 tailrec？**
+
+因为它们是**迭代实现**（内部是 `for` 循环），根本不是递归。标准库里的集合操作几乎都是迭代 + inline，所以不会有栈问题。这也是"用集合操作替代手写递归"的一个理由。

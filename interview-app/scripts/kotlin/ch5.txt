@@ -1,0 +1,636 @@
+@@Q Flow 为什么是"冷"的？冷流和热流的本质区别是什么？
+@@SEQ 5-1
+@@CHAPTER 第 5 章 · Flow：响应式数据流
+@@LEVEL 深入
+@@PREREQ 协程基础、观察者模式
+@@ANSWER
+**冷流（Flow）**：`flow { }` 只是一个「**生产数据的配方**」，不调用 `collect` 就什么都不做。**每个 collector 都会独立执行一遍上游**，各拿一份数据。
+
+**热流（StateFlow / SharedFlow / Channel）**：数据源独立于订阅者存在，**多个订阅者共享同一份数据流**，晚订阅的只能拿到订阅之后的数据（或按 `replay` 补发）。
+
+一句话：**冷流是"函数"，每次调用重新算；热流是"广播"，谁在听谁收。**
+@@DETAIL
+## 一、`flow { }` 到底是什么
+
+```kotlin
+val f = flow {
+    println("开始生产")
+    emit(1)
+    emit(2)
+}
+// 此时什么都没打印
+```
+
+`flow { }` 的实现非常朴素：
+
+```kotlin
+fun <T> flow(block: suspend FlowCollector<T>.() -> Unit): Flow<T> = SafeFlow(block)
+
+class SafeFlow<T>(private val block: suspend FlowCollector<T>.() -> Unit) : Flow<T> {
+    override suspend fun collect(collector: FlowCollector<T>) {
+        collector.block()        // 只有 collect 时才执行 block
+    }
+}
+```
+
+**`emit` 就是 `collector.emit(value)`** —— 一次普通的方法调用，把值推给下游。
+
+```mermaid
+flowchart LR
+  A["flow { emit(1) }"] --> B["只是个配方<br/>不执行"]
+  B --> C["collect #1"] --> D["独立跑一遍"]
+  B --> E["collect #2"] --> F["再跑一遍"]
+```
+
+## 二、每个 collector 独立执行，这是冷流的核心
+
+```kotlin
+val f = flow {
+    println("上游执行")
+    emit(1)
+}
+
+f.collect { println("A: $it") }    // 打印"上游执行" + "A: 1"
+f.collect { println("B: $it") }    // 又打印"上游执行" + "B: 1"
+```
+
+**"上游执行"打印了两次。** 这就是"冷"：没有共享状态，没有缓存，每个订阅者拿到独立的数据流。
+
+**这个特性的好处**：
+
+- 可以在不同协程里并发 collect，互不干扰
+- 数据不会"串台"
+- 取消一个 collector 不影响其他
+
+**坏处**：
+
+- 网络请求会被重复发（除非加 `shareIn` / `stateIn`）
+- 无法做"多个 UI 共享一份数据"
+
+## 三、热流：StateFlow 与 SharedFlow
+
+```kotlin
+val state = MutableStateFlow(0)
+state.value = 1                        // 没有订阅者时也在"生产"
+state.collect { println(it) }          // 立刻拿到当前值 1
+```
+
+```mermaid
+flowchart LR
+  A["MutableStateFlow<br/>持有当前值"] --> B["订阅者 A"]
+  A --> C["订阅者 B"]
+  A --> D["订阅者 C"]
+  D --> E["共享同一份<br/>数据流"]
+```
+
+**关键差别**：
+
+| | 冷流（Flow） | 热流（StateFlow / SharedFlow） |
+|---|---|---|
+| 上游执行时机 | 每次 collect | 独立于订阅者 |
+| 多订阅者 | 各自独立执行 | **共享** |
+| 初始值 | 无（collect 才开始） | StateFlow 必须有 |
+| 取消订阅 | 停止生产 | 上游继续（除非 `WhileSubscribed`） |
+| 典型用途 | 一次性数据管道 | 状态广播 |
+
+## 四、`flowOn` 不会改变"冷"的本质
+
+```kotlin
+val f = flow {
+    println("上游 ${Thread.currentThread().name}")
+    emit(1)
+}.flowOn(Dispatchers.IO)
+
+f.collect { }      // 上游在 IO 跑
+f.collect { }      // 上游在 IO 再跑一次
+```
+
+`flowOn` 只改变**执行上下文**，不改变"每次 collect 都重新执行"的语义。
+
+## 五、什么时候需要把冷转热
+
+```kotlin
+// 场景：多个 Fragment 观察同一个用户信息，不想重复请求
+val userFlow: SharedFlow<User> = repository.observeUser()
+    .shareIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),  // 有订阅才启动，最后一个取消后等 5s
+        replay = 1,
+    )
+```
+
+`shareIn` 的三个参数都是考点：
+
+- **`scope`**：上游代码在哪个作用域跑（决定生命周期）
+- **`started`**：何时启动上游。`WhileSubscribed` 是性能最优解（无订阅者时不跑）
+- **`replay`**：新订阅者能补收多少个历史值（0 = 只收未来的）
+
+`stateIn` 是 `shareIn` + 必须有初始值的版本，返回 `StateFlow`。
+
+## 六、面试追问
+
+**Q：Flow 是响应式编程吗？和 RxJava 什么关系？**
+
+Flow 是**协程版的响应式流**，设计上对标 RxJava 的 `Observable`/`Flowable`，但用 `suspend` 替代回调，用结构化并发替代 `Disposable`。核心差异：Flow 的取消靠协程取消（自动传播），RxJava 要手动管理 `CompositeDisposable`。
+
+**Q：为什么 `flow { }` 里不能调用 `emit` 之外的挂起函数？**
+
+能调用，但要小心：`flow { }` 有**异常透明性**要求 —— 上游抛出的异常必须能被下游的 `catch` 捕获。如果你在 `flow { }` 里用 `withContext` 切换上下文再 emit，会破坏这个保证（异常可能跑到别的协程里）。所以编译器直接禁止在 `flow { }` 里改变上下文，要用 `flowOn`。见 5-3。
+
+**Q：冷流能被多次 collect 吗？**
+
+能，而且每次都会重新执行。但**并发 collect 同一个 flow 实例**是安全的（无共享状态）。如果 flow 里捕获了外部可变变量，那就有线程安全问题了 —— 这是使用者的问题，不是 Flow 的问题。
+
+**Q：`flowOf(1, 2, 3)` 和 `listOf(1,2,3).asFlow()` 有什么区别？**
+
+没有本质区别，都是冷流。`flowOf` 适合少量固定值，`asFlow` 适合把集合转成流。性能上 `asFlow` 直接迭代集合，`flowOf` 是数组遍历，差异可忽略。
+
+@@Q Flow 的背压怎么处理？buffer、conflate、collectLatest 有什么区别？
+@@SEQ 5-2
+@@CHAPTER 第 5 章 · Flow：响应式数据流
+@@LEVEL 深入
+@@PREREQ 冷流（5-1）、协程挂起
+@@ANSWER
+**Flow 默认是"同步串行"的**：上游 `emit` 会挂起直到下游 `collect` 处理完。所以默认**不存在背压问题，但吞吐很低**。
+
+三种并发/丢弃策略：
+
+| 操作符 | 行为 | 适用 |
+|---|---|---|
+| `buffer(n)` | 上游和下游**并发跑**，中间放 n 个缓冲 | 生产快、消费慢，不想丢数据 |
+| `conflate()` | 缓冲只有 1 个，新值**覆盖**未消费的旧值 | 只关心最新状态（进度、坐标） |
+| `collectLatest` | 新值到来时**取消**上一次的消费 | 消费耗时且可中断（搜索、渲染） |
+
+一句话：**`buffer` 扩容，`conflate` 丢旧，`collectLatest` 取消旧的。**
+@@DETAIL
+## 一、默认行为：串行，无缓冲
+
+```kotlin
+flow {
+    repeat(3) {
+        println("emit $it")
+        emit(it)
+    }
+}.collect {
+    delay(100)
+    println("collect $it")
+}
+```
+
+输出严格交替：
+
+```
+emit 0 → collect 0（等 100ms）
+emit 1 → collect 1
+emit 2 → collect 2
+```
+
+**总耗时 300ms**。上游每次 `emit` 都在等下游处理完。这就是"背压"：下游慢，上游就得等着。
+
+```mermaid
+flowchart TD
+  A["emit 0 → collect 0<br/>耗时 100ms"] --> B["emit 1 → collect 1<br/>耗时 100ms"] --> C["emit 2 → collect 2<br/>耗时 100ms"]
+```
+
+## 二、`buffer`：让上下游并发
+
+```kotlin
+flow { ... }
+    .buffer(64)
+    .collect { delay(100); ... }
+```
+
+`buffer` 内部起一个 Channel，上游往 Channel 里塞，下游从里面取。**上游不用等下游**，只要缓冲没满。
+
+**效果**：总耗时从 300ms 降到约 100ms（三个值几乎同时生产完，下游串行消费）。
+
+**`buffer` 有两个参数**：
+
+```kotlin
+buffer(capacity = 64, onBufferOverflow = BufferOverflow.SUSPEND)
+```
+
+- `SUSPEND`（默认）：满了就挂起上游
+- `DROP_OLDEST`：丢最旧的
+- `DROP_LATEST`：丢最新的
+
+**注意**：`buffer` 会引入**额外的协程和 Channel**，有开销。数据量小的时候不划算。
+
+## 三、`conflate`：只保留最新
+
+```kotlin
+flow { ... }
+    .conflate()
+    .collect { delay(100); println(it) }
+```
+
+等价于 `buffer(1, DROP_OLDEST)`。上游不会被阻塞（缓冲满就覆盖旧的），下游可能**跳过中间值**。
+
+**典型场景**：
+
+```kotlin
+// 传感器数据、位置更新、进度条 —— 只关心最新值
+locationFlow
+    .conflate()
+    .collect { updateMap(it) }
+```
+
+**代价**：丢了数据。所以**不能用于"每个值都必须处理"的场景**（比如记账、上报事件）。
+
+## 四、`collectLatest`：取消上一次的消费
+
+```kotlin
+flow { emit(1); delay(50); emit(2); delay(50); emit(3) }
+    .collectLatest {
+        delay(100)
+        println("处理完 $it")      // 只有 3 会打印
+    }
+```
+
+机制：新值到来时，**取消上一个 `collect` 块的执行**（通过 `CancellationException`），然后开始新的一次。
+
+**典型场景**：
+
+```kotlin
+// 搜索框：用户连续输入时，取消上一次的搜索请求
+searchQuery
+    .debounce(300)
+    .collectLatest { query ->
+        val result = api.search(query)     // 慢请求会被新输入取消
+        render(result)
+    }
+```
+
+**坑**：`collectLatest` 里的代码必须**可取消**（有挂起点）。如果里面是纯 CPU 循环，取消不会立刻生效。
+
+## 五、三者的对比表
+
+| | 上游是否阻塞 | 下游收到全部值 | 并发度 | 数据丢失 |
+|---|---|---|---|---|
+| 默认 | **是** | 是 | 无 | 无 |
+| `buffer` | 缓冲满才阻塞 | 是 | 上下游并发 | 无（除非溢出策略） |
+| `conflate` | 几乎不阻塞 | **否** | 上下游并发 | 丢中间值 |
+| `collectLatest` | 否 | 否 | 消费侧串行但可取消 | 丢未完成的消费 |
+
+## 六、一个容易混淆的组合
+
+```kotlin
+flow { ... }
+    .buffer(64)
+    .conflate()
+    .collectLatest { ... }
+```
+
+这三个**可以叠加**，但语义会变得很难推理。实际项目中**最多用一个**，需要更复杂的策略就重新设计数据流。
+
+## 七、面试追问
+
+**Q：`buffer` 和 `flowOn` 能一起用吗？**
+
+能，而且经常一起用：
+
+```kotlin
+flow { ... }
+    .flowOn(Dispatchers.IO)      // 上游在 IO 跑
+    .buffer()                     // 上下游之间加缓冲
+    .collect { ... }              // 下游在原来的上下文
+```
+
+注意顺序：`flowOn` 影响它**之前**的操作符，`buffer` 影响它**之后**的收集。顺序不同效果不同。
+
+**Q：为什么说默认的串行是"背压安全"的？**
+
+因为上游被下游"拉"着走，永远不会生产超过下游处理能力的数据。**这是 Flow 相比 RxJava 的一个优势** —— RxJava 的 `Observable` 无背压，需要 `Flowable` + `BackpressureStrategy` 手动处理。Flow 默认就是安全的，只有你显式加 `buffer` 才引入并发。
+
+**Q：`conflate` 和 `debounce` 有什么区别？**
+
+- `conflate`：**按消费能力**丢中间值（下游慢就丢）
+- `debounce`：**按时间窗口**丢中间值（一段时间内的只保留最后一个）
+
+搜索框通常两个都要：`debounce(300)` 过滤输入抖动，`collectLatest` 取消过期请求。
+
+**Q：`collectLatest` 里抛异常会怎样？**
+
+会正常向上传播，取消整个收集流程。如果只想跳过某次失败，要在块内 `try-catch`，但注意 catch 时要重新抛 `CancellationException`（因为取消也是异常）。
+
+@@Q flowOn 和 withContext 有什么区别？为什么在 flow 里不能用 withContext 切线程？
+@@SEQ 5-3
+@@CHAPTER 第 5 章 · Flow：响应式数据流
+@@LEVEL 深入
+@@PREREQ 调度器（4-5）、冷流（5-1）
+@@ANSWER
+**`flowOn` 改变的是「上游操作符的上下文」，`withContext` 改变的是「当前这一段代码的上下文」。**
+
+关键差别是**作用范围**和**异常透明性**：
+
+- `flowOn` 只影响它**之前**的操作符，且是**声明式**的（构建新 Flow 时就把上下文记下来）
+- `withContext` 在 `flow { }` 内部使用会**破坏异常透明性** —— 上游的异常可能逃到另一个协程，下游的 `catch` 抓不到。所以编译器直接禁止这么做。
+
+**规则**：想在 Flow 里切线程，用 `flowOn`；在普通 suspend 函数里切线程，用 `withContext`。
+@@DETAIL
+## 一、`flowOn` 的作用范围是"上游"
+
+```kotlin
+flow {
+    println("A: ${Thread.currentThread().name}")     // IO
+    emit(1)
+}
+.map {
+    println("B: ${Thread.currentThread().name}")     // IO（在 flowOn 之前）
+    it * 2
+}
+.flowOn(Dispatchers.IO)                              // 影响上面所有
+.map {
+    println("C: ${Thread.currentThread().name}")     // Main（在 flowOn 之后）
+    it + 1
+}
+.collect {
+    println("D: ${Thread.currentThread().name}")     // Main
+}
+```
+
+```mermaid
+flowchart TD
+  A["上游：flow {} + map<br/>运行在 IO"] --> B["flowOn(Dispatchers.IO)<br/>—— 分界线 ——"]
+  B --> C["下游：map + collect<br/>运行在 collect 所在的 Main"]
+```
+
+**`flowOn` 像一条分界线**：线上面的在指定调度器，线下面保持在 collect 所在的上下文。
+
+## 二、多个 `flowOn` 会怎样
+
+```kotlin
+flow { ... }              // 最后一个 flowOn 决定
+.flowOn(Dispatchers.IO)   // 被下面覆盖
+.flowOn(Dispatchers.Default)
+```
+
+**只有最后一个生效**（对同一个上游段而言）。因为每个 `flowOn` 都会包装一层，最外层决定最终上下文。实践中**只写一个**，写多个说明逻辑没理清。
+
+## 三、为什么 `flow { }` 里禁止 `withContext`
+
+```kotlin
+flow {
+    withContext(Dispatchers.IO) {
+        emit(1)          // 编译错误：Flow invariant is violated
+    }
+}
+```
+
+报错信息大致是：
+
+> Flow invariant is violated: Emission from another coroutine is detected. FlowCollector is not thread-safe and concurrent emissions are prohibited.
+
+**为什么不允许**：`emit` 必须是**线程安全**的，而 `FlowCollector` 没有做并发保护。如果允许在 `withContext` 里 emit，就相当于"从另一个协程发数据"，可能出现：
+
+1. 两次 emit 并发执行，顺序错乱
+2. 异常从内部协程抛出，下游的 `catch` 抓不到（**破坏异常透明性**）
+
+**正确写法**：
+
+```kotlin
+flow {
+    emit(1)                                  // 正常 emit
+}.flowOn(Dispatchers.IO)                     // 用 flowOn 切上游
+```
+
+如果确实要在流内部做"切线程的 IO"，用 `map` + `withContext`，但**不要在里面 emit**：
+
+```kotlin
+flow { emit(1) }
+    .map { id -> withContext(Dispatchers.IO) { api.fetch(id) } }   // OK，map 的返回值走正常链路
+```
+
+`map` 里的 `withContext` 是安全的，因为它在**同一个收集协程**里执行（`map` 本身是 `transform`，内部调用 `emit` 时已经回到原上下文）。
+
+## 四、`flowOn` 不能改变下游
+
+```kotlin
+flow { emit(1) }
+    .flowOn(Dispatchers.IO)
+    .collect { /* 在 collect 的上下文，不受 flowOn 影响 */ }
+    // 想在 IO 里收集？用 launch(Dispatchers.IO) { flow.collect { } }
+```
+
+**`flowOn` 是单向的**：它只对上游生效，下游永远是"谁 collect 就在谁的上下文"。
+
+## 五、`channelFlow` 是唯一可以在内部切换上下文的
+
+```kotlin
+fun loadBoth() = channelFlow {
+    launch(Dispatchers.IO) { send(api.a()) }      // 可以并发 emit
+    launch(Dispatchers.IO) { send(api.b()) }
+}
+```
+
+`channelFlow` 用 `Channel` 做中转，**允许多个协程并发 `send`**，所以能实现"并发拉多个数据源再合并"。这是 `flow { }` 做不到的（`flow` 只能顺序 emit）。
+
+**代价**：`channelFlow` 引入 Channel 的开销，且异常传播规则更复杂（`send` 失败会取消整个 channelFlow）。
+
+## 六、一个实际的错误案例
+
+```kotlin
+// 错误：在 flow 里切线程读数据库
+fun observeUsers() = flow {
+    val db = Database.getInstance()
+    withContext(Dispatchers.IO) {         // 编译错误
+        db.userDao().observe().collect { emit(it) }
+    }
+}
+
+// 正确写法 1：用 flowOn
+fun observeUsers() = flow {
+    Database.getInstance().userDao().observe().collect { emit(it) }
+}.flowOn(Dispatchers.IO)
+
+// 正确写法 2：用 Room 的 Flow 直接返回（推荐）
+fun observeUsers(): Flow<List<User>> = db.userDao().observeAll()   // Room 自己处理线程
+```
+
+## 七、面试追问
+
+**Q：`flowOn` 会创建新协程吗？**
+
+会。`flowOn` 内部用 `ChannelFlow`，为上游启动一个独立协程，通过 Channel 把值传给下游。所以它有**额外开销**（一个 Channel + 一个协程）。
+
+**Q：`flowOn(Dispatchers.IO)` 里再 `withContext(Main)` 会怎样？**
+
+`withContext(Main)` 在 flow 内部会违反 invariant（如果里面有 emit）。如果只是计算，不 emit，那没问题。
+
+**Q：为什么 `flow { }` 的 `emit` 不需要加锁，但 `channelFlow` 的 `send` 需要？**
+
+`emit` 被限制在**同一个协程**里顺序执行，天然串行。`channelFlow` 允许多协程并发 `send`，但 Channel 本身是线程安全的，所以 `send` 也安全 —— 只是**发送顺序不确定**。
+
+**Q：`flowOn` 和 `subscribeOn`（RxJava）对应吗？**
+
+对应，都是"改变上游执行的线程"。Flow 没有 `observeOn` 的对应物 —— 因为下游上下文就是 collect 所在的协程，不需要显式声明。
+
+@@Q StateFlow 和 SharedFlow 有什么区别？为什么 Android 里必须配 repeatOnLifecycle？
+@@SEQ 5-4
+@@CHAPTER 第 5 章 · Flow：响应式数据流
+@@LEVEL 实战
+@@PREREQ 热流（5-1）、Android 生命周期
+@@ANSWER
+**`StateFlow` 是 `SharedFlow` 的特化版**：它保证**始终有一个当前值**、**自动去重**、**永远有 `value` 属性可读**。
+
+| | `StateFlow` | `SharedFlow` |
+|---|---|---|
+| 初始值 | **必须有** | 没有 |
+| 当前值 | `value` 属性随时可读 | 只能靠 `replay` |
+| 去重 | **自动**（`equals` 相同不发） | 不去重 |
+| 粘性 | 总是粘（replay=1） | 可配 `replay` |
+| 典型用途 | **UI 状态** | **一次性事件**（Toast、导航） |
+
+**为什么必须配 `repeatOnLifecycle`**：`StateFlow` 的 collect **永不结束**（除非协程取消）。如果在 `lifecycleScope.launch` 里直接 collect，页面进入后台后协程仍在跑，会白白消耗资源甚至崩溃。`repeatOnLifecycle(STARTED)` 会在页面不可见时**取消收集**，可见时**重新收集**。
+@@DETAIL
+## 一、StateFlow 的三个"保证"
+
+```kotlin
+val state = MutableStateFlow(0)
+println(state.value)          // 0 —— 随时可读，不需要 collect
+state.value = 0               // 去重：值没变，不通知
+state.value = 1               // 通知
+```
+
+1. **永远有值**：构造时必须给初始值
+2. **自动去重**：基于 `equals`，相同值不重复发射（**注意：这是基于 `equals`，不是引用相等**）
+3. **同步可读**：`value` 直接返回当前值（线程安全，`@Volatile`）
+
+**去重带来的坑**：
+
+```kotlin
+val state = MutableStateFlow(0)
+state.value = 1
+state.value = 0
+state.value = 0     // 这次不通知（和上一次相同）
+```
+
+## 二、SharedFlow 的四个可配参数
+
+```kotlin
+val events = MutableSharedFlow<Event>(
+    replay = 0,                                    // 新订阅者补收几个历史
+    extraBufferCapacity = 0,                       // 除 replay 外的额外缓冲
+    onBufferOverflow = BufferOverflow.SUSPEND,     // 缓冲满的策略
+)
+```
+
+- **`replay = 0`**：新订阅者只收订阅之后的（**一次性事件的标准配置**）
+- **`replay = 1`**：等价于 StateFlow 的粘性行为
+- **`extraBufferCapacity`**：`tryEmit` 能成功的余量（`tryEmit` 不挂起，缓冲满就返回 false）
+- **溢出策略**：`SUSPEND` / `DROP_OLDEST` / `DROP_LATEST`
+
+## 三、为什么 UI 状态用 StateFlow、事件用 SharedFlow
+
+```kotlin
+// 状态：页面重新可见时要"恢复"当前状态
+data class UiState(val loading: Boolean, val data: List<Item>, val error: String?)
+
+private val _state = MutableStateFlow(UiState())
+val state: StateFlow<UiState> = _state.asStateFlow()
+
+// 事件：只该消费一次（Toast、导航）
+private val _events = MutableSharedFlow<UiEvent>(replay = 0)
+val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+```
+
+**为什么事件不能用 StateFlow**：StateFlow 有粘性，页面旋转重建后**会重新收到刚才那个事件** → Toast 弹两次、导航执行两次。
+
+**为什么状态不能用 `replay = 0` 的 SharedFlow**：页面重建后收不到当前状态，界面空白。
+
+```mermaid
+flowchart LR
+  A["StateFlow<br/>replay=1 粘性"] --> B["旋转重建后<br/>恢复状态 ✓"]
+  C["SharedFlow<br/>replay=0"] --> D["旋转重建后<br/>不重复弹 Toast ✓"]
+```
+
+## 四、`repeatOnLifecycle` 到底解决什么
+
+```kotlin
+// 错误：页面不可见时还在收集
+lifecycleScope.launch {
+    viewModel.state.collect { render(it) }     // 一直跑到页面销毁
+}
+
+// 正确
+lifecycleScope.launch {
+    repeatOnLifecycle(Lifecycle.State.STARTED) {
+        viewModel.state.collect { render(it) }  // 可见时收集，不可见时取消
+    }
+}
+```
+
+**三个好处**：
+
+1. **省资源**：后台不收集，不做无用的 UI 更新
+2. **避免崩溃**：某些 UI 操作在后台执行会异常
+3. **自动重收**：回到前台时重新 collect，StateFlow 会立刻给当前值
+
+**`STARTED` vs `RESUMED`**：
+
+- `STARTED`：可见即可（推荐，覆盖大部分场景）
+- `RESUMED`：必须完全在前台（弹窗、对话框会挡住，导致停止收集）
+
+**Android 官方推荐 `STARTED`**，除非有明确的"必须可交互"要求。
+
+## 五、`WhileSubscribed` 与 `repeatOnLifecycle` 的配合
+
+```kotlin
+val state: StateFlow<UiState> = upstream
+    .stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),   // 5 秒内无订阅者就停
+        initialValue = UiState(),
+    )
+```
+
+**为什么是 5000ms**：页面旋转时会有短暂的无订阅期（约几百毫秒）。如果立刻停止上游，旋转后要重新请求。留 5 秒缓冲，旋转能复用已有数据。
+
+**这是"数据层节流 + UI 层生命周期"的经典组合**：
+
+```mermaid
+flowchart LR
+  A["repeatOnLifecycle<br/>不可见就取消订阅"] --> B["stateIn<br/>WhileSubscribed(5s)"]
+  B --> C["无订阅 5 秒后<br/>才真正停上游"]
+  C --> D["旋转屏幕<br/>不重复请求"]
+```
+
+## 六、三个实战坑
+
+**坑 1：用 `collect` 而不是 `collectLatest` 处理状态**
+
+状态更新快时，旧状态的处理可能覆盖新状态。UI 渲染通常要 `collectLatest`。
+
+**坑 2：在 `init` 里 `collect` 自己的 StateFlow**
+
+```kotlin
+init {
+    viewModelScope.launch {
+        state.collect { ... }      // 自己收集自己，可能死循环
+    }
+}
+```
+
+要收上游 Flow，用 `stateIn` 而不是手动 collect。
+
+**坑 3：`asStateFlow()` 和 `asSharedFlow()` 只是只读视图**
+
+它们返回的是**同一个对象**的只读包装，外部仍然可以通过强制转换拿到 `Mutable` 版本。**真正的封装要靠 `private`**。
+
+## 七、面试追问
+
+**Q：StateFlow 是线程安全的吗？**
+
+是。`value` 的读写用 `@Volatile` + CAS 保证原子性。但**多个线程同时 `value = x` 时，最终值不确定**（后写的赢），这是业务层要处理的。
+
+**Q：StateFlow 能替代 LiveData 吗？**
+
+绝大多数场景能，且更好（生命周期感知由 `repeatOnLifecycle` 提供，不依赖 XML/Databinding）。**LiveData 唯一的优势**是它内建生命周期感知，不需要手动配 `repeatOnLifecycle`。新项目推荐 StateFlow。
+
+**Q：`SharedFlow` 的 `tryEmit` 什么时候失败？**
+
+当 `replay + extraBufferCapacity` 满了，且溢出策略是 `SUSPEND` 时返回 `false`。所以**事件流要配 `extraBufferCapacity = 1`** 或 `DROP_OLDEST`，否则高频事件会丢。
+
+**Q：为什么 `stateIn` 要传 `initialValue`？**
+
+因为 `StateFlow` 必须有值。`stateIn` 会在上游第一次 emit 之前，先用 `initialValue` 占位。**这个值要选得当** —— 如果选 `null`，UI 要处理空状态；选一个"加载中"状态更友好。

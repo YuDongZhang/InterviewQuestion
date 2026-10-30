@@ -1,0 +1,668 @@
+@@Q Kotlin 反射能做什么？为什么 Android 上要慎用？
+@@SEQ 6-1
+@@CHAPTER 第 6 章 · 元编程与工程化
+@@LEVEL 高阶
+@@PREREQ 泛型擦除（1-2）、注解
+@@ANSWER
+Kotlin 反射（`kotlin-reflect`）能让你在**运行时**读取类结构、调用方法、访问属性、读注解、构造实例。核心 API 是 `KClass`、`KProperty`、`KFunction`。
+
+**Android 上要慎用的三个原因**：
+
+1. **包体积**：`kotlin-reflect.jar` 约 **2.5MB**，是 dex 里的大户
+2. **性能**：反射调用比直接调用慢 **10~100 倍**，且会阻止 R8 的优化
+3. **混淆**：R8 会重命名类/方法，反射用的字符串不会自动更新，容易 `NoSuchMethodException`
+
+**所以现代 Android 的共识是：能用代码生成（KSP）就不用反射。**
+@@DETAIL
+## 一、Kotlin 反射的 API 分层
+
+```mermaid
+flowchart LR
+  A["KClass<br/>类元数据"] --> B["KProperty<br/>属性"]
+  A --> C["KFunction<br/>函数"]
+  A --> D["KParameter<br/>参数"]
+  A --> E["KType<br/>类型信息"]
+```
+
+```kotlin
+data class User(val id: Long, val name: String, val age: Int = 0)
+
+fun inspect(obj: Any) {
+    val k = obj::class
+    println(k.simpleName)                       // User
+    println(k.primaryConstructor)               // <init>(Long, String, Int)
+
+    k.memberProperties.forEach { p ->
+        println("${p.name} = ${p.get(obj)}")     // id/name/age
+    }
+}
+```
+
+**相比 Java 反射的优势**：
+
+- `KClass` 知道**可空性**（`String?` vs `String`）
+- 知道**默认参数**
+- 支持**扩展函数/属性**
+- `KProperty` 有 `getter/setter` 的统一抽象
+
+## 二、`kotlin-reflect` 到底有多大
+
+| 包 | 大小 |
+|---|---|
+| `kotlin-stdlib` | ~1.5MB |
+| `kotlin-reflect` | **~2.5MB** |
+| 两者对比 dex 方法数 | reflect 约 1.2 万个方法 |
+
+**这意味着**：为了一个"自动转 JSON"的功能引入 `kotlin-reflect`，包体积直接涨 2.5MB。所以 OkHttp、Retrofit 这些库都**刻意避免**依赖它。
+
+**注意区分**：`KClass` 本身在 stdlib 里（`Foo::class` 不需要 reflect 包），但你调 `memberProperties`、`primaryConstructor` 这些**扩展 API** 时就需要 `kotlin-reflect`。
+
+```kotlin
+val k = User::class              // OK，stdlib
+k.simpleName                      // OK，stdlib
+k.memberProperties                // 需要 kotlin-reflect，否则抛 KotlinReflectionNotSupportedError
+```
+
+**这个运行时异常很隐蔽**：编译期不报错，跑起来才炸。
+
+## 三、性能到底差多少
+
+大致量级（JVM 上的经验值）：
+
+| 操作 | 相对开销 |
+|---|---|
+| 直接方法调用 | 1x |
+| `java.lang.reflect.Method.invoke` | ~10x |
+| Kotlin `KFunction.call` | ~30x |
+| Kotlin `KProperty.get` | ~50x |
+| 带泛型推断的反射调用 | ~100x |
+
+**为什么 Kotlin 反射更慢**：它要处理默认参数、可空性、类型适配，每次 call 都要解析 `KParameter` 列表。
+
+**优化手段**：
+
+```kotlin
+// 慢：每次调用都查找
+repeat(1000) { k.memberProperties.first { it.name == "id" }.get(obj) }
+
+// 快：缓存 KProperty
+val idProp = k.memberProperties.first { it.name == "id" }
+repeat(1000) { idProp.get(obj) }
+```
+
+反射的**查找**（`memberProperties`、`declaredFunctions`）是最贵的，**调用**相对便宜。缓存查找结果是基本优化。
+
+## 四、混淆带来的坑
+
+```kotlin
+// R8 可能把 User 重命名为 a，把 name 重命名为 b
+val prop = obj::class.memberProperties.first { it.name == "name" }
+```
+
+如果 `name` 被重命名，这个 `first { }` 会抛 `NoSuchElementException`。
+
+**解决方案**：
+
+1. `@Keep` 注解（保留类名和成员名）
+2. `proguard-rules.pro` 里 `-keep class com.example.model.** { *; }`
+3. **干脆不用反射**（首选）
+
+**R8 还有个更隐蔽的行为**：它会**内联**反射调用里的字符串常量（如果 PGO/优化开启），导致规则失效。所以"反射 + R8"永远要谨慎。
+
+## 五、什么时候反射仍然不可避免
+
+| 场景 | 为什么必须反射 |
+|---|---|
+| 通用序列化框架（Gson、Moshi 的反射版） | 事先不知道有哪些字段 |
+| 插件化 / 热修复 | 运行时加载未知的类 |
+| 测试框架（JUnit、Mockito） | 动态创建代理、调用私有方法 |
+| 动态代理（Retrofit 接口实现） | 运行时生成实现类 |
+
+**关键判断**：**"运行时不知道类型"才用反射**。如果你的代码在编译期就知道要访问哪个字段，那是设计问题，不是反射场景。
+
+## 六、现代替代方案：代码生成
+
+```kotlin
+// 反射版：运行时解析
+fun User.toJson(): String = Gson().toJson(this)
+
+// KSP 版：编译期生成，零反射
+@JsonClass(generateAdapter = true)
+data class User(val id: Long, val name: String)
+// 编译期生成 UserJsonAdapter，直接读字段
+```
+
+**收益**：启动更快（无反射扫描）、包更小（无 reflect 依赖）、混淆友好、编译期就能发现类型错误。
+
+**代价**：编译变慢（要跑代码生成）、配置更复杂。
+
+## 七、面试追问
+
+**Q：`::class` 和 `javaClass` 有什么区别？**
+
+`::class` 返回 `KClass`（Kotlin 元数据），`javaClass` 返回 `Class`。`KClass` 可以 `.java` 转成 `Class`，反之用 `.kotlin` 转回来。**只有 `KClass` 才有 Kotlin 特有的信息**（可空性、默认参数）。
+
+**Q：反射能访问 private 成员吗？**
+
+能，但要先 `isAccessible = true`（会触发安全检查）。Android 9+ 对**非 SDK 接口**的反射有限制（`hidden API` 黑名单），访问系统私有 API 会被警告或拒绝。
+
+**Q：`@Keep` 和 proguard 规则哪个好？**
+
+`@Keep` 更精确（只保留标了注解的），规则更宽（整个包）。**优先 `@Keep`**，它和代码在一起，不容易忘。
+
+**Q：反射能拿到泛型参数吗？**
+
+能拿到**声明处的**（`class Foo<T>`），拿不到**运行时的具体类型**（`Foo<String>` 的 `String` 已擦除）。除非通过匿名子类的 `Signature` 属性（`TypeToken` 的技巧）。
+
+@@Q kapt 为什么慢？KSP 快在哪？什么时候该写注解处理器？
+@@SEQ 6-2
+@@CHAPTER 第 6 章 · 元编程与工程化
+@@LEVEL 高阶
+@@PREREQ 注解、反射（6-1）、编译流程
+@@ANSWER
+**kapt 慢的根本原因是"绕了一圈"**：它要先生成 Java 的 **stub（桩）文件**（把 Kotlin 声明翻译成 Java 签名），再让标准的 Java 注解处理器去读这些 stub。等于编译期多跑一遍代码生成 + 一次完整的注解处理。
+
+**KSP 直接读 Kotlin 的 AST**，不生成 stub，且支持**增量处理**。官方数据是**快 2 倍以上**，大项目里常常是"编译时间减半"。
+
+Kotlin 2.0 之后，kapt 被标记为维护模式，**新项目应该直接用 KSP**。
+@@DETAIL
+## 一、kapt 的三步"绕路"
+
+```mermaid
+flowchart LR
+  A["Kotlin 源码"] --> B["生成 Java stub"] --> C["Java 注解处理器<br/>读 stub 产出代码"]
+  C --> D["再编译一遍<br/>Kotlin + 生成的 Java"]
+```
+
+**问题**：
+
+1. **stub 生成**本身要解析一遍所有源码
+2. stub 里丢失了 Kotlin 特性（默认参数、扩展函数、可空性细节）
+3. **无法增量**：改一个文件，往往要重新处理整个模块
+4. 生成的是 Java 代码，Kotlin 侧再用要跨语言调用
+
+## 二、KSP 的两步
+
+```mermaid
+flowchart LR
+  A["Kotlin 源码"] --> B["KSP 解析 AST<br/>（1 次）"] --> C["生成 Kotlin 代码"]
+  C --> D["正常编译"]
+```
+
+**关键差异**：
+
+| | kapt | KSP |
+|---|---|---|
+| 是否生成 stub | **是** | 否 |
+| 处理对象 | Java 签名 | **Kotlin AST** |
+| 增量支持 | 差 | **好** |
+| 能看到 Kotlin 特性 | 部分（丢失） | **完整**（可空性、默认参数） |
+| 产出的代码 | Java | **Kotlin** |
+| 速度 | 慢 | 快 2x+ |
+
+## 三、KSP 的一个最简处理器
+
+```kotlin
+// 1. 定义注解
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.SOURCE)
+annotation class AutoFactory
+
+// 2. 写处理器
+class AutoFactoryProcessor(
+    private val codeGenerator: CodeGenerator,
+    private val logger: KSPLogger,
+) : SymbolProcessor {
+
+    override fun process(resolver: Resolver): List<KSAnnotated> {
+        val symbols = resolver.getSymbolsWithAnnotation(AutoFactory::class.qualifiedName!!)
+
+        symbols.filterIsInstance<KSClassDeclaration>().forEach { cls ->
+            val pkg = cls.packageName.asString()
+            val name = cls.simpleName.asString()
+
+            val file = codeGenerator.createNewFile(
+                Dependencies(true, cls.containingFile!!),
+                pkg,
+                "${name}_Factory",
+            )
+            file.write("""
+                package $pkg
+                object ${name}_Factory {
+                    fun create(): $name = $name()
+                }
+            """.trimIndent().toByteArray())
+        }
+        return emptyList()
+    }
+}
+```
+
+**这段代码的价值**：它展示了 KSP 的核心模型 —— **`Resolver` 查注解 → `CodeGenerator` 写文件**。没有反射，没有 stub。
+
+## 四、KSP 的四个限制
+
+**限制 1：只能"生成"，不能"修改"**
+
+KSP 不能改动已有源码（编译器插件可以）。它是**单向的代码生成器**。
+
+**限制 2：拿不到已生成代码里的符号（同一轮内）**
+
+如果处理器 A 生成的文件要给处理器 B 用，需要**多轮处理**（KSP 会自动跑多轮，直到没有新符号）。
+
+**限制 3：不能读方法体**
+
+KSP 只能看到**声明**（类、属性、函数签名），看不到函数内部实现。要看实现得用编译器插件。
+
+**限制 4：注解保留策略影响可见性**
+
+`@Retention(SOURCE)` 的注解在 KSP 阶段可见，但不会进字节码。如果要运行时读，得用 `RUNTIME`。
+
+## 五、什么时候该写注解处理器
+
+| 场景 | 该写吗 |
+|---|---|
+| 大量重复的样板代码（Adapter、Factory、Mapper） | **值得** |
+| 需要在编译期校验（注解参数合法性） | 值得 |
+| 想替代运行时反射（性能/混淆友好） | 值得 |
+| 只有一两个类需要生成 | 不值得，手写更快 |
+| 逻辑复杂到需要读方法体 | KSP 做不到，考虑编译器插件 |
+
+**判断标准**：**"这个模式在项目里重复了 20 次以上，且模板高度一致"** —— 才值得投入写处理器。
+
+## 六、KSP 与编译器插件的边界
+
+| | KSP | 编译器插件（Compiler Plugin） |
+|---|---|---|
+| 能读方法体 | 不能 | **能** |
+| 能改已有代码 | 不能 | **能**（IR 层改写） |
+| 开发难度 | 中 | **高** |
+| 稳定性 | 相对稳定 | 依赖编译器内部 API，升级易碎 |
+| 例子 | Room、Moshi、Hilt | Compose、kotlinx.serialization、Parcelize |
+
+**绝大多数场景 KSP 就够**。编译器插件是"改语言"级别的能力，通常只有框架作者才需要（Compose 的重组、Serialization 的序列化器都是插件做的）。
+
+## 七、面试追问
+
+**Q：KSP 支持增量编译吗？**
+
+支持，但**要求处理器正确声明依赖**：
+
+```kotlin
+codeGenerator.createNewFile(Dependencies(aggregating = false, cls.containingFile!!), ...)
+```
+
+`aggregating = false` 表示"这个输出只依赖单个输入文件"，KSP 才能做细粒度增量。声明错了就会退化成全量。
+
+**Q：kapt 还能用吗？**
+
+能用，Kotlin 2.0 之后进入维护模式（只修 bug 不加功能）。**能迁 KSP 就迁**，尤其是 Room、Moshi、Hilt、Dagger 这些主流库都已经支持。
+
+**Q：KSP 生成的代码能被打断点调试吗？**
+
+能。生成的文件在 `build/generated/ksp/` 目录下，是真实的 Kotlin 源码，可以打开看、可以打断点。**这也是 KSP 比 kapt 好调试的原因** —— kapt 生成的是 stub，真正的代码是处理器在内存里造的。
+
+**Q：注解处理器的执行顺序能控制吗？**
+
+KSP 里通过 `SymbolProcessorProvider` 的注册顺序 + `Dependencies` 声明间接控制，但没有显式的"优先级"。**多轮处理**是官方的解法：前一轮生成符号，后一轮处理它。
+
+@@Q @JvmStatic、@JvmOverloads、@JvmName、@JvmField 分别什么时候必须用？
+@@SEQ 6-3
+@@CHAPTER 第 6 章 · 元编程与工程化
+@@LEVEL 实战
+@@PREREQ 伴生对象、默认参数、Java 互操作
+@@ANSWER
+这组注解的**唯一目的**是"让 Kotlin 代码在 Java 侧看起来正常"。判断要不要用，只看一件事：**这个 API 会不会被 Java 调用？**
+
+| 注解 | 解决什么 | 不用会怎样 |
+|---|---|---|
+| `@JvmStatic` | 伴生对象方法变静态 | Java 要写 `Foo.Companion.bar()` |
+| `@JvmOverloads` | 默认参数生成重载 | Java 必须传全部参数 |
+| `@JvmName` | 改字节码里的名字 | getter 冲突、或想给 Java 一个友好名 |
+| `@JvmField` | 直接暴露字段 | Java 要调 `getX()` 而不是 `x` |
+| `@JvmSynthetic` | 对 Java 隐藏 | Java 能看到不该看到的 API |
+
+**如果这个模块只被 Kotlin 调用，这些注解一个都不需要。**
+@@DETAIL
+## 一、`@JvmStatic`：伴生对象的"静态"
+
+```mermaid
+flowchart LR
+  A["Kotlin 代码"] --> B{"会被 Java<br/>调用吗"}
+  B -->|不会| C["一个注解<br/>都不需要"]
+  B -->|会| D["按场景选<br/>JvmStatic / Overloads<br/>Name / Field"]
+  D --> E["Java 侧看到<br/>自然的 API"]
+```
+
+```kotlin
+class Config {
+    companion object {
+        fun load(): Config = Config()          // Java: Config.Companion.load()
+        @JvmStatic fun load2(): Config = Config()   // Java: Config.load2()
+    }
+}
+```
+
+**为什么需要**：Kotlin 的 `companion object` 编译成一个 `Companion` 静态字段，方法都是实例方法。Java 调用必须经由 `Companion` 实例。
+
+**加了 `@JvmStatic` 的代价**：会在**两个地方**生成方法（伴生对象里一个 + 外层类里一个静态方法），dex 方法数 +1。
+
+**什么时候必须**：写 Android 库、或者 Java 代码要调用时。纯 Kotlin 项目不需要。
+
+## 二、`@JvmOverloads`：默认参数的重载
+
+```kotlin
+// Kotlin 里可以这样调
+fun show(text: String, duration: Int = 0, gravity: Int = 0) { }
+
+// 但 Java 必须传全部三个
+show("hi")                                    // Kotlin OK
+// Java: show("hi", 0, 0)
+```
+
+加注解后：
+
+```kotlin
+@JvmOverloads
+fun show(text: String, duration: Int = 0, gravity: Int = 0) { }
+```
+
+编译器生成 **3 个重载**：`show(String)`、`show(String, int)`、`show(String, int, int)`。
+
+**注意 N 个默认参数会生成 N+1 个方法** —— 方法数会膨胀。参数多的时候慎用（尤其 Android 的 64K 限制）。
+
+**用在构造函数上更常见**：
+
+```kotlin
+class MyView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyle: Int = 0,
+) : View(context, attrs, defStyle)
+```
+
+**这是自定义 View 的标准写法** —— 不写的话，XML 里引用会因为找不到 `(Context, AttributeSet)` 构造器而崩溃。
+
+## 三、`@JvmName`：改字节码名字
+
+三个典型场景：
+
+**场景 1：两个扩展函数签名冲突**
+
+```kotlin
+// 编译错误：JVM 签名相同（都擦除成 List）
+fun List<Int>.sum(): Int = ...
+fun List<String>.sum(): String = ...
+
+// 解决
+@JvmName("sumInts") fun List<Int>.sum(): Int = ...
+@JvmName("sumStrings") fun List<String>.sum(): String = ...
+```
+
+**场景 2：给 getter 改个名字**
+
+```kotlin
+val isEnabled: Boolean
+    @JvmName("isEnabled") get() = true    // Java 看到 isEnabled() 而不是 isEnabled()
+```
+
+**场景 3：改文件级函数的类名**
+
+```kotlin
+@file:JvmName("StringUtils")
+package com.example
+
+fun String.lastChar() = this[length - 1]
+// Java 调用：StringUtils.lastChar("abc")
+```
+
+默认类名是 `文件名Kt`（`StringExtKt`），改成 `StringUtils` 更像工具类。
+
+## 四、`@JvmField`：暴露字段
+
+```kotlin
+class User {
+    val name = "x"            // Java: getName()
+    @JvmField val age = 18    // Java: user.age（直接访问字段）
+}
+```
+
+**限制**：不能用于 `private`、`open`、`override`、`const` 属性，也不能用于自定义 getter 的属性。
+
+**什么时候用**：Java 反射要读字段、或者和 Java 的 POJO 规范对齐（比如 Jackson 读字段）。
+
+## 五、`@JvmSynthetic`：对 Java 隐藏
+
+```kotlin
+@JvmSynthetic
+fun internalHelper() { }      // Java 看不到，Kotlin 能看到
+```
+
+等价于 Java 的 `synthetic` 标志，IDE 和编译器会忽略它。
+
+**用途**：Kotlin-only API 不想污染 Java 侧的补全列表。Kotlin 标准库里大量使用（比如 `suspend` 相关的一些内部函数）。
+
+## 六、一个完整的自定义 View 示例
+
+```kotlin
+class CircleView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0,
+) : View(context, attrs, defStyleAttr) {
+
+    companion object {
+        @JvmStatic
+        @JvmName("createDefault")
+        fun create(context: Context): CircleView = CircleView(context)
+
+        @JvmField
+        val DEFAULT_RADIUS = 12f
+    }
+}
+```
+
+Java 侧看到的是：
+
+```java
+new CircleView(context);                          // 靠 @JvmOverloads
+new CircleView(context, attrs);                   // 同上
+CircleView.createDefault(context);                // 靠 @JvmStatic + @JvmName
+float r = CircleView.DEFAULT_RADIUS;              // 靠 @JvmField
+```
+
+## 七、面试追问
+
+**Q：`const val` 和 `@JvmField val` 有什么区别？**
+
+- `const val`：编译期常量，**内联到调用点**，Java 侧是 `public static final`
+- `@JvmField val`：运行时常量，Java 侧是 `public final` 字段
+
+`const` 只能用于基本类型和 String，且必须是顶层或 object 成员。**改 `const` 的值需要重新编译所有使用方**，这是它的坑。
+
+**Q：`@JvmStatic` 能用在普通类的方法上吗？**
+
+不能，只能用在 `companion object` 或 `object` 的成员上。普通类的方法本来就是实例方法。
+
+**Q：为什么 `@JvmOverloads` 不能用在抽象方法上？**
+
+因为抽象方法没有方法体，无法生成"调用另一个重载"的实现。编译器会报错。
+
+**Q：Kotlin 的 `object` 单例在 Java 里长什么样？**
+
+编译成 `public final class Foo { public static final Foo INSTANCE; }`。Java 调用是 `Foo.INSTANCE.method()`。加 `@JvmStatic` 后可以直接 `Foo.method()`。
+
+@@Q Kotlin 和 Java 互操作有哪些坑？平台类型为什么会"骗人"？
+@@SEQ 6-4
+@@CHAPTER 第 6 章 · 元编程与工程化
+@@LEVEL 高阶
+@@PREREQ 可空性、泛型、SAM 转换
+@@ANSWER
+最大的坑是**平台类型（Platform Type）**：Java 的类型没有可空性信息，Kotlin 把它表示为 `String!` —— 读作"我也不知道可不可空，你自己负责"。
+
+于是编译器**放弃了可空检查**：你可以把它当 `String` 用（不判空），也可以当 `String?` 用（判空）。**代价是 NPE 只在运行时出现，编译期完全静默。**
+
+其他高频坑：`internal` 在 Java 里是 public、默认参数必须全传、SAM 转换方向不对称、泛型变型在 Java 侧翻成通配符。
+@@DETAIL
+## 一、平台类型：编译器的"免责声明"
+
+```kotlin
+// Java
+public String getName() { return null; }   // 没有 @Nullable
+
+// Kotlin
+val name = javaObj.name        // 类型是 String!（平台类型）
+println(name.length)           // 编译通过，运行时 NPE
+```
+
+`String!` 不是真的类型，是 IDEA 显示的"未知可空性"标记。它的规则：
+
+- 赋值给 `String`：**不检查**
+- 赋值给 `String?`：**不检查**
+- 调用成员：**不检查**
+
+**这是 Kotlin 空安全的最大漏洞**，来源是 Java 生态的历史包袱。
+
+```mermaid
+flowchart LR
+  A["Java 返回<br/>无注解的 String"] --> B["Kotlin 推断<br/>String!"]
+  B --> C["当 String 用<br/>不检查"]
+  B --> D["当 String? 用<br/>不检查"]
+  C --> E["运行时 NPE"]
+  D --> F["安全"]
+```
+
+
+**防御手段**：
+
+```kotlin
+// 1. 显式声明类型，强制编译器检查
+val name: String? = javaObj.name
+
+// 2. 用平台注解（Java 侧加 @Nullable / @NonNull）
+// 3. 用 IDE 的"外部注解"（External Annotations）
+```
+
+**JetBrains 的注解**（`org.jetbrains.annotations`）会被 Kotlin 编译器识别，所以给 Java 库加 `@Nullable` 能让 Kotlin 侧获得正确的类型。
+
+## 二、`internal` 在 Java 里不生效
+
+```kotlin
+internal class Secret        // Kotlin 模块内可见
+
+// Java 侧：public class Secret，谁都能用
+```
+
+`internal` 的可见性靠 Kotlin 元数据 + **名字修饰**（`Secret$module_name`）实现，但 Java 编译器不认识。所以：
+
+- **不能靠 `internal` 做安全边界**
+- 它只是"对 Kotlin 使用者的约定"
+
+## 三、SAM 转换：方向不对称
+
+```kotlin
+// Java 接口 → Kotlin lambda：可以
+javaThread(Runnable { println("hi") })
+
+// Kotlin 接口 → Java lambda：不行（除非是 fun interface）
+```
+
+Kotlin 1.4 引入 `fun interface` 才支持 Kotlin 侧的 SAM 转换：
+
+```kotlin
+fun interface OnClick { fun invoke(v: View) }
+
+val listener = OnClick { v -> println(v) }   // OK
+```
+
+**普通 `interface` 不参与 SAM 转换**，必须写匿名对象：
+
+```kotlin
+val listener = object : OnClick {          // 普通 interface 只能这样
+    override fun invoke(v: View) { }
+}
+```
+
+## 四、默认参数在 Java 侧不存在
+
+```kotlin
+fun show(text: String, duration: Int = 0)
+
+// Java 必须写
+show("hi", 0)      // 没有 show("hi")
+```
+
+解决：`@JvmOverloads`（见 6-3）。或者提供 `@JvmStatic` 的辅助方法。
+
+## 五、泛型变型翻成通配符
+
+```kotlin
+// Kotlin
+fun process(list: List<String>) { }
+
+// Java 看到的是
+void process(List<? extends String> list)
+```
+
+Kotlin 的 `List<out E>` 声明点型变，编译成 Java 时变成 `? extends`。这通常是对的，但有些场景会出问题：
+
+```kotlin
+// 需要 Java 侧的 List<String>（不带通配符）
+fun process(list: List<@JvmSuppressWildcards String>) { }
+```
+
+**什么时候需要 `@JvmSuppressWildcards`**：调用 Java 方法时类型推断失败、或者反射拿到的泛型签名不匹配。
+
+## 六、五个高频坑速查
+
+| 坑 | 表现 | 解法 |
+|---|---|---|
+| 平台类型 NPE | 编译通过，运行时 NPE | 显式声明 `String?`，或加注解 |
+| `internal` 失效 | Java 能访问 | 不要依赖它做封装 |
+| 默认参数 | Java 调不了简写 | `@JvmOverloads` |
+| SAM 转换 | Kotlin interface 不能写 lambda | 用 `fun interface` |
+| 静态成员 | Java 要写 `Companion.` | `@JvmStatic` |
+
+## 七、一个真实的排查案例
+
+```kotlin
+// Kotlin 调 Java
+val list = javaObj.getItems()          // List<String!>!
+list.forEach { println(it.length) }    // 如果里面有 null，这里 NPE
+```
+
+**根因**：Java 的 `List<String>` 里可能塞了 null（Java 不检查），Kotlin 拿到的是 `List<String!>`，元素被当成非空。
+
+**修法**：
+
+```kotlin
+val list: List<String?> = javaObj.getItems()
+list.forEach { println(it?.length) }
+```
+
+**核心思路**：**在 Kotlin/Java 边界上，永远不要把平台类型直接当非空用**。要么显式声明可空，要么立刻做一次 `filterNotNull()`。
+
+## 八、面试追问
+
+**Q：为什么 `String!` 不能写出来？**
+
+因为它是编译器内部的"未知"标记，不是合法的类型语法。你只能在 IDEA 的推断提示里看到它，不能声明。
+
+**Q：Kotlin 的 `@Nullable` 注解 Java 能识别吗？**
+
+能，`org.jetbrains.annotations.Nullable` 会生成到字节码里，Java IDE 会读取。但 Java 编译器本身不做检查（只是警告）。
+
+**Q：`Any` 和 `Object` 有什么区别？**
+
+`Any` 是 Kotlin 的非空根类型，`Any?` 才对应 Java 的 `Object`。所以：
+
+```kotlin
+fun f(x: Any)        // Java 侧是 @NonNull Object
+fun g(x: Any?)       // Java 侧是 @Nullable Object
+```
+
+**这个区别在互操作时很重要** —— 用 `Any` 会让 Java 侧收到非空约束。
+
+**Q：Kotlin 的 `Unit` 在 Java 里是什么？**
+
+`void`（作为返回类型时），但作为泛型参数时是 `kotlin.Unit` 类（单例对象）。所以 `Function0<Unit>` 在 Java 里是 `Function0<Unit>`，不是 `void`。
