@@ -844,6 +844,19 @@ pre {
   font-size: 1.1rem;
 }
 
+/* 标题里的行内代码要跟着标题缩放：
+   下面 .markdown-body code 用的是绝对字号（0.9rem），嵌进 1.5rem 的 h2 会突然缩水，
+   于是「二、多个 `flowOn` 会怎样」这类标题看起来像半句话变小了 */
+.markdown-body h1 code,
+.markdown-body h2 code,
+.markdown-body h3 code,
+.markdown-body h4 code,
+.markdown-body h5 code,
+.markdown-body h6 code {
+  font-size: 0.82em;
+  padding: 0.1em 0.32em;
+}
+
 /* Markdown Paragraphs */
 .markdown-body p {
   margin-bottom: 1rem;
