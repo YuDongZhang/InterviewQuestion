@@ -1,0 +1,554 @@
+@@Q 23. setState 到底做了什么？为什么它不能是同步的？
+@@ANSWER
+`setState` 只做三件事（源码在 `State.setState`）：
+
+```dart
+void setState(VoidCallback fn) {
+  final Object? result = fn() as dynamic;          // 1. 执行你的回调（改状态）
+  _element!.markNeedsBuild();                      // 2. 把自己标脏
+}
+```
+
+1. **执行回调**——你的状态字段在这里被改
+2. **`markNeedsBuild()`**——把当前 Element 加入 `BuildOwner._dirtyElements`，并沿祖先链向上传播"有后代变脏了"
+3. **请求一帧**——`scheduleFrame()`，等下一个 VSYNC 回来时统一 rebuild
+
+**为什么不能同步重建？** 三个原因：
+
+1. **一帧一帧地改**。如果每次 `setState` 都同步重建并重绘，一个方法里连调 5 次 `setState` 就是 5 次全量 build + 5 次布局，直接掉帧。攒到 VSYNC 一次性处理才能合批。
+2. **避免在 build 过程中改树**。`setState` 常常在回调/事件里被调用，如果同步触发 build，可能在另一个 Widget 的 build 中途修改树，导致 `setState() or markNeedsBuild() called during build` 错误。
+3. **可以"合并"**。同一帧内多次 `setState` 只会产生一次 rebuild（因为 Element 已经在 `_dirtyElements` 里了）。
+
+**由此解释两个常见报错**：
+
+```dart
+// ❌ setState() or markNeedsBuild() called during build
+Widget build(context) {
+  setState(() {});           // build 期间不能标脏
+  return ...;
+}
+
+// ✅ 挪到帧后
+WidgetsBinding.instance.addPostFrameCallback((_) => setState(() {}));
+```
+
+```dart
+// ❌ setState() called after dispose()
+fetchData().then((v) {
+  setState(() => data = v);  // 页面已销毁
+});
+
+// ✅ 检查 mounted
+if (!mounted) return;
+setState(() => data = v);
+```
+
+**三个常被问的细节**：
+
+1. **`setState` 里可以什么都不做吗？** 可以，`setState(() {})` 就是强制重建的写法（比如状态存在外部对象里）。
+2. **为什么 `initState` 里不能 `setState`？** 因为此时还在首次 build 流程中，Element 已经是 dirty 的，再标脏会抛错——直接赋值即可。
+3. **回调必须同步**。`setState(() async { ... })` 是错的，因为 `markNeedsBuild` 在 `await` 之前就执行完了，异步部分改的状态不在"标脏"的保护范围内。正确写法是在 `await` 之后再 `setState`。
+
+**面试加分**：能说出"`setState` 本质是 `markNeedsBuild` + `scheduleFrame`，真正的 build 发生在下一个 VSYNC 的 `drawFrame` 里"，就说明理解了 Flutter 的帧调度，而不是把 `setState` 当黑盒。
+
+@@Q 24. 状态管理要解决什么问题？市面上的方案可以分成哪几类？
+@@ANSWER
+`setState` 在**单页面、单层级**够用。状态管理要解决的是它解决不了的四个问题：
+
+1. **跨层级传递**（爷孙、兄弟、跨页面）：层层传参会变成 "prop drilling"
+2. **跨页面/全局共享**（登录态、购物车、主题）：需要脱离 Widget 树的生命周期
+3. **状态变化的可追踪性**：谁改了、什么时候改的、改了几次
+4. **副作用与状态的分离**：网络请求、缓存、重试这些逻辑不该塞在 Widget 里
+
+**按"数据流方向"分三类**：
+
+| 类别 | 代表 | 核心思想 |
+|---|---|---|
+| **依赖注入 + 观察者**（自下而上读取） | `InheritedWidget`、Provider、Riverpod、GetIt | 状态存在某个"容器"里，Widget 声明依赖后自动重建 |
+| **单向数据流（事件 → 状态 → 视图）** | Bloc、Redux、MobX（部分） | 视图发事件，业务层处理产生新状态，视图按状态重建 |
+| **响应式代理 / 命令式** | GetX、MobX（observable） | 状态是可观察对象，读写即触发更新 |
+
+**每种方案的"代价"要能说出来**：
+
+- **Provider**：简单，但依赖 `BuildContext`，在 `initState` 里拿不到；容易出现"在哪里 provide 的"困惑；`context.watch` 粒度粗
+- **Riverpod**：编译期安全、不依赖 context（可测试性好），但概念多（Provider/Notifier/AsyncNotifier/ref），学习曲线陡
+- **Bloc**：可测试性、可追溯性最好（事件日志天然可回放），但样板代码多，简单场景是过度设计
+- **GetX**：写得快，但把路由/依赖/状态/国际化全塞进一个全局单例，可测试性和可维护性差，团队协作风险高
+- **setState / ValueNotifier**：零依赖，但只能解决局部问题
+
+**面试官真正想听的**：不是"你会用哪个库"，而是"**你按什么标准选**"。所以答案应该落到下一题那张决策表上，而不是背 Provider 的 API。
+
+@@Q 25. InheritedWidget 的原理是什么？为什么它能跨层级传值？
+@@ANSWER
+原理有两条：**沿树向上查找** + **依赖注册触发重建**。
+
+**① 向上查找**
+
+`InheritedWidget` 挂到树上时，它的 Element 是 `InheritedElement`，会把自己注册到 `BuildOwner` 维护的一个"继承表"里（`_inheritedElements`，本质是一个从 Element 沿父链的映射）。
+
+当你调用：
+
+```dart
+final theme = Theme.of(context);   // 内部就是 dependOnInheritedWidgetOfExactType<Theme>()
+```
+
+框架会从当前 Element 开始**沿父链向上**找第一个 `runtimeType` 匹配的 `InheritedElement`。因为是沿父链遍历，所以"跨多少层"都无所谓——**只与树的深度有关，与中间隔了多少 Widget 无关**。
+
+**② 依赖注册（这是"自动重建"的关键）**
+
+`dependOnInheritedWidgetOfExactType<T>()` 不只是查找，它还会把**当前 Element 注册为该 InheritedElement 的依赖者**：
+
+```dart
+// InheritedElement 内部
+final Map<Element, Object?> _dependents = {};
+```
+
+当 `InheritedWidget` 更新时（`updateShouldNotify` 返回 true），它会遍历 `_dependents` 把它们全部 `didChangeDependencies()` + `markNeedsBuild()`。
+
+```dart
+class MyScope extends InheritedWidget {
+  const MyScope({required this.value, required super.child});
+  final int value;
+
+  @override
+  bool updateShouldNotify(MyScope old) => old.value != value;   // 决定要不要通知
+
+  static MyScope of(BuildContext ctx) =>
+      ctx.dependOnInheritedWidgetOfExactType<MyScope>()!;
+}
+```
+
+**`updateShouldNotify` 是性能闸门**：返回 false 就一个都不通知。所以标准做法是只比较"真正影响 UI 的字段"，而不是整个对象。
+
+**由此推出的三个实践结论**：
+
+1. **只有 `dependOn...` 会建立依赖**。如果只是想"读一次"，用 `getInheritedWidgetOfExactType<T>()`（不注册依赖），或者 `context.findAncestorWidgetOfExactType<MyScope>()`。
+2. **`dependOn` 触发的是整棵子树的重建**，所以 Provider 才会派生 `Selector` / `Consumer` 这类"局部订阅"的封装。
+3. **在 `initState` 里不能 `dependOn`**——此时 Element 还没进入"可以建立依赖"的状态，会抛错；要放到 `didChangeDependencies`。
+
+**为什么 Provider 比裸 `InheritedWidget` 好用**：裸用它要自己写 `of`、自己管理 `updateShouldNotify`、自己处理 dispose。Provider 把"值的持有 + 变化通知 + 依赖注入"打包成了 `InheritedProvider`，本质仍是 `InheritedWidget`。
+
+@@Q 26. Provider 的原理和最佳实践？
+@@ANSWER
+**原理**：Provider 就是一个"会通知变化的 `InheritedWidget`"。
+
+```dart
+ChangeNotifierProvider(
+  create: (_) => CounterModel(),
+  child: MyApp(),
+)
+```
+
+内部两层：
+1. `InheritedProvider`（继承 `InheritedWidget`）把 `CounterModel` 实例放进树
+2. `_InheritedProviderScope` 监听 `ChangeNotifier.notifyListeners()`，变化时**重建自己的 InheritedWidget 子树**
+
+所以 `context.watch<CounterModel>()` 的本质是 `dependOnInheritedWidgetOfExactType`，`notifyListeners()` 会触发所有 `watch` 者重建。
+
+**四种读取方式，别用错**：
+
+| 写法 | 是否订阅重建 | 场景 |
+|---|---|---|
+| `context.watch<T>()` | ✅ | `build` 里需要随状态更新 |
+| `context.read<T>()` | ❌ | 事件回调里拿实例（点击、initState） |
+| `context.select<T, R>((t) => t.x)` | ✅ **只在这个字段变化时** | 大对象里只关心一个字段 |
+| `Consumer<T>` / `Selector<T, R>` | ✅ | 需要在子树局部订阅 |
+
+**`read` vs `watch` 的经典报错**：在 `build` 里用 `read` 会导致 UI 不更新；在回调里用 `watch` 会抛 `Tried to listen to a value exposed with provider, from outside of the widget tree`。
+
+**最佳实践（能说出这些就是有实战经验）**：
+
+1. **`create` 里只做构造，不要做 I/O**。要异步初始化用 `FutureProvider` 或 `AsyncNotifier`。
+2. **`ChangeNotifierProvider` 要配 `Consumer`/`Selector` 缩小重建范围**，别让整个页面 watch 一个大对象。
+3. **`Provider` 放在"最小公共祖先"上**，不要一律堆到 `MaterialApp` 顶端——那会让所有页面都能访问，也失去作用域隔离。
+4. **`dispose` 由 Provider 负责**，所以不要在外部再 `dispose()` 同一个 notifier，会 double dispose。
+5. **`MultiProvider` 组织依赖**：把同一业务域的 provider 聚在一起，注意 provider 之间的依赖顺序（后面的可以 `read` 前面的）。
+6. **`ProxyProvider` 处理"依赖其他 provider 的值"**，避免在 Widget 里手动组装。
+
+```dart
+MultiProvider(providers: [
+  ChangeNotifierProvider(create: (_) => AuthModel()),
+  ProxyProvider<AuthModel, ApiClient>(
+    update: (_, auth, __) => ApiClient(token: auth.token),
+  ),
+], child: MyApp())
+```
+
+**面试加分**：能说出"Provider 只解决"读"，不解决"状态本身怎么设计"；它不阻止你把所有逻辑堆进一个巨大的 ChangeNotifier，所以真正决定可维护性的是状态切分（见 Q31）"。
+
+@@Q 27. Riverpod 相比 Provider 解决了什么？为什么它不依赖 BuildContext？
+@@ANSWER
+Riverpod 是 Provider 作者（Remi Rousselet）重写的版本，解决的是 **Provider 的五个结构性缺陷**：
+
+| Provider 的问题 | Riverpod 的解法 |
+|---|---|
+| 依赖 `BuildContext`，在 `initState` / 纯 Dart 层拿不到 | `ProviderContainer` + `ref`，**不依赖 context** |
+| 运行时才报"ProviderNotFoundException" | **编译期安全**，Provider 是全局变量，找不到就编译不过 |
+| 同一类型多个 provider 会冲突（靠 `Provider.value` 绕） | 每个 provider 是**独立对象**，天然区分 |
+| 无法声明"我这个 provider 依赖谁" | `ref.watch(otherProvider)` **显式声明依赖**，自动级联刷新 |
+| 无法优雅处理异步/缓存/重试 | 内置 `FutureProvider` / `StreamProvider` / `AsyncNotifier`，自带 `AsyncValue` 三态 |
+
+**为什么能不依赖 context**：Riverpod 的核心抽象是 `ProviderContainer`，它自己维护一张"provider → 状态"的表，并通过 `ref` 做两件事：
+
+1. `ref.watch(p)` —— 声明依赖，`p` 变化时当前 provider/Widget 重新计算
+2. `ref.read(p)` —— 只取值，不订阅
+
+Widget 侧只用 `ConsumerWidget`（`build(context, ref)`）拿到 `ref`，`ref` 是由 `ProviderScope` 通过 `InheritedWidget` 注入的——**context 只在最外层出现一次**，业务代码里根本不需要它。所以可以在纯 Dart 类、测试、甚至 Isolate 之外的地方直接用（配 `ProviderContainer`）。
+
+**核心代码对比**：
+
+```dart
+// 声明（全局，无 context）
+final counterProvider = StateNotifierProvider<CounterNotifier, int>(
+  (ref) => CounterNotifier(),
+);
+
+// 派生：自动级联，不用 ProxyProvider
+final doubleProvider = Provider<int>((ref) => ref.watch(counterProvider) * 2);
+
+// 使用
+class CounterView extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(counterProvider);      // 只订阅这个
+    return Text('$count');
+  }
+}
+```
+
+**AsyncValue 是它最实用的部分**：
+
+```dart
+final userProvider = FutureProvider<User>((ref) => api.fetchUser());
+
+// UI 侧
+ref.watch(userProvider).when(
+  data: (u) => Text(u.name),
+  loading: () => const CircularProgressIndicator(),
+  error: (e, st) => Text('失败: $e'),
+);
+```
+
+加载/成功/失败三态被类型系统强制处理，**不会忘记处理 error**。
+
+**代价（要主动说）**：概念多（`Notifier` / `AsyncNotifier` / `autoDispose` / `family` / `keepAlive`），生命周期由 `autoDispose` 和 `keepAlive` 两个机制控制，不熟悉容易出现"状态莫名被清空"。团队小、页面简单时，Provider 的收益/成本比可能更好。
+
+@@Q 28. Bloc 和 Cubit 的区别？什么时候该用 Bloc 而不是 Cubit？
+@@ANSWER
+两者都是 Bloc 库（flutter_bloc）的状态管理单元，**Cubit 是 Bloc 的简化版**。
+
+| | Cubit | Bloc |
+|---|---|---|
+| 输入 | **方法调用**（`increment()`） | **事件对象**（`add(IncrementEvent())`） |
+| 状态输出 | `emit(newState)` | `on<Event>` 里 `emit(newState)` |
+| 样板代码 | 少 | 多（事件类 + 状态类） |
+| 可追溯性 | 弱（只有状态变化历史） | **强**（事件流是完整的行为日志） |
+| 可测试性 | 好（直接调方法） | **更好**（给一串事件，断言一串状态） |
+
+```dart
+// Cubit
+class CounterCubit extends Cubit<int> {
+  CounterCubit() : super(0);
+  void increment() => emit(state + 1);
+}
+
+// Bloc
+class CounterBloc extends Bloc<CounterEvent, int> {
+  CounterBloc() : super(0) {
+    on<Increment>((event, emit) => emit(state + 1));
+  }
+}
+// 使用：bloc.add(Increment())
+```
+
+**Bloc 多出来的价值在哪**：
+
+1. **事件可被拦截和组合**。`on<Event>(handler, transformer: debounce(...))` 能做防抖、节流、`sequential()` 串行、`restartable()` 取消前一次——搜索框、表单提交这类场景非常有用：
+
+```dart
+on<SearchChanged>(
+  (event, emit) async { ... },
+  transformer: debounce(const Duration(milliseconds: 400)),
+);
+```
+
+2. **事件日志天然可回放**。`BlocObserver` 能记录每个事件的输入和状态输出，线上排查"用户点了什么导致这个状态"非常直接。
+3. **强制"行为"与"状态"分离**。事件名（`SubmitOrder`、`RetryPayment`）描述的是用户的意图，比 `cubit.submit()` 更接近领域语言。
+
+**什么时候 Cubit 就够**：CRUD 页面、开关/计数器、没有复杂事件交错、不需要防抖节流、不需要回放。**大多数业务页面属于这一类**，硬上 Bloc 会产出大量样板代码。
+
+**什么时候该上 Bloc**：多事件交错且有时序要求（搜索 + 分页 + 刷新同时存在）、需要严格审计（金融/订单）、团队多人协作需要强约束、有复杂的状态机（草稿 → 提交中 → 失败 → 重试 → 成功）。
+
+**必须提的坑**：`emit` 在 `await` 之后调用要检查 `isClosed`（bloc 已 dispose 会抛错）；同一个状态对象 `emit` 两次不会触发（Bloc 用 `==` 判等，必要时改 `copyWith` 或重写 `==`）。
+
+@@Q 29. GetX 为什么争议这么大？
+@@ANSWER
+GetX 的**能力**确实强，争议来自它**把太多东西塞进一个全局单例**，且默认鼓励一种难维护的写法。
+
+**它提供的东西**（一个库干四件事）：
+
+1. **状态管理**：`.obs` + `Obx()`，写法极简
+2. **依赖注入**：`Get.put` / `Get.lazyPut` / `Get.find`
+3. **路由**：`Get.to` / `Get.offAll` / 中间件
+4. **工具**：国际化、主题、SnackBar、Dialog、BottomSheet（不需要 context）
+
+```dart
+class Controller extends GetxController {
+  final count = 0.obs;
+  void inc() => count++;          // 不用 setState，Obx 自动更新
+}
+// UI
+Obx(() => Text('${Get.find<Controller>().count}'))
+```
+
+**争议的四个具体点**：
+
+1. **全局可变状态**。`Get.put` 默认把实例放进全局单例容器，任何地方 `Get.find` 都能拿到。这直接破坏了"依赖显式化"，导致：看不出谁依赖谁、测试时要手动清理全局容器、页面间隐式耦合。
+2. **滥用 `Get.context` / 无 context 的 API**。`Get.snackbar()` 之类不需要 context 看起来很方便，但它拿的是全局 `navigatorKey`——在弹窗、嵌套 Navigator、多引擎场景下会出现"弹到错误的页面/层级"。
+3. **路由替换了 Navigator**。`Get.to` 有自己的路由栈管理，和 `Navigator 2.0` / `Router` API 不兼容；和原生混合开发、深度链接、系统返回手势的配合容易出问题。而且 `Get.offAll` 之类的命名和语义与 Navigator 不一致，迁移成本高。
+4. **`Obx` 的响应式依赖不可见**。它靠"执行时读了哪些 `.obs`"来收集依赖，一个 `Obx` 里读了 5 个都是响应式的，就 5 个都触发重建；而依赖关系在代码里看不出来（没有显式 `watch` 声明），review 时很难判断重建范围。
+
+**公允的结论**（面试时要这样答，不能只骂）：
+- **适合**：小团队快速做原型、外包项目、页面数量可控、不需要复杂测试覆盖
+- **不适合**：多人长期维护的产品、需要高测试覆盖率、需要严格架构约束、要和其他路由/状态方案共存
+- **核心问题不是"能不能用"，而是"它默认鼓励的写法缺乏约束"**。同样的能力用 Provider/Riverpod 也能实现，但那些库会强迫你把依赖关系写出来
+
+**加分说法**："GetX 的设计哲学是'消除样板代码'，代价是'消除显式边界'。代码量少了，但隐式耦合多了。技术选型就是在这两者之间取平衡，而不是简单地说它好或不好。"
+
+@@Q 30. ValueNotifier 和 ChangeNotifier 什么时候就够了？
+@@ANSWER
+很多场景根本不需要状态管理库。**先问自己三个问题**，全是"是"就不用上库：
+
+1. 状态只在这个 Widget 子树内用？
+2. 不需要跨页面共享？
+3. 变化只是"某个值变了，UI 跟着变"？
+
+**`ValueNotifier` + `ValueListenableBuilder` 是最被低估的组合**：
+
+```dart
+final _count = ValueNotifier<int>(0);
+
+@override
+Widget build(BuildContext context) {
+  return ValueListenableBuilder<int>(
+    valueListenable: _count,
+    builder: (context, value, child) => Text('$value'),
+  );
+}
+
+void _inc() => _count.value++;    // 自动通知，不需要 setState
+
+@override
+void dispose() { _count.dispose(); super.dispose(); }
+```
+
+优点：**重建范围精确到那个 builder**，比 `setState` 更细；零依赖；可测试（就是个对象）。
+
+**`ChangeNotifier` + `AnimatedBuilder` / `ListenableBuilder`** 适合"多个字段 + 一个通知"：
+
+```dart
+class FormModel extends ChangeNotifier {
+  String name = '';
+  bool agree = false;
+  void setName(String v) { name = v; notifyListeners(); }
+  void toggleAgree() { agree = !agree; notifyListeners(); }
+}
+
+// Flutter 3.10+ 有 ListenableBuilder，比 AnimatedBuilder 语义更准
+ListenableBuilder(
+  listenable: model,
+  builder: (context, _) => Column(children: [
+    Text(model.name),
+    Switch(value: model.agree, onChanged: (_) => model.toggleAgree()),
+  ]),
+)
+```
+
+**关键区别**：
+
+| | ValueNotifier | ChangeNotifier |
+|---|---|---|
+| 值 | **单个**，有 `==` 判等（相同值不通知） | 多字段，手动 `notifyListeners()` |
+| 粒度 | 精确 | 粗（整个 builder 重建） |
+| 派生 | 可用 `ValueNotifier` 组合 | 需要自己算 |
+
+**`ValueNotifier` 的一个宝藏用法——派生值**：Flutter 有 `ValueListenable` 的变换能力，但更实用的是"用 `Listenable.merge` 合并多个"：
+
+```dart
+ListenableBuilder(
+  listenable: Listenable.merge([_name, _agree]),
+  builder: (_, __) => TextButton(
+    onPressed: _name.value.isNotEmpty && _agree.value ? _submit : null,
+    child: const Text('提交'),
+  ),
+)
+```
+
+**什么时候就该上库了**：状态需要跨页面、需要被多个不相邻的子树读取、需要异步加载状态（loading/error）、需要生命周期管理（登录态）。**这四条出现任意两条，就别硬撑了**。
+
+**面试话术**："我一般先用 ValueNotifier 和 ChangeNotifier，等到出现跨页面共享或异步三态时再引入 Riverpod/Bloc。这样避免为了两个字段的开关引入一整套架构。"——这句话能有效区分"用过库"和"有判断力"。
+
+@@Q 31. 局部状态和全局状态怎么划分？过度使用状态管理会有什么问题？
+@@ANSWER
+**划分标准只有一条**：**这个状态的生命周期和"谁需要读它"**。
+
+| 类型 | 生命周期 | 谁能读 | 放哪 |
+|---|---|---|---|
+| **UI 局部状态** | 随 Widget 存亡 | 只有自己 | `State` + `setState` |
+| **页面级状态** | 随页面存亡 | 页面内多个子 Widget | `ChangeNotifier` + 页面内 Provider |
+| **业务/领域状态** | 跨页面、跨会话 | 多处 | 全局 Provider / Bloc / Riverpod |
+| **持久化状态** | 跨进程 | 多处 | 仓储层（Repository）+ 状态层缓存 |
+
+**具体怎么判断**——三个问题按顺序问：
+
+1. "页面销毁后这个值还需要吗？" → 不需要，就是局部
+2. "兄弟组件或隔了好几层的子组件要读吗？" → 要，但只在这个页面，就是页面级
+3. "别的页面、或者重启 App 后还要吗？" → 是，才进全局
+
+**典型的分类错误**：
+
+- 把"输入框的展开/收起"放进全局 store → 全局 store 变成垃圾桶
+- 把"登录 token"塞在页面 State 里 → 一切换页面就丢
+- 把"接口返回的列表"既放全局又在页面里存一份 → 两份数据不一致，最难查的 bug
+
+**过度使用状态管理的具体后果**（面试要能说出这几点）：
+
+1. **隐式耦合**。全局 store 变成"谁都能改的公共变量"，改一处影响哪几处无法静态分析。
+2. **重建范围失控**。一个大 store 被一个页面 `watch`，任何字段变化都触发整页重建——性能问题反而比 `setState` 更严重。
+3. **测试变难**。每个测试都要构造完整的全局状态，前置条件复杂。
+4. **生命周期混乱**。什么时候初始化、什么时候清理、页面退出要不要重置——没有明确答案，就会出现"退出再进来数据还在"或"数据被清空"。
+5. **样板代码膨胀**。为了一个小开关写 event + state + bloc + provider 四个文件。
+
+**一个可执行的划分法**（推荐给团队）：
+
+```text
+lib/
+  features/
+    order/
+      presentation/
+        order_page.dart          // 只做 UI 组合
+        order_controller.dart    // 页面级 ChangeNotifier（页面内 provider 提供）
+      domain/
+        order_repository.dart     // 数据获取，无 UI 依赖
+      data/
+        order_api.dart
+  shared/
+    auth/                        // 真正的全局状态
+```
+
+**原则**：**状态尽量往下放**。一个状态能放在页面就不要放全局，能放在 State 就不要放页面 provider。全局的东西越少，系统越可预测。
+
+**面试加分**："我的经验是全局状态只留三类：登录态、主题/语言、跨页面的业务实体（购物车、未读数）。其余都在页面级解决。全局一变大，后面所有性能和维护问题都从这里来。"
+
+@@Q 32. 状态管理怎么选？给一张能落地的决策表。
+@@ANSWER
+选型的输入是**四个维度**，不是"哪个最流行"：
+
+| 维度 | 取值 |
+|---|---|
+| 团队规模 | 1-3 人 / 5-10 人 / 10+ |
+| 项目周期 | 原型 / 半年内 / 长期维护 |
+| 状态复杂度 | 局部为主 / 跨页面 / 多事件时序 |
+| 测试要求 | 无 / 有单元测试 / 高覆盖率 |
+
+**决策表**：
+
+| 场景 | 推荐 | 理由 |
+|---|---|---|
+| 单页面小工具、原型 | `setState` + `ValueNotifier` | 零依赖，最快 |
+| 单页面但子组件多、需要精确重建 | `ChangeNotifier` + `ListenableBuilder` | 粒度够，无需引入库 |
+| 中小项目、跨页面共享不多 | **Provider** | 学习成本最低，生态最成熟 |
+| 中大型项目、要编译期安全、大量异步 | **Riverpod** | 无 context 依赖、AsyncValue 三态、依赖显式 |
+| 多人协作、强约束、需要可追溯 | **Bloc** | 事件日志、可回放、约束强 |
+| 已有 Redux 经验、跨端共享状态模型 | Redux / fish-redux | 团队认知一致优先 |
+| 极速交付、页面少、不做长期维护 | GetX（**明确接受它的代价**） | 开发速度优先 |
+
+**必须一起说的三个判断**：
+
+1. **不要混用多套**。Provider + Bloc + GetX 同时存在，是维护灾难的开始。选一套为主，其余只在明确的边界内使用（比如路由用 GoRouter，状态用 Riverpod）。
+2. **状态管理不等于架构**。决定可维护性的是**分层**（UI / 状态 / 领域 / 数据），而不是库的名字。一个用 `setState` 但分层清晰的项目，比一个用了 Bloc 但全部逻辑塞在 Bloc 里的项目健康得多。
+3. **可迁移性**。业务逻辑应该尽量放在**不依赖框架的纯 Dart 类**里（Repository、UseCase），这样换状态管理库时只需要改外壳，不用重写业务。
+
+**一个实际例子**（这是我推荐给中型项目的组合）：
+
+```text
+路由：GoRouter（官方推荐，支持深链接）
+状态：Riverpod（编译期安全 + AsyncValue）
+数据：Repository 层纯 Dart + freezed 做数据类
+本地：Isar / Drift（或 shared_preferences 存轻量配置）
+```
+
+**面试话术**："我不会先问'用哪个库'，而是先问'团队规模和项目周期'。小项目硬上 Bloc 会死在样板代码上；大项目用 setState 会死在状态分散上。选型的本质是让约束强度和团队规模匹配。"
+
+@@Q 33. 怎么控制重建范围？`watch`、`select`、`Selector`、`Consumer` 有什么区别？
+@@ANSWER
+Flutter 的性能问题里，**"重建范围过大"比"build 太慢"更常见**。控制手段分四层：
+
+**① 把状态放到最小的 Widget 上**
+
+```dart
+// ❌ 整个页面跟着计数器重建
+setState(() => _count++);
+return Scaffold(body: Column(children: [HeavyHeader(), Text('$_count')]));
+
+// ✅ 只有计数器重建
+return Scaffold(body: Column(children: [
+  const HeavyHeader(),
+  ValueListenableBuilder(valueListenable: _count, 
+    builder: (_, v, __) => Text('$v')),
+]));
+```
+
+**② Provider 的三种粒度**
+
+```dart
+final s = context.watch<Model>();              // 任何字段变化 → 整个 build 重跑
+final name = context.select<Model, String>((m) => m.name);  // 只有 name 变才重建
+
+// Consumer：在子树局部订阅
+Consumer<Model>(builder: (_, m, __) => Text(m.name))
+
+// Selector：带 shouldRebuild，可自定义比较
+Selector<Model, String>(
+  selector: (_, m) => m.name,
+  shouldRebuild: (prev, next) => prev != next,
+  builder: (_, name, __) => Text(name),
+)
+```
+
+`select` 是 `Selector` 的语法糖，**用 `select` 就能解决 90% 的粒度问题**。注意：`select` 会在**每次通知时都执行 selector 函数**（轻量才能用），返回值用 `==` 比较。
+
+**③ Riverpod 的 `select`**
+
+```dart
+// 整个对象
+final user = ref.watch(userProvider);
+// 只订阅 name
+final name = ref.watch(userProvider.select((u) => u.name));
+```
+
+**④ Bloc 的 `buildWhen` / `BlocSelector`**
+
+```dart
+BlocBuilder<CounterBloc, int>(
+  buildWhen: (prev, next) => prev != next,     // 返回 false 就不重建
+  builder: (_, count) => Text('$count'),
+)
+
+BlocSelector<CartBloc, CartState, int>(
+  selector: (state) => state.itemCount,
+  builder: (_, count) => Badge(count: count),
+)
+```
+
+**一条容易忽略的补充：`const` 是最便宜的优化**
+
+```dart
+Column(children: [
+  const HeavyHeader(),      // const → identical 判断通过 → 整个子树跳过 build
+  Text('$_count'),
+])
+```
+`const` 让新旧 Widget 是**同一个实例**，`Element.updateChild` 里 `identical(newWidget, child.widget)` 直接返回，连 `canUpdate` 都不用算。所以"给静态子树加 const"是不花钱的性能提升——`flutter analyze` 的 `prefer_const_constructors` 就是在提醒这个。
+
+**面试加分**：能说出"重建范围的三层控制：**位置**（状态放多深）、**订阅**（watch/select 多细）、**短路**（const / shouldRebuild）"，比只会说"用 Selector"完整得多。

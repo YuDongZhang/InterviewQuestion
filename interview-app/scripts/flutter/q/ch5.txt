@@ -1,0 +1,304 @@
+@@Q 43. Dart 的事件循环是怎样的？microtask 和 event queue 有什么区别？
+@@ANSWER
+Dart 是**单线程事件循环**模型：每个 Isolate 有一个事件循环，两个队列。
+
+```text
+┌─────────────────────────────────────┐
+│  event loop（永远在跑）              │
+│                                     │
+│   1. 先清空 microtask 队列（全部）   │
+│   2. 从 event 队列取一个执行         │
+│   3. 回到 1                          │
+│   4. 两个队列都空 → 休眠等待新事件   │
+└─────────────────────────────────────┘
+```
+
+**两个队列的区别**：
+
+| | microtask queue | event queue |
+|---|---|---|
+| 存什么 | `Future` 的 `then`/`complete`、`scheduleMicrotask` | I/O 回调、定时器、用户输入、`Future` 的异步结果（部分）、Isolate 消息 |
+| 优先级 | **高**（当前事件处理完立刻全部清空） | 低（一轮一个） |
+| 会不会饿死 | **会**：microtask 里再排 microtask，event 永远轮不到 | 不会 |
+
+```dart
+void main() {
+  print('A');
+  Future(() => print('B'));                    // event queue
+  Future.microtask(() => print('C'));          // microtask queue
+  scheduleMicrotask(() => print('D'));
+  print('E');
+}
+// 输出：A E C D B
+// 同步代码先跑完 → 清空 microtask(C、D) → 再取 event(B)
+```
+
+**这个机制解释了三件事**：
+
+1. **`await` 之后代码为什么是"异步"的**。`await` 后面的代码被包装成 microtask，在当前同步流程结束后执行。
+2. **microtask 饥饿会导致 UI 卡死**。如果某个 `Future` 的 `then` 里又 `await` 一个立即完成的 Future，会不断产生 microtask，**event 队列里的触摸事件永远得不到处理**——表现为"界面没反应但没崩"。
+3. **`Future` 和 `Timer` 的执行顺序**。`Future(() => ...)` 是 event 队列；`Timer(Duration.zero, ...)` 也是 event 队列，但排在当前末尾。所以 `Future` 先于 `Timer(zero)`。
+
+**UI 线程的特殊性**：Flutter 的 UI 线程也跑这个事件循环。**一次 `drawFrame` 就是一个 event**。所以：
+
+- 一帧的 build/layout/paint 必须在 16.6ms 内处理完，否则下一帧被推迟
+- 你在 build 里同步做 100ms 的活，就是整整 6 帧的卡顿
+
+**面试加分**：能说出"microtask 清空优先于 event，且 microtask 可以无限嵌套导致饥饿"，以及"Flutter 的每一帧就是一个 event"，就把语言运行时和框架行为连起来了。
+
+@@Q 44. `Future` 和 `async/await` 的本质是什么？`await` 会阻塞线程吗？
+@@ANSWER
+**`await` 不阻塞线程，它只是"挂起当前函数的执行"，把控制权交还给事件循环。**
+
+**`async` 函数的本质**：编译器把它改写成一个**状态机**。每次遇到 `await`，函数在这里"暂停"，把剩余代码注册成回调，等 Future 完成后从断点继续。这类似 Kotlin 协程，但 Dart 的实现更简单（不需要调度器，因为只有一个线程）。
+
+```dart
+// 你写的
+Future<String> fetch() async {
+  final a = await step1();
+  final b = await step2(a);
+  return '$a-$b';
+}
+
+// 大致等价于
+Future<String> fetch() {
+  return step1().then((a) => step2(a).then((b) => '$a-$b'));
+}
+```
+
+**关键点**：
+
+1. **`async` 函数一定返回 `Future`**，即使你 `return 42`，实际返回 `Future<int>`。
+2. **`await` 之后代码在 microtask 里执行**（见 Q43），所以 `await` 一定会"让出"一次，即使 Future 已经完成。
+3. **`await` 让出的是"这个函数"，不是"线程"**。UI 线程继续处理其他事件（包括下一帧的绘制），所以 UI 不会卡。
+
+**`await` 的三种陷阱**：
+
+```dart
+// ① 串行 vs 并行：两个独立请求应该并发
+final a = await fetchA();     // 等 1s
+final b = await fetchB();     // 再等 1s，共 2s
+// ✅
+final results = await Future.wait([fetchA(), fetchB()]);   // 共 1s
+
+// ② 忘了 await 导致异常丢失
+doSomething();                 // ❌ 未捕获的 Future 异常不会被 try/catch 捕获
+try { await doSomething(); } catch (e) { ... }   // ✅
+
+// ③ 在 async 函数里用 forEach
+list.forEach((x) async { await work(x); });   // ❌ 不等待，全部并发启动
+await Future.wait(list.map((x) => work(x)));  // ✅ 等全部完成
+// 或
+for (final x in list) { await work(x); }      // ✅ 串行等待
+```
+
+**`Future` 的三种状态**：`uncompleted` → `completed with value` / `completed with error`。注意**一个 Future 只能完成一次**（`Future` 是单次完成的）；多次事件要用 `Stream`。
+
+**易错点**：
+- `Future.delayed(Duration.zero)` 仍然要走 event 队列，比 `Future.microtask` 慢一轮
+- 在 `build` 里 `await` 不了，`build` 是同步的
+- `try/catch` 只能捕获 `await` 表达式和同步代码的异常；**回调里跑出去的 Future 异常会变成 uncaught**（要挂 `runZonedGuarded` 或 `FlutterError.onError`）
+
+**面试话术**："`async/await` 是语法糖，本质是状态机 + 回调注册。`await` 不阻塞线程，它把当前函数的剩余部分挂起，让事件循环继续处理其他事件。所以 UI 线程不会因为一个 `await` 而卡住——真正会卡住的是**同步的长计算**。"
+
+@@Q 45. Stream 是什么？StreamBuilder 怎么用？单订阅和广播有什么区别？
+@@ANSWER
+**`Future` 是"一个未来的值"，`Stream` 是"一串未来的值"**。
+
+**两种 Stream**：
+
+| | 单订阅（Single-subscription） | 广播（Broadcast） |
+|---|---|---|
+| 创建 | `StreamController()` | `StreamController.broadcast()` |
+| 监听者 | **只能一个** | 可以多个 |
+| 事件缓存 | 订阅前的数据会缓存，订阅后补发 | 订阅前的数据**丢失**（只发订阅后的事件） |
+| 典型 | 文件读取、HTTP 响应体 | 事件总线、状态流、UI 事件 |
+
+```dart
+// 单订阅：再 listen 一次会抛 "Stream has already been listened to"
+final s = Stream.fromIterable([1, 2, 3]);
+s.listen(print);
+s.listen(print);   // ❌ 报错
+
+// 广播
+final b = StreamController<int>.broadcast();
+b.stream.listen(print);
+b.stream.listen(print);   // ✅ 两个都能收到
+```
+
+**`StreamBuilder` 用法**：
+
+```dart
+StreamBuilder<int>(
+  stream: _counter.stream,
+  initialData: 0,                       // 第一帧的占位值
+  builder: (context, snapshot) {
+    if (snapshot.hasError) return Text('错误: ${snapshot.error}');
+    if (!snapshot.hasData) return const CircularProgressIndicator();
+    return Text('${snapshot.data}');
+  },
+)
+```
+
+`AsyncSnapshot` 有三个状态：`ConnectionState.waiting` / `active` / `done`，配 `hasData` / `hasError` 使用。
+
+**关键机制**：`StreamBuilder` 内部在 `initState` 里 `listen`，`didUpdateWidget` 时如果 `stream` 变了会切换订阅，`dispose` 时 `cancel`。**所以不要在同一次 build 里新建 Stream**：
+
+```dart
+// ❌ 每次 build 都新建 Stream → 反复订阅/取消，而且丢失状态
+StreamBuilder(stream: Stream.periodic(const Duration(seconds: 1)))
+
+// ✅ Stream 存在 State 字段里
+late final Stream<int> _tick = Stream.periodic(const Duration(seconds: 1));
+```
+
+**Stream 的常用操作符**（`dart:async` 内置）：
+
+```dart
+stream
+  .where((e) => e > 0)
+  .map((e) => e * 2)
+  .debounce(...)            // 需要 rxdart
+  .distinct()
+  .take(5)
+  .handleError((e) => print(e))
+```
+
+**什么时候用 Stream 而不是 Future**：
+- 数据会持续产生（传感器、WebSocket、位置、输入框防抖后的文本）
+- 需要多个订阅者
+- 需要"取消"语义（`StreamSubscription.cancel()`）
+
+**面试加分**：能说出"单订阅 Stream 会缓存订阅前的事件、广播 Stream 不会"，以及"`StreamBuilder` 每次 build 传新 Stream 会导致重订阅"，这两点都是实打实的踩坑经验。
+
+@@Q 46. Isolate 是什么？为什么 Dart 的并发模型没有共享内存？
+@@ANSWER
+**`Isolate` 是 Dart 的并发单元，相当于"轻量的独立 VM 实例"**，每个 Isolate 有：
+
+- 自己的**堆内存**和 **GC**
+- 自己的**事件循环**和 microtask 队列
+- 独立的调用栈
+
+**没有共享内存是设计选择，不是限制**。原因有三：
+
+1. **彻底消除数据竞争**。没有共享内存 → 不需要锁 → 不存在死锁、竞态、内存可见性问题。这对 UI 框架极其重要：**UI 线程永远不会因为等锁而卡住**。
+2. **GC 可以按 Isolate 独立进行**。一个 Isolate 的 GC 停顿不影响另一个。Flutter 的 UI 线程可以做到几乎无 GC 停顿感知。
+3. **符合 Flutter 的线程模型**。UI 线程只做 build/layout/paint，重活扔到其他 Isolate，两者靠消息通信，边界清晰。
+
+**通信方式**：`SendPort` / `ReceivePort`，传的是**消息的深拷贝**（Dart 3.0+ 支持 `TransferableTypedData` 零拷贝转移）。
+
+```dart
+// 主 Isolate
+final receive = ReceivePort();
+final isolate = await Isolate.spawn(worker, receive.sendPort);
+
+// 子 Isolate
+void worker(SendPort reply) {
+  final port = ReceivePort();
+  reply.send(port.sendPort);       // 先把自己的端口发回去
+  port.listen((msg) {
+    reply.send(msg * 2);           // 处理完发回
+  });
+}
+
+receive.listen((msg) => print('收到: $msg'));
+```
+
+**能传什么**：几乎所有 Dart 对象（会被拷贝），但**不能传**：
+- `SendPort`/`ReceivePort` 本身可以传（这是特例）
+- **闭包不能跨 Isolate 传**（除非是顶层函数或 static）
+- `BuildContext`、`Widget`、任何带 native 资源句柄的对象
+
+**关键限制**：**Isolate 不能操作 UI**。因为 UI 的 `RenderObject` 树、`BuildOwner`、`Layer` 都在主 Isolate 的内存里，其他 Isolate 拿不到。所以"在后台 Isolate 里 `setState`"是不可能的——必须回传数据，由主 Isolate 更新 UI。
+
+**`Isolate` 的创建成本**：比线程重（要初始化新的堆和 VM 状态），大约几毫秒。所以**不要为每个小任务创建一个**，要用 `Isolate.run` / 池化复用。
+
+**面试话术**："Dart 用'隔离'代替'共享'，牺牲了通信效率换取无锁的确定性。对于 UI 框架这是正确的取舍——Flutter 从来不需要担心锁竞争导致的掉帧。"
+
+@@Q 47. `compute` 和 `Isolate.run` 有什么区别？什么时候该用？
+@@ANSWER
+两者都是"在后台 Isolate 跑一个函数并返回结果"的封装。
+
+| | `compute`（`flutter/foundation`） | `Isolate.run`（`dart:isolate`，Dart 2.19+） |
+|---|---|---|
+| 来源 | Flutter 封装 | Dart 原生 |
+| 返回值 | 只能返回**单个值** | 同，但支持 `Future` 返回 |
+| 传参 | 只能传**一个**参数（多参数要包成 record/Map） | 同 |
+| 多次通信 | ❌ 不支持 | ❌ 不支持（需要自己 `spawn` + Port） |
+| 关闭 | 自动 | 自动 |
+| 推荐 | 老项目/需要 Flutter 生态 | **新代码优先用 `Isolate.run`** |
+
+```dart
+// compute：只能一个参数
+final result = await compute(_parseJson, jsonString);
+
+// Isolate.run：可以用闭包捕获（Dart 3 允许捕获可发送的对象）
+final result = await Isolate.run(() => _parseJson(jsonString));
+```
+
+**什么时候该用**（判断标准是"这段计算会不会超过一帧预算"）：
+
+| 场景 | 用不用 |
+|---|---|
+| JSON 解析 > 1MB | ✅ |
+| 图片解码 + 缩放/滤镜 | ✅（或用 `instantiateImageCodec` 的 targetSize） |
+| 加解密、压缩 | ✅ |
+| 大数组排序/统计 | ✅ |
+| 复杂正则匹配大文本 | ✅ |
+| 网络请求 | ❌ 本来就在 IO 线程，不阻塞 UI |
+| 读文件 | ❌ 同上（`File.readAsBytes` 是异步的） |
+| 简单计算、几百次循环 | ❌ Isolate 创建成本比省下的时间还多 |
+
+**重要注意点**：
+
+1. **Isolate 创建成本约几毫秒**，不要在高频路径用（比如列表滚动时每次解码都 spawn）。
+2. **典型坑：闭包捕获了不可发送的对象**
+```dart
+// ❌ 捕获了 context / Widget，无法发送到 Isolate
+Isolate.run(() => doWork(context, data));
+// ✅ 只传纯数据
+final plain = data.toPlain();
+Isolate.run(() => doWork(plain));
+```
+3. **大量小任务要池化**：用 `WorkerPool` 或自己维护一组长驻 Isolate + Port。
+4. **Flutter 3.x 的 `compute` 在 Web 上不可用**（Web 没有 Isolate，会退化成同步执行）——这个坑很隐蔽，Web 端要单独处理。
+
+**面试话术**："判断标准很简单：这段代码如果同步跑，会不会吃掉超过 8ms？会，就扔 Isolate。但网络和文件 IO 本来就不在 UI 线程，不需要包 Isolate——很多人把 `await http.get()` 也包进 `compute`，那是纯浪费。"
+
+@@Q 48. Flutter 有哪几个线程？各自负责什么？
+@@ANSWER
+Flutter 运行时至少有 **4 个线程**，加上平台自己的线程：
+
+| 线程 | 语言 | 职责 | 能不能碰 UI |
+|---|---|---|---|
+| **UI 线程**（Platform/Main） | Dart | 跑 Dart 代码：build、layout、paint、你的业务逻辑、事件回调 | ✅ 唯一能改 Widget 树 |
+| **Raster 线程**（GPU） | C++（Engine） | 光栅化 Layer 树、执行 GPU 命令 | ❌ |
+| **IO 线程** | C++（Engine） | 图片解码、文件/网络 IO 的 native 部分 | ❌ |
+| **Platform 线程** | 原生（Java/ObjC） | 平台侧逻辑、Platform Channel 的原生端、插件回调 | ❌（但要回 UI 线程才能更新 UI） |
+
+**关键的跨线程配合**：
+
+```text
+UI 线程 ──(Layer Tree / Scene)──▶ Raster 线程 ──(纹理)──▶ 平台合成器
+   ▲                                    │
+   └────── Platform Channel ◀─── Platform 线程 ──── 系统 API
+```
+
+**几个必须搞清的细节**：
+
+1. **`Platform.isAndroid` 这类调用看起来是同步的**，实际上底层走了一次 Platform Channel 的同步消息，**会阻塞 UI 线程**。所以不要在高频路径调用（比如 build 里循环调 100 次）。同理 `SharedPreferences.getInstance()` 的首次调用、`MethodChannel.invokeMethod` 的同步版本都很贵。
+
+2. **插件回调默认在 Platform 线程（Android 的 Main 线程），不是 Dart 的 UI 线程**。要更新 UI 需要切回来：
+
+```dart
+// Android 侧：从子线程回调到 Dart
+channel.invokeMethod("onEvent", data)   // 会切回 Dart 的 UI 线程
+```
+
+3. **`deferred` 组件的加载、`Isolate.spawn` 的通信** 都走事件循环，不阻塞。
+
+4. **图片解码在 IO 线程**，所以"加载大图不卡 UI"是对的——但**图片的绘制**（把纹理提交给 GPU）在 Raster 线程，所以大图仍然会拖慢 Raster。
+
+5. **`flutter run` 的输出里**，`UI` 和 `Raster` 两条轨道的耗时对应的就是这两个线程。DevTools 的 timeline 里能直接看到线程名（`io.flutter.raster`、`io.flutter.ui`）。
+
+**面试话术**："Flutter 的四线程分工是它性能稳定的基础：UI 线程只负责构建描述，Raster 线程负责实际绘制，两者流水线并行。所以判断卡顿的第一步永远是分清是 UI 还是 Raster 超时——这决定了你要优化的是'少建 Widget'还是'少画东西'。"

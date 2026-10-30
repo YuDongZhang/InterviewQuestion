@@ -1,0 +1,867 @@
+@@Q 57. Flutter 的三种测试（单元 / Widget / 集成）分别测什么？边界在哪？
+@@ANSWER
+从"跑在哪、测什么、多快"三个维度切开：
+
+| 类型 | 跑在哪 | 测什么 | 速度 | 数量占比 |
+|---|---|---|---|---|
+| 单元测试 `test` | 纯 Dart VM，**没有 widget 树** | 纯逻辑：算法、格式化、状态类、Repository 的数据转换 | 约 1ms | 最多（~70%） |
+| Widget 测试 `flutter_test` | 宿主机的 `flutter_tester`（headless engine，软件渲染） | 单个/一小组 widget：给定输入画出什么、点击后发生什么、语义树对不对 | 10~200ms | 中（~25%） |
+| 集成测试 `integration_test` | **真机/模拟器上的真实 app 进程** | 跨页面业务链路、真实插件、真实渲染、性能 trace | 秒级 | 最少（~5%） |
+
+**边界的判断标准，一句话**：
+
+- 能只靠"输入 → 输出"判断对错的，写**单元测试**
+- 需要看"屏幕上出现了什么"或"点下去有什么反应"的，写 **Widget 测试**
+- 依赖真实平台能力（相机、蓝牙、推送、地图）、或要验证"整个流程在真机上跑得通"的，才写**集成测试**
+
+**为什么 Widget 测试替代不了集成测试**：`flutter_tester` 里 `PlatformChannel` 默认没有真实实现（除非你 mock），GPU 也是软件模拟，所以"调用相机成功"这种事实在 Widget 测试里**根本不存在**，只能断言"我发了这个 channel 消息"。
+
+```dart
+// 单元测试：纯逻辑，不给任何 widget
+test('金额格式化保留两位小数', () {
+  expect(formatPrice(12.005), '12.01');
+  expect(formatPrice(null), '--');
+});
+
+// Widget 测试：泵一个最小 widget 树
+testWidgets('点按钮后计数 +1', (tester) async {
+  await tester.pumpWidget(const MaterialApp(home: CounterPage()));
+  expect(find.text('0'), findsOneWidget);
+  await tester.tap(find.byType(FloatingActionButton));
+  await tester.pump();
+  expect(find.text('1'), findsOneWidget);
+});
+
+// 集成测试：真机跑完整流程
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('登录 → 下单 → 支付成功', (tester) async {
+    app.main();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone')), '13800000000');
+    // ... 一路点到支付成功
+  });
+}
+```
+
+**面试加分点**：说出"测试金字塔在 Flutter 里的特殊之处"——Flutter 的 Widget 测试**速度接近单元测试，但保真度接近 UI 测试**，这是它比 RN/Web 强的地方（RN 要跑 Detox 才能测 UI，很慢）。所以 Flutter 项目可以适当把金字塔中间层做厚，不必强行 70/20/10。
+
+**反过来也要说清代价**：Widget 测试**不能**发现"真机上才有的布局溢出"（因为默认 800×600 画布，且字体是 Ahem 方块），也发现不了 jank。这两类问题只能靠 golden test + 真机 profile 跑。
+
+@@Q 58. Widget Test 里 `pump` 和 `pumpAndSettle` 有什么区别？为什么 `pumpAndSettle` 会超时？
+@@ANSWER
+**先说根因**：`testWidgets` 默认把测试体跑在一个 **FakeAsync zone** 里。也就是说测试里的时间**不是真实的**，`Future.delayed`、`Timer`、`AnimationController` 全靠 `pump` 手动推进。理解这一点，两个 API 的区别就自然清楚了。
+
+**`pump([Duration? duration])`**：推进一次。有 duration 就先让假时钟走这么久（触发到期的 Timer/动画 tick），再泵一帧。
+
+```dart
+await tester.pump();                        // 立刻画一帧（setState 后看结果）
+await tester.pump(const Duration(ms: 300)); // 假时钟前进 300ms，再画一帧
+```
+
+**`pumpAndSettle()`**：循环 `pump(100ms)`，直到**没有待处理的帧**（`SchedulerBinding.hasScheduledFrame == false`）为止。默认超时 10 分钟，超时抛 `pumpAndSettle timed out`。
+
+```dart
+await tester.pumpAndSettle(); // 等所有动画/过渡跑完
+```
+
+**会超时的四种典型场景**：
+
+1. **无限循环动画**：`CircularProgressIndicator`、`LinearProgressIndicator`、一直 `repeat()` 的 `AnimationController`。它永远在请求下一帧，`hasScheduledFrame` 永远为 true。
+2. **`Timer.periodic`**：轮询、倒计时、心跳。每次到点又排一个新帧。
+3. **真实的网络/IO 请求**：FakeAsync 里真实的 `await http.get()` **不会被推进**，因为它是真异步，不在假时钟里。页面一直 loading，进度圈一直转 → 超时。
+4. **`StreamBuilder` 订阅了一个周期性 Stream**。
+
+**对应解法**：
+
+```dart
+// 1. loading 圈：用 pump 给固定时长，不要 settle
+await tester.pump();                                // 出现 loading
+await tester.pump(const Duration(seconds: 1));      // 让它转 1 秒
+
+// 2. 网络请求：用 runAsync 跳进真实异步
+await tester.runAsync(() async {
+  await Future.delayed(const Duration(milliseconds: 50)); // 真的等
+});
+await tester.pump();
+
+// 3. 需要真实 IO：同上，runAsync 里做
+
+// 4. 确实要 settle 又怕超时：给 timeout + 断言具体状态
+await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+```
+
+**`runAsync` 到底是什么**：它临时"逃出" FakeAsync zone，让里面的 `await` 走真实的 microtask/event loop。所以真实 IO、图片解码、`Isolate` 通信必须在它里面做。**但注意**：`runAsync` 里不能调用 `pump`，而且它不该被滥用——大多数情况下正确的做法是把依赖 mock 掉。
+
+**面试加分点**：说出"`pump` 的 duration 是**假时钟**，不是真的 sleep"。很多人以为 `await tester.pump(Duration(seconds: 5))` 会让测试卡 5 秒，其实瞬间返回。这也是为什么 Widget 测试能跑得那么快。
+
+**还有一个坑**：测试结束时如果有未完成的 Timer，会报 `A Timer is still pending even after the widget tree was disposed`。这不是报错噪音，它往往**真的说明你忘了 cancel**——生产代码里同样的遗漏就是内存泄漏。
+
+@@Q 59. 怎么测异步、Timer 和 Stream？`FakeAsync` 解决什么问题？
+@@ANSWER
+**`FakeAsync` 解决的问题**：让"依赖时间的代码"可以在**零真实耗时**下被测试。它接管了 `Timer`、`Future.delayed`、`scheduleMicrotask`，提供 `elapse()` 手动推进时间。
+
+**一、纯 Dart 层用 `fake_async` 包**
+
+```dart
+import 'package:fake_async/fake_async.dart';
+
+test('防抖 300ms 内只触发一次', () {
+  fakeAsync((async) {
+    var count = 0;
+    final debouncer = Debouncer(const Duration(milliseconds: 300), () => count++);
+
+    debouncer.call();
+    debouncer.call();
+    async.elapse(const Duration(milliseconds: 200));  // 只过 200ms
+    expect(count, 0);
+
+    debouncer.call();                                  // 再打断一次
+    async.elapse(const Duration(milliseconds: 300));
+    expect(count, 1);                                  // 最终只触发一次
+  });
+});
+```
+
+注意 `fakeAsync` 里**不能有真实 `await`**（会永远挂住）。要测真实异步就用 `async.elapse` 或干脆不用 FakeAsync。
+
+**二、Widget 层直接用 `tester.pump` 推进**
+
+```dart
+testWidgets('倒计时从 3 走到 0', (tester) async {
+  await tester.pumpWidget(const MaterialApp(home: CountdownPage(seconds: 3)));
+  expect(find.text('3'), findsOneWidget);
+
+  await tester.pump(const Duration(seconds: 1));
+  expect(find.text('2'), findsOneWidget);
+
+  await tester.pump(const Duration(seconds: 1));
+  expect(find.text('1'), findsOneWidget);
+
+  await tester.pump(const Duration(seconds: 1));
+  expect(find.text('时间到'), findsOneWidget);
+});
+```
+
+**三、测 Stream：用 `expectLater` + matcher**
+
+```dart
+test('状态流依次发出 loading / success', () {
+  final bloc = UserBloc(repo: FakeRepo());
+
+  expectLater(
+    bloc.stream,
+    emitsInOrder([
+      isA<UserLoading>(),
+      isA<UserSuccess>(),
+      emitsDone,        // 如果 stream 会关闭
+    ]),
+  );
+
+  bloc.load();
+});
+```
+
+`emitsInOrder`、`emitsThrough`、`emitsError`、`emitsDone` 是 `test` 包自带的，比手写监听 + Completer 干净得多。
+
+**四、测 async 单例/初始化逻辑**
+
+```dart
+test('本地缓存命中时不请求网络', () async {
+  final api = FakeApi();
+  final repo = UserRepository(api: api, cache: MemoryCache()..put('u1', user));
+
+  final u = await repo.getUser('u1');
+
+  expect(u.name, 'Alice');
+  expect(api.callCount, 0);          // 断言"没有发生的事"，比断言返回值更有力
+});
+```
+
+**面试加分点**：说出"**断言没有发生的事**"。测异步最容易犯的错是只断言最终值，不断言中间过程——比如"没重复请求"、"没触发重试"、"cancel 之后没再收到数据"。后者才是真正防回归的部分。
+
+**常见坑**：
+
+- `pumpAndSettle` + `Timer.periodic` 必超时（见上一题）
+- `fakeAsync` 里 `await` 真实 IO 会挂死
+- 测 `debounce` 忘了 `async.flushMicrotasks()`，导致微任务里的逻辑没执行
+- Stream 测试没关 `StreamController`，测试结束报 pending
+
+@@Q 60. 集成测试（`integration_test`）怎么做？和 Widget 测试的本质区别在哪？
+@@ANSWER
+**本质区别只有一条：跑在哪个进程里。**
+
+- Widget 测试：跑在宿主机的一个**纯 Dart 进程 + headless flutter_tester 引擎**里。没有真机 GPU，没有平台通道实现，字体是 Ahem（全是方块）。
+- 集成测试：把你**真实的 app 装到真机/模拟器上跑起来**，测试代码通过扩展通道驱动它。所以真实插件、真实渲染、真实平台能力全都在。
+
+**配置（Flutter 3.x）**：
+
+```yaml
+# pubspec.yaml
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+```
+
+```dart
+// integration_test/app_test.dart
+import 'package:integration_test/integration_test.dart';
+import 'package:myapp/main.dart' as app;
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  group('下单主流程', () {
+    testWidgets('登录 → 加购 → 支付成功', (tester) async {
+      app.main();
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('phone')), '13800000000');
+      await tester.tap(find.byKey(const Key('sendCode')));
+      await tester.pumpAndSettle();
+
+      // 真实网络请求：必须用 runAsync，否则 FakeAsync 推进不了
+      await tester.runAsync(() => Future.delayed(const Duration(seconds: 2)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('支付成功'), findsOneWidget);
+    });
+  });
+}
+```
+
+跑：
+
+```bash
+flutter test integration_test/app_test.dart -d <deviceId>
+```
+
+**性能 trace**（这是集成测试最被低估的用法）：
+
+```dart
+testWidgets('列表滑动帧率', (tester) async {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  await tester.pumpWidget(const MyApp());
+  await tester.pumpAndSettle();
+
+  await binding.traceAction(() async {
+    await tester.fling(find.byType(ListView), const Offset(0, -800), 3000);
+    await tester.pumpAndSettle();
+  }, reportKey: 'scroll_timeline');
+
+  final timeline = await binding.watchPerformance(
+    () async { /* ... */ },
+    reportKey: 'scroll_perf',
+  );
+  // timeline 里能拿到 avg_frame_time / worst_frame_time / missed_frame_count
+});
+```
+
+**什么时候必须写集成测试**：
+
+1. 依赖**真实平台能力**的（相机、蓝牙、推送、定位、支付 SDK）
+2. **首屏/启动链路**（要真实 main + 真实引擎初始化）
+3. **性能基线**（唯一能拿真机 jank 数据的方式）
+4. 涉及 **PlatformView 混合**的页面（Widget 测试里 PlatformView 是假的）
+
+**什么时候不该写**：纯 UI 交互、纯状态逻辑。这些用 Widget 测试快 100 倍，还更稳。
+
+**局限要主动说**：
+
+- **只能操作 Flutter 侧**。系统权限弹窗、原生 Share Sheet、系统相册选图，`integration_test` 点不到 → 需要 **patrol** 这类能驱动原生 UI 的框架
+- 慢、易碎（真实网络波动、设备状态），不适合放进每次提交的 CI 快跑，应该放 nightly
+- iOS 上要 `flutter test integration_test -d <iphone>` 且在真机配置好签名
+
+**加分点**：说清"Widget 测试里 `pumpAndSettle` 卡住的那个网络请求，在集成测试里为什么会真的走"——因为集成测试**不在 FakeAsync zone**，用的是真实事件循环。这也是为什么集成测试里可以正常 `await`。
+
+@@Q 61. Golden Test（截图测试）值不值得做？怎么落地？
+@@ANSWER
+**先说结论**：**只在"视觉是契约"的地方做**——设计系统、组件库、品牌色、图标。业务页面不要做，维护成本远大于收益。
+
+**原理**：把 widget 渲染成一张 PNG，和仓库里存的基准图逐像素比对，超出容差就失败。
+
+```dart
+testWidgets('PrimaryButton 各状态外观', (tester) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Column(children: [
+        PrimaryButton(label: '默认', onTap: () {}),
+        PrimaryButton(label: '禁用', onTap: null),
+      ]),
+    ),
+  );
+  await expectLater(
+    find.byType(Column),
+    matchesGoldenFile('goldens/primary_button.png'),
+  );
+});
+```
+
+首次生成 / 更新基准：
+
+```bash
+flutter test --update-goldens
+```
+
+**落地时必须解决的四个问题**：
+
+**1. 字体（最大坑）**
+测试环境默认字体是 **Ahem**（所有字符都是实心方块），截出来的图和真机完全不一样。
+
+```dart
+// test/flutter_test_config.dart —— 全局生效
+Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  await loadAppFonts();      // 来自 golden_toolkit
+  await testMain();
+}
+```
+
+**2. 平台渲染差异**
+同一份代码在 macOS 和 Linux CI 上截出来的图**像素不一致**（抗锯齿、字体 hinting 不同）。所以 baseline 必须由**同一环境**生成。标准做法：用固定 Docker 镜像（`ghcr.io/fluttercommunity/flutter-golden-toolkit` 之类）跑，本地也用同一镜像 `--update-goldens`。
+
+**3. 动画/时间不稳定**
+`pumpAndSettle` 之后仍可能有时间相关的渲染（比如 `timeago` 显示"3 分钟前"）。测试里要注入固定 `Clock` / 固定时间字符串。
+
+**4. 体积**
+每张 golden 几十 KB，几十张就是几 MB 进仓库。可以接受，但不要给每个页面都存。
+
+**什么时候值得**：
+
+- 组件库 / Design System（一个按钮改错 1px 立刻发现）
+- 品牌强约束（logo 间距、主色不能偏）
+- 图表、自定义绘制（CustomPainter 的逻辑很难用断言测，但截图能测）
+- 图标字体 / SVG 资源替换后回归
+
+**什么时候不值得**：
+
+- 业务页面（改个文案、调个间距都要 update baseline，噪音淹没真问题）
+- 频繁迭代的 UI
+- 团队没有统一 CI 环境（永远在"你本地过了我这里不过"）
+
+**替代方案**：如果只是想防"布局溢出"，用 `expect(tester.takeException(), isNull)` + 真机跑一遍更省事。
+
+**面试话术**："我们只在 design system 包里做了 golden，业务模块不做。CI 用固定 Docker 镜像生成 baseline，本地也走同一个镜像，否则 macOS 和 Linux 的抗锯齿差异会让你天天 update goldens。"
+
+@@Q 62. Flutter 里怎么优雅地 Mock 和做依赖注入？
+@@ANSWER
+先记住一条原则：**widget 里不要 `new` 依赖**，一律从外部注入。做到这一点，测试问题就解决 80%。
+
+**一、Mock 方案三选一**
+
+| 方案 | 特点 | 适用 |
+|---|---|---|
+| 手写 Fake | 零依赖、最直观、可控 | 首选。接口小的时候手写最快 |
+| `mocktail` | 无代码生成，`when().thenReturn()`，支持 null safety | 中等复杂度、不想配 build_runner |
+| `mockito` + codegen | 类型安全、`verify` 强 | 大项目、接口多、团队习惯 codegen |
+
+```dart
+// 手写 Fake —— 大多数场景最舒服
+class FakeUserApi implements UserApi {
+  int callCount = 0;
+  Object? error;
+  User user = const User(id: '1', name: 'Alice');
+
+  @override
+  Future<User> fetch(String id) async {
+    callCount++;
+    if (error != null) throw error!;
+    return user;
+  }
+}
+
+// mocktail
+class MockUserApi extends Mock implements UserApi {}
+
+test('失败时重试三次', () async {
+  final api = MockUserApi();
+  when(() => api.fetch(any())).thenThrow(NetworkException());
+  final repo = UserRepository(api);
+
+  await expectLater(repo.getUser('1'), throwsA(isA<NetworkException>()));
+  verify(() => api.fetch('1')).called(3);   // 断言重试次数
+});
+```
+
+**为什么手写 Fake 常比 Mock 好**：Mock 只能断言"你调了谁、带什么参数"，这是**实现细节**，重构就碎。Fake 断言的是**行为结果**，更稳。业界说法叫 "don't mock what you don't own"，加上 mocktail 作者自己的建议：优先 fake。
+
+**二、注入方式三选一**
+
+```dart
+// 1. 构造函数注入（首选）
+class UserRepository {
+  final UserApi api;
+  final Cache cache;
+  UserRepository({required this.api, required this.cache});
+}
+
+// 2. Provider / Riverpod 覆盖（Widget 测试神器）
+await tester.pumpWidget(
+  ProviderScope(
+    overrides: [
+      userRepositoryProvider.overrideWithValue(FakeUserRepository()),
+      apiClientProvider.overrideWith((ref) => FakeApiClient()),
+    ],
+    child: const MyApp(),
+  ),
+);
+
+// 3. GetIt 服务定位器（全局）
+setUp(() {
+  getIt.registerSingleton<UserApi>(FakeUserApi());
+});
+tearDown(() => getIt.reset());
+```
+
+**测试里的最佳实践**：
+
+1. **`ProviderScope` overrides 是 Riverpod 的杀手锏**——它能替换**任意层级**的依赖，不用改 widget 签名。Provider 也可以 `Provider(create: ...)` 包一层再 override。
+2. **每个 test 重置状态**。单例、全局变量、`GetIt` 容器，忘了 reset 会出现"单个跑过、一起跑挂"。
+3. **不要 mock 平台通道**，除非真的没办法。更好的做法是把平台调用包在自己的接口后面（`class LocationService { Future<LatLng> get(); }`），测试时替换整个 `LocationService`。这样测试不会依赖 `MethodChannel` 的名字和参数格式。
+4. **不要 mock `BuildContext`**。它是一堆方法的集合，mock 出来什么都不是。要测依赖 context 的逻辑，就把它抽到一个不依赖 context 的纯函数/类里。
+
+**加分点**：说出"可测性是设计的副产品"。如果一个类难测，通常说明它职责太多或依赖硬编码——**测试写不下去的地方，往往就是设计该改的地方**。这比任何 mock 技巧都重要。
+
+@@Q 63. Flutter 的异常捕获体系是怎样的？哪些错误抓不到？
+@@ANSWER
+Flutter 有两套错误通道，必须**都注册**：
+
+```dart
+void main() {
+  // 1. 框架内错误：build / layout / paint / gesture 回调里抛的
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);          // debug 下打红屏 + 日志
+    reportToSentry(details.exception, details.stack);
+  };
+
+  // 2. 引擎侧未捕获异常：Dart 侧没人接的 async error
+  PlatformDispatcher.instance.onError = (error, stack) {
+    reportToSentry(error, stack);
+    return true;                                  // 表示"已处理"
+  };
+
+  runApp(const MyApp());
+}
+```
+
+**两者分工要说清楚**：
+
+- `FlutterError.onError` 抓的是**框架同步回调**里的异常（`build`、`layout`、`paint`、`onTap`、`initState`）。框架在调用这些回调时套了 try-catch，所以能拦下来。
+- `PlatformDispatcher.onError` 抓的是**逃到根 zone 的异步错误**（`Future` 没 await、`Timer` 回调里抛）。Flutter 3.3 之后官方推荐它取代 `runZonedGuarded`。
+
+**历史包袱**：老代码里常见
+
+```dart
+runZonedGuarded(() => runApp(app), (e, s) { report(e, s); });
+```
+
+这套能用，但有个已知问题：`runZonedGuarded` 会新建 zone，**`FlutterError.onError` 里的错误也会流到它**（如果没在 `onError` 里 return），导致重复上报。而且它对 engine 内部的错误无能为力。新项目直接用 `PlatformDispatcher.onError`。
+
+**四类抓不到的错误（这是高频追问点）**：
+
+| 类型 | 为什么抓不到 | 怎么办 |
+|---|---|---|
+| **原生侧崩溃**（Java/Kotlin 异常、OC 野指针、NDK crash） | 不在 Dart VM 里 | Android 用 Crashlytics/Bugly 的 native handler；iOS 用 signal handler + `NSSetUncaughtExceptionHandler` |
+| **Engine 自身 crash**（C++ 空指针、GPU 驱动崩） | native 层，Dart 看不到 | 同上，靠 native crash 上报（tombstone / .ips 文件） |
+| **Isolate 里的错误** | **每个 Isolate 有自己的 zone 和错误通道** | `Isolate.spawn(..., onError: ..., onExit: ...)`，或用 `Isolate.run` 里的 try-catch 包住 |
+| **`ErrorWidget.builder` 抛的错** | 已经是在错误处理路径上 | 自定义 `ErrorWidget.builder` 时自己 try-catch |
+
+**`ErrorWidget.builder` 自定义红屏**（release 下也能用）：
+
+```dart
+void main() {
+  ErrorWidget.builder = (details) => Container(
+    color: const Color(0xFF1a1a1a),
+    padding: const EdgeInsets.all(16),
+    child: Text('页面出错了\n${details.exceptionAsString()}',
+        style: const TextStyle(color: Colors.white, fontSize: 12)),
+  );
+  runApp(const MyApp());
+}
+```
+
+注意：自定义后**红屏在 debug 也没了**，开发期建议 `kReleaseMode ? 自定义 : ErrorWidget.builder 默认`。
+
+**面试加分点**：说出"**错误上报要做去重和采样**"。`FlutterError.onError` 在 build 循环里可能一次抛几百次（比如每帧都炸），直传 Sentry 会把月配额打满。标准做法是内存里按 `message + 首帧栈` 做指纹去重，同一指纹 5 分钟内只报一次。
+
+@@Q 64. 线上怎么监控 Flutter 应用的崩溃和性能？
+@@ANSWER
+线上监控要覆盖**三层**，缺一层就有盲区：
+
+| 层 | 抓什么 | 手段 |
+|---|---|---|
+| Dart 层 | 框架异常、未捕获 async error、自定义错误 | `FlutterError.onError` + `PlatformDispatcher.onError` |
+| 原生层 | Java/Kotlin 崩溃、OC 异常、NDK signal、ANR | Crashlytics / Bugly 的 native 部分 |
+| 性能 | 帧耗时、启动耗时、卡顿率、内存 | `SchedulerBinding.addTimingsCallback` + 自建埋点 |
+
+**一、崩溃：先装满三个 handler**
+
+```dart
+void main() {
+  FlutterError.onError = (d) {
+    if (kReleaseMode) sendError(d.exception, d.stack, type: 'flutter');
+    else FlutterError.presentError(d);   // debug 保留红屏
+  };
+
+  PlatformDispatcher.instance.onError = (e, s) {
+    sendError(e, s, type: 'async');
+    return true;
+  };
+
+  runApp(const MyApp());
+}
+```
+
+选型：Sentry Flutter（Dart + native 一体、有 release health、免费额度够用）、Firebase Crashlytics（Android/iOS 生态最好、ANR 归因强）、Bugly（国内合规、免费）。国内项目注意**合规**：崩溃日志里可能带用户信息，要脱敏 + 明示同意。
+
+**二、性能：`addTimingsCallback` 是唯一能在 release 拿真帧耗时的手段**
+
+```dart
+class FrameMonitor {
+  static void start() {
+    SchedulerBinding.instance.addTimingsCallback((List<FrameTiming> timings) {
+      for (final t in timings) {
+        final build  = t.buildDuration.inMicroseconds;
+        final raster = t.rasterDuration.inMicroseconds;
+
+        // 16.67ms = 60fps 预算；120fps 是 8.3ms
+        if (build > 16670) report('ui_jank', {'route': currentRoute, 'us': build});
+        if (raster > 16670) report('raster_jank', {'route': currentRoute, 'us': raster});
+      }
+    });
+  }
+}
+```
+
+**关键细节（面试官爱追问）**：
+
+- `buildDuration` 是 UI 线程（build + layout + paint），`rasterDuration` 是 Raster 线程（GPU 提交）。**两者要分开上报**，因为定位方向完全相反。
+- 回调是**批量**的（一次给你几十帧），不要逐帧发网络，攒够一定数量或定时 flush。
+- 只在 `kReleaseMode` 开，profile 模式下 DevTools 会冲突。
+- **必须带上当前路由名**，否则你只知道"某处卡了"，不知道是哪页。
+
+**三、启动耗时：自己埋点，别指望框架**
+
+```dart
+void main() {
+  final t0 = DateTime.now();                       // 不是真正的进程启动
+  WidgetsFlutterBinding.ensureInitialized();
+  final t1 = DateTime.now();
+  // ... 初始化 SDK、读缓存
+  final t2 = DateTime.now();
+
+  runApp(const MyApp());
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final t3 = DateTime.now();                     // 首帧完成
+    report('startup', {
+      'engine_init': t1.difference(t0).inMilliseconds,
+      'sdk_init': t2.difference(t1).inMilliseconds,
+      'to_first_frame': t3.difference(t2).inMilliseconds,
+    });
+  });
+}
+```
+
+更准的起点要从原生侧拿：Android `Application.attachBaseContext` 打时间戳，通过 `MethodChannel` 传进 Dart；iOS 在 `main.m` 里打。这样才能覆盖"引擎加载"那段时间。
+
+**四、业务视角的指标比技术指标更重要**
+
+技术上报是手段，老板看的是：**卡顿率**（滑动时 >16.67ms 的帧占比）、**P90 首屏时间**、**崩溃率**（UV 口径）、**页面停留/转化**。面试时能把技术指标映射到业务指标，档次立刻不一样。
+
+**加分点**：说"采样"。全量上报帧数据会让流量和成本爆炸，标准做法是**按用户 ID 哈希采样 5%~10%**，再按版本/机型/路由聚合。另外要**区分机型档位**——低端机上 30fps 是正常的，用同一根线衡量所有机型会得出错误结论。
+
+@@Q 65. Flutter 里的内存泄漏怎么排查？
+@@ANSWER
+Flutter 有 GC，但**对象被谁引用着**这件事 GC 管不了。Flutter 的泄漏 90% 是**忘了 dispose / 忘了 cancel**。
+
+**先记住这张"必须成对"的表**：
+
+| 创建 | 必须释放 | 忘掉的后果 |
+|---|---|---|
+| `AnimationController` | `dispose()` | Ticker 永远跑，每帧回调 |
+| `StreamSubscription` | `cancel()` | Stream 持有回调闭包 |
+| `ChangeNotifier` | `removeListener()` | 监听者被持有，UI 更新到已销毁的 State |
+| `TextEditingController` / `ScrollController` | `dispose()` | 控制器 + 其内部状态泄漏 |
+| `Timer` / `Timer.periodic` | `cancel()` | 回调持有 State |
+| `FocusNode` / `ValueNotifier` | `dispose()` | 同上 |
+| `PlatformChannel.setMethodCallHandler` | `setMethodCallHandler(null)` | 原生侧持有 Dart 回调 |
+
+**四个高频泄漏模式**：
+
+**1. 闭包持有 `context` / `State`**
+
+```dart
+// 错：单例持有页面闭包
+class EventBus {
+  static final _listeners = <VoidCallback>[];
+  static void on(VoidCallback cb) => _listeners.add(cb);
+  static void off(VoidCallback cb) => _listeners.remove(cb);   // 忘写这行 = 泄漏
+}
+
+// 页面里
+EventBus.on(() => setState(() {}));   // 闭包捕获了 State，页面销毁后还在
+
+// 对：dispose 里移除，并且用具名函数（否则 remove 不掉）
+late final VoidCallback _onEvent = () { if (mounted) setState(() {}); };
+@override void initState() { super.initState(); EventBus.on(_onEvent); }
+@override void dispose() { EventBus.off(_onEvent); super.dispose(); }
+```
+
+**注意 `EventBus.off(() => ...)` 是无效的**——匿名函数每次都是新对象，`remove` 找不到。这是最常见的低级错。
+
+**2. `Future.then` 里操作已销毁的 State**
+
+```dart
+// 错
+api.fetch().then((data) => setState(() => _data = data));  // 页面已 pop → 报错 or 泄漏
+
+// 对
+if (!mounted) return;
+setState(() => _data = data);
+```
+
+**3. `static` / 单例持有短生命对象**
+
+```dart
+static final List<PageState> _pages = [];   // 页面一注册就再也不会被回收
+```
+
+**4. `PlatformView` / 原生侧引用**
+
+原生侧把 Flutter 的 `Texture` / `SurfaceProducer` 缓存住了，Flutter 侧已经销毁。这类只能靠原生侧代码 review + 真机内存曲线看。
+
+**排查流程（DevTools Memory）**：
+
+1. `flutter run --profile`（或 debug 也能看，但 profile 更接近真实）
+2. DevTools → **Memory** 页
+3. 反复进入/退出目标页面 **5 次**
+4. 每次退出后点 **GC**（垃圾桶图标），记录 `Dart heap` 和 `External`
+5. **正常**：5 次之后曲线回到基线。**泄漏**：每次都涨一截，形成阶梯
+6. 点 **Diff Snapshots**，取"进页面前"和"第 5 次退出后"两个快照做差
+7. 在 diff 里按类名排序，看 `MyPageState`、`_MyPageState` 的实例数是不是 5
+
+实例数 **正好等于进入次数**是泄漏的铁证——说明每个实例都还被引用着。
+
+**工具补充**：
+
+- **`leak_tracker`**（官方包）：在测试里自动检测未 dispose 的对象，CI 里能挡住回归
+- **`flutter run --track-widget-creation`**（debug 默认开）：快照里能看到 `CreationDisposition`，直接告诉你对象在哪一行 `new` 的
+- **Android Studio Profiler / Xcode Instruments**：看 native 侧（Bitmap、纹理、PlatformView）
+
+**面试加分点**：说出"**Flutter 泄漏的特点是 Dart 堆不涨，但 native 内存涨**"。典型是图片和 PlatformView——Dart 侧的 `ui.Image` 只是个 handle，真正的像素在 native。所以只看 Dart heap 会漏掉一半问题，必须同时看 `External` 和系统内存（Android `dumpsys meminfo`、iOS Instruments Allocations）。
+
+@@Q 66. Flutter 的 CI/CD 怎么搭？多环境多渠道怎么管？
+@@ANSWER
+**一条标准流水线**：
+
+```
+lint → test → build(按环境矩阵) → 签名 → 分发 → 通知
+```
+
+```yaml
+# .github/workflows/ci.yml 骨架
+jobs:
+  quality:
+    steps:
+      - run: flutter pub get
+      - run: dart format --set-exit-if-changed .     # 格式必须过
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test --coverage
+      - uses: codecov/codecov-action@v4
+
+  build-android:
+    needs: quality
+    strategy:
+      matrix:
+        flavor: [dev, staging, prod]
+    steps:
+      - run: flutter build appbundle --flavor ${{ matrix.flavor }}
+             --dart-define=ENV=${{ matrix.flavor }}
+             --dart-define=API_BASE=${{ secrets[format('API_{0}', matrix.flavor)] }}
+      - run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.jks
+      - run: flutter build appbundle ...   # 带签名配置
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - run: flutter build ipa --flavor prod --export-options-plist=ios/ExportOptions.plist
+      - run: xcrun altool --upload-app -f build/ios/ipa/*.ipa -u ${{ secrets.APPLE_ID }} -p ${{ secrets.APP_PASSWORD }}
+```
+
+**多环境：`--dart-define` 管 Dart 侧，`--flavor` 管原生侧**
+
+这是最容易答错的地方。两者职责不同，要配合用：
+
+| | `--dart-define` | `--flavor` |
+|---|---|---|
+| 影响范围 | 只影响 Dart 代码 | 影响整个原生工程 |
+| 能配置什么 | API 地址、开关、key | 包名 applicationId、应用名、图标、签名、权限 |
+| 读取方式 | `String.fromEnvironment('API_BASE')` | Gradle `productFlavors` / Xcode schemes |
+| 能否 tree-shake | **能**（编译期常量） | — |
+
+```dart
+// 推荐：集中在一个环境类里，编译期常量能被 tree-shake
+class Env {
+  static const apiBase = String.fromEnvironment(
+    'API_BASE',
+    defaultValue: 'https://dev.api.example.com',
+  );
+  static const isProd = bool.fromEnvironment('IS_PROD');
+}
+```
+
+```kotlin
+// android/app/build.gradle.kts
+android {
+  flavorDimensions += "env"
+  productFlavors {
+    create("dev")     { applicationIdSuffix = ".dev"; resValue("string", "app_name", "App Dev") }
+    create("staging") { applicationIdSuffix = ".stg"; resValue("string", "app_name", "App Stg") }
+    create("prod")    { resValue("string", "app_name", "App") }
+  }
+}
+```
+
+**为什么 `applicationIdSuffix` 很重要**：dev/staging/prod 可以**同时装在一台手机上**，测试不用卸载。这是最基本但最常被忽略的实践。
+
+**国内项目还要管**：
+
+- **多渠道**（应用宝、华为、小米……）：用 `flavor` 或 `--dart-define=CHANNEL=xiaomi`，Android 侧写进 `AndroidManifest` 的 `UMENG_CHANNEL` meta-data
+- **加固 + 重签名**：360 加固、腾讯乐固，会破坏签名，需要重新签
+- **隐私合规扫描**：工信部要求的 SDK 清单、权限最小化，CI 里可以挂自动化检测
+
+**缓存与速度**（Flutter 项目 CI 慢的主因）：
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: |
+      ~/.pub-cache
+      ~/.gradle/caches
+      ~/.gradle/wrapper
+      ios/Pods
+    key: ${{ runner.os }}-${{ hashFiles('**/pubspec.lock', '**/*.gradle*') }}
+```
+
+**iOS 的坑**：`Podfile.lock` 变化要 `pod install`；证书用 `fastlane match` 统一管理（存私有 Git 仓库加密），比往 CI 塞一堆 secret 干净。
+
+**加分点**：说"**构建产物要可追溯**"。每次 build 把 `git commit` + 构建号打进 app（`--dart-define=BUILD_SHA=$(git rev-parse --short HEAD)`），线上崩溃时能立刻定位到具体代码版本。没有这一步，线上问题排查全靠猜。
+
+@@Q 67. Flutter 能做热更新吗？为什么官方不做？
+@@ANSWER
+**结论**：官方**明确不支持**热更新（代码下发），这是设计决策不是能力缺失。要做到只能靠第三方方案（Shorebird），且有合规风险。
+
+**为什么技术上"难"**：
+
+Flutter release 模式把 Dart 代码 **AOT 编译成机器码**，打进一个叫 `libapp.so`（Android）/ `App.framework`（iOS）的东西里。它不是字节码，是真正的 ARM/x86 指令。这意味着：
+
+1. **改一行要重编整个 snapshot**。AOT 编译是全局优化的（tree shaking、类型流分析、内联），不存在"只替换某个函数"的编译单元。
+2. **要替换必须落到引擎的加载路径上**。`libapp.so` 是被 `FlutterJNI`/`FlutterEngine` 在启动时 `dlopen` 的，想换就得 hook 这一层，且要考虑正在运行的 isolate、已 JIT 的代码缓存。
+3. **和 debug 的 hot reload 完全不同**。Hot reload 依赖 debug 模式下有 **Kernel Service + Dart VM 的 JIT**，能重新加载 kernel 二进制并增量替换函数。release 里这两样都不存在。
+
+**为什么官方"不做"（更重要的一半）**：
+
+1. **应用商店政策**：App Store 审核指南 3.3.2 明确禁止下载可执行代码改变 app 核心功能（脚本/资源可以）。Google Play 的 Device and Network Abuse 政策同样限制。**这不是 Flutter 的问题，是所有跨平台框架的共同约束**。
+2. **确定性**。热更新会带来"同一个版本号在不同用户手机上行为不同"的噩梦——崩溃复现、A/B、灰度回滚全乱套。Flutter 团队把"版本 = 代码"当作强约束。
+3. **性能**。任何支持热更新的方案都要保留解释器或动态链接的开销，这跟 Flutter"编译成机器码、零桥接"的核心卖点冲突。
+
+**Shorebird 怎么做到的**（了解即可，别当标配）：
+
+思路是**在 AOT 之外留一条解释执行路径**——把 Dart 代码编译成一种可增量替换的形式（他们的叫法是 "updater" + 定制引擎），运行时优先走 AOT，补丁代码走解释器。限制很硬：
+
+- **只能更新 Dart 代码**。原生代码、资源、`AndroidManifest`、权限都改不了
+- **不能加新插件**（涉及原生注册）
+- 包体增加、启动略慢
+- 合规上走"bug 修复"的灰色地带，**苹果明确不认这个理由**，有下架案例
+
+**那"不发版修 bug"的正道是什么**：
+
+1. **服务端开关（feature flag）**：新功能包在开关后面，出问题关开关，不用发版。这是**唯一完全合规**的"热修复"
+2. **动态配置/DSL**：把易变的 UI 用 JSON 驱动的渲染器（类似 Server-Driven UI）下发，改的是**数据**不是代码
+3. **WebView / H5 兜底**：合规的"动态内容"
+4. **快速发版**：把发版周期压到 1~2 天，比任何热更新方案都实在
+
+**面试话术**："Flutter 官方不支持热更新，根源不是技术做不到，而是 AOT 编译 + 商店政策 + 版本确定性的三重约束。真要做只能上 Shorebird，但只能改 Dart 代码、且有审核风险。我们在项目里的做法是 feature flag + 服务端配置，把需要热修的东西挡在发版之外。"
+
+@@Q 68. 大型 Flutter 项目怎么做架构分层和模块化？
+@@ANSWER
+**先说一个反常识的结论**：不要一上来就套 Clean Architecture 四层。**分层的依据应该是"变更频率"，不是教科书**。
+
+**推荐的落地分层（三层足够）**：
+
+```
+lib/
+├── core/                    # 跨 feature 的基础设施
+│   ├── network/             # dio 封装、拦截器、错误映射
+│   ├── storage/             # 本地缓存、kv
+│   ├── router/              # 路由表
+│   ├── theme/               # 设计 token、ThemeExtension
+│   ├── widgets/             # 通用组件（Button/Card/Empty）
+│   └── utils/
+├── features/                # 按业务功能切分，不是按技术层切
+│   ├── order/
+│   │   ├── data/            # Repository 实现 + DTO + DataSource
+│   │   ├── domain/          # Entity + Repository 接口（可选）
+│   │   ├── application/     # 状态管理（Notifier / Bloc）
+│   │   └── presentation/    # Page + Widget
+│   └── profile/
+└── main.dart
+```
+
+**关键决策点，逐个说清**：
+
+**1. feature-first，不是 layer-first**
+
+小项目按 layer 分（`models/`、`views/`、`controllers/`）很清爽。一旦超过 5 个业务模块，`views/` 会变成 60 个文件的垃圾场，改一个需求要跳 5 个目录。**按 feature 切**，一个需求的所有改动都落在一个目录里。
+
+**2. domain 层是可选的，别硬造**
+
+只有满足下面任一条件才建 `domain/`：
+- 业务逻辑复杂到需要脱离框架单测（订单计价、优惠券叠加）
+- 需要多个数据源（本地 + 远程 + 缓存）协调
+- 团队大、需要接口隔离
+
+否则 Repository 接口 + Entity 就是纯样板代码——**没有第二个实现时，接口只是噪音**。很多项目死在"为了架构而架构"，一个列表页写了 6 个文件。
+
+**3. 依赖方向必须单向**
+
+```
+presentation → application → domain ← data
+```
+
+`data` 实现 `domain` 的接口，`application` 只依赖 `domain` 的抽象。这样换网络库、换缓存实现不影响上层。用 `import_lint` 或 `dart_code_metrics` 可以**自动化检查**这条规则，比 code review 靠谱。
+
+**4. 模块化：什么时候拆 package**
+
+| 规模 | 方案 |
+|---|---|
+| < 3 万行 | 单 package，按目录分。别拆 |
+| 3~10 万行 / 5+ 人 | 单仓 + `melos`，`core` 拆成独立 package，features 仍是目录 |
+| > 10 万行 / 多团队 | 每个 feature 独立 package，`melos` 统一版本，私有 pub 或 git 依赖 |
+
+`melos` 的价值：`melos bootstrap` 一次链接所有本地包（`path` 依赖），`melos run test` 全仓跑测试，`melos version` 统一发版。比 pub 的 `path:` 到处写清爽。
+
+**别过早拆 package 的理由**：每个 package 都要有自己的 `pubspec.yaml`、CI 配置、版本号。拆早了，改一个跨模块的接口要发 3 个包，团队会疯。
+
+**5. 状态管理要和分层对齐**
+
+- Riverpod：`NotifierProvider` 放 `application/`，UI 层 `ref.watch`，天然和 feature 对齐
+- Bloc：`Bloc` 放 `application/`，`Event`/`State` 同目录
+- **不要在 `presentation/` 里直接调 `dio`**。所有 IO 走 Repository，否则测试和离线缓存都做不了
+
+**6. 设计系统要独立**
+
+`core/theme` + `core/widgets` 应该像一个内部组件库：只有 token（颜色/字号/间距）和原子组件。**业务组件不要放这里**（`OrderCard` 属于 `features/order`），否则 `core` 会变成第二个垃圾场。
+
+**面试话术（这段话很值钱）**："我们按 feature 切目录，core 放基础设施，每个 feature 内部 data/application/presentation 三层，domain 只给计价这种复杂逻辑建。依赖方向用 lint 强制。规模到 5 人以上才上 melos 拆包——过早拆包的成本比收益高。"
+
+**常见的错误架构（能说出来就是加分）**：
+
+- **God Repository**：一个 `ApiRepository` 包了 30 个接口，所有 feature 都依赖它 → 改一个接口全仓重编
+- **Utils 黑洞**：`utils/` 里 40 个不相关的函数，没有任何内聚性
+- **循环依赖**：`features/order` 依赖 `features/profile` 又反向依赖 → Dart 能编译但逻辑纠缠，拆包时爆炸
+- **UI 直接持有 DTO**：接口改字段名，20 个 widget 一起改

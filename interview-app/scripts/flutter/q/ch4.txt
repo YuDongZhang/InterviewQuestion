@@ -1,0 +1,491 @@
+@@Q 34. Flutter 的渲染管线是怎样的？一帧要走哪些阶段？
+@@ANSWER
+从 VSYNC 到屏幕，一帧分 **UI 线程**和 **Raster 线程**两段，共 7 步：
+
+```text
+平台（Android/iOS）
+  └─ VSYNC 信号 → Embedder 回调 → 进入 Flutter
+       │
+  ── UI 线程（Dart，和你的业务代码同一个线程）──────────────
+  ① Animate   ：AnimationController / Tween 推进，写入新值
+  ② Build     ：Element.rebuild() → 执行 build()，产出新 Widget 树
+  ③ Layout    ：RenderObject.performLayout()，约束向下、尺寸向上
+  ④ Paint     ：RenderObject.paint()，生成 Layer 树（记录绘制指令）
+  ⑤ Composite ：LayerTree → ui.Scene，交给 Engine
+       │
+  ── Raster 线程（Engine，C++）───────────────────────────
+  ⑥ Rasterize ：把 Layer 树的绘制指令光栅化成 GPU 纹理
+  ⑦ Submit    ：提交给平台合成器（SurfaceFlinger / CoreAnimation）
+       │
+  屏幕显示
+```
+
+**几个关键点**：
+
+1. **`build` 不等于"画"**。build 只产出配置，真正画发生在 `paint`（生成指令）和 `rasterize`（执行指令）。
+2. **UI 线程和 Raster 线程是两个线程，可以流水线并行**。当前帧在 Raster 时，下一帧已经可以在 UI 线程开始 build——这就是"两帧缓冲 + 三帧流水"的基础。
+3. **`scheduleFrame` → `drawFrame`**。`setState` 会调 `scheduleFrame()` 向平台要下一帧；VSYNC 到来时 `handleBeginFrame`（Animate）和 `handleDrawFrame`（Build/Layout/Paint）依次执行。
+4. **`WidgetsBinding.instance.addTimingsCallback`** 能拿到每帧的 `FrameTiming`，其中 `buildDuration` 是 ②③④ 的耗时，`rasterDuration` 是 ⑥ 的耗时——**这两个数字能直接判断"是 UI 线程卡还是 Raster 卡"**。
+
+**60fps 的预算是 16.67ms，120fps 是 8.33ms**，UI + Raster 两段之和要落在这个预算内（实际还要留给系统合成）。
+
+**面试加分**：能区分 `buildDuration` / `rasterDuration`，并且知道"掉帧要看是哪个超了"，比背七个阶段名有用得多。
+
+@@Q 35. 为什么 Flutter 能稳定跑 60/120fps？它比原生快吗？
+@@ANSWER
+**先说结论**：Flutter 不保证比原生快，但它的**性能下限更高、波动更小**。
+
+**"稳"的四个结构性原因**：
+
+1. **无跨语言桥接**。Dart 直接 AOT 编译成机器码，UI 构建全程在 Dart 里完成；RN 的 JS→原生桥需要序列化，每次交互都有一次跨语言开销。
+2. **布局算法是自己的、可预测的**。`RenderObject` 的 layout 是"一次性遍历"（大部分 Widget 只 layout 一次），没有 Android `View` 那种多层 `measure` 重复测量的病。这是 Flutter 在深嵌套场景比原生更稳的重要原因。
+3. **帧调度能力更强**。`RepaintBoundary` 让你精确控制重绘边界，`Layer` 可以在合成阶段变换而不重绘，`const` 可以短路整棵子树——这些是框架级提供的"外科手术式"优化手段。
+4. **Raster 线程独立**。UI 线程在做下一帧的 build 时，Raster 线程在光栅化当前帧，两者不互相阻塞。Android 上（Skia 时代）光栅化也在 RenderThread，但 Flutter 的 Layer 树抽象更彻底。
+
+**为什么可能会比原生慢**：
+
+1. **首帧 shader 编译**（Skia 时代的老大难）——Impeller 用预编译解决（见 Q41）
+2. **平台视图混合**（`PlatformView`）——需要纹理拷贝 + 混合树，代价明显
+3. **引擎启动固定开销**——冷启动比纯原生多一段引擎初始化
+4. **自绘意味着所有效果都自己做**——复杂模糊、大阴影的代价比原生控件直接调系统 API 更高
+
+**120Hz 的特殊问题**（很能体现深度）：
+
+- 必须**显式声明支持的刷新率**。Android 端需要在 `AndroidManifest` 里让窗口请求高刷新率（Flutter 3.13+ 引擎会跟随设备），iOS 需要 `CADisableMinimumFrameDurationOnPhone = YES` 的 Info.plist 配置，否则 ProMotion 设备会被锁在 60Hz
+- **120Hz 下预算只有 8.33ms**，原本 10ms 的帧在 60Hz 下是合格的，在 120Hz 下就掉帧。所以"60Hz 看不出问题、高刷机上卡"是常见现象
+- 动画要用 `Ticker`/`AnimationController`（跟 VSYNC 同步），不要用 `Timer.periodic(16ms)` —— 后者对不齐 VSYNC，在高刷下更明显
+
+**面试话术**："Flutter 的优势不是峰值性能，而是**在不同设备上的性能一致性**。同样一套代码，在低端机和旗舰机上的体验差距比原生小，因为布局和绘制逻辑不依赖各厂商的 View 实现。"
+
+@@Q 36. `const` 构造函数为什么能提升性能？原理是什么？
+@@ANSWER
+`const` 有两个层面的收益，**第二个才是性能关键**。
+
+**① 编译期常量折叠（canonicalization）**
+
+```dart
+// 这两行在编译期是同一个对象
+const Text('hi');
+const Text('hi');
+identical(const Text('hi'), const Text('hi'));   // true
+```
+
+Dart 会在编译期为所有相同的 `const` 表达式创建**唯一实例**，代码里写 100 个 `const SizedBox(width: 8)`，运行时只有 1 个对象。省的是**内存和构造开销**。
+
+**② 跳过子树重建（这才是关键）**
+
+`Element.updateChild()` 里第一件事：
+
+```dart
+if (child.widget == newWidget) {          // 实际是 identical 判断
+  return child;                            // 直接返回，什么都不做
+}
+```
+
+因为 `const` Widget 在两次 build 中是**同一个实例**，`identical(old, new)` 为 true，于是：
+
+- 不调用 `canUpdate`
+- 不调用 `update()`
+- **不重建整棵子树**
+
+```dart
+Column(children: [
+  const HeavyHeader(),      // 每次父级 setState，这棵子树完全跳过
+  Text('$_count'),          // 只有这个重建
+])
+```
+
+如果 `HeavyHeader` 里有 200 个 Widget，`const` 省掉的是 200 次 build 调用。
+
+**什么时候 `const` 没用**：
+
+1. **Widget 依赖了非 const 的值**（`Text('$_count')` 永远不能 const）
+2. **父级本身在重建且子 Widget 的参数变了**（参数变就不是同一实例）
+3. **只有 `const` 关键字但对象仍会新建**（比如 `const` 构造里传了非 const 参数 → 编译不过；或者误用了 `final` 而非 `const` 变量）
+
+**常见写法对比**：
+
+```dart
+// ❌ 每次 build 新建 EdgeInsets 和 Padding
+Padding(padding: EdgeInsets.all(8), child: Text('x'))
+
+// ⚠️ 半对：Padding 是 const，但 Text 不是（其实可以）
+const Padding(padding: EdgeInsets.all(8), child: Text('x'))
+
+// ✅ 全 const
+const Padding(padding: EdgeInsets.all(8), child: Text('x'))
+```
+
+注意第三个其实和第二个一样——因为 `const` 会**传播到整个子树**，只要所有参数都是常量，子 Widget 自动成为 const。
+
+**面试加分**：能说出"`const` 的价值不在省一次构造，而在让 `identical` 判断成立从而整棵子树跳过 build"，并且知道 `flutter analyze` 的 `prefer_const_constructors` 是在提醒这个。再补一句"`const` 不能用在需要 `context` 或运行时值的地方"，就完整了。
+
+@@Q 37. RepaintBoundary 什么时候有用？滥用会怎样？
+@@ANSWER
+**原理**：`RepaintBoundary` 会让子树生成独立的 `OffsetLayer` 并**缓存成一张图层**。子树重绘时只重绘这张图层，不影响兄弟节点；反之兄弟重绘也不影响它（如果它没变）。
+
+**在 Layer 树里的位置**：
+
+```text
+无 RepaintBoundary：         有 RepaintBoundary：
+  ┌─ 父 Layer ─┐              ┌─ 父 Layer ─────┐
+  │  A          │              │  A             │
+  │  B（变了）  │              ├─ Boundary ────┤
+  │  C          │              │  B（变了）     │  ← 独立图层，只重绘这块
+  └─────────────┘              ├────────────────┤
+                               │  C             │
+                               └────────────────┘
+```
+没有边界时，A/B/C 画在同一张图层上，B 变了整张要重画；有边界时只重画 B 的图层。
+
+**该用的三个场景**：
+
+1. **频繁重绘的小区域嵌在静态大布局里**
+```dart
+// 秒表/进度条在长页面里每秒刷新
+RepaintBoundary(child: AnimatedBuilder(animation: _ticker, builder: ...))
+```
+2. **列表项**。`ListView` 内部对每个 item **已经自动加了 `RepaintBoundary`**（`SliverChildBuilderDelegate` 的 `addRepaintBoundaries` 默认为 true），所以**不需要手动加**——这是最常被误解的一点。
+3. **滚动时内容不变的装饰层**（背景图、静态图表），避免被滚动带动重绘。
+
+**滥用会怎样**（这是这道题的重点）：
+
+1. **每个图层都是一张纹理，占显存**。GPU 纹理有大小和对齐要求（通常按 4 字节对齐，且非 2 的幂会有填充），大量小图层会造成**显存碎片和浪费**。
+2. **合成成本上升**。图层多 → 合成阶段要处理更多 layer → 每次合成都要遍历。
+3. **可能触发 `saveLayer` 的同类代价**。独立图层在某些情况下需要离屏渲染（申请 FBO）。
+
+**判断标准**：
+
+| 情况 | 该不该加 |
+|---|---|
+| 会动的子树旁边有大块静态内容 | ✅ 加 |
+| 列表 item | ❌ 框架已加 |
+| 静态子树包一层 | ❌ 纯浪费 |
+| 整个页面包一层 | ❌ 完全无用（页面本来就一个图层） |
+
+**怎么判断加了有没有用**：DevTools 里有 **"Highlight repaints"（重绘高亮）** 开关，会在重绘的区域闪彩虹色边框。开了之后滑动页面：
+
+- 如果**只有需要动的小块**在闪 → 边界生效
+- 如果**整块都在闪** → 没生效或者加错了位置
+
+这个工具比猜可靠得多。**面试时能说出这个验证方法，比背"RepaintBoundary 可以减少重绘"强十倍。**
+
+@@Q 38. 掉帧怎么定位？UI 线程和 Raster 线程分别看什么？
+@@ANSWER
+**第一步：分清是哪个线程**。这是所有优化的前提。
+
+```dart
+void main() {
+  WidgetsBinding.instance.addTimingsCallback((timings) {
+    for (final t in timings) {
+      debugPrint('build=${t.buildDuration.inMilliseconds}ms '
+                 'raster=${t.rasterDuration.inMilliseconds}ms '
+                 'total=${t.totalSpan.inMilliseconds}ms');
+    }
+  });
+  runApp(App());
+}
+```
+
+判据：
+
+| 现象 | 结论 | 优化方向 |
+|---|---|---|
+| `buildDuration` > 16.6ms | **UI 线程卡** | 减少 build/layout/paint 工作量 |
+| `rasterDuration` > 16.6ms | **Raster 线程卡** | 减少绘制复杂度、避免 saveLayer、降图片分辨率 |
+| 两者都不高但用户觉得卡 | **平台侧/SurfaceFlinger** | 查平台视图、查系统合成 |
+
+**UI 线程卡（build 阶段）的常见原因**：
+- build 里做重活（JSON 解析、正则、排序）
+- Widget 树太深、`IntrinsicHeight`、无谓的 `LayoutBuilder`
+- 大范围 `setState` 导致全页重建
+- 同步 I/O（`SharedPreferences` 的同步读、文件读）
+- 首帧的 shader 编译（这里会体现在 build 的末尾/raster 开始）
+
+**Raster 线程卡的常见原因**（这类最容易被误判，因为业务代码看起来"没干活"）：
+- `saveLayer`：`Opacity`、`ColorFilter`、`ShaderMask`、`BackdropFilter`、带抗锯齿的 `ClipRRect`
+- 大图缩放（`Image` 显示原图 4000×3000 但只显示 200×200，每帧都做高质量降采样）
+- 大量半透明叠加 → 过度绘制
+- 阴影（`BoxShadow` 在 raster 阶段用 blur 实现，大范围阴影很贵）
+
+**第二步：用 DevTools 定位**
+
+```bash
+flutter run --profile        # 必须 profile 模式，debug 数据无意义
+flutter devtools
+```
+
+- **Performance 面板**：录制几秒，看 `UI` 和 `Raster` 两条轨道的帧耗时柱状图。**红色 = 超出预算**
+- 展开某帧的 `Frame Chart`，能看到 `build`、`layout`、`paint`、`compositing bits`、`semantics` 各自的耗时
+- **Raster 轨道**里如果有很高的块，点开能看到是哪个 `Picture` / `saveLayer`
+
+**第三步：真机侧的交叉验证**
+
+```bash
+# Android
+adb shell dumpsys gfxinfo <包名> reset
+# 操作几秒
+adb shell dumpsys gfxinfo <包名>       # 看 Janky frames / Number Slow UI thread / Slow issue draw commands
+flutter screenshot --type=skia --observatory-url=... # 导出 skp 分析
+```
+
+`Number Slow UI thread` 对应 UI 线程，`Number Slow issue draw commands` 对应 raster 线程——**这两个数字和 Flutter 侧的 `buildDuration`/`rasterDuration` 是同一件事的两个视角**，能互相印证。
+
+**面试话术**："我第一步会加 `addTimingsCallback` 把每帧拆成 build 和 raster 两个数，先确定是哪边超，再去 DevTools 里看那一帧的详细区间。这一步不做就直接改代码，很容易优化错方向。"
+
+@@Q 39. Flutter 的图片和内存怎么优化？
+@@ANSWER
+**图片是 Flutter 内存问题的第一大来源**，重点有五个：
+
+**① 按显示尺寸解码（最有效）**
+
+```dart
+// ❌ 4000×3000 的原图全量解码进内存（约 48MB）
+Image.network(url)
+
+// ✅ 解码时就压到目标尺寸（约 0.3MB）
+Image.network(url, cacheWidth: 400, cacheHeight: 300)
+```
+
+原理：`cacheWidth/cacheHeight` 传给引擎的解码器，解码阶段就降采样。**这是"列表里放图片导致 OOM"的标准解法**。
+
+**② `ResizeImage` / `ImageProvider` 包装**
+
+```dart
+Image(image: ResizeImage(NetworkImage(url), width: 400))
+```
+
+**③ 选对格式**
+
+| 格式 | 特点 |
+|---|---|
+| PNG | 无损，体积大，适合图标/线稿 |
+| JPEG | 有损，不支持透明 |
+| **WebP** | 同质量体积比 PNG/JPEG 小 25-35%，支持透明和动图，**首选** |
+| HEIF/AVIF | 更新，压缩比更好，但解码兼容性要看设备 |
+
+**④ 缓存控制**
+
+```dart
+// 限制缓存大小（默认 100MB / 1000 张）
+PaintingBinding.instance.imageCache.maximumSizeBytes = 100 << 20;
+// 及时清理
+PaintingBinding.instance.imageCache.clear();
+
+// precacheImage 预热首屏图片
+await precacheImage(AssetImage('cover.png'), context);
+```
+
+注意 `imageCache` 是**按 ImageProvider 的 key 缓存**的，`Image.network` 的 key 包含 url，但如果你自己拼了不同的 `cacheWidth`，会各缓存一份。
+
+**⑤ 预加载与占位**
+
+```dart
+// 列表滑动时预加载后面几张
+ListView.builder(
+  itemBuilder: (c, i) {
+    if (i + 3 < items.length) {
+      precacheImage(NetworkImage(items[i + 3].url), c);
+    }
+    return ItemTile(items[i]);
+  },
+)
+```
+
+**其他内存优化点**：
+
+1. **大对象及时释放**：`AnimationController`、`StreamSubscription`、`TextEditingController`、`FocusNode` 必须在 `dispose` 里释放。可以用 [leak_tracker](https://pub.dev/packages/leak_tracker)（Flutter 官方的泄漏检测）在测试里自动发现。
+2. **避免在 build 里创建重对象**：`Paint`、`Path`、`TextPainter`、`Shader`。`Shader` 尤其贵（要编译 GPU 程序），应该缓存在字段里。
+3. **长列表用 `ListView.builder`**（懒加载），不要一次性构建。
+4. **图片列表用 `GridView` + `cacheExtent` 调优**：默认 `cacheExtent` 是 250 逻辑像素，可以调小减少"预渲染"占用的内存和 CPU。
+5. **Isolate 处理大图**：解码大图/生成缩略图放 `compute()`，避免阻塞 UI 线程（虽然解码本身在 IO 线程，但后续处理可能在 UI 线程）。
+
+**怎么查内存**：
+
+```bash
+flutter run --profile
+flutter devtools     # Memory 面板：看 Dart heap、看 snapshot、看 GC
+```
+DevTools 的 Memory 面板能看**当前所有存活对象**、按类聚合、还能触发 GC 对比前后差异找泄漏。比 `dumpsys meminfo` 精确得多。
+
+**面试话术**："我遇到过一次列表页 OOM，原因是 Image.network 解码的都是原图。加了 cacheWidth 按屏幕宽度解码之后，PSS 从 380MB 降到 120MB。"——**带上数字和手段**，比说"注意图片大小"有说服力。
+
+@@Q 40. ListView 的性能怎么优化？
+@@ANSWER
+按收益从高到低：
+
+**① 必须用 `.builder` 或 `.separated`**
+
+```dart
+// ❌ 一次性构建所有 item（1000 项 = 1000 个 Widget + Element）
+ListView(children: items.map((e) => ItemTile(e)).toList())
+
+// ✅ 按需构建，只 build 可见 + cacheExtent 内的
+ListView.builder(itemCount: items.length, itemBuilder: (_, i) => ItemTile(items[i]))
+```
+
+这是**最大的收益点**，也是最多人犯的错。
+
+**② 固定高度时给 `itemExtent` 或 `prototypeItem`**
+
+```dart
+ListView.builder(itemExtent: 72, ...)          // 所有 item 等高
+ListView.builder(prototypeItem: ItemTile(), ...)  // 用样例测量高度
+```
+
+原理：给 `itemExtent` 后，`SliverList` **不需要逐个测量就能算出滚动位置**（否则要用 `estimateMaxScrollOffset` 估算，滚动条会跳、跳转位置不准）。对长列表的滚动流畅性有明显帮助。
+
+**③ `cacheExtent` 调优**
+
+```dart
+ListView.builder(cacheExtent: 500, ...)   // 默认 250 逻辑像素
+```
+值大 → 预构建更多（滚动更顺，但内存和 CPU 高）；值小 → 省内存但快速滑动可能白屏。**不是越大越好**，图片列表要小一点。
+
+**④ 每个 item 尽量 `const` + 静态化**
+
+```dart
+itemBuilder: (_, i) => ItemTile(
+  key: ValueKey(items[i].id),        // 见 Q21
+  item: items[i],
+  onTap: _handleTap,                  // 注意：不要每次都新建闭包
+)
+```
+`onTap` 每次都新建闭包会导致 `ItemTile` 的参数不相等，无法短路。可以把回调传成稳定的方法引用或提到父层。
+
+**⑤ 避免 item 内的重活**
+
+- item 里不要建 `Paint`/`Path`
+- 不要用 `IntrinsicHeight`（两次 layout × 可见项数量）
+- 图片用 `cacheWidth`
+- 复杂 item 用 `RepaintBoundary`（`ListView` 默认已加，但如果你手动 `addRepaintBoundaries: false` 就要自己加）
+
+**⑥ 滑动时的"帧预算"**
+
+滑动时每一帧都要 build + layout + paint 新出现的 item。如果一帧内出现 3 个新 item，每个 5ms，就是 15ms——**已经接近 16.6ms 的预算**。所以 item 的 build 成本要控制住，必要时把复杂 item 拆成"骨架 + 异步填充"。
+
+**⑦ 超大列表用 `ListView.custom` + 自定义 `SliverChildDelegate`**
+
+```dart
+ListView.custom(
+  childrenDelegate: SliverChildBuilderDelegate(
+    (_, i) => ItemTile(i),
+    childCount: 100000,
+    addAutomaticKeepAlives: false,     // 不需要保活就关掉，省内存
+    addRepaintBoundaries: true,
+  ),
+)
+```
+`addAutomaticKeepAlives` 默认 true，会给使用了 `AutomaticKeepAlive` 的 item 保活——**如果 item 里有 `TextField` 或需要保状态的组件，这是必要的；否则关掉能省内存**。
+
+**⑧ 无限滚动用 `NotificationListener<ScrollNotification>` 或 `ScrollController`**
+
+不要用"先加载全部再滚动"，用分页（`itemCount` 动态增加 + 触底加载）。
+
+**面试话术**：被问"ListView 卡怎么办"，按这个顺序答：**先确认是不是 `.builder`（90% 的问题在这）→ 再看 item 高度是否可固定 → 再看 item 内是否有重活/大图 → 最后看 cacheExtent 和 keepAlive**。有顺序的回答显得有排障经验。
+
+@@Q 41. Impeller 是什么？它解决了 Skia 的什么问题？
+@@ANSWER
+**Impeller 是 Flutter 新的渲染后端，用来替换 Skia**，核心目标是解决 **shader 编译卡顿（jank）**。
+
+**Skia 的老问题：运行时 shader 编译**
+
+Flutter 的绘制指令最终要用 GPU 执行，而 GPU 需要 shader 程序。Skia 时代的做法是**首次遇到某种效果时，在运行时编译对应的 shader**：
+
+- 编译发生在 **Raster 线程**，耗时可能几十到几百毫秒
+- 表现为"**第一次滑动列表/第一次进入某页面时卡一下，第二次就顺了**"
+- 这是 Flutter 多年来最著名的体验问题，社区的各种"shader warmup"方案（预先渲染一遍隐藏的界面）都是在绕它
+
+**Impeller 的解法：预编译 + 更可控的管线**
+
+1. **所有 shader 在构建时（或引擎启动时）预编译**，运行时直接取用，不再有运行时编译
+2. **自己管理渲染管线的状态**（不依赖 Skia 的 `GrContext`），提前把 pipeline state object 建好
+3. **更好的离屏渲染与裁剪支持**：把 `saveLayer` 之类的操作做成一等公民，而不是"补丁"
+4. **可预测性**：官方目标是"消除编译期和运行期的 shader 差异"，让性能在第一帧就可预期
+
+**版本情况**（2026 年）：
+
+- iOS：Flutter 3.10 起默认启用 Impeller，Skia 已基本退场
+- Android：3.27 起在部分设备默认启用，后续版本逐步全面默认；仍可通过 `--no-enable-impeller` 回退
+- Web / 桌面：进度不一
+
+**对开发者的实际影响**：
+
+1. **首帧和首次动效不再抖**，这是最直接的体感
+2. **`ShaderMask`、模糊、圆角裁剪**这类效果的实现变了，个别场景的表现和 Skia 不同（颜色、抗锯齿细节），升级时需要回归视觉
+3. **自定义 `CustomPainter` 里如果用了 Skia 特有的行为**，可能在 Impeller 下表现不一致
+4. **老设备的兼容性**：Impeller 要求 OpenGL ES 3.0 / Vulkan / Metal，极老的设备可能仍走 Skia 或回退
+
+**面试加分**：能说出"Impeller 解决的不是'更快'，而是'更稳'——它把不可预测的运行时编译变成了构建期预编译"，这个表述比"新渲染引擎性能更好"精确得多。再补一句"Skia 仍然是 Flutter Web 和部分平台的实现"，说明你知道现状而不是听来的。
+
+@@Q 42. Flutter 的性能分析工具怎么用？profile 和 debug 有什么区别？
+@@ANSWER
+**先记住一条铁律**：**所有性能数据只能在 `--profile` 或 `--release` 下测**。debug 模式开着断言、JIT 执行、没有 tree shaking，数据毫无意义（通常慢 2~5 倍）。
+
+**三种构建模式**：
+
+| 模式 | 编译 | 断言 | 适用 |
+|---|---|---|---|
+| `debug` | JIT，增量 | 开 | 日常开发、热重载 |
+| `profile` | AOT，保留 tracing | 关 | **性能分析**（保留 DevTools 连接）|
+| `release` | AOT，优化 + tree shaking | 关 | 发布、最终性能验收 |
+
+**核心工具链**：
+
+**① DevTools Performance 面板**（最重要的工具）
+
+```bash
+flutter run --profile
+flutter devtools        # 或按提示打开 URL
+```
+
+- 录制一段操作，得到**帧时间轴**：UI 和 Raster 两条轨道
+- 每帧是一个柱，**超预算的标红**
+- 点开某帧看 `Frame Chart`：`Animations` / `Build` / `Layout` / `Paint` / `Compositing Bits` / `Semantics` 各占多久
+- 还能看到 **Timeline 事件**（你打的 `Timeline.startSync` 自定义区间）
+
+**② `flutter run --trace-startup`**（启动性能）
+
+```bash
+flutter run --profile --trace-startup --trace-startup-file=start_up.json
+```
+产出 `start_up.json`，可以用 Chrome 的 `chrome://tracing` 或 DevTools 打开，看到**从进程启动到首帧**的完整时间线，包括引擎初始化、Dart VM 启动、首帧 build。
+
+**③ `addTimingsCallback`**（线上监控）
+
+```dart
+WidgetsBinding.instance.addTimingsCallback((List<FrameTiming> timings) {
+  for (final t in timings) {
+    // 注意：这个回调本身在 UI 线程，不要做重活
+    report(t.buildDuration, t.rasterDuration, t.totalSpan);
+  }
+});
+```
+这是**把卡顿监控做成线上指标**的正确方式，能算出"掉帧率"和"P95 帧耗时"。
+
+**④ Flutter Inspector**（调试布局）
+
+- `debugPaintSizeEnabled = true`：显示每块的尺寸和 padding
+- `debugPaintBaselinesEnabled`：显示基线
+- **Highlight repaints**：重绘区域闪框（验证 RepaintBoundary）
+- **Highlight oversized images**：把过大的图片标红（找图片内存问题）
+- **Slow animations / Time dilation**：把动画放慢 5-10 倍，肉眼看清细节
+
+**⑤ 平台工具配合**
+
+```bash
+# Android
+adb shell dumpsys gfxinfo <包名> framestats
+adb shell atrace / systrace / perfetto
+# iOS
+Instruments → Time Profiler / Core Animation
+```
+
+**⑥ `flutter build --analyze-size`**（包体积）
+
+```bash
+flutter build apk --analyze-size
+```
+产出各部分的体积明细（引擎、Dart 代码、资源、依赖），能定位"哪个包占了 5MB"。
+
+**面试话术**："我做性能分析固定三步：先 `addTimingsCallback` 把帧拆成 build 和 raster 两个数确定方向，再用 DevTools 录一段看具体是哪个区间，最后改完用同样的方法对比数字。**不看数字的优化都是猜。**"

@@ -1,0 +1,536 @@
+@@Q 12. Flutter 的布局约束是怎么传递的？"约束向下、尺寸向上"具体指什么？
+@@ANSWER
+这是理解 Flutter 布局的**唯一钥匙**。规则只有两条：
+
+1. **父传子的是约束（constraints）**，不是尺寸
+2. **子回父的是尺寸（size）**，然后父决定子放在哪（parentData）
+
+```dart
+class BoxConstraints {
+  final double minWidth, maxWidth, minHeight, maxHeight;
+}
+```
+
+一次 layout 的完整流程（`RenderObject.layout`）：
+
+```text
+父：给你这个约束 BoxConstraints(minW, maxW, minH, maxH)
+     ↓
+子：在约束范围内决定自己的尺寸（必须满足 min ≤ size ≤ max）
+     ↓
+父：拿到子的尺寸，算出子的位置（存进 parentData.offset）
+```
+
+**关键点**：子**不能**超出约束。如果子的固有尺寸超了，会被父的约束夹住（"被裁剪/溢出"的根源）。典型报错中的 `A RenderFlex overflowed by 24 pixels` 就是"子想占 400 但父只给了 376"。
+
+**约束的种类**（决定"能不能撑开"）：
+
+| 约束 | 含义 | 典型来源 |
+|---|---|---|
+| `BoxConstraints.tight(size)` | min == max，尺寸被写死 | `SizedBox(width: 100, height: 100)` |
+| `BoxConstraints.loose(size)` | min == 0，max 有上限 | `Center`、`Align` 传给子 |
+| `BoxConstraints.expand()` | 上下左右无限定（0~∞） | `ListView` 轴的滚动方向 |
+| **无界约束**（maxWidth 或 maxHeight 为 ∞） | 子可以任意大 | 滚动的列表、`Column` 的主轴 |
+
+**由此解释三个高频问题**：
+
+1. **`Row` 里的 `Expanded` 为什么会报 "unbounded height"？** 因为 `Row` 给子的是"宽度受限、高度不限"（垂直方向交给父）。`Expanded` 只约束主轴（横向），纵向仍然无界。如果 `Column` 又给子无限高，嵌套下去就出现了"无限高"。
+2. **`Center` 里的 `Container` 为什么不撑满？** `Center` 给子的是 `loose` 约束（min 为 0），`Container` 无子时默认取最小尺寸（0），所以看不见。加 `width/height` 或改成 `SizedBox.expand` 才有尺寸。
+3. **`Column` 里的 `ListView` 为什么要 `shrinkWrap` 或 `Expanded`？** `Column` 主轴无界，而 `ListView` 想要"撑满父给的可用空间"，在无界约束下无法确定高度，于是需要 `Expanded`（给它确定高度）或 `shrinkWrap: true`（按内容算高度）。
+
+**一句话记忆**：**约束是"允许的范围"，尺寸是"最终的选择"，位置由父分配**。任何布局疑问，都先问"我这里拿到的 constraints 是什么"。
+
+@@Q 13. Row/Column 里为什么用 Expanded 会报 unbounded 错误？怎么系统性排查？
+@@ANSWER
+先分清两个东西：
+
+- **`Expanded` 只处理主轴（main axis）**：`Row` 里它管宽度，`Column` 里它管高度
+- **交叉轴（cross axis）不受 `Expanded` 影响**，仍然继承父给的约束
+
+所以报错几乎都出在**交叉轴**或**上一层给的主轴本身就是无界的**：
+
+```dart
+// ❌ 报错：Vertical viewport was given unbounded height
+Column(
+  children: [
+    ListView(children: [...]),   // ListView 主轴（纵向）想撑满，但 Column 主轴无界
+  ],
+)
+
+// ✅ 方案一：给它确定高度
+SizedBox(height: 300, child: ListView(...))
+
+// ✅ 方案二：让它只占剩余空间
+Expanded(child: ListView(...))
+
+// ✅ 方案三：让它按内容收缩（有代价，见 Q17）
+ListView(shrinkWrap: true, physics: NeverScrollableScrollPhysics())
+```
+
+```dart
+// ❌ 报错：RenderFlex children have non-zero flex but incoming height constraints are unbounded
+Column(children: [ Expanded(child: ...) ])   // Column 自己在无界约束里，Expanded 无从分配
+```
+
+**最后一种最容易被忽略**：`Expanded` 在**无界主轴**里无法计算剩余空间，所以它自己就成了错误源头。常见于 `SingleChildScrollView(child: Column(children: [Expanded(...)]))`——滚动视图给的是无限高，`Column` 里的 `Expanded` 就没有意义。
+
+**系统性排查顺序**（按这个顺序问自己）：
+
+1. 报错关键词是 `unbounded` 还是 `overflowed`？
+   - `unbounded` → **约束问题**（有人给 ∞ 又问尺寸）
+   - `overflowed` → **尺寸问题**（子想占的比父给的多）
+2. 出问题的 Widget 在**主轴**还是**交叉轴**上？
+3. 找它**最近的祖先**（不是最外层）给的是什么约束：用 `LayoutBuilder` 打印，或临时包一个 `Container(color: Colors.red)` 看红色区域
+4. 这个祖先本身是不是在滚动视图 / `Column` / `Row` 里？**滚动视图的滚动方向一定是无界的**
+
+**最实用的调试手法**：
+
+```dart
+LayoutBuilder(builder: (context, constraints) {
+  debugPrint('constraints: $constraints');
+  return child;
+})
+```
+
+或者直接开 `debugPaintSizeEnabled = true`（DevTools 里 "Debug Paint"），能一眼看到每块的约束框和溢出标记。
+
+@@Q 14. Expanded、Flexible、Spacer 的区别？flex 是怎么分配的？
+@@ANSWER
+三者都依赖 `Flex` 布局（`Row`/`Column`），区别在**是否强制填满剩余空间**：
+
+| | flex 默认 | fit 行为 | 效果 |
+|---|---|---|---|
+| `Expanded` | 1 | **`FlexFit.tight`** | **强制**占满分到的空间（min = max = 分配值） |
+| `Flexible` | 1 | **`FlexFit.loose`** | 最多占分到的空间，可以更小（min = 0） |
+| `Spacer` | 1 | `tight` | 本质是 `Expanded(child: SizedBox.shrink())`，纯占位 |
+
+```dart
+Row(children: [
+  Expanded(flex: 1, child: A()),   // 拿到剩余空间的 1/3，且必须占满
+  Flexible(flex: 2, child: B()),   // 最多拿 2/3，如果 B 本身只想 50 宽就只占 50
+])
+```
+
+**flex 分配算法**（`RenderFlex.performLayout`）：
+
+1. 第一轮：**先排所有非 flex 子**（`flex == 0`），用它们的固有尺寸
+2. 计算剩余空间 `freeSpace = 主轴尺寸 - 非 flex 子总尺寸 - 间距`
+3. 按 flex 比例分配：`每个 flex 子分到 freeSpace * flex / totalFlex`
+4. `tight` 的子**必须**用这个值；`loose` 的子用它当 max，自己决定实际尺寸
+5. 如果剩余空间为负（溢出），`tight` 子仍然按比例分（分到的是负值 → 更早溢出）
+
+**关键差异的实际影响**：
+
+```dart
+// Text 在 Expanded 里会被"撑满"，即使文字很短
+Expanded(child: Text('短'))       // Text 占满整行
+
+// Text 在 Flexible 里按内容，但不超出可用空间
+Flexible(child: Text('短'))       // Text 只占内容宽度
+
+// 所以：长文本省略号 + 图标场景，两者都能用；但要"按钮铺满"必须用 Expanded
+Row(children: [
+  Expanded(child: Text('很长的标题...', overflow: TextOverflow.ellipsis)),
+  Icon(Icons.more),
+])
+```
+
+**易错点**：
+- `Expanded` 和 `Flexible` **不能用在 `Row`/`Column` 之外**（比如 `Wrap`、`Stack`），会直接抛错
+- `Expanded` 的 `child` 不能是 `null`
+- `Spacer` 只占位不画内容，用它替代 `SizedBox` 做"弹性间隔"
+- `flex` 是整数，不接受 0（0 等价于不参与 flex 分配，此时应该直接不包 `Expanded`）
+
+@@Q 15. MainAxisSize、MainAxisAlignment、CrossAxisAlignment 分别控制什么？
+@@ANSWER
+三个属性各管一个维度，容易混，用一张图说清（以 `Row` 为例）：
+
+```text
+        ┌──────────── 主轴 main axis (横向) ────────────┐
+        │  [A]        [B]              [C]              │   ← MainAxisAlignment 决定三者怎么排
+        │                                               │
+        └───────────────────────────────────────────────┘
+              ↑ CrossAxisAlignment 决定每个子在这个方向怎么对齐（纵向）
+        MainAxisSize 决定这条 Row 本身占多宽（撑满父 or 贴合内容）
+```
+
+| 属性 | 控制的是 | 常见取值 |
+|---|---|---|
+| **`mainAxisSize`** | **容器自己**在主轴上的尺寸 | `max`（默认，撑满父给的宽度）、`min`（只占内容宽度） |
+| **`mainAxisAlignment`** | 子**在主轴上的分布** | `start` / `end` / `center` / `spaceBetween` / `spaceAround` / `spaceEvenly` |
+| **`crossAxisAlignment`** | 子**在交叉轴上的对齐** | `start` / `end` / `center` / `stretch` / `baseline` |
+
+**三个高频误区**：
+
+1. **`mainAxisAlignment` 在 `mainAxisSize: min` 时无效**。因为容器宽度已经贴合内容，没有剩余空间可分配。所以"`Row` 里 `center` 不生效"几乎都是这个原因——要么父约束是紧的（`Row` 撑满了），要么刚好贴合。
+2. **`crossAxisAlignment.stretch` 会让 `crossAxisAlignment` 的其他值失效**，且要求交叉轴约束有界（不能是无限高）。
+3. **`Column` 里的 `mainAxisAlignment.center` 看起来没居中**，通常是因为 `Column` 自己不占满高度 → 加 `mainAxisSize: max`（默认就是 max，所以更可能是父给了无界高，比如在 `SingleChildScrollView` 里）。
+
+**`SpaceBetween` / `SpaceAround` / `SpaceEvenly` 的区别**（截图题最爱考）：
+
+```text
+spaceBetween:  [A]────[B]────[C]      两端贴边，间隙均分
+spaceAround:   ─[A]──[B]──[C]─        每个子两侧留等量间隙（首尾是一半）
+spaceEvenly:   ──[A]──[B]──[C]──      所有间隙（含首尾）完全相等
+```
+
+**记忆法**：`Between` 不管两端，`Around` 两端各给"半个间隙"，`Evenly` 全部间隙相等。
+
+@@Q 16. Stack、Positioned 和 Overlay 有什么区别？各自适用什么场景？
+@@ANSWER
+三者都是"层叠"，但作用域和语义完全不同：
+
+| | 层级 | 定位基准 | 能否超出父边界 | 典型用途 |
+|---|---|---|---|---|
+| `Stack` | 普通 Widget | 自己的尺寸 | 默认裁剪（`clipBehavior` 可改） | 图片上叠文字、浮动按钮 |
+| `Positioned` | 必须放在 Stack 内 | **Stack 的边界** | 可超出，但受 clip 影响 | 角标、绝对定位 |
+| `Overlay` | **App 级**（挂在 Navigator 的 Overlay 上） | 屏幕 / 指定锚点 | 可以 | Toast、下拉菜单、悬浮层、Tooltip |
+
+**`Stack` 的要点**：
+
+```dart
+Stack(
+  alignment: Alignment.center,          // 非 Positioned 子的默认对齐
+  fit: StackFit.loose,                  // loose: 子按自己尺寸; expand: 强制撑满; passthrough: 传父约束
+  clipBehavior: Clip.hardEdge,          // 默认裁剪！超出部分看不见
+  children: [
+    Image.asset('bg.png'),
+    const Positioned(right: 8, top: 8, child: Badge()),
+  ],
+)
+```
+
+**注意 `clipBehavior` 默认是 `Clip.hardEdge`**，这是"我明明把子放到外面了却看不见"的头号原因。改成 `Clip.none` 才会绘制到边界外（但可能被更上层裁剪）。
+
+**`Positioned` 的约束规则**：给了 `left` + `right` 就等于固定宽度；只给 `left` 就按子尺寸；同时给 `left`、`right`、`width` 会冲突（`width` 优先，`right` 被忽略）。`Positioned.fill` 等于四边都 0。
+
+**`Overlay` 的要点**：它不是 Widget 树的普通节点，而是 `Navigator` 内部维护的一个特殊 `Stack`，通过 `OverlayEntry` 插入：
+
+```dart
+final entry = OverlayEntry(builder: (ctx) => Positioned(
+  top: 100, left: 20, child: Material(child: Text('浮层')),
+));
+Overlay.of(context).insert(entry);
+// 记得 remove(entry)，否则泄漏
+```
+
+**为什么 `Tooltip`、`DropdownButton`、`PopupMenu`、`SnackBar` 都用 Overlay？** 因为它们要**跳出当前布局层级**，不被父级的 `clipBehavior`、`Stack` 尺寸限制，还能盖在 `AppBar` 之上。用 `Stack` 做不到这一点——`Stack` 的范围就是它自己。
+
+**性能注意**：`OverlayEntry` 是持久对象，频繁 insert/remove 会带来 build 开销；`Overlay` 中的层如果不需要重建，用 `Opacity`/`AnimatedBuilder` 改参数，而不是整层重建。
+
+@@Q 17. 为什么 ListView 嵌 ListView 要用 shrinkWrap？代价是什么？
+@@ANSWER
+**根本原因还是约束**：`ListView` 的滚动方向是**无界约束**（它自己内部用 `Sliver` + `Viewport`，只按需布局可见区域），而外层 `Column` / 内层 `ListView` 都想要"确定的高度"。
+
+**四种解法，代价从低到高**：
+
+**① 用 `Expanded` / `SizedBox` 给确定高度（最优）**
+
+```dart
+Column(children: [
+  Header(),
+  Expanded(child: ListView(children: [...])),   // 拿到确定高度，按需渲染
+])
+```
+代价：几乎为零。`ListView` 保持懒加载（只 build 可见项）。
+
+**② `shrinkWrap: true`（最常被滥用）**
+
+```dart
+Column(children: [
+  ListView(shrinkWrap: true, children: [...]),
+])
+```
+`shrinkWrap` 的含义是：**让 Sliver 先测量所有子项的尺寸，再决定自己的范围**。于是：
+- **失去懒加载**：必须 build + layout **全部**子项（1000 项就是 1000 次 build）
+- 一帧内完成，首屏明显卡顿
+- 内存里持有了所有 Element/RenderObject
+
+代价：**O(n) 的构建成本**。100 项以内勉强能用，超过就该换方案。
+
+**③ 换成 `CustomScrollView` + `SliverList`（真正优雅的解法）**
+
+```dart
+CustomScrollView(slivers: [
+  SliverToBoxAdapter(child: Header()),
+  SliverList.builder(itemCount: n, itemBuilder: (_, i) => Item(i)),
+  SliverToBoxAdapter(child: Footer()),
+])
+```
+一个滚动容器里混排多种内容，全部保持懒加载。**`ListView` 本身就是 `CustomScrollView` 的封装**，所以需要"列表里嵌列表"时，正确答案几乎都是改用 Sliver。
+
+**④ 内层禁用滚动 + shrinkWrap（"伪嵌套"）**
+
+```dart
+ListView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: [...])
+```
+只适用于**内层内容很少且不需要独立滚动**的场景（比如 5 条评论）。要注意：如果内层内容很多，`shrinkWrap` 的代价依然存在。
+
+**面试加分**：主动说出"`shrinkWrap` 的本质是放弃懒加载"，再说"有嵌套滚动需求应该用 `NestedScrollView` 或 `CustomScrollView`"。能区分"内层需要独立滚动"和"内层只是列表的一部分"，是这道题的分水岭。
+
+@@Q 18. SizedBox、ConstrainedBox、AspectRatio、IntrinsicHeight 分别什么时候用？
+@@ANSWER
+四个都是"约束修饰器"，但介入的环节不同：
+
+| Widget | 作用 | 代价 |
+|---|---|---|
+| `SizedBox(width, height)` | 给子**紧约束**（min=max=指定值） | 几乎为零 |
+| `ConstrainedBox(constraints)` | 给子**自定义约束**（可与父约束求交集） | 几乎为零 |
+| `AspectRatio(ratio)` | 按宽高比推导另一维 | 需要父给的约束求解 |
+| `IntrinsicHeight/Width` | **先问子"你理想尺寸多少"**，再决定自己 | **昂贵：两次 layout** |
+
+**`SizedBox` vs `ConstrainedBox` 的关键差异**：
+
+```dart
+SizedBox(width: 100, child: X)                 // X 的宽度被写死 100
+ConstrainedBox(
+  constraints: BoxConstraints(maxWidth: 100),  // X 最多 100，可以更窄
+  child: X,
+)
+```
+`SizedBox` 是"必须 100"，`ConstrainedBox` 是"不超过 100"。前者约束子，后者约束子但允许子更小。`SizedBox.shrink()` 是 0×0 的占位，常用来做"条件渲染的空位"。
+
+**`AspectRatio` 的推导规则**：它会优先满足宽度约束，再用比例算高度；如果算出的高度超出约束，就反过来用高度算宽度。常见坑：在 `Column`（纵向无界）里用 `AspectRatio`，宽度确定可以算，但如果父给的宽度也无界就会报错。
+
+**`IntrinsicHeight` 为什么会贵**：它需要调用子节点的 `computeMinIntrinsicHeight` / `computeMaxIntrinsicHeight`——这等于**先对整棵子树做一遍"假设性布局"**，再按这个结果真正布局一次。所以它是 O(2n) 甚至更差，深树里会明显掉帧。
+
+**典型用途**：
+
+```dart
+// IntrinsicHeight 的经典场景：Row 里两个子等高
+IntrinsicHeight(
+  child: Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,   // 需要一个确定高度才能 stretch
+    children: [Card(), Divider(), Card()],
+  ),
+)
+// 更便宜的替代：用 Table 或直接给固定高度
+```
+
+**面试加分**：能说出"`IntrinsicHeight` 是一次额外的 intrinsic 遍历，能用 `Table`/`Row+C rossAxisAlignment.stretch`+固定高度替代就不要用它"，以及"`ConstrainedBox` 的约束会与父约束取交集（`enforce()`）"。
+
+@@Q 19. 自定义布局有几种方式？CustomMultiChildLayout 和 CustomSingleChildLayout 怎么选？
+@@ANSWER
+从轻到重有五种，按需选择：
+
+| 方式 | 适用 | 复杂度 |
+|---|---|---|
+| 组合现有 Widget（`Row`+`Column`+`Stack`+`Padding`） | **90% 的场景** | 最低 |
+| `Wrap` / `Flow` / `Table` / `LayoutBuilder` | 流式、表格、需要读父约束 | 低 |
+| `CustomSingleChildLayout` + `SingleChildLayoutDelegate` | 一个子，位置需要精确控制 | 中 |
+| `CustomMultiChildLayout` + `MultiChildLayoutDelegate` | 多个子，各自位置/尺寸互相依赖 | 中高 |
+| 自定义 `RenderObject`（`RenderBox` 子类） | 需要极致性能或全新布局语义 | 高 |
+
+**`CustomSingleChildLayout` 什么时候用**：只有一个子，但位置不能用 `Align`/`Positioned` 表达。典型：气泡提示需要"根据锚点位置决定在目标的上方还是下方"，或者"偏移量要按父宽度的百分比算"。
+
+```dart
+class _BubbleLayout extends SingleChildLayoutDelegate {
+  _BubbleLayout({required this.offset, required this.flip});
+  final Offset offset;
+  final bool flip;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => c.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final dy = flip ? offset.dy - childSize.height : offset.dy;
+    return Offset(offset.dx.clamp(0, size.width - childSize.width), dy);
+  }
+
+  @override
+  bool shouldRelayout(_BubbleLayout old) => old.offset != offset || old.flip != flip;
+}
+```
+
+**`CustomMultiChildLayout` 什么时候用**：子之间有**顺序依赖**——比如"标签栏的指示器要跟着选中项的位置走"，或者"两个子居中对齐但宽度不同"。用 `LayoutId` 给每个子打标记，Delegate 里按 id 取子：
+
+```dart
+CustomMultiChildLayout(
+  delegate: _FlowDelegate(),
+  children: [
+    LayoutId(id: 'title', child: Text('标题')),
+    LayoutId(id: 'trailing', child: Icon(Icons.star)),
+  ],
+)
+
+class _FlowDelegate extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final t = layoutChild('title', BoxConstraints.loose(size));
+    positionChild('title', Offset((size.width - t.width) / 2, 0));
+    final r = layoutChild('trailing', BoxConstraints.loose(size));
+    positionChild('trailing', Offset(size.width - r.width, (size.height - r.height) / 2));
+  }
+  @override
+  bool shouldRelayout(_) => false;
+}
+```
+
+**要点**：`shouldRelayout` 必须正确实现，返回 `false` 才会跳过重新布局——这是性能关键。所有子**必须**在 `performLayout` 里被 `layoutChild` 一次且仅一次，否则抛错。
+
+**什么时候必须写 `RenderBox`**：需要访问子节点的 paint 上下文、需要自定义 `hitTest`、或者布局算法无法用 delegate 表达（比如文本环绕）。日常业务几乎用不到，但如果做过"图文混排"或"自定义图表"，一定会碰到。
+
+@@Q 20. Flutter 常见性能陷阱有哪些？（Widget 层面）
+@@ANSWER
+按"中招频率"排序，这些都是真实项目里最常见的：
+
+**① `build` 里做重活**
+
+```dart
+// ❌ 每次 build 都重新解析
+Widget build(_) => Text(DateTime.now().format('yyyy-MM-dd HH:mm') + heavyParse(data));
+
+// ✅ 提前算好，或用 memoize
+```
+`build` 会被频繁调用（父级 setState、主题变化、屏幕旋转都会触发），里面的任何计算都是重复成本。
+
+**② 无谓的 `saveLayer`（离屏渲染）**
+
+`saveLayer` 会申请一张离屏纹理，把子树画到纹理再合成，代价包括内存分配 + 双倍绘制。
+
+| 触发者 | 是否 saveLayer |
+|---|---|
+| `Opacity(opacity: 0.5)` | ✅（默认，除非 child 是纯色/图片且能走更快路径）|
+| `ColorFilter` / `ImageFilter.blur` | ✅ 必然 |
+| `ClipRRect` + `antiAlias` | 可能需要 |
+| `ShaderMask` | ✅ |
+| `BackdropFilter` | ✅ 且极贵 |
+
+`BackdropFilter`（毛玻璃）是最贵的常见效果：它要把已经绘制的画面读回来做模糊，**每一帧**都做。能静态就静态（缓存成图片），能去掉就去掉。
+
+**③ `IntrinsicHeight/Width` 引起的多次 layout**（见 Q18）
+
+**④ 滚动列表里的 `ListView(children: [...])`**
+
+```dart
+// ❌ 一次性构建所有子项
+ListView(children: items.map((e) => ItemCard(e)).toList())
+
+// ✅ 懒加载
+ListView.builder(itemCount: items.length, itemBuilder: ...)
+```
+这是列表卡顿的第一大原因，而且很容易在"从地图推导"的代码里出现。
+
+**⑤ `const` 缺失导致的整树重建**
+
+```dart
+// ❌ 每次 build 都创建新的 Padding 实例，Element 无法短路
+Padding(padding: EdgeInsets.all(8), child: Text('hi'))
+
+// ✅ const 让 identical 判断通过，直接跳过子树
+const Padding(padding: EdgeInsets.all(8), child: Text('hi'))
+```
+
+**⑥ 在 `build` 里创建 `Paint`、`Path`、`TextPainter`、正则**
+
+这些对象构造代价不低（尤其 `Paint` 会涉及 engine 侧对象），应该在 `initState` 或字段里缓存。
+
+**⑦ `AnimatedBuilder` 监听过大的对象**
+
+```dart
+// ❌ 整个页面都跟着动画重建
+AnimatedBuilder(animation: _controller, builder: (_, __) => WholePage())
+
+// ✅ 只重建需要动的那部分
+AnimatedBuilder(animation: _controller, child: const Heavy(), 
+  builder: (_, child) => Transform.translate(offset: _offset, child: child))
+```
+`child` 参数就是为此设计的——它只构建一次。
+
+**⑧ 大量 `setState` 触发全屏重建**
+
+局部状态用局部 Widget 承接，或改用 `ValueListenableBuilder` / `Selector` 缩小重建范围。
+
+**面试话术**：被问"你做过哪些性能优化"，不要罗列名词，讲"我用了 DevTools 的 performance 面板，发现 X 帧的 build 阶段占了 Y ms，定位到原因是 Z，改成 W 之后降到 N ms"。**有数字的优化才是优化**。
+
+@@Q 21. Key 有什么用？为什么列表会"错乱"？
+@@ANSWER
+`Key` 是 Element 的**身份标识**，用于在 `updateChild` 时判断"这个 Element 能不能复用"。
+
+**没有 Key 时的匹配规则**（`Widget.canUpdate`）：
+
+```dart
+static bool canUpdate(Widget old, Widget new) =>
+    old.runtimeType == new.runtimeType && old.key == new.key;
+```
+
+`updateChild` 默认**按位置**逐个比较旧列表和新列表。位置对上、类型相同，就复用 Element。
+
+**于是就有了经典 bug**：列表项是 `StatefulWidget`（比如带 `TextEditingController` 的输入框），删除第一项后，第 2 项顶上来复用第 1 项的 Element —— **State 跟着错了位**，输入框里残留的是原来第 1 项的内容。
+
+```dart
+// ❌ 删除后状态错乱
+Column(children: items.map((e) => TodoTile(e)).toList())
+
+// ✅ 用 Key 让 Element 跟着数据走
+Column(children: items.map((e) => TodoTile(key: ValueKey(e.id), e)).toList())
+```
+
+**Key 的三个层次**：
+
+| Key 类型 | 语义 | 场景 |
+|---|---|---|
+| `ValueKey(v)` | 按值相等 | 最常用，`ValueKey(item.id)` |
+| `ObjectKey(obj)` | 按对象 identity | 对象本身就是唯一标识时 |
+| `UniqueKey()` | 每次 build 都不同 | **强制重建**（要慎用，等于放弃复用） |
+| `GlobalKey()` | **全局唯一，可跨树访问 State/context** | 需要 `key.currentState`、跨 widget 移动子树 |
+
+**`GlobalKey` 的双面性**：
+- 好的一面：能拿到 `currentState`（如 `GlobalKey<FormState>` 调 `validate()`），能让 Element **跟着那个 key 在树里移动时保留状态**（`GlobalKey` 是唯一能"迁移" Element 的机制）
+- 坏的一面：全局唯一 → 会做全局查找，**有性能成本**；同一 key 出现两次直接崩（`Duplicate GlobalKey detected`）；滥用会让"数据流"变得不可追踪
+
+**什么时候必须要 Key**：
+1. 列表项是 `StatefulWidget` 且顺序会变（增删、排序、拖拽）
+2. `AnimatedSwitcher` / `AnimatedList` 需要识别"这是不是同一个东西"
+3. 需要跨位置移动子树并保留状态（如可拖动排序的看板）
+
+**什么时候不需要**：列表项是纯 `StatelessWidget` 且无内部状态时，加 key 只是额外开销（虽然很小）。
+
+@@Q 22. Flutter 的手势是怎么分发的？GestureDetector 和 HitTest 什么关系？
+@@ANSWER
+分三个阶段：**命中测试 → 手势竞技 → 回调**。
+
+**① 命中测试（HitTest）**
+
+触摸事件先到 `RendererBinding`（通过平台通道收到），然后从根 RenderObject **自顶向下**做 `hitTest`：
+
+```dart
+bool hitTest(BoxHitTestResult result, {required Offset position}) {
+  if (_size.contains(position)) {
+    if (hitTestChildren(result, position: position) || hitTestSelf(position)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+  }
+  return false;
+}
+```
+
+关键：**`result` 是一个栈，后添加的在栈顶**。因为是从根往下遍历、命中后往回 add，所以最终 `result` 里**最深（最上层）的节点在最后**，事件分发时**从后往前**（最上层先收到）。
+
+**② 手势竞技（GestureArena）**
+
+`GestureDetector` 会给每个识别器（`TapGestureRecognizer`、`DragGestureRecognizer`、`ScaleGestureRecognizer` 等）注册进 `GestureArena`。多个识别器同时"看到"同一个按下事件时，进入**竞争**：
+
+- 每个识别器先"入场"，并尝试宣布胜利（`resolve(GestureDisposition.accepted)`）
+- 如果在竞技结束前没人赢，则由第一个宣布胜利的赢
+- 输的会被 reject，`onTapCancel` 之类的回调被触发
+
+**这解释了三个经典现象**：
+
+1. **为什么 `GestureDetector` 套 `GestureDetector`，只有内层响应？** 因为内层先进入竞技且通常会更快宣布胜利（`TapGestureRecognizer` 在 `onTapUp` 就 resolve）。
+2. **为什么 `ListView` 里的按钮点不动？** 垂直拖拽识别器在内层点击识别器还没赢之前就把竞技解决了（滚动优先），需要给按钮包 `GestureDetector` 且让其先赢，或调 `behavior`。
+3. **为什么 `onTap` 和 `onDoubleTap` 同时存在时单击有延迟？** 因为单击要等双击的竞技超时（约 300ms）才能确定。
+
+**③ `behavior` 与 `HitTestBehavior`**（控制"透明区域是否可点"）：
+
+| 值 | 含义 |
+|---|---|
+| `deferToChild`（默认） | 只有子命中才响应 |
+| `opaque` | 自己占的区域全部可点（挡住下层） |
+| `translucent` | 自己可点，但**不挡下层**（下层也能收到） |
+
+常见坑：`Container` 没有 `color` 时，`GestureDetector` 包它点不到——因为 `Container` 无子无背景时不产生绘制，即 `hitTestSelf` 返回 false。解决：给 `color` 或加 `behavior: HitTestBehavior.opaque`。
+
+**面试加分**：说清"事件是自顶向下命中、自底向上（最上层优先）分发"，以及"手势竞争由 GestureArena 仲裁，胜负由识别器何时 resolve 决定"。能提到 `RawGestureDetector` + 自定义 `GestureRecognizer` 就是加分项。

@@ -1,0 +1,329 @@
+@@Q 1. Flutter 是什么？它和 React Native、原生开发最本质的区别在哪？
+@@ANSWER
+**一句话**：Flutter 是一个自带渲染引擎的 UI 框架——它不把界面翻译成原生控件，而是自己把像素画到屏幕上。
+
+三种方案的本质差异在「**界面由谁绘制**」：
+
+| 方案 | 界面由谁绘制 | 跨平台的是 | 代价 |
+|---|---|---|---|
+| 原生 | 系统控件（UIButton / TextView） | 不跨平台 | 两套代码 |
+| React Native | 系统控件 | **逻辑**（JS 驱动原生控件） | 受原生控件能力限制，跨版本行为不一致 |
+| Flutter | **自己的引擎（Skia / Impeller）** | **逻辑 + 渲染** | 包体较大，需自带引擎 |
+
+关键推论：
+
+1. **一致性来自自绘**。Flutter 的 `ElevatedButton` 不是 iOS 的 UIButton，也不是 Android 的 MaterialButton，它是引擎用 Canvas 画出来的。所以同一份代码在 iOS、Android、Web、桌面像素级一致——这是 RN 做不到的（RN 的按钮在两端就是两个不同控件）。
+2. **性能下限高，上限受自绘约束**。因为绕过了原生控件的布局/绘制开销，也避免了 JS→原生桥的通信成本，Flutter 的动画和滚动通常更稳；但像素是它自己画的，遇到原生控件特有的能力（地图、WebView、相机预览）就得走平台视图混合（PlatformView），这时反而有额外开销。
+3. **Dart 只负责逻辑，不做 DOM**。Flutter 没有 JS 桥接这一层，Dart 代码直接被 AOT 编译成机器码在 UI 线程跑，所以没有 RN 那种"跨桥"的序列化成本。
+
+**面试加分点**：说清"自绘"这个词背后的含义——Flutter 自带 Skia（新版本用 Impeller），把 Dart 层构建的 `Layer Tree` 交给引擎光栅化，最终通过 `Surface` 提交给平台。它借用系统的地方只有三样：**画布（Surface）、输入事件、GPU 上下文**。其余全在自己手里。
+
+@@Q 2. Flutter 的三层架构（Framework / Engine / Embedder）分别负责什么？
+@@ANSWER
+自下而上三层，边界非常清晰：
+
+**Embedder（嵌入层，C++ / 平台原生）**
+- 提供平台相关的"底座"：窗口创建、渲染表面（Surface）、输入事件、VSYNC、消息循环、线程管理、无障碍、剪贴板
+- 每个平台一套：`flutter/engine/src/flutter/shell/platform/android|ios|windows|linux|macos|web`
+- 它负责把 Flutter Engine 启动起来，并把平台事件喂进去
+
+**Engine（引擎层，C++）**
+- Dart 运行时（VM）、垃圾回收
+- 图形渲染：Skia（旧）/ Impeller（新）、图层合成、光栅化
+- 文本排版：LibTxt（基于 SkParagraph）
+- 平台通道（Platform Channel）的 native 端实现
+- 核心入口就是 `Engine::Run`，Dart 侧的 `dart:ui` 就是这一层的绑定
+
+**Framework（框架层，Dart）**
+- 我们日常写代码的那一层，从下往上：
+  - `dart:ui`：最薄的一层，直接调引擎（Canvas、PictureRecorder、EnginePhase）
+  - **Rendering**：`RenderObject`、布局、绘制、命中测试、Layer
+  - **Widgets**：Widget/Element 树、BuildContext、主题、手势
+  - **Material / Cupertino**：两套设计语言的组件库
+
+一句话记忆：**Embedder 管"和系统打交道"，Engine 管"把东西画出来 + 跑 Dart"，Framework 管"怎么写界面"**。
+
+**常见追问**：为什么 Engine 要用 C++ 而不是 Dart？因为要跨平台复用图形栈、Dart 运行时本身是 C++ 实现的、还要和 GPU / 系统 API 直接打交道。Dart 的 `dart:ui` 只是这一层的薄绑定。
+
+@@Q 3. Dart 为什么被 Flutter 选中？AOT 和 JIT 两种模式怎么共存？
+@@ANSWER
+被选中不是因为"语言好"，而是因为**它同时满足 Flutter 两个互相矛盾的需求**：
+
+**需求一：开发时要秒级热重载** → 需要 **JIT**
+- `flutter run`（debug 模式）下 Dart 代码由 Dart VM 以 JIT 方式执行
+- 改代码后，增量 kernel 编译 + 热重载，保留状态重新 build，通常 <1 秒
+
+**需求二：发布时要原生性能** → 需要 **AOT**
+- `flutter build apk --release` 时用 `dart compile aot-snapshot` 提前编译成机器码（ARM/x64）
+- 运行时不需要 JIT 编译器，启动快、无解释开销
+
+**同一个语言支持两种执行模式**，这是 Dart 相对 JS（V8 的 JIT 但 AOT 生态弱）、相对 Kotlin/Swift（AOT 但无热重载）的核心优势。
+
+其他关键原因：
+
+1. **无锁的并发模型**：Dart 的 Isolate 之间**不共享内存**，各自有独立堆和 GC，通信只靠消息。这让 Flutter 完全不需要处理多线程锁竞争——UI 线程永远不会因为等锁而卡住。同时 GC 可以采用 stop-the-world 但只影响单个 Isolate，且 Flutter 用了并发标记清扫减少停顿。
+2. **快照（Snapshot）机制**：Dart 可以把对象图序列化成 snapshot，App 启动时直接反序列化加载，省掉"解析 + 初始化"的时间。Flutter 的 framework 就以 snapshot 形式打包。
+3. **语法接近 Java/Kotlin/TS**，学习成本低；支持 `async/await`、`Stream`、扩展方法、null safety、records/patterns（Dart 3）。
+4. **可以在语言层面做 UI 专用优化**，比如 `const` 构造、tree shaking。
+
+**需要注意的坑**：debug 模式是 JIT + 大量断言，性能比 release 慢很多（常见 2~5 倍），**任何性能结论都必须在 profile 或 release 模式下测**。`flutter run --profile` 是 AOT 编译但保留 tracing。
+
+@@Q 4. Flutter 的"一切皆 Widget"到底是什么意思？Widget 为什么设计成不可变？
+@@ANSWER
+"一切皆 Widget"指的是：**UI 的每个组成部分都是一个描述对象**——布局（`Padding`、`Center`）、绘制（`Container`、`Text`）、手势（`GestureDetector`）、状态（`InheritedWidget`）、主题（`Theme`）、甚至路由和生命周期监听，全是 Widget。
+
+Widget 本身**不画东西、不管尺寸、不持有状态**。它只是一份"配置说明书"：
+
+```dart
+class Icon extends StatelessWidget {
+  const Icon(this.icon, {super.key, this.size, this.color});
+  final IconData icon;   // 全是 final
+  final double? size;
+  final Color? color;
+}
+```
+
+**为什么必须不可变（所有字段 final）**：
+
+1. **可安全复用与比较**。Widget 树在每次 build 时会被大量重建，如果 Widget 可变，就没法判断"新旧两棵树哪里不一样"。
+2. **支持 `const` 与 canonicalization**。相同参数的 `const` Widget 在编译期就是**同一个对象实例**，Flutter 可以靠 `identical()` 直接跳过整棵子树的 build——这是最廉价的一层优化。
+3. **线程安全**。Widget 可能被传递到多个地方引用，不可变天然无竞态。
+4. **可预测**。状态全在 `State` / `InheritedWidget` / 状态管理库里，Widget 只是"当前状态的函数式投影"，符合 UI = f(state)。
+
+**由此推出一个经典结论**：**Widget 是廉价的、可以随便重建的**；真正昂贵的是 `RenderObject` 的 layout/paint。所以"build 方法里创建对象"通常不是性能问题（除非创建的是 `Paint`、`Path`、图片解码这种重对象），真正要避免的是让 `RenderObject` 发生不必要的重建。
+
+**追问：既然 Widget 不可变，那界面怎么变？** 靠整棵树重建 + Element 层的 diff（`canUpdate` 判断 runtimeType 和 key），只有变化的部分才会触发 `RenderObject.markNeedsLayout/markNeedsPaint`。
+
+@@Q 5. StatelessWidget 和 StatefulWidget 的区别？State 为什么要独立成一个类？
+@@ANSWER
+| | StatelessWidget | StatefulWidget |
+|---|---|---|
+| 是否持有可变状态 | 否，全部 final | 是，状态放在 `State` 里 |
+| 重建方式 | 父级重建时重新 build | `setState()` 主动触发 |
+| 生命周期 | 只有 `build` | `initState` / `didUpdateWidget` / `dispose` 等 |
+| 典型用途 | 纯展示、配置项、图标文字 | 表单、动画、需要 I/O 的页面 |
+
+**State 为什么必须独立成一个类？** 核心原因是 **Widget 会被丢弃重建，而状态必须活下来**：
+
+1. **Widget 是一次性的**。父级每 build 一次，子 Widget 实例就是新的（除非 `const`）。如果把状态存在 Widget 字段里，一重建就丢了。
+2. **State 由 Element 持有**。`StatefulElement` 在创建时调 `createState()` 拿到 State 实例并长期持有，之后每次 `widget` 更新只是**替换 State 里的 `widget` 引用**，State 对象本身不变。这就是"`setState` 之后状态还在"的机制。
+3. **生命周期需要钩子**。`initState`（创建一次）、`didUpdateWidget`（父级传来新配置）、`didChangeDependencies`（依赖的 InheritedWidget 变了）、`dispose`（释放资源）——这些必须有稳定的对象承载。
+
+```dart
+class Counter extends StatefulWidget {
+  const Counter({super.key});
+  @override
+  State<Counter> createState() => _CounterState();   // 只调一次
+}
+
+class _CounterState extends State<Counter> {
+  int _count = 0;                                     // 状态在这里活下来
+  @override
+  void initState() { super.initState(); /* 订阅、初始化 */ }
+  @override
+  void dispose() { /* 取消订阅、释放 controller */ super.dispose(); }
+  @override
+  Widget build(BuildContext context) =>
+      Text('$_count', onTap: () => setState(() => _count++));
+}
+```
+
+**易错点**：
+- 在 `initState` 里不能用 `context.dependOnInheritedWidgetOfExactType`（依赖还没建立），要放到 `didChangeDependencies`
+- `dispose` 里必须释放 `AnimationController`、`StreamSubscription`、`TextEditingController`，否则内存泄漏
+- `State` 的泛型必须是自己的 Widget 类型，`widget` 属性才能在类型安全前提下访问父级传参
+
+@@Q 6. BuildContext 到底是什么？
+@@ANSWER
+**一句话**：`BuildContext` 就是 **Element 对象本身**（准确说，`Element` 实现了 `BuildContext` 接口）。
+
+它的本质是「**当前 Widget 在树中的位置 + 向上查找能力的句柄**」：
+
+```dart
+abstract class BuildContext {
+  Widget get widget;                                    // 我对应的 Widget
+  BuildOwner? get owner;
+  InheritedWidget dependOnInheritedWidgetOfExactType<T>();  // 向上找 InheritedWidget
+  T? findAncestorWidgetOfExactType<T>();                // 向上找祖先 Widget
+  void visitChildElements(...);
+}
+```
+
+`Element` 实现它的方式就是持有 `_parent`、`_slot`、`_widget`，于是"向上找"天然就是沿父链遍历。所以：
+
+- `Theme.of(context)` = 从当前 Element 往上找最近的 `Theme` 的 `InheritedWidget`
+- `Navigator.of(context)` = 往上找最近的 `NavigatorState`
+- `MediaQuery.of(context)` = 往上找 `MediaQuery`
+
+**关键性质**：
+
+1. **上下文是有作用域的**。"往上找"意味着**只能拿到祖先，拿不到兄弟或后代**。这是为什么 `Scaffold.of(context)` 在 `Scaffold` 内部同一层调用会失败（找到的是上层作用域的 Scaffold，或者抛错），必须用 `Builder` 包一层拿到 `Scaffold` 子树内的 context。
+2. **context 会失效**。Element 被卸载（`deactivate`）后再用它的 context 就是错误——典型报错 `Looking up a deactivated widget's ancestor is unsafe`。所以异步回调里用 context 前要检查 `mounted`。
+3. **`dependOnInheritedWidgetOfExactType` 会注册依赖**。调用之后，被依赖的 `InheritedWidget` 变化时这个 Element 会被标记重建。只查询不依赖要用 `getInheritedWidgetOfExactType`。
+
+**经典坑**：
+```dart
+// 错误：在 initState 里访问 InheritedWidget
+void initState() { final t = Theme.of(context); }   // 抛错
+
+// 正确
+void didChangeDependencies() { final t = Theme.of(context); }
+```
+
+**面试加分**：说清 `BuildContext` 不是"全局上下文"，而是一个**沿树向上查找的游标**。所以它的能力边界由"它在树里的位置"决定——这也解释了为什么把 `context` 存到全局变量里迟早出问题。
+
+@@Q 7. Widget、Element、RenderObject 三棵树的关系？
+@@ANSWER
+Flutter 运行时同时维护三棵树，一一对应但职责完全不同：
+
+| 树 | 节点 | 是什么 | 谁创建 | 是否长期存在 |
+|---|---|---|---|---|
+| **Widget 树** | `Widget` | 不可变的配置描述 | 你的 `build()` | 每次 build 都可能重建 |
+| **Element 树** | `Element` | Widget 在树中的"实例"，持有 State、负责 diff | Framework | 尽量复用，只在必要时重建 |
+| **RenderObject 树** | `RenderObject` | 真正做布局、绘制、命中测试 | `Element.mount` | 尽量复用，只在必要时重建 |
+
+**它们怎么连起来**：`Widget.createElement()` → 生成 `Element` → `Element.mount()` 里调 `createRenderObject()` → 挂到 RenderObject 树。所以：
+
+```text
+Widget(配置)  --createElement-->  Element(实例+State)  --createRenderObject-->  RenderObject(布局/绘制)
+```
+
+**为什么要三棵树，而不是一棵？**
+
+1. **性能**：Widget 极廉价（一堆 final 字段），随便重建；Element 做 diff 决定"哪些真正需要更新"；RenderObject 才做昂贵的事。如果只有一棵树，每次重建都要重算布局。
+2. **状态与配置分离**：`State` 挂在 Element 上，Widget 换代不丢状态。
+3. **组合与渲染解耦**：`Padding`、`Center` 这类 Widget 会创建 `RenderObject`；但 `Builder`、`StatefulWidget`、`InheritedWidget` 这类**纯组合 Widget 不产生 RenderObject**（它们只产生 Element）。这就是为什么 Widget 树有 50 层，RenderObject 树可能只有 10 层——**中间的"透明层"不参与布局**。
+
+**更新流程**（父级 setState 之后）：
+1. 父 Element 标脏 → `performRebuild()` → 调用新的 `build()` 得到新 Widget
+2. `updateChild()` 对比新旧 Widget：`canUpdate()` 判断（`runtimeType` 和 `key` 相同）→ 可复用则 `element.update(newWidget)`，否则销毁重建
+3. `update()` 里把新 Widget 赋给 `element.widget`，然后 `rebuild()`；如果 `RenderObjectWidget` 参数变了，调 `updateRenderObject()`
+4. RenderObject 如果被 `markNeedsLayout`，会在下一个 VSYNC 的绘制阶段重新 layout/paint
+
+**一句话**：**Widget 是"说要什么"，Element 是"记住是谁"，RenderObject 是"真的去做"**。
+
+@@Q 8. 为什么 Flutter 能做到跨平台 UI 一致，而 React Native 不能？
+@@ANSWER
+根本原因是**渲染栈归谁所有**。
+
+**RN 的路径**：JS 逻辑 → 通过桥（Bridge / JSI）调用平台原生控件 → 系统自己布局绘制
+- 你写的 `<View>` 最终是 `android.view.View` 或 `UIView`
+- 两端的控件实现、默认样式、字体测量、阴影、滚动行为都不同
+- 同一个 `borderRadius` 在两端可能表现不一致；`elevation` 只有 Android 有，iOS 得模拟
+- 想做到一致，只能每个组件写两套实现（这就是 RN 生态里大量 `xxx-ios.tsx` / `xxx-android.tsx` 的原因）
+
+**Flutter 的路径**：Dart 逻辑 → Framework 构建 Layer Tree → Engine 用 Skia/Impeller 光栅化 → 提交 Surface
+- 你写的 `ElevatedButton` 是一条条绘制指令，跟平台无关
+- **文本排版用自带的 LibTxt + SkParagraph**（这点常被忽略，却是一致性的关键：字体度量、行高、断行规则都自己算，不依赖平台文本栈）
+- 阴影、圆角、渐变、模糊全是自己的实现
+
+**因此一致性的三层保证**：
+
+| 层面 | RN | Flutter |
+|---|---|---|
+| 布局 | 平台各自算（Yoga 只算 Flexbox，最终仍交给原生测量） | 自己的 `RenderObject` 布局算法 |
+| 绘制 | 原生控件自绘 | 自己生成 DisplayList |
+| 文本 | 平台文本栈 | LibTxt（唯一依赖系统字体文件） |
+
+**也要说清代价**（面试官爱追问）：
+1. **包体积**：引擎本身 ~4-8MB
+2. **平台控件能力要"再造"**：地图、WebView、相机预览必须走 `PlatformView`，这时一致性让位于原生能力，且混合栈有性能开销
+3. **设计语言"像"但不同**：Flutter 的 Cupertino 组件是模仿 iOS 视觉，不是真的 UIKit 控件，系统级特性（如 iOS 的 3D Touch 预览、原生滚动回弹的细微手感）只能逼近
+4. **无障碍与输入法**需要引擎单独对接
+
+@@Q 9. Flutter 应用从点击图标到首帧，经历了什么？启动优化从哪几段下手？
+@@ANSWER
+启动链路可以切成四段，每段的优化手段完全不同：
+
+**第 1 段：进程与引擎初始化（原生侧）**
+- Android：`FlutterActivity.onCreate` → `FlutterEngineGroup`/`FlutterEngine` 创建 → 加载 `libflutter.so` → 启动 Dart VM → 加载 AOT snapshot（`kernel_blob.bin` 仅 debug）
+- iOS：`FlutterViewController` → `FlutterEngine` run
+- **耗时点**：so 加载、VM 启动、snapshot 反序列化
+- **优化**：预热引擎（`FlutterEngineGroup` 复用 / `FlutterEngineCache` 缓存）、减少插件注册数量（每个插件都要初始化 native 侧）
+
+**第 2 段：Dart 侧入口与初始化**
+- `main()` → `runApp()` → 构建第一棵 Widget 树 → 各种 SDK 初始化（埋点、网络、存储、崩溃上报）
+- **耗时点**：`main()` 里同步初始化的东西，全都直接加到首帧前
+- **优化**：把可延迟的初始化改成懒加载 / 首帧后 `addPostFrameCallback` 里做；用 `SchedulerBinding.instance.addPostFrameCallback` 或 `Future.microtask` 分片
+
+**第 3 段：首帧构建与布局**
+- `runApp` → `attachRootWidget` → `build` → `layout` → `paint` → 生成第一帧 Layer Tree
+- **耗时点**：首屏 Widget 树太深、同步读 SharedPreferences / 数据库、字体加载
+- **优化**：首屏精简、骨架屏、避免在 build 里做 I/O、图片预加载 + `precacheImage`、用 `const` 减少重建
+
+**第 4 段：光栅化与上屏**
+- Raster 线程 shader 编译（**首帧卡顿的老大难**）→ GPU 绘制 → 提交 SurfaceFlinger
+- **优化**：Impeller 预先编译 shader（替代 Skia 的运行时 shader 编译，这是 Impeller 解决的核心问题）；减少首屏的特效（模糊、大图）
+
+**怎么量**：
+- 原生侧：`adb shell am start -W` 的 `TotalTime`、Android Studio Profiler / `systrace`
+- Flutter 侧：`flutter run --trace-startup --profile` 生成 `start_up_info.json`，可以看到 `timeToFirstFrameMicros`
+- 线上：`WidgetsBinding.instance.addTimingsCallback` 收 `FrameTiming`（含 build/raster 耗时）
+
+**面试加分点**：把"冷启动慢"拆到"引擎初始化 vs Dart 初始化 vs 首帧构建 vs shader 编译"四段，再说每段对应什么手段——这比笼统说"减少 main 里的活"专业得多。
+
+@@Q 10. Flutter 的"四棵树"是什么？Layer 树在渲染里起什么作用？
+@@ANSWER
+除了 Widget / Element / RenderObject 三棵树，还有第四棵：**Layer 树**。
+
+| 树 | 何时产生 | 作用 |
+|---|---|---|
+| Widget | 你写代码时 | 配置描述 |
+| Element | build 时 | 实例、状态、diff |
+| RenderObject | mount 时 | 布局、绘制、命中测试 |
+| **Layer** | **paint 时** | **绘制结果的缓存单位，交给 Engine 光栅化** |
+
+**Layer 是怎么来的**：`RenderObject.paint()` 不是直接画到屏幕，而是往 `PaintingContext` 里"记录"绘制指令，最终产出 `PictureLayer`、`TransformLayer`、`ClipRectLayer`、`OpacityLayer` 等。这些 Layer 组成一棵树，交给 Engine（走 `ui.SceneBuilder`）。
+
+**为什么要有 Layer 树**，两个关键原因：
+
+1. **重绘边界（Repaint Boundary）**。`RenderRepaintBoundary` 会给子树单独生成一个 `OffsetLayer` 并缓存成一张独立图层。子树需要重绘时，只重绘这张图层，不牵动兄弟节点——这就是 `RepaintBoundary` 的全部原理。
+2. **图层可被合成器直接操作**。`TransformLayer`（平移旋转缩放）、`OpacityLayer`（透明度）在**合成阶段**做，不需要重新 layout/paint。这就是"隐式动画/Transform 变换很便宜"的原因——它改的是 Layer 参数，不是重画内容。
+
+**由此推出一条重要结论**：**动画要尽量只改 Layer 参数（transform、opacity），而不要改动引起 layout 的属性（宽高、padding）**。前者在 raster/合成阶段完成，后者会触发整条 build→layout→paint 链路。
+
+**再推一条**：`Opacity` 组件内部用的是 `OpacityLayer`（合成阶段处理，便宜），而 `ClipRRect` 加抗锯齿时可能需要 `saveLayer`（离屏渲染，贵）。这解释了 32 题的结论：为什么 `Opacity` 不一定慢，但 `ClipRRect + antialiasWithSaveLayer` 会慢。
+
+@@Q 11. Dart 的 null safety 在 Flutter 里怎么用？`late`、`!`、`?.`、`??` 分别什么场景？
+@@ANSWER
+Dart 2.12+ 的 sound null safety 是**编译期强制**的：非空类型不能为 null，这消除了大量 NPE，也让编译器能做更好的优化。
+
+**四件套用法**：
+
+| 语法 | 含义 | 什么时候用 | 风险 |
+|---|---|---|---|
+| `String?` | 可空类型 | 确实可能没有值（接口返回、可选参数） | 用时必须处理 |
+| `?.` | 空安全调用 | 链式访问可空对象 | 整条链变成可空 |
+| `??` | 空值兜底 | 给默认值 | 优先级低于 `+`，注意括号 |
+| `!` | 断言非空 | **你 100% 确定**非空时 | 断言失败直接抛异常 |
+| `late` | 延迟初始化 | 声明时还没有值，但使用时一定有 | 未赋值前访问抛 `LateInitializationError` |
+
+**典型正确用法**：
+
+```dart
+// 1. late：State 里必须初始化但拿不到构造参数的场景
+class _MyState extends State<My> {
+  late final TextEditingController _ctl;      // 不需要可空，不需要 ?
+  @override
+  void initState() { super.initState(); _ctl = TextEditingController(); }
+  @override
+  void dispose() { _ctl.dispose(); super.dispose(); }
+}
+
+// 2. late final + 计算属性
+late final double _area = widget.width * widget.height;
+
+// 3. ?? 给默认值
+final name = user.nickname ?? user.phone ?? '匿名';
+
+// 4. ?. 安全调用
+final len = maybeList?.length ?? 0;
+```
+
+**要避开的三种坏味道**：
+
+1. **滥用 `!`**。`widget.data!` 一旦为 null 就是运行时崩溃，等于把编译期检查换回运行时风险。正确做法是提前判空或让类型不可空。
+2. **`late` 当万能药**。`late` 只推迟了检查时机，没消除风险。如果一个字段可能一直没初始化，就别用 `late`。
+3. **在 `initState` 里用 `late` 覆盖已赋值**：`late final` 只能赋值一次，第二次赋值抛 `LateInitializationError`。
+
+**面试加分**：能说出 sound null safety 的"sound"是指**类型系统保证**——不仅编译期检查，运行时也保持（对比 TS 的 `strictNullChecks` 只在编译期，运行时仍可能拿到 null）。这也是 Dart 敢在 AOT 里针对非空类型做优化（省掉部分空检查）的原因。

@@ -1,0 +1,518 @@
+@@Q 49. Platform Channel 有几种？MethodChannel 的一次调用完整走了什么？
+@@ANSWER
+**三种通道**：
+
+| 通道 | 语义 | 方向 | 典型用途 |
+|---|---|---|---|
+| `MethodChannel` | 方法调用（有返回值） | 双向 | 调原生能力（相机、蓝牙、支付） |
+| `EventChannel` | 事件流（持续推送） | 原生 → Dart | 传感器、电量变化、定位更新 |
+| `BasicMessageChannel` | 原始消息（字符串/字节） | 双向 | 自定义编解码、传二进制 |
+
+**`MethodChannel` 一次调用的完整链路**（这是高频追问）：
+
+```text
+Dart 侧                          Engine（C++）                    原生侧
+────────────────────────────────────────────────────────────────────────
+invokeMethod('foo', args)
+  ├─ codec.encodeMethodCall()     把方法名+参数编码成二进制
+  ├─ StandardMethodCodec          默认用 StandardMessageCodec
+  ├─ _binaryMessenger.send()      ──▶ PlatformMessage            ──▶
+                                    Platform 线程收到
+                                    handlePlatformMessage()
+                                    ──▶ MethodChannel.handleMessage
+                                        onMethodCall(call, result)
+                                          ├─ 业务逻辑（可能在别的线程）
+                                          └─ result.success(v)
+                                    ◀── 把结果编码成二进制
+  ◀─ Future 完成（切回 UI 线程）
+```
+
+**关键实现细节**：
+
+1. **编码用 `StandardMessageCodec`**：支持 null、bool、num、String、Uint8List、List、Map。**不支持任意对象**（要传复杂对象就自己序列化成 Map/JSON，或用 Pigeon 生成类型安全的代码）。
+2. **默认走主线程**。Android 侧 `onMethodCall` 在 **Platform 主线程**执行；如果要做耗时操作，要自己切到子线程，再 `result.success()` 回主线程。
+3. **`result` 只能调用一次**。忘记调用会让 Dart 侧 `await` 永远挂着（内存泄漏 + 逻辑卡死）；调用两次会崩。
+4. **`invokeMethod` 是异步的**，但底层有 `BinaryMessenger.send` 的同步变体（`send` 返回 Future，某些场景可以同步）。
+5. **异常传递**：原生侧 `result.error(code, msg, details)` 会在 Dart 侧抛 `PlatformException(code, message, details)`。
+
+**示例（Android 侧）**：
+
+```kotlin
+class BatteryPlugin : MethodCallHandler {
+    override fun onMethodCall(call: MethodCall, result: Result) {
+        when (call.method) {
+            "getLevel" -> result.success(readBatteryLevel())
+            "startPoll" -> { startPolling(result); /* 不立即 success */ }
+            else -> result.notImplemented()      // 别忘了这个，否则 Dart 侧卡住
+        }
+    }
+}
+```
+
+**性能要点**（面试加分）：
+- 每次调用有一次**跨语言 + 编解码**开销，量级在几十微秒
+- **高频调用要批量化**（一次传数组而不是循环调 1000 次）
+- 大数据（>1MB）不要走 Channel，改用文件路径或 `SharedMemory` 思路（见 Q51 FFI）
+- 精确测量的方法：`Timeline` 打点或 DevTools 里看 `Platform` 轨道
+
+**面试话术**："`MethodChannel` 本质是'二进制消息 + 方法调用语义'的封装，底层就是 `BinaryMessenger` 的 `send`。所以它能传的东西受 `StandardMessageCodec` 限制，性能瓶颈也在编解码和线程切换上——这也是 Pigeon 存在的原因（编译期生成类型安全的通道代码，省掉手写字符串和 Map 解析）。"
+
+@@Q 50. PlatformView 的原理是什么？为什么它性能差？
+@@ANSWER
+`PlatformView` 让**原生控件**（Android 的 `View` / iOS 的 `UIView`）嵌进 Flutter 的 Widget 树里。典型场景：地图、WebView、相机预览、广告 SDK。
+
+**三种实现模式**（Android）：
+
+| 模式 | 原理 | 性能 |
+|---|---|---|
+| **Virtual Display**（旧） | 原生 View 渲染到虚拟显示器的 Surface，再把 Surface 的纹理交给 Flutter 合成 | 差（多次拷贝、延迟高） |
+| **Hybrid Composition**（API 23+，主流） | 原生 View 直接加到 `FlutterView` 的上面，通过 `FlutterImageView` 把 Flutter 内容"垫"在下面 | 中等（有额外的一次 Flutter 截图） |
+| **Texture Layer Hybrid Composition**（较新） | 用 `TextureRegistry` 直接把原生 SurfaceTexture 交给 Flutter 合成 | 好（少一次拷贝），但有兼容性限制 |
+
+**为什么慢**——本质原因是**两条渲染栈的混合**：
+
+1. **Flutter 的绘制是"先记录后光栅化"**，整棵 Layer 树最终合成一个 `Scene` 提交。而原生 View 走的是 Android 自己的 `ViewRootImpl` → `SurfaceFlinger` 路径。**两套合成器要协调**，就得有一方让路。
+2. **Hybrid Composition 的开销**：为了让原生 View 能盖在 Flutter 内容上并且被裁剪（圆角、`ClipRect`），系统需要把 Flutter 的内容先渲染成一张纹理（`FlutterImageView`），再由 SurfaceFlinger 按 Z 序合成。**这就是"每帧多一次屏幕大小的纹理拷贝"**。
+3. **Virtual Display 更差**：要把原生 View 渲染到离屏 Surface，再把 Surface 转成纹理，再上传给 Flutter —— 至少两次额外拷贝，还有一帧以上的延迟（视频会音画不同步）。
+4. **触摸事件要穿透**：事件先在 Flutter 的 HitTest 里过一次，命中 PlatformView 后再转发给原生 View，多一次跨语言往返。
+
+**性能建议**：
+
+1. **尽量少用**。能用 Flutter 实现的（地图瓦片、图表、视频播放用 `video_player` 的 texture 模式）就不要用 PlatformView。
+2. **限制数量和面积**。一个页面里 5 个 PlatformView 一定会掉帧。
+3. **避免在 PlatformView 上叠动画**（缩放、裁剪、透明度）。`Transform` 一个包含 PlatformView 的子树会强制走离屏渲染。
+4. **注意 `clipBehavior`**：给 PlatformView 包 `ClipRRect` 会让开销显著上升。
+5. **`hybrid composition` 下的 `Opacity`** 也很贵（要额外 saveLayer）。
+
+**iOS 侧对应**：`UiKitView`，用 `FlutterPlatformViews` 的方式，把 `UIView` 插入到 `FlutterView` 的图层里，原理类似（也是两套渲染栈协调）。
+
+**面试话术**："PlatformView 的成本来自'两套渲染栈混合'——Flutter 走自绘 + 统一合成，原生控件走平台自己的合成路径，两者必须在 SurfaceFlinger 层面协调，代价就是至少一次额外的纹理往返。所以它是'必要之恶'，能不用就不用，用了就要控制数量和叠加效果。"
+
+@@Q 51. FFI 是什么？什么时候该用 FFI 而不是 Platform Channel？
+@@ANSWER
+**FFI（Foreign Function Interface）让 Dart 直接调用 C/C++ 函数**，绕过 Platform Channel 的消息机制。
+
+```dart
+// 1. 定义函数签名
+typedef NativeAdd = Int32 Function(Int32, Int32);
+typedef DartAdd = int Function(int, int);
+
+// 2. 加载动态库
+final lib = DynamicLibrary.open('libmath.so');   // 或 process() 加载当前进程
+
+// 3. 查符号 + 调用
+final add = lib.lookupFunction<NativeAdd, DartAdd>('add');
+print(add(1, 2));   // 3
+
+// 4. 用 struct 和指针
+final ptr = malloc.allocate<Uint8>(1024);
+ptr.ref.asTypedList(1024)[0] = 42;
+malloc.free(ptr);
+```
+
+**FFI vs Platform Channel**：
+
+| | Platform Channel | FFI |
+|---|---|---|
+| 调用对象 | 原生**代码逻辑**（Java/Kotlin/ObjC） | C/C++ **函数** |
+| 开销 | 编解码 + 线程切换（几十 μs） | **接近直接调用**（几 μs） |
+| 大数据 | 要拷贝，>1MB 有风险 | 可传指针，**零拷贝** |
+| 平台差异 | 每个平台写一份 | **一份 C 代码全平台用**（含桌面） |
+| 调试 | 相对容易 | 崩了就是 native crash，难调 |
+| Web | 支持 | ❌ 不支持（`dart:ffi` 在 Web 上不可用） |
+
+**该用 FFI 的场景**：
+
+1. **已有 C/C++ 库**要复用（音视频解码 FFmpeg、图像处理 OpenCV、加密库、SQLite）
+2. **计算密集**且调用频繁（每帧调用的算法、大量数值计算）
+3. **需要传递大块内存**（图像 buffer、音频 PCM）—— 用 `Pointer` 直接共享，不需要序列化
+4. **跨平台一致性**要求高（同一份 C 代码，Android/iOS/Windows/Linux 行为一致）
+
+**不该用 FFI 的场景**：
+
+- 只是调系统 API（用 channel 或现成插件更省事）
+- 需要访问 Java/Kotlin 对象（FFI 拿不到 JVM 对象，得用 JNI 桥）
+- 要支持 Web
+
+**工程实践要点**：
+
+1. **用 `ffigen` 自动生成绑定**（读 C 头文件生成 Dart 代码），手写 `lookupFunction` 太痛苦。
+2. **打包**：Android 用 `jniLibs` 或 `build.gradle` 里的 `externalNativeBuild`；iOS 用 `.xcframework`；`flutter build` 时要确保每个 ABI 都有对应的 `.so`。
+3. **内存管理是手动挡**：`malloc.free` 必须自己调，泄漏了没有 GC 兜底。用 `Arena`（`package:ffi`）做作用域管理能减少出错。
+4. **`NativeFinalizer`**（Dart 3.1+）可以给 native 指针挂终结器，作为兜底。
+5. **崩溃排查**：native crash 会直接 kill 进程，栈里是 C 符号。要用 `ndk-stack` / `symbolicate` 还原。
+
+**面试话术**："选 FFI 还是 Channel，我一般看三点：调用频率、数据量、有没有现成的 C 实现。高频 + 大数据 + 有 C 库，用 FFI；只是偶尔调个系统能力，Channel 更省事。但 FFI 的代价是内存管理和崩溃排查都要自己扛。"
+
+@@Q 52. 热重载（Hot Reload）的原理是什么？什么时候会失效？
+@@ANSWER
+**热重载的效果**：改完代码保存，**1 秒内** UI 更新，**且 App 状态保留**（当前页面、滚动位置、输入内容都在）。
+
+**原理五步**：
+
+1. **增量编译**：Dart 的前端编译器（`frontend_server`）把改动编译成 **kernel 增量**（只编译变化的库）
+2. **推送增量**：通过调试协议把新的 kernel 发到运行中的 VM
+3. **替换类定义**：Dart VM 的 **hot reload 机制**把新的类定义替换掉旧的（`Class` 对象被更新，旧实例的字段保持不变）
+4. **重建 Widget 树**：Framework 触发 `reassemble()`，所有 Element 标脏并重新 build
+5. **保留状态**：`State` 对象不变（因为 Element 复用），所以 `_count`、滚动位置、`TextEditingController` 的内容都还在
+
+**关键点：状态为什么能保住**。因为有**三棵树分离**（见 Q7）：
+
+- `Widget` 被重建（新的 build 输出）
+- `Element` **被复用**（`canUpdate` 通过）
+- `State` 挂在 Element 上，**完全不受影响**
+
+如果只有一棵树（Widget 即状态），热重载就必须重建整棵树，状态全丢。**这是三棵树设计带来的一个"意外红利"**，面试时说出来很加分。
+
+**`reassemble()` 这个钩子**：它会在热重载后被调用，可以在里面更新那些"只初始化一次"的东西：
+
+```dart
+@override
+void reassemble() {
+  super.reassemble();
+  // 比如图片缓存要清掉，否则旧图片不刷新
+  imageCache.clear();
+}
+```
+
+**什么时候热重载会失效 / 表现异常**（这是高频追问）：
+
+| 改动 | 结果 |
+|---|---|
+| 改 `build` 方法、样式、Widget 结构 | ✅ 正常热重载 |
+| 改 `initState` 里的逻辑 | ⚠️ 不生效（`initState` 只跑一次），需 Hot Restart |
+| 改成员变量**初始值** | ⚠️ 已有 State 实例不会重新初始化 |
+| 加/删/改 `enum`、`typedef` | ❌ 常需要 Hot Restart |
+| 改 `main()` | ❌ 需要 Hot Restart |
+| 改全局变量 / 顶层常量 | ❌ 需要 Hot Restart |
+| 改 native 代码（Android/iOS/插件） | ❌ 需要**重新编译运行** |
+| 改 `pubspec.yaml`（加依赖） | ❌ 需要 `flutter pub get` + 重启 |
+| 改资源文件（图片、字体） | ⚠️ 有时要 Hot Restart 才生效 |
+
+**热重载 vs 热重启**：
+
+| | Hot Reload | Hot Restart |
+|---|---|---|
+| 状态 | **保留** | **清空**（重新跑 `main`）|
+| 速度 | <1s | 1-3s |
+| 适用 | 改 UI | 改初始化逻辑、全局状态 |
+
+**面试话术**："热重载能保住状态，根本原因是 Widget 和 State 分离——重建的是 Widget，Element 和 State 都复用。所以凡是'只在初始化时执行一次'的代码（`initState`、全局变量、`main`），热重载都不会重新执行，这就是为什么改了没反应，得 Hot Restart。"
+
+@@Q 53. Flutter 和原生混合开发怎么做？有几种方式？
+@@ANSWER
+**两种集成方向**，先分清：
+
+| 方向 | 场景 | 方案 |
+|---|---|---|
+| **原生为主，嵌入 Flutter 页面** | 老 App 逐步迁移，先上几个 Flutter 页 | `FlutterActivity` / `FlutterViewController` 嵌入 |
+| **Flutter 为主，嵌入原生能力** | Flutter 新项目要用原生 SDK | `PlatformView` + Channel |
+
+**主流方案一：Add-to-App（官方推荐）**
+
+Android 侧：
+
+```kotlin
+// 1. 把 Flutter 模块编译成 AAR
+// flutter build aar
+// 2. 在原生里启动
+startActivity(FlutterActivity
+    .withNewEngine()
+    .initialRoute("/detail")
+    .build(context))
+```
+
+iOS 侧：
+
+```swift
+let vc = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
+present(vc, animated: true)
+```
+
+**关键工程问题**（这些才是有经验的表现）：
+
+1. **多引擎 vs 单引擎**。默认每个 `FlutterActivity` 一个引擎，**每个引擎都有一份 Dart VM + 隔离的堆**，内存开销大（几十 MB × N）。正确做法是**用 `FlutterEngineGroup` 共享引擎**：
+
+```kotlin
+val engineGroup = FlutterEngineGroup(context)
+val engine = engineGroup.createAndRunEngine(context, dartEntrypoint)
+// 多个 Flutter 页面共享同一个 engine group，共享 snapshot 和 isolate 组
+```
+iOS 对应 `FlutterEngineGroup`。**这是混合开发内存优化的第一课**。
+
+2. **引擎预热**。引擎首次创建要 200-500ms。可以在 App 启动时后台预创建（`FlutterEngineCache`），打开 Flutter 页面时直接取：
+
+```kotlin
+FlutterEngineCache.getInstance().put("main", engine)   // 预创建
+// 用时
+FlutterActivity.withCachedEngine("main").build(context)
+```
+
+3. **路由怎么打通**。原生跳 Flutter 用 `initialRoute`，Flutter 跳原生用 Channel 通知。**双向路由要统一管理**，否则返回栈会乱（常见 bug：Flutter 页返回后原生页面栈没同步）。
+
+4. **状态传递**。不要用全局变量，用 `initialRoute` 的参数 + Channel 双向通信，或共享一个 Repository。
+
+5. **`FlutterFragment` 更灵活**。可以嵌进任意 `ViewGroup`（如 `ViewPager` 的一页），而不是整页 `Activity`。
+
+**主流方案二：PlatformView**
+
+用来在 Flutter 里嵌原生控件（地图、WebView）。见 Q50，代价是渲染栈混合。
+
+**方案三：混合栈管理（老方案，现在少用）**
+
+`flutter_boost`（闲鱼）这类框架，解决的问题是"原生页面和 Flutter 页面互相跳转时，内存和返回栈怎么管理"。**现在的趋势是用官方 Add-to-App + 统一路由**，逐步弃用这些框架，因为它们要 hook 很多框架内部行为，升级 Flutter 版本时很痛苦。
+
+**面试话术**："混合开发最容易被低估的是内存和启动——每个 Flutter 引擎都是一份独立的 VM。所以一定要用 `FlutterEngineGroup` 共享，再配 `FlutterEngineCache` 预热。我见过一个项目每个 Flutter 页面一个新引擎，用户点几次就 OOM 了。"
+
+@@Q 54. Flutter 的包体积怎么优化？
+@@ANSWER
+**先量再减**。用官方工具看明细：
+
+```bash
+flutter build apk --analyze-size
+flutter build ipa --analyze-size
+```
+
+输出会按 **引擎 / Dart 代码 / 资源 / 依赖 / 原生库** 分类列出体积。**不看明细就优化等于瞎猜**。
+
+**典型体积构成**（release APK，单 ABI）：
+
+| 部分 | 大小 |
+|---|---|
+| Flutter 引擎（`libflutter.so`） | 4~8MB |
+| Dart 代码（AOT snapshot） | 1~5MB |
+| 图标字体（MaterialIcons） | ~1.5MB |
+| 资源（图片/字体） | 视项目 |
+| 原生库 / 插件 | 视插件 |
+
+**八个具体手段**：
+
+**① 分 ABI 打包（立竿见影）**
+
+```bash
+flutter build apk --split-per-abi
+```
+默认的 fat APK 包含 arm64 + armeabi-v7a + x86_64 三份引擎，**分 ABI 后单包体积能少 30-40%**。上架应用商店时用 AAB（`flutter build appbundle`），Google Play 会按设备下发对应 ABI。
+
+**② 移除未使用的图标字体**
+
+```yaml
+# pubspec.yaml
+flutter:
+  uses-material-design: true   # 默认会打包完整 MaterialIcons（1.5MB+）
+```
+如果只用了少量图标，可以改成 `false` 并自己引入所需图标，或用 `flutter_launcher_icons` 类似的 tree-shaking 方案。**注意：`--tree-shake-icons` 是默认开启的**，它会把字体里未使用的字形裁掉——但如果你用动态拼接的 `IconData`（`IconData(codePoint)`），裁不掉，会保留全集。
+
+**③ 压缩图片资源**
+
+- 用 WebP 替代 PNG（省 25-35%）
+- 用 `flutter_image_compress` 或构建脚本批量压缩
+- 删除多倍图里用不到的（`3.0x` 目录）
+- 大图改为网络下发 + 预加载
+
+**④ 精简依赖**
+
+```bash
+flutter pub deps --style=compact   # 看依赖树
+```
+检查有没有引入一个"只用了一个小功能"的大包。特别注意 `intl`（体积不小）、`flutter_localizations`、图表库、富文本编辑器。
+
+**⑤ `--split-debug-info` + `--obfuscate`**
+
+```bash
+flutter build apk --release --obfuscate --split-debug-info=build/symbols
+```
+`--split-debug-info` 把符号表从包里剥离（**能省 10-15%**），符号表另存用于崩溃还原。`--obfuscate` 让 Dart 符号变成无意义名字，进一步压缩。
+
+**⑥ 避免引入多余的原生库 ABI**
+
+很多插件带 `.so`（如 FFmpeg、OpenCV），要检查是否包含 x86（模拟器用，可以不打包）：
+
+```gradle
+android {
+  defaultConfig {
+    ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+  }
+}
+```
+
+**⑦ 延迟加载（deferred import）**
+
+```dart
+import 'heavy_feature.dart' deferred as heavy;
+// 用时
+await heavy.load();
+```
+把非首屏的重代码拆成单独的 part，运行时才加载。**注意**：Web 上效果好，Android/iOS 上收益有限（因为都在同一个 snapshot 里）。
+
+**⑧ 用 `--tree-shake-icons` 确认 + `--no-tree-shake-icons` 排查**
+
+构建日志里会打印：
+```
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 4520 bytes (99.7% reduction).
+```
+如果看到 reduction 很小，说明有动态 `IconData` 导致裁不掉。
+
+**面试话术**："我先跑 `--analyze-size` 看明细，通常最大头是三块：引擎、图标字体、图片资源。分 ABI + 裁图标字体 + 图片转 WebP，这三步一般能省 40% 左右。剩下的看依赖，把只用了一个小功能的大包换掉。"
+
+@@Q 55. Flutter 的路由方案有哪些？`Navigator` 1.0 和 2.0 有什么区别？
+@@ANSWER
+**Navigator 1.0（命令式）**：`push` / `pop` 操作一个栈。
+
+```dart
+Navigator.push(context, MaterialPageRoute(builder: (_) => DetailPage()));
+Navigator.pop(context, result);
+```
+
+优点：简单直观。缺点：
+- **无法声明式管理路由**（不能"根据状态算出应该显示哪一页"）
+- **深链接（deep link）支持差**：外部 URL 进来要手动解析并 push 一串页面
+- **Web 的浏览器前进后退**、URL 同步很别扭
+- 页面栈状态无法被外部（如状态管理）持有
+
+**Navigator 2.0（声明式，`Router` API）**：核心概念是"**路由栈是状态的函数**"。
+
+```dart
+Router(
+  routeInformationParser: MyParser(),      // URL → 路由信息
+  routerDelegate: MyDelegate(),            // 路由信息 → 页面栈
+  backButtonDispatcher: ...,
+)
+
+class MyDelegate extends RouterDelegate<MyRoute> with ChangeNotifier {
+  List<Page> _pages = [];
+  @override
+  Widget build(BuildContext context) => Navigator(
+    pages: _pages,                          // 页面栈由状态决定
+    onPopPage: (route, result) { _pages.removeLast(); notifyListeners(); return true; },
+  );
+}
+```
+
+优点：深链接、Web URL、系统返回键、状态驱动导航全部统一。缺点：**样板代码极多**（要自己实现 Parser + Delegate）。
+
+**所以实战中几乎不会直接用 `Router`**，而是用封装好的第三方方案：
+
+| 方案 | 特点 | 适合 |
+|---|---|---|
+| **go_router**（官方推荐） | 基于 `Router` 封装，声明式路由表、深链接、嵌套路由、重定向、路由守卫 | **新项目首选** |
+| auto_route | 代码生成，类型安全，支持嵌套和参数类型检查 | 大型项目 |
+| Navigator 1.0 裸用 | 简单 | 小项目、页面少 |
+| GetX 路由 | 有自己的栈 | 已用 GetX 的项目 |
+
+**`go_router` 的关键能力**（能说出这几个就够）：
+
+```dart
+final router = GoRouter(
+  initialLocation: '/',
+  redirect: (context, state) {
+    if (!isLoggedIn && state.uri.path != '/login') return '/login';   // 路由守卫
+    return null;
+  },
+  routes: [
+    GoRoute(path: '/', builder: (_, __) => HomePage()),
+    GoRoute(
+      path: '/user/:id',                                    // 路径参数
+      builder: (_, state) => UserPage(id: state.pathParameters['id']!),
+      routes: [ShellRoute(...)],                            // 嵌套路由（带共享外壳）
+    ),
+  ],
+);
+```
+
+- **路径参数**（`:id`）和 **query 参数** 自动解析
+- **`redirect`** 做登录拦截、权限判断
+- **`ShellRoute`** 做"底部导航 + 子页面切换"（保持底部栏不变）
+- **`refreshListenable`** 让路由随登录态自动重算
+
+**面试话术**："`Navigator 1.0` 的问题是'导航是动作'，`2.0` 把导航变成'状态的投影'，所以深链接和 Web URL 才能自然支持。但 2.0 直接用样板太多，实际都用 go_router。选型上我会看有没有 Web/深链接需求——有就必须 2.0 系，没有的话 1.0 也够。"
+
+@@Q 56. Flutter 怎么做国际化和主题切换？
+@@ANSWER
+**国际化三件套**：`flutter_localizations` + `intl` + `l10n.yaml`。
+
+**标准步骤**：
+
+```yaml
+# pubspec.yaml
+dependencies:
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+
+flutter:
+  generate: true      # 开启 l10n 代码生成
+```
+
+```yaml
+# l10n.yaml
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+```
+
+```json
+// lib/l10n/app_en.arb
+{
+  "@@locale": "en",
+  "hello": "Hello {name}",
+  "@hello": {
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "itemCount": "{count, plural, =0{No items} =1{One item} other{{count} items}}"
+}
+```
+
+```dart
+MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  locale: _locale,                    // 切换语言时改这个
+)
+
+// 使用
+Text(AppLocalizations.of(context)!.hello('Tom'))
+```
+
+**关键点**：
+
+1. **`intl` 的 ICU 语法**支持复数（plural）、性别（select）、日期数字格式化，不用自己拼字符串。**这是"专业国际化"和"复制一份中文文案"的分水岭**。
+2. **`GlobalMaterialLocalizations.delegate` 必须加**，否则 `DatePicker`、`TextField` 的"取消/确定"还是英文。
+3. **`locale` 传 null 时跟随系统**，传具体值则强制。切换语言要**保存到本地**并在启动时读回来。
+4. **RTL 支持**：阿拉伯语等从右到左的语言，要用 `EdgeInsetsDirectional` / `AlignmentDirectional` 而不是 `EdgeInsets.only(left:)`，`Directionality` 会自动镜像。**这是最容易漏的一点**。
+
+**主题切换**：
+
+```dart
+MaterialApp(
+  theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue), useMaterial3: true),
+  darkTheme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: Brightness.dark)),
+  themeMode: _mode,          // ThemeMode.system / light / dark
+)
+```
+
+**实现动态主题（换肤）的三种层次**：
+
+1. **只用 `ThemeMode`**：亮/暗跟随系统。最简单。
+2. **`ColorScheme.fromSeed` 换种子色**：Material 3 会推导出整套协调的配色，改一个 seed 就能换主题色。**这是 M3 的核心能力，比手改十几个颜色靠谱**。
+3. **完整换肤（多套主题）**：维护多份 `ThemeData` 或用 `ThemeExtension` 定义自定义 token：
+
+```dart
+class BrandColors extends ThemeExtension<BrandColors> {
+  final Color gradientStart;
+  final Color gradientEnd;
+  @override
+  BrandColors copyWith({Color? gradientStart, Color? gradientEnd}) => ...;
+  @override
+  BrandColors lerp(BrandColors? other, double t) => ...;   // 支持主题切换动画
+}
+
+// 注册
+ThemeData(extensions: [BrandColors(...)])
+// 使用
+Theme.of(context).extension<BrandColors>()!.gradientStart
+```
+
+**为什么要 `ThemeExtension`**：`ThemeData` 只有固定字段，业务自定义的颜色/尺寸/圆角没有地方放。`ThemeExtension` 让你把设计 token 挂进主题，且实现 `lerp` 后**主题切换有平滑过渡动画**。这是"主题做得专业"的标志。
+
+**面试话术**："主题这块我一般分三层：系统亮暗用 `ThemeMode`，主色用 `ColorScheme.fromSeed`，业务自定义的 token 用 `ThemeExtension` 挂进去。这样设计稿改版只改 token，不用满项目搜颜色常量。"
