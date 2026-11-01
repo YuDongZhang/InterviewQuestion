@@ -1195,13 +1195,13 @@ show("hi", duration = 2000, animate = false) // 命名参数，跳过顺序
 
 `IntArray` 等是基本类型数组（`int[]`），`Array<Int>` 是装箱数组（`Integer[]`）。前者没有装箱开销，性能敏感的地方要用前者。用 `intArrayOf` / `IntArray(n)` 创建。
 
-@@Q Kotlin 里哪些写法「第一眼晦涩」？十个反直觉特性的统一解释
+@@Q Kotlin 里哪些写法「第一眼晦涩」？十一个反直觉特性的统一解释
 @@SEQ 7-9
 @@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
 @@LEVEL 进阶
 @@PREREQ 函数类型与 lambda（2-1、2-7）、SAM 转换（2-8）
 @@ANSWER
-这些特性看着互不相干，其实是同一件事：**编译器在你写的那行代码旁边，悄悄补了一堆东西**。补法只有三类 —— 生成新代码（`data class` 的 `componentN`、`by` 委托的转发方法、`object :` 的匿名类）、改变调用约定（`::` 把方法包成函数对象、闭包把 `var` 包成 `Ref`、`infix` 在调用点省掉点和括号）、改变控制流（`tailrec` 把递归改成循环、契约把额外事实告诉编译器）。
+这些特性看着互不相干，其实是同一件事：**编译器在你写的那行代码旁边，悄悄补了一堆东西**。补法只有三类 —— 生成新代码（`data class` 的 `componentN`、`by` 委托的转发方法、`object :` 的匿名类）、改变调用约定（`::` 把方法包成函数对象、闭包把 `var` 包成 `Ref`、`infix` 在调用点省掉点和括号、运算符映射成具名方法）、改变控制流（`tailrec` 把递归改成循环、契约把额外事实告诉编译器、标签决定 `return` 落到哪）。
 
 所以读这类代码的方法只有一个：**别盯着语法看，问「编译器在这里加了什么」**。SAM 之所以难懂也是这个道理 —— Java 为了传一段代码造了个接口盒子，Kotlin 换了一套更省事的模型，但代价是表面语法看不出底层动作。
 
@@ -1209,13 +1209,13 @@ show("hi", duration = 2000, animate = false) // 命名参数，跳过顺序
 @@DETAIL
 ## 一、先建立一个统一视角
 
-把这十个特性按「编译器干了什么」分类，比按语法分类有用得多：
+把这十一项按「编译器干了什么」分类，比按语法分类有用得多：
 
 ```mermaid
 flowchart TD
   A["表面看到的<br/>一行代码"] --> B["生成新代码<br/>componentN 解构<br/>by 委托转发<br/>object : 匿名类"]
-  A --> C["改变调用约定<br/>:: 包成函数对象<br/>闭包 var 包成 Ref<br/>infix 省掉点和括号"]
-  A --> D["改变控制流<br/>tailrec 递归转循环<br/>契约给编译器事实"]
+  A --> C["改变调用约定<br/>:: 包成函数对象<br/>闭包 var 包成 Ref<br/>infix 省掉点和括号<br/>运算符也是方法"]
+  A --> D["改变控制流<br/>tailrec 递归转循环<br/>契约给编译器事实<br/>标签指定返回点"]
 ```
 
 三类对应的排查方式完全不同：第一类要去 `javap` 看生成了什么类，第二类要看调用点的字节码长什么样，第三类要看编译器有没有"按你说的"改写。
@@ -1243,6 +1243,8 @@ fun main() {
 | `String::isBlank` | `(String) -> Boolean` | 成员函数引用，**未绑定**，实参就是接收者 |
 | `str::isBlank` | `() -> Boolean` | **绑定**引用，实例已固定，不用再传 |
 | `::User` | `(Int, String) -> User` | 构造引用，调用它等于 new |
+| `String::length` | `KProperty1<String, Int>` | **属性**引用，也能当 `(String) -> Int` |
+| `str::length` | `KProperty0<Int>` | 绑定**属性**引用；属性是 `var` 时是 `KMutableProperty0` |
 
 最容易错的两点：
 
@@ -1250,6 +1252,19 @@ fun main() {
 2. **构造引用在 Kotlin 里是 `::User`，不是 `User::new`。** `User::new` 是 Java 的写法，Kotlin 里会被理解成「引用 `User` 类中名为 `new` 的成员」，直接编译错误。
 
 绑定引用是大部分人学 `::` 时漏掉的一块：它省掉的是「每次调用都要重复传同一个实例」。
+
+**函数引用和属性引用拿到的不是同一种东西** —— 前者是 `KFunction`，后者是 `KProperty`。属性引用最反直觉的地方是**它能写回原对象**：
+
+```kotlin
+class Counter { var count = 0 }
+
+val c = Counter()
+val p = c::count          // KMutableProperty0<Int>
+p.set(5)                  // 真的等价于 c.count = 5
+println(c.count)          // 5
+```
+
+一个「引用」居然能改原对象，Java 里没有任何对应物。这也解释了为什么 `::` 既出现在 6-1 的反射里、又出现在函数传递里：它背后是两套接口。
 
 ## 三、闭包能改外部变量，Java 不能
 
@@ -1358,11 +1373,21 @@ val s = build {
 }
 ```
 
-Java 完全没有这个概念：Java 没有"给一段代码指定隐式 this"的语法。`apply` / `run` / `with` / `also` 全是靠它实现的：
+Java 完全没有这个概念：Java 没有"给一段代码指定隐式 this"的语法。作用域函数里，`apply` / `run` / `with` 用的是接收者类型（lambda 体内写 `this`），而 `let` / `also` 用的是**普通函数类型**（lambda 体内写 `it`）—— 这条就是五个函数最本质的分界线：
 
 ```kotlin
 public inline fun <T> T.apply(block: T.() -> Unit): T
 ```
+
+| 函数 | block 的类型 | lambda 里怎么拿接收者 | 返回什么 |
+|---|---|---|---|
+| `apply` | `T.() -> Unit` | `this` | 接收者自己 |
+| `run` | `T.() -> R` | `this` | lambda 的结果 |
+| `with` | `T.() -> R` | `this` | lambda 的结果 |
+| `let` | `(T) -> R` | `it` | lambda 的结果 |
+| `also` | `(T) -> Unit` | `it` | 接收者自己 |
+
+`apply` 和 `also` 都返回自己，区别就在一个用 `this`、一个用 `it`；`let` 和 `run` 同理。真正依赖接收者类型的只有前三行。
 
 很多人天天用 `apply`，但从没看懂这行签名。它是高阶函数里第二难的一块，仅次于 `inline` 那一套，专篇见 2-5。
 
@@ -1396,7 +1421,7 @@ inline fun String?.isNotNull(): Boolean {
 | 来源 | JetBrains 注解库 | Kotlin 标准库 |
 | 谁在读 | IDE（IntelliJ） | Kotlin 编译器 |
 | 作用 | 空值推断提示 | 启用智能转换、控制流分析 |
-| 生效范围 | 主要针对 Java 方法 | Kotlin 函数，且必须是 inline |
+| 生效范围 | 主要针对 Java 方法 | Kotlin 函数；`callsInPlace` 这一类额外要求 `inline`，`returns` / `implies` 不需要 |
 
 名字像、机制不同，混着记必然出错。契约本身见 2-3。
 
@@ -1411,25 +1436,120 @@ tailrec fun sum(n: Int, acc: Int = 0): Int =
 
 它的限制很硬，最常见的失效原因是递归不在尾部位置（比如 `return n + sum(n-1)`），其次是包在 `try`/`catch` 里、或者是 `open` 函数。编译器在能优化时会静默优化，不能优化时只给一个警告而不是错误 —— **警告容易被忽略，然后线上爆栈**。细节见 2-6。
 
-## 十一、按"难懂程度"排个学习顺序
+## 十一、`return@label`：`return` 到底返回到哪
+
+这一项和 §三 是一对：`var` 被捕获后语义变了，`return` 被内联后语义也变了。而且这一项比 §三 更容易埋雷，因为它**不报编译错误**。
+
+先看一段看着没问题的代码：
+
+```kotlin
+fun firstEven(list: List<Int>): Int {
+    list.forEach {
+        if (it % 2 == 0) return it     // 编译通过
+    }
+    return -1
+}
+```
+
+它的实际行为是「从 `firstEven` 直接返回」，**不是**「跳过这一轮」。原因：`forEach` 是 `inline` 的，lambda 体被摊进调用点，里面的 `return` 就变成了**非局部返回** —— 返回到最近的外层具名函数，而不是 lambda。
+
+三种 `return` 语义要分清：
+
+| 场景 | `return` 返回到 | 裸 `return` 能写吗 |
+|---|---|---|
+| 非 inline 的高阶函数（如 `Runnable { }`） | lambda 自己 | 不能，只能 `return@label` |
+| inline 高阶函数（`forEach`、`apply`、`run`） | **外层函数**（非局部返回） | 能，而且这就是默认行为 |
+| 具名函数 / `fun` 匿名函数 | 它自己 | 能 |
+
+想「只结束这一轮」，必须写标签：
+
+```kotlin
+list.forEach {
+    if (it % 2 == 0) return@forEach    // 相当于 continue
+}
+```
+
+标签有三种来源，第三种最容易被忽略：
+
+1. **隐式标签**：函数名本身就能当标签用，`return@forEach`、`return@apply`
+2. **显式标签**：`outer@ for (...) { ... break@outer }`，可以给循环或 lambda 起名
+3. **接收者标签**：`this@MainActivity`、`this@Outer`，用来穿透多层嵌套的 `this`
+
+关于 `break` / `continue`：**Kotlin 2.2.0 起非局部 `break` / `continue` 已转为稳定特性**，在 inline lambda 里可以直接作用于外层循环：
+
+```kotlin
+outer@ for (row in grid) {
+    row.forEach { cell ->
+        if (cell.isBad()) continue@outer    // 继续下一行
+        if (cell.isEnd()) break@outer       // 跳出这两重循环
+    }
+}
+```
+
+在 2.2 之前这段只能靠标志位加 `return@label` 模拟，所以老代码里常见 `var found = false` 这种写法 —— 看到它，多半就是当年的替代方案。
+
+实务建议：**一个 lambda 里出现两个以上 `return@x` 就改回普通 `for` 循环**。标签一多，控制流比 Java 更难读，这是 Kotlin 少数「语法糖反而降低可读性」的地方。
+
+## 十二、`a[0]` 和 `a + b` 背后是方法调用
+
+Java 不支持运算符重载，所以看到 `map[key]`、`list + 1`、`x in a..b` 会觉得凭空多了语法。它们在 Kotlin 里全是**固定名字的方法调用**，编译器只做一件事：把符号翻译成方法名。
+
+| 你写的 | 实际调用的 | 备注 |
+|---|---|---|
+| `a[i]` | `a.get(i)` | |
+| `a[i] = v` | `a.set(i, v)` | |
+| `a + b` | `a.plus(b)` | |
+| `a += b` | `a.plusAssign(b)`，或退化成 `a = a.plus(b)` | 两个都定义会报歧义 |
+| `a - b` / `a * b` / `a / b` / `a % b` | `minus` / `times` / `div` / `rem` | |
+| `-a` / `!a` | `unaryMinus()` / `not()` | |
+| `a++` | `a.inc()` | |
+| `a == b` | `a.equals(b)` | **不需要** `operator`，`equals` 是 `Any` 的成员 |
+| `a < b` | `a.compareTo(b) < 0` | 所以实现 `Comparable` 就能比大小 |
+| `a in b` | `b.contains(a)` | 接收者被反转了 |
+| `a..b` | `a.rangeTo(b)` | |
+| `a()` | `a.invoke()` | 见 2-7 |
+
+三个容易搞错的点：
+
+1. **优先级不能改**：重载只决定「符号调哪个方法」，`a + b * c` 永远先算乘法
+2. **`==` 和 `in` 的接收者是反的**：`x in list` 调的是 `list.contains(x)`，不是 `x.contains(list)`
+3. **`+=` 有两条路**：有 `plusAssign` 就原地改，没有就退化成 `a = a.plus(b)` 换对象；两个都定义会报 `Assignment operators ambiguity`
+
+想自己定义，加 `operator` 修饰符，且方法名必须是上表里的名字 —— 名字写错编译器不认，也不会提示「你是不是想重载 `+`」：
+
+```kotlin
+class Money(val cents: Long) {
+    operator fun plus(other: Money) = Money(cents + other.cents)
+    operator fun compareTo(other: Money) = cents.compareTo(other.cents)
+}
+
+val total = Money(150) + Money(250)      // Money(400)
+println(Money(100) < Money(200))         // true，走的是 compareTo
+```
+
+现实建议：除了数值、单位、集合这类**本身就有明确自然语义**的类型，别乱重载运算符。`data class` 加上 `plus` 之后，`a + b` 到底是哪种合并语义，读代码的人猜不出来。
+
+## 十三、按"难懂程度"排个学习顺序
 
 如果目标是先看懂 Android 项目里满地都是的写法，顺序建议如下：
 
 | 优先级 | 特性 | 理由 |
 |---|---|---|
-| 1 | 接收者函数类型 `T.() -> Unit` | `apply`/`run`/`with`/`also` 以及所有 DSL 的地基 |
+| 1 | 接收者函数类型 `T.() -> Unit` | `apply`/`run`/`with` 和所有 DSL 的地基（`let`/`also` 不用它） |
 | 2 | 函数引用 `::` 与绑定引用 | 事件回调、策略注入里到处都是，且容易和调用混淆 |
 | 3 | 闭包改外部变量 | 和 Java 语义相反，直接影响正确性判断 |
-| 4 | `by` 的两种委托 | Android 里 `by lazy`、`by viewModels()` 高频 |
-| 5 | `object` 三形态 | 命名和语义要一次分清 |
-| 6 | 解构 `componentN` | 用起来简单，但"按位置匹配"的坑要知道 |
-| 7 | `infix` | 见到能认出来即可，读懂 `to` 就够日常 |
-| 8 | `tailrec` | 用得少，知道它限制在哪就行 |
-| 9 | 契约 | 读标准库源码才会碰到，写业务基本不用 |
+| 4 | `return@label` 与非局部返回 | 不报错但行为反直觉，是生产事故高发区 |
+| 5 | `by` 的两种委托 | Android 里 `by lazy`、`by viewModels()` 高频 |
+| 6 | `object` 三形态 | 命名和语义要一次分清 |
+| 7 | 解构 `componentN` | 用起来简单，但"按位置匹配"的坑要知道 |
+| 8 | 运算符约定表 | `[]`、`in`、`+` 用得极多，看过一遍就够用 |
+| 9 | `infix` | 见到能认出来即可，读懂 `to` 就够日常 |
+| 10 | `tailrec` | 用得少，知道它限制在哪就行 |
+| 11 | 契约 | 读标准库源码才会碰到，写业务基本不用 |
 
 前三项是一套体系（都围绕"代码怎么当值传递"），和 2-7、2-8 串起来就是完整的函数模型。
 
-## 十二、面试追问
+## 十四、面试追问
 
 **Q：`::sayHello` 和 `{ sayHello(it) }` 有区别吗？**
 
