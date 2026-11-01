@@ -1,0 +1,1195 @@
+@@Q 从 Java 转到 Kotlin，最需要重建的几个心智模型是什么？
+@@SEQ 7-1
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 入门
+@@PREREQ 熟练写 Java、能看懂 Kotlin 基本语法
+@@ANSWER
+Kotlin 不是"写法更短的 Java"。它在**五个地方把默认值反了过来**：可空性（Java 人人都可能 null，Kotlin 默认不能 null）、可变性（推荐 `val` 优先）、继承开放度（类和方法默认 `final`）、语句与表达式（`if` / `when` / `try` 都能有值）、复用方式（扩展函数和委托取代一部分继承）。
+
+看不透这五个反转，就会持续用 Java 的直觉读 Kotlin 代码，然后觉得"这段怎么怪怪的"。这一章按"类型层 → 成员层 → 写法层"三块拆开对照，每条都能独立看。
+@@DETAIL
+## 一、先接受一件事：Kotlin 的设计目标是"默认安全"
+
+Java 的默认值是"最自由"：引用可以为 null、字段可变、类可以继承、方法可以重写。自由意味着责任转移给调用方，也意味着 bug 转移到了运行时。
+
+Kotlin 反过来：默认值是"最保守"，需要放开的地方必须显式声明。这就是 `?`、`open`、`override`、`lateinit` 这些关键字存在的理由 —— 它们都是"我要打破默认"的声明书。
+
+```mermaid
+flowchart TD
+  A["Java 开发者"] --> B["类型层<br/>可空性 · 型变 · 擦除"]
+  A --> C["成员层<br/>属性 · 静态 · 默认 final"]
+  B --> D["写法层<br/>表达式化 · 扩展 · 委托"]
+  C --> D
+  D --> E["心智对齐：先问默认值是什么"]
+```
+
+## 二、Java 与 Kotlin 的五个默认值反转
+
+| 维度 | Java 默认 | Kotlin 默认 | 打破默认要写的关键字 |
+|---|---|---|---|
+| 可空性 | 任何引用都可能为 null | 不能为 null | `?` |
+| 可变性 | 字段可变 | 推荐 `val`（不可变） | `var` |
+| 继承 | 类和方法都能继承重写 | 类和成员都 `final` | `open` / `abstract` |
+| 语句 vs 表达式 | `if` / `switch` / `try` 是语句 | 都是表达式，有返回值 | 不需要，直接赋值 |
+| 复用 | 主要靠继承 | 扩展函数、委托、组合 | 需要显式声明接口实现 |
+
+这张表建议背下来。后面遇到"为什么编译不过"时，八成答案就在某一行的第四列 —— 你少写了一个显式声明。
+
+## 三、类型层：null 从"意外"变成"类型的一部分"
+
+Java 里 `String` 和 `String` 可能为 null 是同一个类型，空指针是运行时才发现的事。Kotlin 把它拆成两个类型：
+
+```kotlin
+val a: String = "x"    // 永远不为 null
+val b: String? = null  // 可能为 null，用之前必须处理
+a.length    // OK
+b.length    // 编译错误
+```
+
+关键点是**编译期**就拦住。这不是靠运行时检查，是靠类型检查。细节和 `!!` 的代价见 7-2。
+
+## 四、成员层：属性取代字段，静态成员换了位置
+
+Java 里"字段 + getter/setter"是三样东西，Kotlin 里合并成一个属性：
+
+```kotlin
+class User {
+    var name: String = ""   // 一个声明，编译后仍是一个私有字段 + 两个方法
+}
+```
+
+所以 Java 侧看 Kotlin 类，照样有 `getName()` / `setName()`。区别在于**你不需要手写它们**，也不需要 Lombok。细节见 7-3。
+
+同理，Java 的 `static` 在 Kotlin 里没有直接对应物，而是被拆成了顶层函数、`object`、`companion object` 三种形态。这是 Java 开发者最容易"找不到东西在哪"的地方，见 7-5。
+
+## 五、写法层：语句变表达式，继承让位于扩展
+
+Java 里要给变量按条件赋值，得先声明再赋值：
+
+```java
+// Java：先声明，再在分支里赋值
+String label;
+if (count > 0) { label = "有"; } else { label = "无"; }
+```
+
+Kotlin 里 `if` 本身有值：
+
+```kotlin
+// Kotlin：if 是表达式，直接赋给 val，变量还可以是 final 的
+val label = if (count > 0) "有" else "无"
+```
+
+这一条改变的不只是行数，而是**能不能用 `val`**。Java 里因为要先声明后赋值，很多本地变量不得不写成非 final；Kotlin 里同样的逻辑可以全程 `val`，可读性和安全性都上一个台阶。语法速查见 7-8。
+
+## 六、这一章怎么读
+
+按你卡住的地方跳：
+
+| 你的困惑 | 看哪条 |
+|---|---|
+| `String?` 和 `String` 到底差在哪，`!!` 能不能用 | 7-2 |
+| 为什么不写 getter/setter 也能被 Java 访问 | 7-3 |
+| 为什么我的类不能被继承、`data class` 算什么 | 7-4 |
+| `static` 方法/常量去哪了、`companion object` 是什么 | 7-5 |
+| 受检异常怎么没了、`use {}` 和 `synchronized` 怎么用 | 7-6 |
+| `Stream` 在哪、`Sequence` 什么时候用 | 7-7 |
+| 三元、`switch`、数组、`==` 怎么翻译 | 7-8 |
+
+**一条贯穿全章的建议**：看不懂某个 Kotlin 写法时，先问"编译器替我做了什么"，再去 `javap` 看一眼。这一章每一条都会给这个视角，因为它是唯一不会骗人的视角。
+
+@@Q Kotlin 的空安全是怎么实现的？`!!` 为什么被称为坏味道？
+@@SEQ 7-2
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 进阶
+@@PREREQ Java 的 null 处理、可空类型基础
+@@ANSWER
+Kotlin 把可空性做成了**类型的一部分**：`String` 和 `String?` 是两个不同的类型，前者保证非空，后者用之前必须处理。检查发生在编译期，靠类型检查，不是运行时判断。
+
+`!!` 之所以是坏味道，因为它把这个保障**原地作废**：它告诉编译器"我保证不为 null"，一旦错了就是 `NullPointerException`，而且栈里指向的是 `!!` 这一行，不是 null 真正的来源，排查成本比 Java 的 NPE 还高。
+
+正确姿势是按场景三选一：能兜底就用 `?:`，能跳过就用 `?.`，确实该早失败就用 `requireNotNull` / `checkNotNull`，而不是 `!!`。
+@@DETAIL
+## 一、两个类型，不是两个注解
+
+```kotlin
+val a: String = "x"
+val b: String? = null
+
+a.length        // OK
+b.length        // 编译错误：Only safe (?.) or non-null asserted (!!.) calls are allowed
+b?.length       // 类型是 Int?，可能为 null
+b?.length ?: 0  // 类型是 Int，兜底成 0
+```
+
+对比 Java 的 `@Nullable` / `@NonNull`：那些是**注解**，靠工具（IDE、Lint、Checker Framework）提示，编译器本身不强制。Kotlin 的 `?` 是**类型系统的一部分**，编译器必须管。
+
+这个差别决定了能不能"绕过"。Java 里加个注解但照样解引用，编译通过，只是 IDE 画黄线；Kotlin 里 `b.length` 根本编译不过。
+
+## 二、编译期保证，运行时仍有一道检查
+
+既然编译期就保证了，为什么还会有 NPE？因为 Kotlin 要跟 Java 互操作，而 Java 侧没有这个保证。所以编译器会在**公开 API 的入口**插入参数检查：
+
+```kotlin
+fun greet(name: String) = println(name)
+```
+
+编译后大致是：
+
+```java
+public static final void greet(@NotNull String name) {
+    Intrinsics.checkNotNullParameter(name, "name");
+    System.out.println(name);
+}
+```
+
+这个检查只加在**对外可见**的函数参数上。纯内部调用（编译器能确定非空）不会重复插检查，所以不用担心"到处都有开销"。
+
+这也解释了两类真实崩溃的来源：Java 侧传了 null 进来（检查拦在入口，栈里能看到 `checkNotNullParameter`），以及平台类型（见 6-4）绕过了编译期检查。
+
+```mermaid
+flowchart TD
+  A["一个可能为 null 的值"] --> B["声明成 T?"]
+  B --> C["?. 安全调用：结果还是 T?"]
+  B --> D["?: 兜底：结果变成 T"]
+  B --> E["!! 断言：结果变成 T，错了就崩"]
+  B --> F["if x != null：智能转换成 T"]
+```
+
+## 三、智能转换：什么时候灵，什么时候不灵
+
+Kotlin 会在你判空之后自动把 `String?` 当成 `String` 用，这叫智能转换：
+
+```kotlin
+if (b != null) {
+    b.length        // 不用再写 b!!，编译器知道这里非空
+}
+```
+
+但智能转换有明确失效场景，这正是很多人抱怨"明明判过空了还报错"的原因：
+
+| 场景 | 为什么失效 |
+|---|---|
+| `var` 成员属性 | 判空和用之间可能被别的线程改掉 |
+| 自定义 getter 的属性 | 每次读都重新执行 getter，返回值不保证一致 |
+| 被 lambda 捕获后又可能被修改的 `var` | 闭包内的执行时机不确定 |
+| 跨模块的 `open` 属性 | 子类可以覆盖 getter |
+
+解决办法都很朴素：先拷到局部变量再判。
+
+```kotlin
+// 属性是 var，智能转换不生效
+if (user.name != null) {
+    println(user.name.length)   // 编译错误
+}
+
+// 拷到局部 val，智能转换生效
+val name = user.name
+if (name != null) {
+    println(name.length)        // OK
+}
+```
+
+## 四、`lateinit`、`by lazy`、可空，怎么选
+
+非空类型必须在构造完成时就有值。但有些场景拿不到（Android 的 `onCreate` 里才初始化的 View、依赖注入的字段），于是有三条路：
+
+| 方案 | 适用 | 崩溃风险 | 能否是 `val` |
+|---|---|---|---|
+| `lateinit var` | 生命周期晚于构造，但用之前一定赋值 | 有，未赋值就访问会抛 `UninitializedPropertyAccessException` | 不能 |
+| `by lazy` | 第一次访问时才算，且只算一次 | 无（除非初始化本身抛） | 能 |
+| `T?` 可空 | 真的可能一直没有值 | 无，但要处理 null | 能 |
+
+`lateinit` 的限制要记住：只能是 `var`、只能用于引用类型（`Int` 这种基本类型不行，因为它们编译后是 `int`，没法用 null 表示"未初始化"）、不能是自定义 getter 的属性。
+
+用之前可以先判：
+
+```kotlin
+if (::adapter.isInitialized) {
+    adapter.refresh()
+}
+```
+
+`::adapter` 在这里拿的是属性引用，`isInitialized` 是 `lateinit` 专属的检查能力。
+
+## 五、`!!` 到底错在哪
+
+`!!` 的语义是"如果为 null 就抛 NPE"。它本身不是语法错误，问题在于它**把编译期的保障换成了运行时的赌注**，而且赌错的代价很隐蔽。
+
+对比一下两种写法的崩溃信息：
+
+```kotlin
+// 用 !!
+val len = user.name!!.length
+// 崩溃：NullPointerException at Foo.kt:12（指向 !!，但 name 为什么是 null？不知道）
+
+// 用 requireNotNull
+val name = requireNotNull(user.name) { "user.name 不应为空，userId=${user.id}" }
+val len = name.length
+// 崩溃：IllegalArgumentException: user.name 不应为空，userId=42（当场知道原因和上下文）
+```
+
+差别不只是异常类型，是**排查时拿到的信息量**。`!!` 只告诉你"这里空了"，`requireNotNull` 能带上你当时能拿到的所有上下文。
+
+所以规则可以写得很硬：
+
+1. 能兜底 → `?: 默认值`
+2. 只需要在非空时做点什么 → `?.let { }` 或 `if (x != null)`
+3. 这个值空了就是程序 bug → `requireNotNull` / `checkNotNull`，带消息
+4. 只有当"性能极端敏感 + 已经在外层判过 + 上下文能保证"三条同时成立，才考虑 `!!`
+
+## 六、面试追问
+
+**Q：Kotlin 做了空安全，为什么还会 NPE？**
+
+三个来源：Java 互操作（平台类型，见 6-4）、`!!` 显式断言、以及反射/序列化等绕过编译期检查的手段。Kotlin 的空安全是**编译期**保证，不是运行时沙箱。
+
+**Q：`Int?` 和 `Int` 在字节码里有区别吗？**
+
+有。`Int` 编译成 `int`，`Int?` 编译成 `Integer`，所以可空的基本类型会发生装箱。这也是"避免在热点路径用可空基本类型"的原因。
+
+**Q：`?.` 链很长时代码很难看，有更好的写法吗？**
+
+用 `?:` 提前收敛，或者把深层访问封装成一个访问器。链式 `?.` 超过三层通常说明数据结构该改，而不是语法该换。
+
+**Q：为什么 `lateinit` 不支持基本类型？**
+
+因为它靠"未初始化时抛异常"来工作，本质需要一个"没有值"的状态。JVM 的基本类型没有 null 表示，所以只能用包装类型，而 `lateinit` 明确不支持包装类型的可空性设计。
+
+@@Q Kotlin 的属性到底是什么？为什么不用写 getter/setter，而 Lombok 还得加注解？
+@@SEQ 7-3
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 入门
+@@PREREQ Java 的封装惯例、Lombok 使用经验
+@@ANSWER
+Kotlin 的属性在源码层面是**一个声明**，编译后仍然是"**私有字段 + 公开的 getter/setter**"，跟 Java 手写完全一样。区别只在于这些方法由编译器生成，你不需要写，也不需要 Lombok。
+
+这是语言级能力和注解处理器的本质区别：属性是 Kotlin 语法的一部分，编译器必须支持；Lombok 是编译期织入，靠修改 AST 生成代码，对编译器版本、IDE 插件、增量编译都有依赖。
+
+所以从 Java 侧看 Kotlin 类，你会看到熟悉的 `getName()` / `setName()`；而从 Kotlin 侧看，你只需要用 `user.name`。
+@@DETAIL
+## 一、一个属性声明编译后是什么
+
+```kotlin
+class User {
+    var name: String = ""
+    val id: Long = 0
+}
+```
+
+`javap` 看结构（省略部分）：
+
+```java
+public final class User {
+    private String name;          // 私有字段
+    private final long id;        // val 的字段是 final
+
+    public final String getName() { return this.name; }
+    public final void setName(String value) { this.name = value; }
+
+    public final long getId() { return this.id; }
+                                  // val 没有 setter
+}
+```
+
+三点值得注意：
+
+1. 字段是 `private` 的，直接访问不到，封装性和 Java 惯例一致
+2. `val` 的字段是 `final`，所以不可变是真的不可变，不是"没给你 setter"
+3. `id` 没有 `setId`，但**有 getter** —— Kotlin 侧写 `user.id`，Java 侧写 `user.getId()`
+
+```mermaid
+flowchart LR
+  A["var name: String"] --> B["私有字段 name"]
+  A --> C["getName()"]
+  A --> D["setName()"]
+```
+
+## 二、和 Lombok 的差别不只是"少个注解"
+
+| 维度 | Kotlin 属性 | Lombok `@Data` / `@Getter` |
+|---|---|---|
+| 实现层级 | 语言语法，编译器原生支持 | 注解处理器，编译期改 AST |
+| 依赖 | 无 | 需要依赖 + IDE 插件 |
+| 对增量编译 | 无影响 | 历史上问题较多 |
+| 能否自定义访问器 | 能，直接写 `get()` | 不能，只能 @Getter 全量生成或手写 |
+| 与编译器版本 | 跟着语言走 | 需要跟 JDK/编译器兼容 |
+
+关键在第四行：Kotlin 允许你在属性里写自定义 getter，Lombok 不行。
+
+```kotlin
+class Circle(val radius: Double) {
+    val area: Double
+        get() = Math.PI * radius * radius   // 每次访问都重算，不是字段
+}
+```
+
+`area` 没有 backing field，它就是一个方法。Java 侧看到的是 `getArea()`，调用一次算一次。
+
+## 三、`field` 关键字：什么时候需要它
+
+如果 getter 里要用到"背后那个字段"，必须写 `field`：
+
+```kotlin
+class Item {
+    var price: Int = 0
+        set(value) {
+            field = if (value < 0) 0 else value   // field 指代真实字段
+        }
+}
+```
+
+不写 `field` 的 getter/setter 是纯计算，访问器里引用不了自身字段。这个设计避免了一件事：在 getter 里写 `this.price` 会递归调用自己。
+
+## 四、常用的三种可见性玩法
+
+Kotlin 把"只读对外、可写对内"做成了一个语法：
+
+```kotlin
+class Form {
+    var text: String = ""
+        private set          // 外部读得到，改不了
+}
+```
+
+对照 Java 的写法：字段 `private`，只给 getter 不给 setter。Kotlin 一行搞定，而且**外部赋值会在编译期报错**，不是运行时报错。
+
+另外两种常见组合：
+
+| 写法 | 语义 | Java 等价 |
+|---|---|---|
+| `val x` | 只有 getter | `private final` + `getX()` |
+| `var x` + `private set` | 有 getter，setter 私有 | `private` 字段 + getter |
+| `@JvmField val x` | 直接暴露字段，不生成访问器 | `public final` 字段 |
+| `lateinit var x` | 非空但延迟初始化 | 无直接等价，靠约定 |
+
+`@JvmField` 值得单独提一句：它**取消**了 getter/setter，把字段直接暴露出去。适用于 Android 里需要被反射或序列化直接读字段的场景，但会失去封装性，别乱用。
+
+## 五、一个容易踩的坑：Getter 里不要做重活
+
+因为属性看起来像字段，很容易忘记它可能是计算出来的：
+
+```kotlin
+class Report(val rows: List<Row>) {
+    val summary: String
+        get() = rows.joinToString("\n") { it.toString() }   // 每次访问都拼一遍
+}
+
+repeat(1000) {
+    println(report.summary)   // 拼了 1000 次
+}
+```
+
+修法很直接 —— 需要缓存就改用 `by lazy` 或者 `val summary = ...` 提前算好：
+
+```kotlin
+class Report(val rows: List<Row>) {
+    val summary: String by lazy { rows.joinToString("\n") { it.toString() } }
+}
+```
+
+判断标准：**getter 里有没有循环、IO、正则、字符串拼接**。有，就考虑缓存。
+
+## 六、面试追问
+
+**Q：Kotlin 的属性和 Java 的字段是同一个东西吗？**
+
+不是。属性是"访问器"的概念，字段只是它的可能实现。属性可以完全没有字段（自定义 getter），字段也可以完全绕过属性（`@JvmField`）。
+
+**Q：`val` 是编译期常量吗？**
+
+不是。`val` 只表示"没有 setter"，字段是 `final` 的，但值仍然可以在构造时决定，不属于编译期常量。真正的编译期常量是 `const val`（只支持基本类型和 String，且必须在顶层或 `object` 里）。
+
+**Q：为什么 Java 调用 Kotlin 的 `isXxx` 布尔属性时方法名不变成 `isIsXxx`？**
+
+Kotlin 对 `Boolean` 属性有特殊命名规则：如果属性名本身以 `is` 开头（如 `isOpen`），getter 就叫 `isOpen()` 而不是 `isIsOpen()`。这在定义接口给 Java 实现时要留意，反过来的实现类容易写错名字。
+
+**Q：自定义 setter 里能校验参数吗？**
+
+能，而且推荐。但不能抛 `IllegalArgumentException` 以外的隐式假设 —— setter 里抛异常会让赋值变成可能失败的操作，调用方需要知道。更好的做法是提供一个显式的工厂或 `init` 块做校验。
+
+@@Q 为什么 Kotlin 的类默认不能被继承？`data class` 相当于 Java 的什么？
+@@SEQ 7-4
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 进阶
+@@PREREQ 继承、重写、Java 的 POJO 与 Lombok
+@@ANSWER
+Kotlin 里 `class` 默认是 `final`，方法默认也是 `final`，要能被继承或重写必须显式写 `open`。这是**故意和 Java 相反的默认值**。
+
+动机是"脆弱的基类"问题：Java 里任何类都能被继承、任何方法都能被重写，于是基类的实现细节实际上变成了契约，改一个内部实现就可能破坏子类。Kotlin 把"可被继承"变成一个需要声明的承诺。
+
+`data class` 不是 Java 的等价物，而是**语言内置的"值类型"**：自动生成 `equals` / `hashCode` / `toString` / `copy` / `componentN`。Lombok 的 `@Data` 看起来类似，但作用范围、生成规则、不可变性支持都不一样。
+@@DETAIL
+## 一、默认 final 意味着什么
+
+```kotlin
+class A {
+    fun foo() = 1
+}
+
+class B : A()          // 编译错误：A is final
+```
+
+要放开得写两处：
+
+```kotlin
+open class A {                 // 类可以继承
+    open fun foo() = 1         // 方法可以重写
+    fun bar() = 2              // 这个方法仍然不能重写
+}
+
+class B : A() {
+    override fun foo() = 3     // override 是必须写的
+}
+```
+
+注意 `override` 是强制关键字，不是可选注释。这一条比 Java 的 `@Override` 更进一步：Java 里漏写 `@Override` 只是丢了个检查，Kotlin 里漏写直接编译错误。
+
+```mermaid
+flowchart LR
+  A["class 默认 final"] --> B["要继承得写 open"]
+  B --> C["方法也要 open 才能 override"]
+  C --> D["override 必须显式标注"]
+```
+
+## 二、`open`、`abstract`、`sealed` 怎么选
+
+三个关键字都涉及"可以被继承"，但语义完全不同：
+
+| 关键字 | 能否有实现 | 能否实例化 | 子类范围 | 编译期知道全部子类 |
+|---|---|---|---|---|
+| `open class` | 能 | 能 | 任何地方 | 否 |
+| `abstract class` | 部分能（抽象成员不能） | 不能 | 任何地方 | 否 |
+| `sealed class` | 能 | 不能 | 同包同模块 | **是** |
+
+`sealed` 的价值在最后一列：因为子类集合封闭，`when` 才能做穷尽性检查（详见 1-4）。这是 Kotlin 里做"状态机 / 结果包装"的标准手法：
+
+```kotlin
+sealed class Result<out T> {
+    data class Ok<T>(val value: T) : Result<T>()
+    data class Err(val message: String, val cause: Throwable? = null) : Result<Nothing>()
+}
+```
+
+用的时候 `when` 不写 `else` 分支，将来加一个子类，所有没处理的 `when` 会立刻编译报错。这是 Java 的 `enum` 之外很难拿到的保障。
+
+## 三、`data class` 生成什么
+
+```kotlin
+data class Point(val x: Int, val y: Int)
+```
+
+等价于手写这一堆：
+
+```java
+public final class Point {
+    private final int x, y;
+    public final int getX() { ... }
+    public final int getY() { ... }
+    public boolean equals(Object o) { ... }      // 逐字段比较
+    public int hashCode() { ... }                // 逐字段参与
+    public String toString() { ... }             // "Point(x=1, y=2)"
+    public final Point copy(int x, int y) { ... }
+    public final int component1() { return x; }
+    public final int component2() { return y; }
+}
+```
+
+`copy` 和 `componentN` 是两个 Java 没有的东西：
+
+```kotlin
+val p1 = Point(1, 2)
+val p2 = p1.copy(y = 5)              // 只改一个字段，其余复用
+val (x, y) = p1                      // 解构，走的是 component1/component2
+```
+
+`copy` 特别有用，因为它让"改一个不可变对象的一个字段"变得便宜，这也是 Kotlin 里 `val` 优先能成立的原因之一。
+
+## 四、`data class` 和 Lombok 的关键差异
+
+| 维度 | `data class` | Lombok `@Data` |
+|---|---|---|
+| 参与生成的字段 | **只有主构造参数** | 所有非 static 字段 |
+| 生成 setter 吗 | 不生成（要可变就自己写 `var`） | 生成 |
+| `copy` / 解构 | 有 | 没有 |
+| 能否被继承 | 不能（`data class` 一定是 final） | 可以 |
+| 依赖 | 语言特性 | 注解处理器 + IDE 插件 |
+
+第一行是最容易出 bug 的地方。看这段：
+
+```kotlin
+data class User(val id: Long) {
+    var nickname: String = ""     // 不在主构造里
+}
+
+val a = User(1).apply { nickname = "A" }
+val b = User(1).apply { nickname = "B" }
+println(a == b)   // true！nickname 不参与 equals
+```
+
+`nickname` 不参与 `equals` / `hashCode` / `toString` / `copy`。Lombok 的 `@Data` 会把所有字段都算进去，行为**正好相反**。从 Lombok 迁过来时这是高频陷阱。
+
+## 五、`data class` 的四个使用限制
+
+1. **必须有主构造，且至少一个参数**（否则没有东西可生成）
+2. **主构造参数必须全是 `val` 或 `var`**（纯参数不参与生成）
+3. **不能是 `abstract` / `open` / `sealed` / `inner`**（它一定是 final 的）
+4. **`copy` 是浅拷贝**，字段里放 `List` 时，新对象和旧对象共享同一个 List 实例
+
+第四条经常被忽略：
+
+```kotlin
+data class Box(val items: MutableList<Int>)
+
+val b1 = Box(mutableListOf(1))
+val b2 = b1.copy()
+b2.items.add(2)
+println(b1.items)    // [1, 2]，因为共享同一个列表
+```
+
+需要真正隔离，得在 `copy` 时手动深拷，或者干脆让字段不可变（`List` 而不是 `MutableList`）。
+
+## 六、面试追问
+
+**Q：为什么 Kotlin 把类设计成默认 final？**
+
+为了避免"脆弱的基类"：Java 里继承是无成本的，导致大量本该用组合的地方用了继承，基类改一个内部实现就可能连带影响所有子类。默认 final 强迫作者显式承诺"这个类适合被继承"，也强迫使用者先考虑组合。Effective Java 里"要么为继承设计并给出文档，要么禁止继承"说的就是这件事，Kotlin 把后者设成了默认。
+
+**Q：`data class` 能继承别的类吗？**
+
+可以继承一个类（作为父类），但它自己不能被继承。也不能继承另一个 `data class`。
+
+**Q：`data class` 的 `equals` 能自定义吗？**
+
+可以，但那就失去了 `data class` 的意义 —— 你自己写 `equals` 覆盖掉生成的版本，`hashCode` 却还是生成的，很容易不一致。需要自定义相等语义时，用普通类。
+
+**Q：JPA / Room 实体用 `data class` 合适吗？**
+
+要谨慎。JPA 需要无参构造和可变字段（`data class` 默认没有无参构造，字段是 `val` 时无法 set），Room 则接受得更好但主键自增需要 `var`。常见做法是让实体用普通类，只在 DTO 层用 `data class`。
+
+@@Q Java 的 static 成员在 Kotlin 里对应什么？companion object 和 object 有什么区别？
+@@SEQ 7-5
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 进阶
+@@PREREQ Java 的 static 成员、内部类、单例模式
+@@ANSWER
+Kotlin 没有 `static` 关键字，Java 的 static 被拆成了**三种形态**，按用途分：
+
+- **顶层函数和顶层属性** → 编译进一个以文件命名的类（`Utils.kt` 就是 `UtilsKt`），本质是静态方法，这是替代"静态工具方法"的首选
+- **`object`** → 单例，编译后有一个 `INSTANCE` 静态字段
+- **`companion object`** → 伴生对象，编译后是外部类的一个 `Companion` 静态字段，加内部类
+
+如果一定要让 Java 侧看起来像 `static` 调用，用 `@JvmStatic`（方法）或 `@JvmField`（字段）。`const val` 则是真正的编译期常量，会被内联进调用方。
+@@DETAIL
+## 一、四种形态的对照
+
+| Java 写法 | Kotlin 对应 | 编译后 Java 侧怎么调 |
+|---|---|---|
+| `static` 工具方法 | 顶层函数 | `UtilsKt.helper()` |
+| 单例 `getInstance()` | `object Foo` | `Foo.INSTANCE.helper()` |
+| 静态常量 | 顶层 `const val` 或 `object` 里的 `const val` | 值被内联，剩个 `static final` 字段 |
+| 静态工厂 / 工具方法集合 | `companion object` | `Foo.Companion.helper()` 或加 `@JvmStatic` 后 `Foo.helper()` |
+
+这张表解释了 Java 开发者最常见的困惑："我把工具方法放进 `companion object` 了，为什么 Java 调用要写 `.Companion`？"
+
+## 二、顶层函数：静态工具方法的首选
+
+```kotlin
+// Util.kt
+package com.example.util
+
+fun isValidEmail(s: String) = s.contains('@')
+
+const val MAX_RETRY = 3
+```
+
+编译后生成：
+
+```java
+public final class UtilKt {
+    public static final int MAX_RETRY = 3;
+    public static final boolean isValidEmail(String s) { ... }
+}
+```
+
+类名取自文件名（`@file:JvmName("Utils")` 可以改）。所以 Java 侧调用是 `UtilKt.isValidEmail(s)`。
+
+选择顺序上，**工具函数优先放顶层**，别包一层 `companion object` —— 顶层函数没有额外对象，也不需要一个"类"作为容器。
+
+## 三、`object`：单例
+
+```kotlin
+object Config {
+    var debug = false
+    fun describe() = "debug=$debug"
+}
+```
+
+编译后：
+
+```java
+public final class Config {
+    public static final Config INSTANCE = new Config();
+    public final void describe() { ... }
+}
+```
+
+注意 `INSTANCE` 是静态字段，`describe()` 是**实例方法**。所以 Java 侧必须 `Config.INSTANCE.describe()`。
+
+`object` 比 Java 的 `getInstance()` 单例好的地方：
+
+- 线程安全由 JVM 类初始化机制保证，不需要双重检查锁
+- 天生只有一个实例，不会被反射/序列化破坏（除非刻意）
+- 可以继承类、实现接口
+
+```mermaid
+flowchart TD
+  A["Java 的 static 成员"] --> B["工具方法：顶层函数 → FileKt 静态方法"]
+  A --> C["单例：object → INSTANCE 静态字段"]
+  A --> D["常量：const val → 内联的 static final"]
+  A --> E["密集静态成员：companion object → Companion"]
+```
+
+## 四、`companion object`：静态成员的家
+
+```kotlin
+class Foo {
+    companion object {
+        const val TAG = "Foo"
+        fun create(): Foo = Foo()
+    }
+}
+```
+
+编译后大致：
+
+```java
+public final class Foo {
+    public static final Companion Companion = new Companion(null);
+    public static final String TAG = "Foo";
+
+    public static final class Companion {
+        public final Foo create() { ... }
+    }
+}
+```
+
+所以关系是：
+
+| 成员 | Java 侧调用 | 说明 |
+|---|---|---|
+| `const val TAG` | `Foo.TAG` | 常量被提升到外部类，像 static |
+| `fun create()` | `Foo.Companion.create()` | 默认要走 Companion 实例 |
+| `@JvmStatic fun create()` | `Foo.create()` | 生成一个静态桥接方法 |
+| `@JvmField val x` | `Foo.x`（直接读字段） | 不生成 getter |
+
+这就是 `@JvmStatic` 的真实作用：**不是为了 Kotlin 侧，是为了给 Java 侧补一个静态桥接方法**。Kotlin 侧调用它没有任何区别。
+
+## 五、三个容易踩的坑
+
+**坑 1：`companion object` 的初始化时机**
+
+```kotlin
+class Foo {
+    companion object {
+        init { println("Companion init") }
+        val x = compute()
+    }
+}
+```
+
+`Companion` 是外部类的一个静态字段，所以它的创建发生在**外部类被初始化时**，不是"第一次访问 companion 成员时"。这一点和 Java 的静态字段初始化时机一致，但如果你以为它像 `by lazy` 那样延迟，就会在启动阶段被意外的初始化开销打到。
+
+**坑 2：`const val` 不是"不可变变量"，是编译期常量**
+
+```kotlin
+const val VERSION = 1              // OK：字面量
+const val NAME = "app"             // OK
+const val PATTERN = Regex("x")     // 编译错误：不是基本类型/String
+val RUNTIME = System.currentTimeMillis()   // OK，普通 val
+```
+
+`const val` 要求：顶层或 `object`/`companion` 内、类型是基本类型或 `String`、值能在编译期确定。它的值会**内联进调用方**，这意味着改了常量值，依赖它的模块必须重新编译，否则还是旧值。做 SDK 时要留意这点。
+
+**坑 3：`object` 里的成员不是静态的**
+
+```kotlin
+object Counter {
+    var count = 0        // 这是 INSTANCE 的实例字段，不是静态字段
+}
+```
+
+虽然逻辑上只有一个实例可以冒充静态变量，但字节码里它确实是实例字段。需要 Java 侧直接当静态字段访问，得写 `@JvmField`。
+
+## 六、面试追问
+
+**Q：为什么 Kotlin 干脆不要 `static` 关键字？**
+
+因为 `static` 会让"类"同时承担两种角色：类型的定义和静态成员的容器。Kotlin 把这两件事拆开：类型就是类型，静态性的东西要么放顶层（不需要容器），要么显式放进 `object`（需要一个有名字的单例）。这样 `class` 只表示"可以有多个实例的类型"，语义更干净。
+
+**Q：`companion object` 能有多个吗？**
+
+一个类只能有一个 companion object。普通嵌套 `object` 可以有多个，但它们不是 companion，不能省略名字访问。
+
+**Q：`object` 能实现接口吗？能继承类吗？**
+
+都能。这正是它比 Java 单例模式更灵活的地方 —— 单例可以实现接口参与多态，也可以被当作策略对象注入。
+
+**Q：`@JvmStatic` 和 `@JvmField` 有什么区别？**
+
+`@JvmStatic` 作用于方法（或属性的访问器），生成静态桥接方法，字段仍然是私有的；`@JvmField` 作用于属性，直接把字段暴露出来（取消 getter/setter），不生成方法。前者改变调用的形态，后者改变封装的程度。
+
+@@Q Kotlin 为什么没有受检异常？try-with-resources 和 synchronized 变成了什么？
+@@SEQ 7-6
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 入门
+@@PREREQ Java 的异常体系、try-with-resources、synchronized 块
+@@ANSWER
+Kotlin **取消了受检异常**：编译器不强制你 `catch` 或 `throws`，包括调用 Java 方法时抛出的 `IOException` 也不需要处理。理由是受检异常在实践中并没有提升可靠性，反而催生了大量空的 `catch` 块和 `throws Exception` 的偷懒签名。
+
+三处常见语法的替代：
+
+- `try-with-resources` → `resource.use { }`（标准库的 inline 扩展，close 时异常会被抑制）
+- `synchronized` 块 → `synchronized(lock) { }`（是个 inline 函数，不是关键字）
+- `throws` 声明 → `@Throws(IOException::class)`（只为 Java 调用方保留签名信息）
+
+要注意第一条：`use` 只对 `Closeable` 生效，且异常抑制行为真正由它实现。
+@@DETAIL
+## 一、受检异常消失后，实际发生了什么
+
+```kotlin
+// Java 里必须 try-catch 或 throws
+fun read(path: String): String = File(path).readText()
+```
+
+Kotlin 里直接写就行，编译器不管。这不是"异常不会抛"，而是"编译器不再强制你处理"。
+
+代价转移到了两个地方：
+
+1. **运行时**：异常照抛，只是没人提醒你
+2. **文档**：靠 KDoc 和命名约定，或者靠 Java 侧的 `@Throws`
+
+想给 Java 调用方保留签名信息，得显式声明：
+
+```kotlin
+@Throws(IOException::class)
+fun read(path: String): String = File(path).readText()
+```
+
+加了之后，Java 侧生成的字节码里有 `throws IOException`，调用方必须处理 —— **只对 Java 生效**，Kotlin 侧仍然不强制。
+
+## 二、`use { }` 替代 try-with-resources
+
+```java
+// Java 7+
+try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+    return r.readLine();
+}
+```
+
+```kotlin
+// Kotlin
+BufferedReader(FileReader(f)).use { r ->
+    r.readLine()
+}
+```
+
+`use` 的签名（简化）：
+
+```kotlin
+public inline fun <T : Closeable?, R> T.use(block: (T) -> R): R
+```
+
+它做三件事：
+
+1. 执行 `block`
+2. 在 `finally` 里调 `close()`
+3. 如果 `block` 抛了异常、`close` 也抛了异常，把 close 的异常**加成 suppressed**（`addSuppressed`），而不是覆盖掉主异常
+
+第三点是它和手写 `try-finally` 的关键区别 —— 手写容易把主异常吞掉。
+
+注意类型约束是 `Closeable?`，所以 `AutoCloseable`（Java 7 引入、`Closeable` 的父接口）**不满足**这个约束。`kotlin.io.use` 只覆盖 `Closeable`，遇到只实现 `AutoCloseable` 的类（如部分 JDBC 对象）得自己写。
+
+```mermaid
+flowchart TD
+  A["Java 常见写法"] --> B["try-with-resources → use { }"]
+  A --> C["synchronized 块 → synchronized(lock) { }"]
+  A --> D["throws 声明 → @Throws 注解"]
+```
+
+## 三、`synchronized` 从关键字变成函数
+
+```kotlin
+// Kotlin
+synchronized(lock) {
+    count++
+}
+```
+
+`kotlin.synchronized` 是一个 inline 函数：
+
+```kotlin
+public inline fun <R> synchronized(lock: Any, block: () -> R): R
+```
+
+内联展开后就是 `monitorenter` / `monitorexit`，和 Java 的 `synchronized` 块完全等价，**没有额外开销**。
+
+容易搞错的是方法级的 synchronized：Kotlin 没有 `synchronized fun` 这种修饰符，得用注解：
+
+```kotlin
+@Synchronized
+fun increment() { count++ }
+```
+
+`@Synchronized` 生成的是 `synchronized` 方法（锁定 `this`），和 Java 的 `synchronized` 方法一致。
+
+## 四、两个和异常相关的小差异
+
+**差异 1：`try-catch` 是表达式**
+
+```kotlin
+val n = try { "1".toInt() } catch (e: NumberFormatException) { 0 }
+```
+
+Kotlin 里 `try` 有值（最后一个表达式的值，或者 `catch` 分支的值），所以能直接赋值给 `val`。Java 里做不到，必须先声明再在分支里赋值。
+
+**差异 2：`catch` 的顺序仍然重要**
+
+```kotlin
+try {
+    risky()
+} catch (e: IOException) {        // 先捕具体的
+    ...
+} catch (e: Exception) {          // 再捕宽的
+    ...
+}
+```
+
+和 Java 一样，宽类型写前面会让后面的分支不可达，编译器会报错。
+
+## 五、面试追问
+
+**Q：取消受检异常是进步还是退步？**
+
+有争议。去掉之后确实少了大量模板代码，也让 lambda、函数式 API 不被异常签名污染（这是 Java 8 Stream 里 `IOException` 处理别扭的根源）。代价是"这个方法可能抛什么"这条信息从类型系统里消失了，只能靠文档。实践中的补偿方式是：在边界层统一捕获（如 Android 的 Repository 层返回 `Result`），内部不 scattered 处理。
+
+**Q：`use` 和 Java 的 try-with-resources 行为完全一致吗？**
+
+基本一致，都做 suppress。差别在适用范围：`use` 只接受 `Closeable`，Java 的 try-with-resources 接受 `AutoCloseable`。遇到只实现 `AutoCloseable` 的类，Kotlin 里需要自己写 try-finally 或者用第三方的 `AutoCloseable.use` 扩展。
+
+**Q：Kotlin 里 `finally` 还能用吗？**
+
+能，`try-catch-finally` 语法基本没变，只是整体可以当表达式用。注意 `finally` 里的值不参与表达式结果。
+
+**Q：为什么 `synchronized` 做成函数而不是关键字？**
+
+因为 Kotlin 倾向于"能用库解决的不进语法"。`synchronized` 做成 inline 函数后，行为完全等价，但不占用关键字位置，也方便将来替换实现（比如换成协程友好的锁）。
+
+@@Q Java 的 Stream 在 Kotlin 里对应什么？什么时候该用 Sequence？
+@@SEQ 7-7
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 深入
+@@PREREQ Java 8 Stream、Kotlin 集合基础
+@@ANSWER
+先记一句最容易错的：**Kotlin 的集合操作符是急切的，不是惰性的**。`list.map { }` 会立刻遍历并返回一个新 `List`，不像 Java 的 `stream().map()` 只登记操作。
+
+对应关系是：Stream ↔ `Sequence`。区别有三条：`Sequence` **可以重复遍历**（Stream 消费一次就废）、**没有并行**（没有 `parallel()`）、**没有 `Collectors`**（用 `groupBy` / `associate` / `partition` 直接产出 Map 和 List）。
+
+选型判据：小集合用集合操作符（无迭代器开销，更快）；大集合、多步链式、可能无限的场景用 `Sequence`。
+@@DETAIL
+## 一、急切与惰性，差别在哪
+
+```kotlin
+val list = listOf(1, 2, 3, 4)
+
+// 急切：立刻生成两个中间 List
+val r1 = list.map { it * 2 }.filter { it > 4 }
+
+// 惰性：不执行任何操作，只构造了一个 Sequence
+val r2 = list.asSequence().map { it * 2 }.filter { it > 4 }
+// 直到这里才真正执行
+val r3 = r2.toList()
+```
+
+数量级上：3 个操作符在急切模式下会生成 3 个中间集合；惰性模式下只遍历一遍，中间结果不落地。
+
+```mermaid
+flowchart LR
+  A["list.map { }"] --> B["立即执行，返回新 List"]
+  C["list.asSequence().map { }"] --> D["只登记操作，toList 时才执行"]
+```
+
+## 二、操作符对照表
+
+| Java Stream | Kotlin 集合 | Kotlin Sequence |
+|---|---|---|
+| `map` | `map` | `map` |
+| `filter` | `filter` | `filter` |
+| `collect(toList())` | 不需要，`map` 已返回 `List` | `toList()` |
+| `collect(joining(","))` | `joinToString(",")` | `joinToString(",")` |
+| `collect(toMap())` | `associate` / `associateBy` | 同左 |
+| `collect(groupingBy())` | `groupBy` | 同左 |
+| `flatMap` | `flatMap` | `flatMap` |
+| `distinct` | `distinct` | `distinct` |
+| `sorted` | `sorted` / `sortedBy` | 同左 |
+| `limit(n)` | `take(n)` | `take(n)` |
+| `skip(n)` | `drop(n)` | `drop(n)` |
+| `findFirst()` | `firstOrNull()` | `firstOrNull()` |
+| `anyMatch` / `allMatch` | `any` / `all` | 同左 |
+| `reduce` | `reduce` / `fold` | 同左 |
+| `forEach` | `forEach` | `forEach` |
+| `parallel()` | 无对应 | 无对应 |
+
+两个值得单独说的：
+
+**`associate` 族**比 `Collectors.toMap` 好用，因为不用管 merge 函数：
+
+```kotlin
+val byId = users.associateBy { it.id }              // Map<Long, User>
+val names = users.associate { it.id to it.name }    // Map<Long, String>
+val grouped = users.groupBy { it.dept }             // Map<Dept, List<User>>
+```
+
+**`fold` 比 `reduce` 安全**：`reduce` 在空集合上抛异常，`fold` 有初始值。
+
+```kotlin
+list.fold(0) { acc, x -> acc + x }   // 空集合返回 0
+list.reduce { acc, x -> acc + x }    // 空集合抛 UnsupportedOperationException
+```
+
+## 三、`Sequence` 和 Stream 的三个真实差异
+
+**差异 1：可以重复遍历**
+
+```kotlin
+val seq = list.asSequence().map { it * 2 }
+println(seq.toList())   // [2, 4, 6]
+println(seq.toList())   // [2, 4, 6]，还能再用
+```
+
+Stream 第二次用会抛 `IllegalStateException: stream has already been operated upon or closed`。这是 `Sequence` 更接近"集合"而不是"一次性管道"的地方。
+
+代价是：每次遍历都重新计算。上面两次 `toList()` 就把 `map` 执行了两遍。要避免，就提前 `toList()` 固化下来。
+
+**差异 2：没有并行**
+
+Stream 的 `parallel()` 背后是 ForkJoinPool，`Sequence` 完全没有这个概念。需要并行走协程（`async` + `Dispatchers.Default`），把结果合并，而不是指望操作符自动并行。
+
+**差异 3：求值时机不同**
+
+惰性的含义是"终止操作才执行"。哪些是终止操作？凡是返回 `Sequence` 的都是中间操作，返回 `List` / `Map` / 基本类型 / `Unit` 的都是终止操作。
+
+```kotlin
+list.asSequence()
+    .map { println("map $it"); it * 2 }
+    .filter { println("filter $it"); it > 2 }
+    .toList()      // 到这一步才开始打印
+```
+
+注意执行顺序：惰性是**按元素**推进的，不是一个操作符跑完整个集合再跑下一个。对 `[1,2,3]`，打印顺序是 `map 1 → filter 2 → map 2 → filter 4 → map 3 → filter 6`。这正是它省掉中间集合的原因，也是和"急切模式"行为差异最容易让人意外的地方。
+
+## 四、到底该用哪个
+
+很多人以为 `Sequence` 一定更快。不是。
+
+| 场景 | 选择 | 原因 |
+|---|---|---|
+| 集合很小（几十个元素） | 集合操作符 | 创建 Sequence 和迭代器本身有开销，收益覆盖不了 |
+| 链式操作超过 3 步 | `Sequence` | 中间集合的数量随步数线性增长 |
+| 数据量大（几千以上） | `Sequence` | 只为最终结果分配内存 |
+| 有 `first()` / `take(n)` 这类可能提前结束的 | `Sequence` | 急切的 `map` 已经把所有元素算完了 |
+| 需要重复遍历 | 先 `toList()` | 否则每次都重算 |
+| 需要并行 | 协程 | `Sequence` 不并行 |
+
+最后一条尤其重要：`list.map { heavy(it) }.first()` 会把整个列表都算一遍；`list.asSequence().map { heavy(it) }.first()` 只算第一个。这是 `Sequence` 最实用的场景，容易被忽略。
+
+## 五、面试追问
+
+**Q：`asSequence()` 之后忘了 `toList()`，会怎样？**
+
+什么都不会发生。中间操作只是登记，没有终止操作就不执行。这类 bug 的典型症状是"打了日志但没输出""网络请求没发出"，因为副作用写在 `map` 里了。
+
+**Q：`Sequence` 的 `map` 能是 `suspend` 吗？**
+
+不能直接用。`Sequence` 是同步迭代的，里面没法挂起。需要挂起就用 `Flow`（见第 5 章），或者用 `channelFlow` 把 Sequence 转过去。
+
+**Q：为什么 Kotlin 不把集合操作符做成惰性的（像 Stream 那样）？**
+
+因为大多数场景集合很小，惰性的开销大于收益，而"看得见的中间结果"更好调试。Kotlin 的做法是把两种语义都提供出来，让你显式选：默认急切，需要时 `asSequence()`。这比"默认惰性、想要急切得加 `toList()`"更符合直觉。
+
+**Q：Java 的 Stream 和 Kotlin 的 Sequence 能互转吗？**
+
+能。`stream.asSequence()` 和 `sequence.asStream()` 都是标准扩展。但交叉使用时注意：Stream 转成 Sequence 之后，Stream 本身已经被消费了。
+
+@@Q Java 的常见写法在 Kotlin 里怎么写？一张对照速查表
+@@SEQ 7-8
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 入门
+@@PREREQ Java 语法、Kotlin 基本语法
+@@ANSWER
+这一条是纯查表用的，按"你正在写什么"索引，不按语言特性组织。最容易错的三条先放前面：
+
+- **`==` 在 Kotlin 里是 `equals`，不是引用比较**。比引用要写 `===`，这一点和 Java 完全相反
+- **没有三元运算符**，`a ? b : c` 用 `if (a) b else c`；`?:` 是 null 兜底，不是三元
+- **`switch` 换成 `when`**，而且 `when` 可以是表达式、可以做类型分支、可以无参数
+
+剩下的逐条对照见正文表格。
+@@DETAIL
+## 一、三个最坑的差异
+
+### 1. `==` 的语义反了
+
+```kotlin
+// Java
+a == b        // 引用比较（对象）
+a.equals(b)   // 内容比较
+
+// Kotlin
+a == b        // 调 equals，内容比较
+a === b       // 引用比较
+```
+
+从 Java 过来最容易在这上面写出 bug：以为 `==` 是比引用，实际是比内容。Kotlin 这么设计是因为"比内容"才是绝大多数场景想要的。
+
+注意 `==` 会先做空值检查，所以 `null == null` 是 `true`，`a == null` 也不会崩。这一点比 Java 调 `equals` 要安全。
+
+### 2. 没有三元运算符
+
+```kotlin
+// Java
+String label = count > 0 ? "有" : "无";
+
+// Kotlin
+val label = if (count > 0) "有" else "无"
+```
+
+`?:` 是 Elvis 运算符（null 兜底），不是三元：
+
+```kotlin
+val name = user.name ?: "匿名"     // 为 null 时取 "匿名"
+```
+
+### 3. `switch` 变成 `when`，且强得多
+
+```kotlin
+when (x) {
+    1 -> "一"
+    2, 3 -> "二三"                  // 多值合并
+    in 4..9 -> "四到九"             // 区间
+    else -> "其他"
+}
+```
+
+`when` 还能做类型分支和无参数形式：
+
+```kotlin
+// 类型分支，自动智能转换
+when (obj) {
+    is String -> println(obj.length)   // obj 已是 String
+    is Int -> println(obj + 1)
+    else -> {}
+}
+
+// 无参数形式：每个分支自己写条件
+when {
+    score >= 90 -> "A"
+    score >= 80 -> "B"
+    else -> "C"
+}
+```
+
+```mermaid
+flowchart TD
+  A["Java 语法"] --> B["三元 → if 表达式"]
+  A --> C["switch → when"]
+  A --> D["instanceof + 强转 → is + 智能转换"]
+  A --> E["重载 → 默认参数与命名参数"]
+```
+
+## 二、语法对照总表
+
+| Java | Kotlin | 备注 |
+|---|---|---|
+| `String s = "x";` | `val s = "x"` | 类型推断 |
+| `final int x = 1;` | `val x = 1` | `val` 等价于 final 引用 |
+| `int x = 1;`（可变） | `var x = 1` | 默认推荐 `val` |
+| `static final int MAX = 3;` | `const val MAX = 3` | 顶层或 `object` 内 |
+| `void foo()` | `fun foo(): Unit` | `Unit` 可省略 |
+| `String foo()` | `fun foo(): String` | 返回类型写在参数后 |
+| `a ? b : c` | `if (a) b else c` | 无三元 |
+| `x != null ? x : y` | `x ?: y` | Elvis |
+| `switch (x) { case 1: }` | `when (x) { 1 -> }` | 必须是表达式或语句 |
+| `for (String s : list)` | `for (s in list)` | |
+| `for (int i = 0; i < n; i++)` | `for (i in 0 until n)` | `until` 不含上界 |
+| `for (int i = n; i > 0; i--)` | `for (i in n downTo 1)` | 含两端 |
+| `for (int i = 0; i < n; i += 2)` | `for (i in 0 until n step 2)` | |
+| `list.size()` | `list.size` | 属性不是方法 |
+| `list.get(0)` | `list[0]` | 运算符重载 |
+| `map.put(k, v)` | `map[k] = v` | |
+| `map.get(k)` | `map[k]` | |
+| `"a" + b + "c"` | `"a${b}c"` | 字符串模板 |
+| `new int[]{1,2}` | `intArrayOf(1, 2)` | 基本类型数组 |
+| `new Integer[]{1,2}` | `arrayOf(1, 2)` | 装箱数组 `Array<Int>` |
+| `new int[5]` | `IntArray(5)` | 默认 0 |
+| `String... args` | `vararg args: String` | 调用时展开用 `*arr` |
+| `instanceof T` + 强转 | `is T` + 智能转换 | 不用显式 cast |
+| `(T) obj` 强转 | `obj as T` / `as? T` | `as?` 失败返回 null |
+| 方法重载 | 默认参数 + 命名参数 | 见下 |
+| `package-private` | `internal` | 模块级，不完全等价 |
+| `import static foo.Bar.baz;` | `import foo.baz` | 顶层函数直接导 |
+| `try (r = ...)` | `r.use { }` | 见 7-6 |
+| `synchronized (o) { }` | `synchronized(o) { }` | 函数不是关键字 |
+
+## 三、重载怎么被默认参数替代
+
+```java
+// Java：三个重载
+public void show(String text) { show(text, 0); }
+public void show(String text, int duration) { show(text, duration, true); }
+public void show(String text, int duration, boolean animate) { ... }
+```
+
+```kotlin
+// Kotlin：一个函数，两个默认值
+fun show(text: String, duration: Int = 0, animate: Boolean = true) { ... }
+
+show("hi")                                  // 用默认值
+show("hi", 2000)                            // 指定第二个
+show("hi", duration = 2000, animate = false) // 命名参数，跳过顺序
+```
+
+命名参数是重载无法提供的能力：参数一多，`foo(true, false, 0, null)` 这种调用在 Java 里完全看不出含义，Kotlin 里可以写 `foo(cacheEnabled = true, retry = false)`。
+
+但要注意对 Java 的兼容：带默认参数的 Kotlin 函数，Java 侧必须传全参数。想给 Java 提供简便调用，加 `@JvmOverloads`（见 6-3）。
+
+## 四、十个最常见的误写
+
+| 你想写 | 你可能写成 | 应该写成 |
+|---|---|---|
+| 比内容 | `a === b` | `a == b` |
+| 比引用 | `a == b` | `a === b` |
+| 空兜底 | `a ?: b` 写成三元思路 | 确认语义是 null 判断才对 |
+| 取数组长度 | `arr.size()` | `arr.size` |
+| 抛异常 | `throw new X()` | `throw X()` |
+| 建对象 | `new Foo()` | `Foo()` |
+| 字符串数组 | `arrayOf("a")` 想当 `String[]` | 一般够用，但注意它是 `Array<String>` |
+| 循环含上界 | `0 until n` 想包含 n | `0..n` |
+| 判类型 | `x is String` 后强转 | 直接 `x.length`，已智能转换 |
+| 静态常量 | `companion object { val }` | 顶层 `const val` |
+
+## 五、面试追问
+
+**Q：Kotlin 的 `==` 会不会有性能问题？**
+
+不会。它编译成 `Intrinsics.areEqual(a, b)`，内部先比引用（同一个对象直接返回 true），再调 `equals`，比手写 `equals` 还多一层短路优化。
+
+**Q：为什么 `when` 要求 `else`，但 `if` 不要求？**
+
+因为 `when` 被用作表达式时必须覆盖所有可能，`else` 保证有值可返回。当 `when` 只是语句时，`else` 可以省略 —— 但如果分支对象是 `sealed` 类或枚举，编译器会要求穷尽（不写 `else` 也行，写全就行）。
+
+**Q：`internal` 真的等价于 package-private 吗？**
+
+不等价。`internal` 的作用域是**模块**（一个编译单元，通常是 Gradle module），可以跨包；`package-private` 是包级。而且 `internal` 在 JVM 字节码里是 public 的（名字被改写成 `foo$module_name`），Java 侧实际上能访问 —— 见 6-4。
+
+**Q：数组为什么有两种？**
+
+`IntArray` 等是基本类型数组（`int[]`），`Array<Int>` 是装箱数组（`Integer[]`）。前者没有装箱开销，性能敏感的地方要用前者。用 `intArrayOf` / `IntArray(n)` 创建。

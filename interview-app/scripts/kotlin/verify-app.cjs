@@ -5,7 +5,9 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const root = path.resolve(__dirname, '..', '..');
-const EXPECT = JSON.parse(fs.readFileSync(path.join(root, 'src/data/knowledge.json'), 'utf8')).kotlin.length;
+const KDATA = JSON.parse(fs.readFileSync(path.join(root, 'src/data/knowledge.json'), 'utf8')).kotlin;
+const EXPECT = KDATA.length;
+const EXPECT_CHAPTERS = new Set(KDATA.map((x) => x.chapter)).size;
 
 const dom = new JSDOM('<!DOCTYPE html><html><body><div id="root"></div></body></html>', {
   url: 'http://localhost/',
@@ -86,7 +88,7 @@ const click = async (el) => {
   const seqs = items.map((i) => i.querySelector('.q-seq')?.textContent.trim()).filter(Boolean);
   check(`${EXPECT} 条都有序号徽标`, seqs.length === EXPECT, `有 ${seqs.length} 个`);
   check('序号从 0-1 开头', seqs[0] === '0-1', seqs[0]);
-  check('序号以 6-4 结尾', seqs[seqs.length - 1] === '6-4', seqs[seqs.length - 1]);
+  check(`末位序号是 ${KDATA[EXPECT - 1].seq}`, seqs[seqs.length - 1] === KDATA[EXPECT - 1].seq, seqs[seqs.length - 1]);
   check('序号无重复', new Set(seqs).size === EXPECT, `${new Set(seqs).size} 个唯一`);
 
   // 5. 展开全部条目，检查章节 / 难度 meta（这两个标签只在展开后渲染）
@@ -97,7 +99,7 @@ const click = async (el) => {
   const chapters = items.map((i) => i.querySelector('.q-meta-chapter')?.textContent.trim()).filter(Boolean);
   check('每条都有章节标签', chapters.length === EXPECT, `${chapters.length} 条有`);
   const chapterSet = [...new Set(chapters)];
-  check('共 7 个章节', chapterSet.length === 7, chapterSet.join(' | '));
+  check(`共 ${EXPECT_CHAPTERS} 个章节`, chapterSet.length === EXPECT_CHAPTERS, chapterSet.join(" | "));
 
   const levels = items.map((i) => i.querySelector('.q-meta-level')?.textContent.trim()).filter(Boolean);
   check('每条都有难度标签', levels.length === EXPECT, `${levels.length} 条有`);
