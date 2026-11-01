@@ -502,7 +502,7 @@ float r = CircleView.DEFAULT_RADIUS;              // 靠 @JvmField
 
 于是编译器**放弃了可空检查**：你可以把它当 `String` 用（不判空），也可以当 `String?` 用（判空）。**代价是 NPE 只在运行时出现，编译期完全静默。**
 
-其他高频坑：`internal` 在 Java 里是 public、默认参数必须全传、SAM 转换方向不对称、泛型变型在 Java 侧翻成通配符。
+其他高频坑：`internal` 在 Java 里是 public、默认参数必须全传、Kotlin 接口想直接收 lambda 得先声明成 `fun interface`、泛型变型在 Java 侧翻成通配符。
 @@DETAIL
 ## 一、平台类型：编译器的"免责声明"
 
@@ -558,30 +558,35 @@ internal class Secret        // Kotlin 模块内可见
 - **不能靠 `internal` 做安全边界**
 - 它只是"对 Kotlin 使用者的约定"
 
-## 三、SAM 转换：方向不对称
+## 三、SAM 转换：不对称的是编译器，不是接口
 
 ```kotlin
-// Java 接口 → Kotlin lambda：可以
-javaThread(Runnable { println("hi") })
+// Java 接口：Kotlin 里直接能写 lambda
+thread(Runnable { println("hi") })
 
-// Kotlin 接口 → Java lambda：不行（除非是 fun interface）
+// Kotlin 普通接口：Kotlin 里不能写 lambda
+interface OnClick { fun onClick(v: View) }
+val a = OnClick { }        // 编译错误
+
+// 加 fun 修饰符后才可以（Kotlin 1.4+）
+fun interface OnClickKt { fun onClick(v: View) }
+val b = OnClickKt { }
 ```
 
-Kotlin 1.4 引入 `fun interface` 才支持 Kotlin 侧的 SAM 转换：
+不对称的地方在**哪一侧的编译器负责转换**，不在接口本身：
 
-```kotlin
-fun interface OnClick { fun invoke(v: View) }
+| 场景 | 能否用 lambda |
+|---|---|
+| Kotlin 代码里用 Java 的 SAM 接口 | 能，一直都能 |
+| Kotlin 代码里用 Kotlin 的普通接口 | 不能，必须写 `object :` |
+| Kotlin 代码里用 Kotlin 的 `fun interface` | 能（1.4+） |
+| Java 代码里用 Kotlin 的任何单抽象方法接口 | 能，`fun` 修饰符对 Java 不可见 |
 
-val listener = OnClick { v -> println(v) }   // OK
-```
+最后一行是最容易搞错的地方。Java 判定函数式接口只看**形状**（JLS 9.8：恰好一个抽象方法，不算 Object 的方法），根本不关心接口是哪种语言编译出来的。所以「为了让 Java 调用方便才加 `fun interface`」这个理由是错的 —— `fun` 只对 Kotlin 编译器有意义。
 
-**普通 `interface` 不参与 SAM 转换**，必须写匿名对象：
+真正需要 `fun interface` 的场景只有一个：**你想在 Kotlin 源码里给这个接口直接传 lambda**。普通的单抽象方法接口，Java 侧照样能写 lambda，不受影响。
 
-```kotlin
-val listener = object : OnClick {          // 普通 interface 只能这样
-    override fun invoke(v: View) { }
-}
-```
+转换的细节、对象同一性的坑、`fun interface` 与函数类型的选型，见 2-8。
 
 ## 四、默认参数在 Java 侧不存在
 

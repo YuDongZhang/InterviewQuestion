@@ -1200,3 +1200,196 @@ validator.invoke("a@b.com");   // OK
 **Q：既然 lambda 对象里只有一个方法，为什么还要定义一个接口？**
 
 因为 JVM 层面"函数"必须挂在类上，`FunctionN` 系列接口就是那个类。这也正是 `inline` 有存在价值的原因 —— 它把"为了传递一段代码而创建对象"这件事整个省掉。
+
+@@Q SAM 转换是什么？为什么标准库的高阶函数用函数类型，而不是 SAM 接口？
+@@SEQ 2-8
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 深入
+@@PREREQ 函数类型、lambda、inline（2-1）、fun interface
+@@ANSWER
+SAM 是 Single Abstract Method 的缩写：**只有一个抽象方法的接口**。因为要实现的东西唯一，编译器能确定 lambda 的方法体该往哪塞，所以允许你用 lambda 代替整个接口实现。这个替换发生在**编译期**，产物仍然是一个接口实现实例。
+
+关键结论有三条：SAM 转换**只对接口有效**，抽象类不行；它**一定会产生接口实例**，所以不能像 `inline` 那样把对象消掉；它**可能新建实例、也可能复用已有实例**，因此不要依赖对象同一性。
+
+标准库的高频高阶函数（`forEach`、`map`、`filter`）全都用函数类型 + `inline`，原因就在这里：函数类型配合内联可以把"为了传一段代码而创建对象"这件事整个省掉，SAM 做不到。
+@@DETAIL
+这一条和 2-7 是一对：2-7 讲"函数类型本身就是接口"，这一条讲"反过来，接口怎么伪装成函数"。两者的选型边界，面试里几乎必问。
+
+## 一、SAM 是什么
+
+一个接口，去掉继承自 `Object` 的方法后，**恰好剩一个抽象方法**，它就是 SAM 接口（也叫函数式接口）。Java 里天生一大堆：
+
+```java
+Runnable        // run()
+Callable<V>     // call()
+Comparator<T>   // compare(a, b)
+OnClickListener // onClick(v)
+```
+
+`java.util.function` 包里那一整族（`Function`、`Predicate`、`Consumer`、`Supplier`）也都是。
+
+为什么 lambda 能代替它们？因为**要实现的方法唯一**。编译器不需要猜你的 lambda 体对应哪个方法，答案只有一个。这就是 SAM 转换的全部前提。
+
+反过来，这个前提一旦不成立就转换不了：
+
+```kotlin
+// 两个抽象方法：转换不了
+interface TwoMethods { fun a(); fun b() }
+
+// 抽象类：转换不了
+abstract class Task { abstract fun run() }
+val t = Task { }        // 编译错误
+```
+
+抽象类那条值得记一下，因为 Android 里很容易撞上：`TimerTask` 是**抽象类**而不是接口，所以只能老老实实写 `object : TimerTask()`。
+
+## 二、转换发生在编译期，产物是一个接口实例
+
+```kotlin
+thread(Runnable { println("hi") })
+```
+
+大致等价于：
+
+```kotlin
+thread(object : Runnable {
+    override fun run() { println("hi") }
+})
+```
+
+注意这里没有"零成本"这回事：**每次做 SAM 转换，都会得到一个接口实现对象**。这一点和 2-1 讲的 `inline` 形成直接对照，也是后面选型的核心依据。
+
+### 对象同一性：一个真实的坑
+
+官方文档专门提醒过：`object :` 表达式**每次求值都创建新实例**，而 SAM 转换**可能创建新实例，也可能复用已有实例**。
+
+```kotlin
+// 写法 A：转换结果存下来，身份明确
+val listener = Runnable { doWork() }
+executor.execute(listener)
+// 之后要比较、移除，用的必须是同一个 listener
+
+// 写法 B：两次独立转换，别假设它们是同一个对象
+register(Runnable { doWork() })
+unregister(Runnable { doWork() })   // 很可能不是同一实例，移除失败
+```
+
+所以规则很简单：**凡是需要靠对象身份去配对的操作（移除监听器、取消注册、从集合里删），先把转换结果赋给变量**，不要在两处各写一个 lambda。
+
+```mermaid
+flowchart TD
+  A["lambda 出现在需要接口的位置"] --> B{"目标类型是什么"}
+  B --> C["Java 接口或 fun interface：编译期生成实现实例"]
+  B --> D["Kotlin 普通接口：编译错误，改用 object 表达式"]
+  B --> E["函数类型：inline 时不产生实例，也不会调用 invoke"]
+```
+
+## 三、`fun interface`：把这项能力开放给 Kotlin 接口
+
+Kotlin 1.4 之前，SAM 转换只对 Java 接口生效。1.4 引入 `fun interface` 之后，Kotlin 自己的接口也能参与：
+
+```kotlin
+fun interface OnClick {
+    fun onClick(v: View)
+}
+
+val a = OnClick { v -> println(v) }   // OK
+```
+
+规则：
+
+1. **必须恰好一个抽象方法**，两个就编译报错
+2. **可以带多个非抽象成员**：默认实现、属性，都不影响判定
+3. **可以继承别的接口**，只要抽象方法总数还是 1
+4. **抽象方法名字随意**，不必叫 `invoke` 或 `run`，lambda 会落到那唯一的方法上
+5. **它是个声明修饰符，不是注解**，不写就永远不参与转换
+
+还有一个常被误解的点（详见 6-4）：`fun` 这个修饰符**只对 Kotlin 编译器有意义**。Java 判定函数式接口只看形状 —— 恰好一个抽象方法就行，不管你写没写 `fun`。所以给 Kotlin 的普通单方法接口在 Java 侧传 lambda 完全没问题，「为了 Java 调用方便才加 `fun interface`」这个理由是错的。
+
+## 四、SAM 构造器与重载歧义
+
+`Runnable { }`、`Callable { }` 这种写法叫 **SAM 构造器**。它不是真的构造函数 —— `Runnable` 是个接口，本来就没有构造器，这是编译器提供的伪构造器语法。
+
+它最实用的场景是消除重载歧义。`ExecutorService` 有两个 `submit`：
+
+```kotlin
+executor.submit { doWork() }            // 歧义：Runnable 还是 Callable？
+executor.submit(Runnable { doWork() })  // 明确
+executor.submit(Callable { doWork() })  // 明确
+```
+
+第二个用处是把 lambda 转成具体接口类型的表达式，比如赋给变量、塞进集合。
+
+1.6.20 之后还支持**可调用引用适配**：如果已经有一个现成的具名函数，可以直接把 `::name` 传给期望 SAM 接口的参数，编译器帮你造一个适配实例：
+
+```kotlin
+fun start() { }
+execute(::start)          // ::start 被适配成 Action 实例
+execute({ start() })      // 等价的写法
+```
+
+## 五、为什么标准库不用 SAM 接口
+
+这是这一条真正要回答的问题。看 `forEach` 的签名演化：
+
+```kotlin
+// 如果用 Java 的 Consumer
+fun <T> Iterable<T>.forEachBad(action: Consumer<T>) {
+    for (e in this) action.accept(e)     // 每次调用都要造一个 Consumer 实例
+}
+
+// 标准库的实际写法
+public inline fun <T> Iterable<T>.forEach(action: (T) -> Unit) {
+    for (element in this) action(element) // 内联后：连 action 这个变量都不存在
+}
+```
+
+差别不在"好不好看"，在**分配**：
+
+- SAM 版本：调用点必须产生一个 `Consumer` 实例，且 `accept` 是接口虚调用，JIT 没热起来之前无法内联
+- 函数类型 + inline 版本：lambda 体直接摊进 `for` 循环，一个对象都不分配，也没有虚调用
+
+对一个在 `onDraw`、列表滚动回调里被调用几百次的 API，这个差别是实打实的。所以标准库的取舍很明确：**Kotlin 内部高频使用的高阶函数一律用函数类型**，`inline` 是标配。
+
+反例也很典型：`kotlinx.coroutines` 里的 `FlowCollector` 就是 `fun interface`。它需要的不是"随便一个函数"，而是一个**有名字、能被继承、能出现在 API 签名里**的类型，函数类型表达不了这些语义。
+
+| 维度 | 函数类型 `(T) -> R` | `fun interface` |
+|---|---|---|
+| 能否被 inline 消除 | 能，连实例都不产生 | 不能，必定有实现实例 |
+| 能否带成员、继承 | 不能 | 能 |
+| 是否是独立类型 | 不是，只是结构化签名 | 是，真类型 |
+| 重载区分 | 签名相同就冲突 | 不同接口天然区分 |
+| Java 侧能否 lambda | 能（看形状） | 能 |
+
+## 六、怎么选
+
+判断顺序如下：
+
+1. **只在自己代码里用，且调用频繁** → 函数类型 + `inline`。这是默认答案
+2. **要跨 Java 边界，或要让 Java 侧看到清晰的类型名** → `fun interface`。注意普通单方法接口也行，但 `fun interface` 能顺便让 Kotlin 侧也写 lambda
+3. **这个接口需要方法、默认实现、继承、文档语义** → `fun interface`。函数类型表达不了这些
+4. **只是嫌 `(T) -> Boolean` 太长** → 用 `typealias`，不要为了改名就引入一个真类型（见 1-6）
+
+第 4 条是很多人踩的坑：`typealias Validator = (String) -> Boolean` 和 `fun interface Validator` 看起来都能"给函数起个名"，但只有后者是新类型，能挂扩展函数、能在重载里和别的函数类型区分开。
+
+## 七、面试追问
+
+**Q：`fun interface` 里能有两个抽象方法吗？**
+
+不能，直接编译报错。它的全部意义就是"唯一"，有两个就退化成普通接口了。
+
+**Q：SAM 转换有性能开销吗？**
+
+有。它是一次真实的接口实现实例化，比 `object :` 写法省了样板代码，但没有消除分配。想真正省掉分配，只有函数类型 + `inline` 这条路。
+
+**Q：为什么不能对抽象类做 SAM 转换？**
+
+因为 Kotlin 的 SAM 规则定义在接口上：lambda 只需要"实现方法"，而抽象类还牵扯构造器、字段初始化、父类状态，无法用一个函数体完整表达。Java 的规则也一样。
+
+**Q：既然转换可能复用实例，那 `Runnable { }` 到底会不会复用？**
+
+取决于实现和编译器版本，规范上**允许**两种行为。所以业务代码不要依赖结果，需要身份就存变量。这也是官方文档把这条单独写出来的原因。
+
+**Q：`fun interface` 的 lambda 参数类型推断不出来时怎么办？**
+
+写显式类型，或者用 SAM 构造器形式 `OnClick { v: View -> ... }`。泛型接口在上下文不足时经常需要这一步。
