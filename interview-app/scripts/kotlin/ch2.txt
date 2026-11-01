@@ -1008,3 +1008,195 @@ tailrec fun f(n: Int): Int {
 **Q：为什么 `fold` / `reduce` 不需要 tailrec？**
 
 因为它们是**迭代实现**（内部是 `for` 循环），根本不是递归。标准库里的集合操作几乎都是迭代 + inline，所以不会有栈问题。这也是"用集合操作替代手写递归"的一个理由。
+
+@@Q block() 和 invoke() 是什么关系？operator fun invoke 能拿来做什么？
+@@SEQ 2-7
+@@CHAPTER 第 2 章 · 函数与内联
+@@LEVEL 进阶
+@@PREREQ 高阶函数、lambda、inline（2-1）
+@@ANSWER
+`block()` 和 `block.invoke()` 是**同一份字节码**。Kotlin 的函数类型 `() -> Unit` 编译后就是一个接口 `Function0<Unit>`，它唯一的方法叫 `invoke`，所以末尾那对圆括号在 Kotlin 里就是 invoke 运算符的语法糖。
+
+`block` 不是关键字，只是**参数名惯例**，换成 `action` 或 `body` 字节码一模一样。
+
+`operator fun invoke` 则把这个运算符开放给**任意类**：声明了它，实例就能写成 `obj(args)`。但它和函数类型不是一回事 —— 带 invoke 的类**不能**直接赋给 `() -> Unit` 变量。
+
+和内联的关系：`inline` 会把 invoke 从字节码里消掉，`noinline` 必须保留它，`crossinline` 会把内联体搬进外层需要的对象里。
+@@DETAIL
+这一条是把前面几条缝起来的补丁。2-1 里上来就写 `action.invoke()`，2-2 里通篇用 `block()`，但「这两者是什么关系」一直没交代。面试里这也是高频追问点：一个能把 `inline` 讲清楚的人，如果答不出 `block()` 编译后是什么，通常会被认为只背了结论。
+
+## 一、`block()` 到底是什么：从类型说起
+
+先看最常见的写法：
+
+```kotlin
+fun runTwice(block: () -> Unit) {
+    block()
+    block()
+}
+```
+
+`block` 的静态类型是 `() -> Unit`。这不是纯语法记号，它编译后是一个真实存在的接口：
+
+```kotlin
+public interface Function0<out R> : Function<R> {
+    public operator fun invoke(): R
+}
+```
+
+所以 `() -> Unit` 等价于 `Function0<Unit>`。注意接口里唯一值得看的东西：`operator fun invoke`。
+
+于是 `block()` 就是 `block.invoke()` 的语法糖。反编译验证：
+
+```java
+public static final void runTwice(Function0<Unit> block) {
+    block.invoke();
+    block.invoke();
+}
+```
+
+一个字节都不差。三种写法编译结果完全一致：
+
+| 源码写法 | 编译后 |
+|---|---|
+| `block()` | `block.invoke()` |
+| `block.invoke()` | `block.invoke()` |
+| `f(1)` | `f.invoke(1)` |
+
+**`block` 只是参数名。** 社区约定是：`() -> Unit` 叫 `block`，有返回值的叫 `body`，带参数的叫 `transform` 或 `operation`。纯命名习惯，没有任何语义。`inline fun foo(action: () -> Unit)` 和 `inline fun foo(block: () -> Unit)` 完全等价。
+
+之所以专挑 `block()` 讲，是因为它在 `inline` 话题里正好占了两头：既是**类型系统里的真实对象**（`Function0`），又是**内联后要消失的东西**。
+
+## 二、`operator fun invoke`：让对象变成"可调用"
+
+Kotlin 的运算符重载里有一族是"调用"。给自己写的类加上它：
+
+```kotlin
+class Validator(private val rule: (String) -> Boolean) {
+    operator fun invoke(input: String): Boolean = rule(input)
+}
+
+val isEmail = Validator { it.contains('@') }
+isEmail("a@b.com")        // true，等价于 isEmail.invoke("a@b.com")
+```
+
+四个要点：
+
+1. **它就是个普通成员函数**，加了 `operator` 才能用 `()` 调用，没有别的魔法
+2. **可以重载多个**：`invoke()` / `invoke(x)` / `invoke(x, y)` 互不冲突，按实参个数和类型选
+3. **可以继承、可以重写**，多态正常生效，和普通方法一样走虚分派
+4. **它不改变类型的本质**：`Validator` 不是 `(String) -> Boolean`，不能直接赋给函数类型变量
+
+第 4 点最容易错。下面第一行直接编译不过：
+
+```kotlin
+val f: (String) -> Boolean = isEmail          // 错误：Validator 不是函数类型
+val f: (String) -> Boolean = { isEmail(it) }  // 正确：包一层 lambda
+```
+
+反过来，函数类型**天然**自带 invoke，你既不用也不能自己加 —— `Function0`、`Function1` 这些接口已经被编译器占住了。
+
+## 三、什么时候值得用，什么时候是滥用
+
+值得用的场景有个共同点：**对象本身只有一个核心动作**。
+
+| 场景 | 例子 |
+|---|---|
+| DSL / 构建器 | 自有 DSL 里 `color(red)`、`row { }` |
+| 事件封装 | `class Event<T> { operator fun invoke(v: T) }`，对外只暴露"触发" |
+| 策略对象 | 构造时绑好不变参数，调用时只传变化的那部分 |
+| 门面 / 代理 | `class Api(private val client: Client) { operator fun invoke(path: String) }` |
+
+不该用的信号也很明确：
+
+- 类本身有多个同等重要的动作，用 `invoke` 会让调用点看不出在干什么
+- 和 `get` / `set` 语义打架，读数据的地方就该用 `get`
+- 纯粹为了"写起来短" —— `x()` 比 `x.execute()` 少敲几个字符，不值得拿可读性换
+
+一句容易被忽略的话：**叫 `invoke` 不代表"这个函数会被执行"**，它只是一个名字固定的方法。`()` 落到它身上是因为语言规定，不是因为它特殊。
+
+## 四、它和 inline、noinline、crossinline 的关系
+
+这是把 2-1 和 2-2 串起来的关键。同一个 `block()` 调用，三种修饰符下字节码完全不同：
+
+| 修饰 | invoke 在字节码里 | `block()` 能写吗 | 非局部返回 |
+|---|---|---|---|
+| 无修饰的高阶函数 | 真实存在，走 invokeinterface | 能 | 不能 |
+| `inline` | **消失**，方法体摊进调用点 | 能（已内联） | 能 |
+| `noinline` | 真实存在，参数就是 `Function0` | 能 | 不能 |
+| `crossinline` | 消失，内联体被搬进外层包装对象 | 能 | 不能 |
+
+```mermaid
+flowchart TD
+  A["block() 或 block.invoke()"] --> B["同一份字节码：一次 invoke 调用"]
+  B --> C["inline：方法体摊进调用点，invoke 消失"]
+  B --> D["noinline：保留 Function0 实例，真实 invoke"]
+  B --> E["crossinline：内联体搬进外层对象，禁止非局部返回"]
+```
+
+`noinline` 最容易理解：既然参数要当对象存起来（`Runnable(block)`、`list.add(block)`），那它必须是真实的 `Function0` 实例，`block.invoke()` 调用的是接口方法，跟内联体没关系。
+
+`crossinline` 的细节值得记。看这段：
+
+```kotlin
+inline fun post(crossinline block: () -> Unit) {
+    handler.post(Runnable { block() })
+}
+```
+
+`Runnable` 需要一个真实的 `run()` 实现，而内联后的 `block` 已经变成一段裸语句，没法直接当接口实现用。所以编译器在**调用点**展开时，会造一个只属于这次调用的匿名类，把内联体原样搬进 `run()`：
+
+```java
+// post { toast("done") } 的调用点，展开后大致是：
+handler.post(new Runnable() {
+    public final void run() { toast("done"); }
+});
+```
+
+注意 `Function0` 完全不见了 —— 参数没有被包成对象，而是被摊平进了 `run()`。那个 `Runnable` 匿名类的开销来自 `Runnable` 本身，跟 `crossinline` 无关。
+
+所以 `crossinline` 的真实代价是**能力上的**，不是性能上的：
+
+- 它依然内联，运行时和 `inline` 一模一样，不额外分配任何东西
+- 但它**禁止非局部返回**，因为内联体可能被搬到另一个执行上下文里执行，"直接 return 外层函数"这件事在那种位置没有意义
+
+这也解释了签名怎么选：只要封装里要把 lambda 交给别人执行（`Handler`、`Executor`、`View.post`、`try-catch` 块），就必须写 `crossinline`，否则编译器直接报错。纯内联、原地调用的场景用普通 `inline` 就够。
+
+## 五、函数引用、KFunction 与 invoke
+
+`::foo` 拿到的不是 `Function0`，而是 `KFunction0`：
+
+```kotlin
+fun hello() = println("hi")
+
+val a: () -> Unit = ::hello         // 当普通函数类型用，走 invoke
+val b: KFunction0<Unit> = ::hello   // 带反射能力的版本
+b.invoke()                          // 走反射路径
+```
+
+`KFunction` 的 `invoke` 是反射调用（见 6-1），比直接 invoke 慢一到两个数量级，别放进循环或 `onDraw` 里。
+
+## 六、面试追问
+
+**Q：`f()` 和 `f.invoke()` 有性能差别吗？**
+
+没有。同一份字节码。写 `invoke()` 只是显式一点，常见于可空场景。
+
+**Q：为什么可空函数类型不能写 `f?.()`？**
+
+因为 `?.` 后面必须跟成员访问，而"末尾圆括号"这个调用语法只作用在非可空的接收者上。可空时必须写 `f?.invoke()`。这是 Kotlin 少有的、语法糖不覆盖的地方。
+
+**Q：Java 能调用 Kotlin 的 invoke 运算符吗？**
+
+能调用方法，但没有语法糖：
+
+```java
+validator.invoke("a@b.com");   // OK
+// validator("a@b.com");       // Java 没有这种语法，编译不过
+```
+
+跨语言时这点要注意：Kotlin 侧看着像函数，Java 侧就是个普通方法。
+
+**Q：既然 lambda 对象里只有一个方法，为什么还要定义一个接口？**
+
+因为 JVM 层面"函数"必须挂在类上，`FunctionN` 系列接口就是那个类。这也正是 `inline` 有存在价值的原因 —— 它把"为了传递一段代码而创建对象"这件事整个省掉。

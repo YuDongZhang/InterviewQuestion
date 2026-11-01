@@ -1,4 +1,4 @@
-/* 在 jsdom 里挂载整个 App，切到「知识学习」→ 点「Kotlin」，验证 30 条真实渲染 */
+/* 在 jsdom 里挂载整个 App，切到「知识学习」→ 点「Kotlin」，验证 31 条真实渲染 */
 const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
@@ -75,17 +75,17 @@ const click = async (el) => {
   await click(kBtn);
 
   const items = [...rootEl.querySelectorAll('.question-item')];
-  check('渲染出 30 条 Kotlin 知识', items.length === 30, `实际 ${items.length}`);
+  check('渲染出 31 条 Kotlin 知识', items.length === 31, `实际 ${items.length}`);
 
   const countText = rootEl.querySelector('.list-header .count')?.textContent || '';
-  check('列表头计数同步', countText.includes('30'), countText);
+  check('列表头计数同步', countText.includes('31'), countText);
 
   // 4. 序号徽标（列表态就有）
   const seqs = items.map((i) => i.querySelector('.q-seq')?.textContent.trim()).filter(Boolean);
-  check('30 条都有序号徽标', seqs.length === 30, `有 ${seqs.length} 个`);
+  check('31 条都有序号徽标', seqs.length === 31, `有 ${seqs.length} 个`);
   check('序号从 0-1 开头', seqs[0] === '0-1', seqs[0]);
-  check('序号以 6-4 结尾', seqs[29] === '6-4', seqs[29]);
-  check('序号无重复', new Set(seqs).size === 30, `${new Set(seqs).size} 个唯一`);
+  check('序号以 6-4 结尾', seqs[seqs.length - 1] === '6-4', seqs[seqs.length - 1]);
+  check('序号无重复', new Set(seqs).size === 31, `${new Set(seqs).size} 个唯一`);
 
   // 5. 展开全部条目，检查章节 / 难度 meta（这两个标签只在展开后渲染）
   for (const it of items) {
@@ -93,20 +93,20 @@ const click = async (el) => {
     if (head) await click(head);
   }
   const chapters = items.map((i) => i.querySelector('.q-meta-chapter')?.textContent.trim()).filter(Boolean);
-  check('每条都有章节标签', chapters.length === 30, `${chapters.length} 条有`);
+  check('每条都有章节标签', chapters.length === 31, `${chapters.length} 条有`);
   const chapterSet = [...new Set(chapters)];
   check('共 7 个章节', chapterSet.length === 7, chapterSet.join(' | '));
 
   const levels = items.map((i) => i.querySelector('.q-meta-level')?.textContent.trim()).filter(Boolean);
-  check('每条都有难度标签', levels.length === 30, `${levels.length} 条有`);
+  check('每条都有难度标签', levels.length === 31, `${levels.length} 条有`);
   check('难度值都在枚举内', levels.every((l) => ['路线', '入门', '进阶', '深入', '实战', '高阶'].includes(l)), [...new Set(levels)].join('/'));
 
   // 6. 打开最后一条的详解，检查 markdown + mermaid
-  const lastBtn = items[29].querySelector('.detail-toggle-btn');
+  const lastBtn = items[items.length - 1].querySelector('.detail-toggle-btn');
   check('有「查看详解」按钮', !!lastBtn);
   await click(lastBtn);
 
-  const detail = items[29].querySelector('.detail-content');
+  const detail = items[items.length - 1].querySelector('.detail-content');
   check('展开后出现详解区', !!detail);
   check('详解渲染出 markdown 结构', !!detail?.querySelector('h2, h3, p'));
   check('详解里有代码块', !!detail?.querySelector('pre code'));
