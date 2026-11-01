@@ -94,6 +94,7 @@ val label = if (count > 0) "有" else "无"
 | 受检异常怎么没了、`use {}` 和 `synchronized` 怎么用 | 7-6 |
 | `Stream` 在哪、`Sequence` 什么时候用 | 7-7 |
 | 三元、`switch`、数组、`==` 怎么翻译 | 7-8 |
+| `::`、解构、`infix`、`object :` 这类看着别扭的写法到底怎么回事 | 7-9 |
 
 **一条贯穿全章的建议**：看不懂某个 Kotlin 写法时，先问"编译器替我做了什么"，再去 `javap` 看一眼。这一章每一条都会给这个视角，因为它是唯一不会骗人的视角。
 
@@ -1193,3 +1194,259 @@ show("hi", duration = 2000, animate = false) // 命名参数，跳过顺序
 **Q：数组为什么有两种？**
 
 `IntArray` 等是基本类型数组（`int[]`），`Array<Int>` 是装箱数组（`Integer[]`）。前者没有装箱开销，性能敏感的地方要用前者。用 `intArrayOf` / `IntArray(n)` 创建。
+
+@@Q Kotlin 里哪些写法「第一眼晦涩」？十个反直觉特性的统一解释
+@@SEQ 7-9
+@@CHAPTER 第 7 章 · Java 到 Kotlin 的差异对照
+@@LEVEL 进阶
+@@PREREQ 函数类型与 lambda（2-1、2-7）、SAM 转换（2-8）
+@@ANSWER
+这些特性看着互不相干，其实是同一件事：**编译器在你写的那行代码旁边，悄悄补了一堆东西**。补法只有三类 —— 生成新代码（`data class` 的 `componentN`、`by` 委托的转发方法、`object :` 的匿名类）、改变调用约定（`::` 把方法包成函数对象、闭包把 `var` 包成 `Ref`、`infix` 在调用点省掉点和括号）、改变控制流（`tailrec` 把递归改成循环、契约把额外事实告诉编译器）。
+
+所以读这类代码的方法只有一个：**别盯着语法看，问「编译器在这里加了什么」**。SAM 之所以难懂也是这个道理 —— Java 为了传一段代码造了个接口盒子，Kotlin 换了一套更省事的模型，但代价是表面语法看不出底层动作。
+
+这一条是导航：每项给出大白话、和 Java 的差、最容易踩的地方，深挖的部分指向对应专篇。
+@@DETAIL
+## 一、先建立一个统一视角
+
+把这十个特性按「编译器干了什么」分类，比按语法分类有用得多：
+
+```mermaid
+flowchart TD
+  A["表面看到的<br/>一行代码"] --> B["生成新代码<br/>componentN 解构<br/>by 委托转发<br/>object : 匿名类"]
+  A --> C["改变调用约定<br/>:: 包成函数对象<br/>闭包 var 包成 Ref<br/>infix 省掉点和括号"]
+  A --> D["改变控制流<br/>tailrec 递归转循环<br/>契约给编译器事实"]
+```
+
+三类对应的排查方式完全不同：第一类要去 `javap` 看生成了什么类，第二类要看调用点的字节码长什么样，第三类要看编译器有没有"按你说的"改写。
+
+## 二、函数引用 `::` 与绑定引用
+
+Java 想把一个已有方法传出去，只能包 lambda 或写匿名类，**没有"方法本身"这个值**。Kotlin 有：
+
+```kotlin
+fun sayHello(name: String) { println("hello $name") }
+
+fun run(block: (String) -> Unit) { block("张三") }
+
+fun main() {
+    run(::sayHello)     // 传的是方法引用，不是调用
+    run { sayHello(it) } // 等价写法
+}
+```
+
+四种形态要分清：
+
+| 写法 | 类型 | 说明 |
+|---|---|---|
+| `::sayHello` | `(String) -> Unit` | 顶层函数引用，需要一个实参 |
+| `String::isBlank` | `(String) -> Boolean` | 成员函数引用，**未绑定**，实参就是接收者 |
+| `str::isBlank` | `() -> Boolean` | **绑定**引用，实例已固定，不用再传 |
+| `::User` | `(Int, String) -> User` | 构造引用，调用它等于 new |
+
+最容易错的两点：
+
+1. **`::sayHello` 不是调用。** 带括号的 `sayHello()` 才执行；`::` 只是把这个方法包成一个函数对象，等着被别人 `invoke`。同一个名字有多个重载时，`::` 会因为无法确定指哪个而编译不过，得写显式类型消歧。
+2. **构造引用在 Kotlin 里是 `::User`，不是 `User::new`。** `User::new` 是 Java 的写法，Kotlin 里会被理解成「引用 `User` 类中名为 `new` 的成员」，直接编译错误。
+
+绑定引用是大部分人学 `::` 时漏掉的一块：它省掉的是「每次调用都要重复传同一个实例」。
+
+## 三、闭包能改外部变量，Java 不能
+
+这是从 Java 过来最突兀的一条。
+
+```java
+// Java：编译错误，count 不是 effectively final
+int count = 0;
+Runnable r = () -> { count++; };
+```
+
+```kotlin
+// Kotlin：完全合法
+var count = 0
+val f: () -> Unit = { count++ }
+f()
+println(count)   // 1
+```
+
+原因在 JVM 的捕获机制，不在语言偏好：
+
+- **Java 捕获的是值的副本**，副本改了也影响不到原变量，所以干脆禁止改，只允许"一次定终身"的 effectively final
+- **Kotlin 把被捕获的 `var` 塞进一个包装对象**（`Ref.IntRef` / `Ref.ObjectRef`），lambda 里读写的是 `ref.element`，所以能改
+
+字节码大致是这样：
+
+```java
+final Ref.IntRef count = new Ref.IntRef();
+count.element = 0;
+Function0 f = () -> { count.element++; };
+```
+
+代价要知道：每次读写多一层间接寻址，而且这个 `Ref` 是普通对象，**不保证跨线程可见性**。在协程或线程里改外部 `var` 依然是错的，语言允许不等于安全。
+
+## 四、解构声明：按位置，不按名字
+
+```kotlin
+data class User(val id: Int, val name: String)
+
+val u = User(1, "小明")
+val (a, b) = u
+// 等价于 val a = u.component1(); val b = u.component2()
+```
+
+三个反直觉点：
+
+1. **`componentN` 你看不到**，是 `data class` 按**主构造参数顺序**自动生成的
+2. **匹配按位置而不是名字**，所以 `val (name, id) = user` 类型正好反了就报错；**如果两个字段类型相同，编译器一声不响，值就静默错位了** —— 这是最危险的情况
+3. **不止 `data class`**，任何类手写 `operator fun componentN()` 都能参与解构；`List` 有 `component1` 到 `component5`，`Map.Entry` 有 `component1`/`component2`，所以 `for ((k, v) in map)` 能直接跑
+
+不想要的值用 `_` 跳过：
+
+```kotlin
+val (_, name) = user
+```
+
+改字段顺序不报错、但语义变了，是这类代码 review 时的重点。
+
+## 五、`infix`：只是让调用点少两个符号
+
+```kotlin
+infix fun Int.add(other: Int) = this + other
+
+2 add 3        // 等价于 2.add(3)
+```
+
+`1 to "a"` 里的 `to` 就是 infix，签名是 `infix fun <A, B> A.to(that: B): Pair<A, B>`。
+
+它**不是运算符重载**，只是一条调用点写法规则，所以限制很硬：
+
+| 限制 | 说明 |
+|---|---|
+| 必须是成员函数或扩展函数 | 顶层普通函数不能声明 `infix` |
+| 恰好一个参数 | 两个参数就不是 infix 了 |
+| 参数不能是 `vararg` | 展开参数个数不确定 |
+| 参数不能有默认值 | 否则 `a f` 这种写法会歧义 |
+
+另外要留意优先级：infix 低于算术运算、高于比较和逻辑运算，所以 `a to b == c` 实际是 `(a to b) == c`。别在复杂表达式里连着写 infix，加括号比猜优先级便宜。
+
+从 Java 侧看，它就是普通方法，没有任何语法糖。
+
+## 六、同一个 `by`，两种毫不相干的东西
+
+这是 Kotlin 里最容易让人怀疑「同一个关键字怎么干两件事」的地方：
+
+| 场景 | 写法 | 编译器做什么 |
+|---|---|---|
+| 属性委托 | `val name by lazy { ... }` | 生成 `getValue` / `setValue` 的调用，属性本身不再有直接字段 |
+| 接口委托 | `class MyList(private val impl: MutableList<Int>) : MutableList<Int> by impl` | 为每个接口方法生成一行转发，你只 override 想改的 |
+
+两者共用一个关键字的唯一理由是「语义上都是把职责交给别人」，但底层机制完全不同：前者改的是**属性访问方式**，后者生成的是**一批转发方法**。细节见 3-1（属性委托）和 3-4（类委托）。
+
+## 七、接收者函数类型 `String.(Int) -> String`
+
+最反直觉的一点先说：**`String.(Int) -> String` 和 `(String, Int) -> String` 在字节码上是同一个类型**，都是 `Function2`。带接收者只是编译器额外赋予的一层语义 —— 让 `this` 指向第一个参数。
+
+所以它能写成这样：
+
+```kotlin
+fun build(block: StringBuilder.() -> Unit): String =
+    StringBuilder().apply(block).toString()
+
+val s = build {
+    append("a")      // this 是 StringBuilder，不用写 sb.append
+    append("b")
+}
+```
+
+Java 完全没有这个概念：Java 没有"给一段代码指定隐式 this"的语法。`apply` / `run` / `with` / `also` 全是靠它实现的：
+
+```kotlin
+public inline fun <T> T.apply(block: T.() -> Unit): T
+```
+
+很多人天天用 `apply`，但从没看懂这行签名。它是高阶函数里第二难的一块，仅次于 `inline` 那一套，专篇见 2-5。
+
+## 八、`object` 的三种形态，一句话分清
+
+| 写法 | 是什么 | 实例数 |
+|---|---|---|
+| `object Config { }` | 单例对象 | 全局一个，JVM 保证 |
+| `class A { companion object { } }` | 伴生对象 | 每个类一个，跟类初始化同批创建 |
+| `object : Runnable { }` | 匿名对象（表达式） | **每次求值都新建** |
+
+Java 只有第三种（匿名内部类），前两种是 Kotlin 新增的。最容易混的是第三种和 SAM 转换：`object :` 每次新建实例，而 SAM 转换**可能复用**已有实例（见 2-8），所以移除监听器这类操作必须先把实例存下来。
+
+## 九、`@Contract` 注解不等于 Kotlin 契约
+
+这里有一处很常见的混淆，值得单独点出来。
+
+你在源码里看到的 `@Contract("null -> false")` 是 **JetBrains 的注解** `org.jetbrains.annotations.Contract`，作用对象是 Java 方法，用途是给 **IDE** 提示参数与返回值的空值关系。**Kotlin 编译器不读它**，所以它不会让智能转换生效。
+
+真正让编译器"相信你"的是 `kotlin.contracts.contract` 这个 DSL：
+
+```kotlin
+inline fun String?.isNotNull(): Boolean {
+    contract { returns(true) implies (this@isNotNull != null) }
+    return this != null
+}
+```
+
+| 维度 | `@Contract` 注解 | `kotlin.contracts.contract` |
+|---|---|---|
+| 来源 | JetBrains 注解库 | Kotlin 标准库 |
+| 谁在读 | IDE（IntelliJ） | Kotlin 编译器 |
+| 作用 | 空值推断提示 | 启用智能转换、控制流分析 |
+| 生效范围 | 主要针对 Java 方法 | Kotlin 函数，且必须是 inline |
+
+名字像、机制不同，混着记必然出错。契约本身见 2-3。
+
+## 十、`tailrec`：编译器改代码，不是 JVM 优化
+
+JVM 不支持尾调用优化，深递归照样栈溢出。`tailrec` 是 **Kotlin 编译器**把递归改写成 `while` 循环：
+
+```kotlin
+tailrec fun sum(n: Int, acc: Int = 0): Int =
+    if (n == 0) acc else sum(n - 1, acc + n)
+```
+
+它的限制很硬，最常见的失效原因是递归不在尾部位置（比如 `return n + sum(n-1)`），其次是包在 `try`/`catch` 里、或者是 `open` 函数。编译器在能优化时会静默优化，不能优化时只给一个警告而不是错误 —— **警告容易被忽略，然后线上爆栈**。细节见 2-6。
+
+## 十一、按"难懂程度"排个学习顺序
+
+如果目标是先看懂 Android 项目里满地都是的写法，顺序建议如下：
+
+| 优先级 | 特性 | 理由 |
+|---|---|---|
+| 1 | 接收者函数类型 `T.() -> Unit` | `apply`/`run`/`with`/`also` 以及所有 DSL 的地基 |
+| 2 | 函数引用 `::` 与绑定引用 | 事件回调、策略注入里到处都是，且容易和调用混淆 |
+| 3 | 闭包改外部变量 | 和 Java 语义相反，直接影响正确性判断 |
+| 4 | `by` 的两种委托 | Android 里 `by lazy`、`by viewModels()` 高频 |
+| 5 | `object` 三形态 | 命名和语义要一次分清 |
+| 6 | 解构 `componentN` | 用起来简单，但"按位置匹配"的坑要知道 |
+| 7 | `infix` | 见到能认出来即可，读懂 `to` 就够日常 |
+| 8 | `tailrec` | 用得少，知道它限制在哪就行 |
+| 9 | 契约 | 读标准库源码才会碰到，写业务基本不用 |
+
+前三项是一套体系（都围绕"代码怎么当值传递"），和 2-7、2-8 串起来就是完整的函数模型。
+
+## 十二、面试追问
+
+**Q：`::sayHello` 和 `{ sayHello(it) }` 有区别吗？**
+
+语义相同，字节码不同。前者直接复用方法引用，可能被编译器优化成更少的包装；后者一定生成一个 lambda 对象。性能差异通常可忽略，但可读性上前者在"只是转发"时更清楚。
+
+**Q：Kotlin 允许闭包改外部变量，是不是比 Java 强？**
+
+是能力更强，但风险也更大。Java 的 effectively final 限制虽然烦，但它顺手保证了"lambda 里看到的值不会变"。Kotlin 里被捕获的 `var` 如果被并发访问，问题比 Java 更难查 —— 因为语法上看不出这里有共享状态。
+
+**Q：为什么 `String.(Int) -> String` 在字节码里就是 `Function2`？**
+
+因为 JVM 层没有"接收者"这个概念，函数类型的编译产物是 `FunctionN` 接口，第一个参数就是接收者。所谓的 `this` 只是**编译器在 lambda 体内把第一个参数命名为 this** 而已。
+
+**Q：`data class` 的解构如果两个字段类型相同，换顺序会报错吗？**
+
+不会。`componentN` 按声明顺序编号，类型一致时编译器无话可说，值静默错位。这类 bug 只能靠 review 和命名规范防。
+
+**Q：为什么 `infix` 不能有默认参数？**
+
+因为 `a f b` 这种写法里参数个数必须静态确定，否则编译器无法判断 `a f` 是一个完整调用还是等着后面接参数。
