@@ -16,11 +16,44 @@ const groupByChapter = (items) => {
   return out;
 };
 
+// 展开 / 收起后让 mermaid 按新宽度重新适配一次
+const nudgeLayout = () => {
+  if (typeof window === 'undefined') return;
+  requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new window.Event('resize'))));
+};
+
 const AiCourseView = ({ items = [] }) => {
   const chapters = useMemo(() => groupByChapter(items), [items]);
   const [activeSeq, setActiveSeq] = useState(items[0]?.seq || '');
+  // 哪些小节被收起。默认全展开，先看得到内容
+  const [closedSections, setClosedSections] = useState({});
+  // 广播给正文里的小标题：{ open, n }，n 变一次就执行一次
+  const [foldCommand, setFoldCommand] = useState(null);
+  const foldSeq = useRef(0);
   const mainRef = useRef(null);
   const tocRef = useRef(null);
+
+  const allOpen = items.every((it) => !closedSections[it.seq]);
+
+  const toggleSection = (seq) => {
+    setClosedSections((s) => {
+      const next = { ...s };
+      if (next[seq]) delete next[seq];
+      else next[seq] = true;
+      return next;
+    });
+    nudgeLayout();
+  };
+
+  const toggleAll = () => {
+    const nextOpen = !allOpen;
+    const next = {};
+    if (!nextOpen) items.forEach((it) => { next[it.seq] = true; });
+    setClosedSections(next);
+    // 用递增序号而不是时间戳：同一毫秒内连点两次也要能触发
+    foldSeq.current += 1;
+    setFoldCommand({ open: nextOpen, n: foldSeq.current });
+  };
 
   // 滚动时高亮目录里当前这一节。滚动发生在 .main-content 上，
   // 所以观察者的 root 必须是视口（传元素反而算不准）
@@ -44,20 +77,34 @@ const AiCourseView = ({ items = [] }) => {
     return () => observer.disconnect();
   }, [items]);
 
-  // 支持 #sec-0-3 这种直达链接
+  // 支持 #sec-0-3 这种直达链接：目标节若已收起，先展开再滚过去
   useEffect(() => {
     const m = /^#sec-(\d+-\d+)$/.exec(typeof window !== 'undefined' ? window.location.hash : '');
     if (!m) return;
     const el = mainRef.current?.querySelector(`[data-seq="${m[1]}"]`);
     if (el) {
-      requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+      setClosedSections((s) => {
+        if (!s[m[1]]) return s;
+        const next = { ...s };
+        delete next[m[1]];
+        return next;
+      });
       setActiveSeq(m[1]);
+      requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
     }
   }, [items]);
 
   const jumpTo = (seq) => {
     const el = mainRef.current?.querySelector(`[data-seq="${seq}"]`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!el) return;
+    setClosedSections((s) => {
+      if (!s[seq]) return s;
+      const next = { ...s };
+      delete next[seq];
+      return next;
+    });
+    setActiveSeq(seq);
+    requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const backToToc = () => {
@@ -99,6 +146,9 @@ const AiCourseView = ({ items = [] }) => {
         <div className="toc-head">
           <span className="toc-title">本节目录</span>
           <span className="toc-hint">点标题直接跳过去</span>
+          <button type="button" className="toc-fold-all" onClick={toggleAll}>
+            {allOpen ? '全部收起' : '全部展开'}
+          </button>
         </div>
         <div className="toc-grid">
           {chapters.map((ch) => (
@@ -127,24 +177,48 @@ const AiCourseView = ({ items = [] }) => {
         {chapters.map((ch) => (
           <section className="course-chapter" key={ch.title}>
             <h2 className="course-chapter-title">{ch.title}</h2>
-            {ch.items.map((it) => (
-              <section className="course-section" key={it.seq} data-seq={it.seq}>
-                <header className="course-section-head">
-                  <span className="course-section-seq">{it.seq}</span>
-                  <h3>{it.question}</h3>
-                </header>
-                <div className="course-section-meta">
-                  {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
-                  {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
-                </div>
-                {it.answer && (
-                  <div className="course-lead">
-                    <MarkdownView>{it.answer}</MarkdownView>
+            {ch.items.map((it) => {
+              const closed = !!closedSections[it.seq];
+              return (
+                <section
+                  className={`course-section${closed ? ' is-closed' : ''}`}
+                  key={it.seq}
+                  data-seq={it.seq}
+                >
+                  <header
+                    className="course-section-head"
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={!closed}
+                    title={closed ? '点标题展开这一节' : '点标题收起这一节'}
+                    onClick={() => toggleSection(it.seq)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleSection(it.seq);
+                      }
+                    }}
+                  >
+                    <span className="course-caret" aria-hidden="true" />
+                    <span className="course-section-seq">{it.seq}</span>
+                    <h3>{it.question}</h3>
+                  </header>
+                  {/* 用 hidden 而不是卸载：3D 演示反复卸载会重建 WebGL 上下文 */}
+                  <div className="course-section-body" hidden={closed}>
+                    <div className="course-section-meta">
+                      {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
+                      {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
+                    </div>
+                    {it.answer && (
+                      <div className="course-lead">
+                        <MarkdownView>{it.answer}</MarkdownView>
+                      </div>
+                    )}
+                    <MarkdownView collapsible foldCommand={foldCommand}>{it.detail}</MarkdownView>
                   </div>
-                )}
-                <MarkdownView>{it.detail}</MarkdownView>
-              </section>
-            ))}
+                </section>
+              );
+            })}
           </section>
         ))}
         <footer className="course-foot">

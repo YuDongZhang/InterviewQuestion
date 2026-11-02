@@ -137,6 +137,59 @@ const click = async (el) => {
   const leak = allText.match(/<\/?(strong|em|code|table)\b/g);
   check('页面无 HTML 标签漏出', !leak, leak ? leak.slice(0, 5).join(' ') : '');
 
+  // 8. 两级折叠：整节标题 + 正文小标题
+  const foldAllBtn = rootEl.querySelector('.toc-fold-all');
+  check('目录上有「全部收起/展开」按钮', !!foldAllBtn);
+
+  const sectionBodies = [...rootEl.querySelectorAll('.course-section-body')];
+  check(`${EXPECT} 节都有可折叠的正文容器`, sectionBodies.length === EXPECT, `${sectionBodies.length} 个`);
+  check('进页面默认全部展开', sectionBodies.every((b) => !b.hasAttribute('hidden')), '有节默认是收起的');
+
+  // 正文里的 ## / ### 应该各配一个可折叠头
+  const headingCount = KDATA.reduce(
+    (n, it) => n + ((it.detail || '').match(/^#{2,3}\s+/gm) || []).length,
+    0,
+  );
+  const mdFolds = rootEl.querySelectorAll('.md-fold');
+  check(`正文 ${headingCount} 个小标题都可折叠`, mdFolds.length === headingCount, `实际 ${mdFolds.length}`);
+  check(
+    '小标题默认全部展开',
+    [...rootEl.querySelectorAll('.md-fold-body')].every((b) => !b.hasAttribute('hidden')),
+  );
+
+  // 点节标题 → 整节收起；再点 → 恢复
+  const firstHead = items[0].querySelector('.course-section-head');
+  const firstBody = items[0].querySelector('.course-section-body');
+  await click(firstHead);
+  check('点节标题收起整节', firstBody.hasAttribute('hidden'));
+  check('收起后 aria-expanded 变 false', firstHead.getAttribute('aria-expanded') === 'false', firstHead.getAttribute('aria-expanded'));
+  await click(firstHead);
+  check('再点一次恢复展开', !firstBody.hasAttribute('hidden'));
+
+  // 点小标题 → 只收这一段
+  const mdToggle = items[0].querySelector('.md-fold-toggle');
+  const mdBody = items[0].querySelector('.md-fold-body');
+  check('正文小标题是按钮（可点）', !!mdToggle);
+  await click(mdToggle);
+  check('点小标题收起这一段', mdBody.hasAttribute('hidden'));
+  check('只收起点过的那一段', rootEl.querySelectorAll('.md-fold-body[hidden]').length === 1,
+    `${rootEl.querySelectorAll('.md-fold-body[hidden]').length} 段`);
+  await click(mdToggle);
+  check('再点一次恢复', !mdBody.hasAttribute('hidden'));
+
+  // 「全部收起 / 全部展开」要同时管住两级
+  await click(foldAllBtn);
+  check('「全部收起」收起所有节',
+    rootEl.querySelectorAll('.course-section-body[hidden]').length === EXPECT,
+    `${rootEl.querySelectorAll('.course-section-body[hidden]').length} 节`);
+  check('「全部收起」同时收起所有小标题',
+    rootEl.querySelectorAll('.md-fold-body[hidden]').length === headingCount,
+    `${rootEl.querySelectorAll('.md-fold-body[hidden]').length} 段`);
+
+  await click(foldAllBtn);
+  check('「全部展开」恢复所有节', rootEl.querySelectorAll('.course-section-body[hidden]').length === 0);
+  check('「全部展开」恢复所有小标题', rootEl.querySelectorAll('.md-fold-body[hidden]').length === 0);
+
   console.log(failed === 0 ? '\n全部通过' : `\n${failed} 项失败`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((e) => {

@@ -1458,8 +1458,64 @@ pre {
 .course-section-head {
   display: flex;
   align-items: baseline;
-  gap: 0.7rem;
+  gap: 0.6rem;
   margin-bottom: 0.4rem;
+  /* 整节折叠：标题行本身就是按钮 */
+  padding: 0.1rem 1.5rem 0.1rem 0.35rem;
+  margin-left: -0.35rem;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.course-section-head:hover {
+  background: var(--card-hover);
+}
+
+.course-section-head:hover h3 {
+  color: #0284c7;
+}
+
+.course-section-head:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+.course-section-head h3 {
+  min-width: 0;
+}
+
+/* 折叠小箭头：朝下=展开，朝右=收起。
+   放在序号左边，和正文里 h2 小标题的读法保持一致，学一次就懂 */
+.course-caret {
+  flex: none;
+  align-self: center;
+  width: 0.48rem;
+  height: 0.48rem;
+  border-right: 2px solid #94a3b8;
+  border-bottom: 2px solid #94a3b8;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease;
+}
+
+.course-section.is-closed .course-caret {
+  transform: rotate(-45deg);
+}
+
+/* 收起后整节只剩一行，边框留白都跟着收，扫起来才像目录 */
+.course-section.is-closed {
+  padding: 0.5rem 1.5rem 0.6rem;
+  margin-bottom: 0.6rem;
+  border-radius: 10px;
+}
+
+.course-section.is-closed .course-section-head {
+  margin-bottom: 0;
+}
+
+.course-section-body[hidden] {
+  display: none;
 }
 
 .course-section-seq {
@@ -1526,6 +1582,110 @@ pre {
   padding: 4rem 2rem;
   text-align: center;
   color: var(--text-secondary);
+}
+
+/* ---- 目录上的「全部收起 / 全部展开」 ---- */
+
+.toc-fold-all {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  padding: 0.1rem 0.7rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.toc-fold-all:hover {
+  background: #bae6fd;
+}
+
+/* ---- 正文小标题折叠（## / ###） ---- */
+
+.md-split > .md-fold {
+  margin: 0;
+}
+
+.md-fold-head {
+  margin-bottom: 0.45rem;
+}
+
+/* 小标题字号收一点，收起后整篇像一份目录，扫起来快 */
+.md-fold-l2 > .md-fold-head {
+  font-size: 1.15rem;
+}
+
+.md-fold-l3 > .md-fold-head {
+  font-size: 1rem;
+  margin-top: 1.2rem;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+/* h3 用左侧竖线标示它属于上面那个 h2 */
+.md-fold-l3 {
+  border-left: 3px solid #dbe3ec;
+  padding-left: 0.85rem;
+  margin-left: 0.1rem;
+}
+
+.md-fold-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 0.15rem 0.35rem;
+  margin-left: -0.35rem;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.md-fold-toggle:hover {
+  background: var(--card-hover);
+  color: #0284c7;
+}
+
+.md-fold-toggle:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+.md-fold-caret {
+  flex: none;
+  width: 0.48rem;
+  height: 0.48rem;
+  margin-top: 0.62em;
+  border-right: 2px solid #94a3b8;
+  border-bottom: 2px solid #94a3b8;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease;
+}
+
+.md-fold.is-closed > .md-fold-head .md-fold-caret {
+  transform: rotate(-45deg);
+}
+
+/* 收起的小标题褪成次要色，展开的才是黑的——一眼看出哪些还有内容没读 */
+.md-fold.is-closed > .md-fold-head {
+  color: var(--text-secondary);
+}
+
+.md-fold-title {
+  min-width: 0;
+}
+
+.md-fold-body[hidden] {
+  display: none;
 }
 
 .course-back-toc {

@@ -138,6 +138,22 @@ const MermaidChart = ({ code }) => {
     return () => window.removeEventListener('resize', onResize);
   }, [fit, zoom]);
 
+  // 容器宽度变化时也要重新适配：小标题折叠 / 展开、目录层数变化都会改变可用宽度。
+  // 只靠 window resize 兜不住这些情况（折叠时容器宽度是 0，得等展开后再量一次）。
+  useEffect(() => {
+    const box = holderRef.current;
+    if (!box || typeof ResizeObserver === 'undefined') return undefined;
+    let lastW = 0;
+    const ro = new ResizeObserver(() => {
+      const w = box.clientWidth;
+      if (!w || w === lastW) return;
+      lastW = w;
+      fit();
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [fit]);
+
   // 全屏查看：按视口把图铺到最大
   useEffect(() => {
     if (!zoom) return;
