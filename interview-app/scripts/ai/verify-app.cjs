@@ -78,52 +78,54 @@ const click = async (el) => {
   const kBtn = [...rootEl.querySelectorAll('.nav-item')].find((b) => b.textContent.trim() === 'AI');
   await click(kBtn);
 
-  const items = [...rootEl.querySelectorAll('.question-item')];
-  check(`渲染出 ${EXPECT} 条 AI 知识`, items.length === EXPECT, `实际 ${items.length}`);
+  // AI 走的是「课程讲义」视图，不是题目列表：正文直接展开，没有折叠和「查看详解」
+  const items = [...rootEl.querySelectorAll('.course-section')];
+  check(`渲染出 ${EXPECT} 节 AI 课程`, items.length === EXPECT, `实际 ${items.length}`);
+  check('不再渲染成面试题条目', rootEl.querySelectorAll('.question-item').length === 0);
 
-  const countText = rootEl.querySelector('.list-header .count')?.textContent || '';
-  check('列表头计数同步', countText.includes(String(EXPECT)), countText);
+  const statsText = rootEl.querySelector('.course-stats')?.textContent || '';
+  check('顶部统计同步节数', statsText.includes(String(EXPECT)), statsText);
 
-  // 4. 序号徽标（列表态就有）
-  const seqs = items.map((i) => i.querySelector('.q-seq')?.textContent.trim()).filter(Boolean);
-  check(`${EXPECT} 条都有序号徽标`, seqs.length === EXPECT, `有 ${seqs.length} 个`);
+  // 4. 序号
+  const seqs = items.map((i) => i.querySelector('.course-section-seq')?.textContent.trim()).filter(Boolean);
+  check(`${EXPECT} 节都有序号`, seqs.length === EXPECT, `有 ${seqs.length} 个`);
   check('序号从 0-1 开头', seqs[0] === '0-1', seqs[0]);
   check(`末位序号是 ${KDATA[EXPECT - 1].seq}`, seqs[seqs.length - 1] === KDATA[EXPECT - 1].seq, seqs[seqs.length - 1]);
   check('序号无重复', new Set(seqs).size === EXPECT, `${new Set(seqs).size} 个唯一`);
 
-  // 5. 展开全部条目，检查章节 / 难度 meta（这两个标签只在展开后渲染）
-  for (const it of items) {
-    const head = it.querySelector('.question-header');
-    if (head) await click(head);
-  }
-  const chapters = items.map((i) => i.querySelector('.q-meta-chapter')?.textContent.trim()).filter(Boolean);
-  check('每条都有章节标签', chapters.length === EXPECT, `${chapters.length} 条有`);
-  const chapterSet = [...new Set(chapters)];
-  check(`共 ${EXPECT_CHAPTERS} 个章节`, chapterSet.length === EXPECT_CHAPTERS, chapterSet.join(" | "));
+  // 5. 每节都是陈述式标题 + 有导语
+  const titles = items.map((i) => i.querySelector('h3')?.textContent.trim()).filter(Boolean);
+  check('每节都有标题', titles.length === EXPECT, `${titles.length} 个`);
+  check('标题不是问句（不是面试题口气）', titles.every((t) => !t.includes('？') && !t.includes('?')), titles.join(' | ').slice(0, 80));
+  const leads = items.map((i) => i.querySelector('.course-lead')?.textContent.trim()).filter(Boolean);
+  check('每节都有导语', leads.length === EXPECT, `${leads.length} 个`);
 
-  const levels = items.map((i) => i.querySelector('.q-meta-level')?.textContent.trim()).filter(Boolean);
-  check('每条都有难度标签', levels.length === EXPECT, `${levels.length} 条有`);
-  check('难度值都在枚举内', levels.every((l) => ['路线', '入门', '进阶', '深入', '实战', '高阶'].includes(l)), [...new Set(levels)].join('/'));
+  // 6. 目录导航
+  const tocItems = [...rootEl.querySelectorAll('.toc-item')];
+  check(`目录有 ${EXPECT} 项`, tocItems.length === EXPECT, `实际 ${tocItems.length}`);
+  const chapterTitles = [...new Set([...rootEl.querySelectorAll('.toc-chapter')].map((e) => e.textContent.trim()))];
+  check(`目录分 ${EXPECT_CHAPTERS} 章`, chapterTitles.length === EXPECT_CHAPTERS, chapterTitles.join(' | '));
 
-  // 6. 打开最后一条的详解，检查 markdown + mermaid
-  const lastBtn = items[items.length - 1].querySelector('.detail-toggle-btn');
-  check('有「查看详解」按钮', !!lastBtn);
-  await click(lastBtn);
+  // 7. 正文：markdown、表格、mermaid、3D 演示位
+  const last = items[items.length - 1];
+  check('正文直接展开（不需要点击）', !!last.querySelector('.markdown-body'));
+  check('正文渲染出 markdown 结构', !!last.querySelector('h2, h3, p'));
+  check('正文里有表格', !!last.querySelector('table'));
+  check('正文里有代码块', !!last.querySelector('pre code'));
 
-  const detail = items[items.length - 1].querySelector('.detail-content');
-  check('展开后出现详解区', !!detail);
-  check('详解渲染出 markdown 结构', !!detail?.querySelector('h2, h3, p'));
-  check('详解里有代码块', !!detail?.querySelector('pre code'));
-  check('详解里有 mermaid 容器', !!detail?.querySelector('.mermaid-chart'));
+  const mermaidCount = rootEl.querySelectorAll('.mermaid-chart').length;
+  check('有 mermaid 图表', mermaidCount > 0, `${mermaidCount} 个`);
+  const demoSlots = rootEl.querySelectorAll('.concept-demo').length;
+  check('有 3D 演示区块', demoSlots >= 3, `${demoSlots} 个`);
 
-  const detailText = detail?.textContent || '';
-  check('详解无残留加粗星号', !detailText.includes('**'));
-  check('详解无残留代码围栏', !detailText.includes('```'));
-  // 表格分隔行只查正文元素，代码块里的 markdown 示例本身就含 |---|
-  const proseText = [...detail.querySelectorAll('p, li, td, th, h2, h3')]
+  const proseText = [...rootEl.querySelectorAll('.course-section p, .course-section li, .course-section td, .course-section th, .course-section h2, .course-section h3')]
     .map((e) => e.textContent)
     .join('\n');
-  check('详解无未解析的表格分隔行', !/\|\s*-{3,}/.test(proseText));
+  check('正文无残留加粗星号', !proseText.includes('**'));
+  check('正文无残留代码围栏', !proseText.includes('```'));
+  check('正文无未解析的表格分隔行', !/\|\s*-{3,}/.test(proseText));
+  // 演示块语法不应该漏到页面上
+  check('演示标记未漏出', !rootEl.textContent.includes('demo-'));
 
   // 7. 全文不能有裸 HTML 标签漏出
   const allText = rootEl.textContent || '';

@@ -2,12 +2,21 @@ import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import QuestionList from './components/QuestionList';
 import AnimationList from './components/AnimationList';
+import AiCourseView from './components/AiCourseView';
 import defaultQuestionsData from './data/questions.json';
 import defaultKnowledgeData from './data/knowledge.json';
 
+const KNOWLEDGE_CATEGORIES = ['flutter', 'framework', 'kotlin', 'compose', 'go', 'ai', 'java'];
+
+// 支持 #ai 直达、#sec-0-3 直达某一节，省得每次都点一遍侧栏
+const hashRaw = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
+const isSectionHash = /^sec-\d+-\d+$/.test(hashRaw);
+const startInKnowledge = KNOWLEDGE_CATEGORIES.includes(hashRaw) || isSectionHash;
+const startCategory = isSectionHash ? 'ai' : hashRaw;
+
 function App() {
-  const [mode, setMode] = useState('questions'); // 'questions' or 'knowledge'
-  const [activeCategory, setActiveCategory] = useState('android');
+  const [mode, setMode] = useState(startInKnowledge ? 'knowledge' : 'questions'); // 'questions' or 'knowledge'
+  const [activeCategory, setActiveCategory] = useState(startInKnowledge ? startCategory : 'android');
   const [questionsData, setQuestionsData] = useState(defaultQuestionsData);
   const [knowledgeData, setKnowledgeData] = useState(defaultKnowledgeData);
 
@@ -188,6 +197,8 @@ function App() {
       <main className="main-content">
         {activeCategory === 'animations' ? (
           <AnimationList />
+        ) : activeCategory === 'ai' ? (
+          <AiCourseView items={currentQuestions} />
         ) : (
           <QuestionList
             questions={currentQuestions}
