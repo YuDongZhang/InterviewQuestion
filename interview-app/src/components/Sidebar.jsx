@@ -18,7 +18,7 @@ const Sidebar = ({ activeCategory, onSelectCategory, mode, onSwitchMode }) => {
         { id: 'kotlin', label: 'Kotlin' },
         { id: 'compose', label: 'Compose' },
         { id: 'go', label: 'Go' },
-        { id: 'bigModel', label: 'bigModel' },
+        { id: 'ai', label: 'AI' },
         { id: 'java', label: 'Java' },
     ];
 

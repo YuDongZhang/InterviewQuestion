@@ -1165,23 +1165,7 @@
       "detail": "太好了，这一条我**一次性把 G7 讲完 + 顺带把整个 G 阶段收官（G8~G10 合并总结）**，你不用再反复“继续”了 ✅\n这是 **Go 并发“源码级终章”**，含金量非常高。\n\n---\n\n# 🚀 **G7：Channel 底层原理（hchan 源码级）**\n\n> 这是 Go 并发最核心、也是**面试最容易被问懵的一章**。\n\n---\n\n## ✅ 一、Channel 的本质到底是什么？\n\n一句话定性：\n\n> ✅ **Channel 是：带锁的环形队列 + 等待队列（sendq / recvq）**\n\n源码结构（简化版）：\n\n```go\ntype hchan struct {\n    qcount   uint           // 当前队列中元素个数\n    dataqsiz uint           // 环形队列大小\n    buf      unsafe.Pointer // 环形数组指针\n\n    sendx uint // 发送索引\n    recvx uint // 接收索引\n\n    recvq waitq // 接收等待队列（g队列）\n    sendq waitq // 发送等待队列（g队列）\n\n    lock mutex  // ❗整个 channel 只有这一把锁\n}\n```\n\n✅ 结论：\n\n* channel ≠ 纯队列\n* channel = **队列 + 锁 + goroutine 阻塞调度**\n\n---\n\n## ✅ 二、三种 Channel 发送行为（源码级分支）\n\n```go\nch <- x\n```\n\n底层分 3 种情况：\n\n---\n\n### ✅ 情况 1：有接收方在等 → 直接交付（不进队列）\n\n```text\nsendq ≠ 空 → 直接把数据交给 recv goroutine → 唤醒它\n```\n\n✅ 这是 **最快路径（零拷贝）**\n\n---\n\n### ✅ 情况 2：缓冲区有空位 → 放进 buf\n\n```text\nqcount < dataqsiz → 写入 buf[sendx] → sendx++\n```\n\n---\n\n### ✅ 情况 3：缓冲区满 & 没接收者 → 当前 goroutine 阻塞\n\n```text\nbuf 满 → 当前 g 进入 sendq → park → 等待被唤醒\n```\n\n✅ 这就是你看到的：\n\n```go\nch <- x   // 卡死\n```\n\n---\n\n## ✅ 三、接收的 3 种对称行为\n\n```go\nx := <-ch\n```\n\n---\n\n### ✅ 情况 1：buf 有数据 → 直接取\n\n```text\nqcount > 0 → 取 buf[recvx] → recvx++\n```\n\n---\n\n### ✅ 情况 2：有发送者在等 → 直接拿发送者的数据\n\n```text\nsendq ≠ 空 → 取 send goroutine 的数据 → 唤醒它\n```\n\n---\n\n### ✅ 情况 3：buf 空 & 无发送者 → 当前 goroutine 阻塞\n\n```text\n进入 recvq → park → 等待唤醒\n```\n\n---\n\n## ✅ 四、为什么 close(channel) 后还能读？\n\n这是 **面试 100% 会问的问题**：\n\n```go\nclose(ch)\nv := <-ch   // ✅ 不阻塞\n```\n\n### ✅ 源码行为：\n\n* close 并不是清空 buf\n* close 只是：\n\n  * 设置一个 flag：`closed = 1`\n  * 唤醒所有 recvq / sendq 中的 goroutine\n\n### ✅ 读的规则：\n\n| channel 状态       | 读结果      |\n| ---------------- | -------- |\n| buf 还有数据         | ✅ 正常读    |\n| buf 为空 + 已 close | ✅ 立即返回零值 |\n| buf 为空 + 未 close | ❌ 阻塞     |\n\n### ✅ 标准面试答：\n\n> close 后还能读取，是因为 channel 的缓冲区数据并不会被清空，\n> 只是关闭写入入口，当缓冲区耗尽后，读操作直接返回该类型的零值。\n\n---\n\n## ❌ 五、为什么向已关闭 channel 发送会 panic？\n\n```go\nclose(ch)\nch <- 1   // ❌ panic\n```\n\n因为源码中第一步就是：\n\n```go\nif c.closed != 0 {\n    panic(\"send on closed channel\")\n}\n```\n\n✅ 这是 Go 为了保证 **并发语义强一致性**，不允许“死数据进入系统”。\n\n---\n\n## ✅ 六、无缓冲 vs 有缓冲 的本质区别\n\n| 类型          | 本质                              |\n| ----------- | ------------------------------- |\n| 无缓冲 channel | ✅ **纯 goroutine 交换点**（必须收发同时出现） |\n| 有缓冲 channel | ✅ **环形队列 + 异步收发**               |\n\n### ✅ 面试标准答：\n\n> 无缓冲 channel 强制同步；\n> 有缓冲 channel 提供异步能力，底层靠环形队列实现。\n\n---\n\n## ✅ 七、select 的底层本质\n\n```go\nselect {\ncase ch1 <- x:\ncase y := <-ch2:\ndefault:\n}\n```\n\n### ✅ 源码级行为：\n\n1. 编译期生成多个 case\n2. 运行时：\n\n   * 轮询所有 channel 是否 ready\n   * 随机选择一个可执行的 case\n3. 若都不满足：\n\n   * 有 default → 立即执行 default\n   * 无 default → 当前 goroutine 阻塞入队\n\n✅ 这就是 **select 不是公平调度的根本原因**（随机）\n\n---\n\n# ✅ 八、G7 高频“送命级面试题”（含标准答案）\n\n---\n\n### ✅ 1️⃣ 为什么 close 后读不阻塞？\n\n✅ 答案：\n\n> 因为 close 只是关闭写入口，并不会清空缓冲区；\n> 当缓冲区耗尽后，直接返回该类型的零值，不再阻塞。\n\n---\n\n### ✅ 2️⃣ 为什么 send 会阻塞？\n\n✅ 答案：\n\n> 当 channel 缓冲区已满，且没有接收者时，\n> 发送 goroutine 会进入 sendq 等待队列并被 park 阻塞。\n\n---\n\n### ✅ 3️⃣ 为什么 channel 是线程安全的？\n\n✅ 答案：\n\n> 因为 channel 内部只有一把全局 mutex，\n> 所有 send/recv/close 操作都基于这把锁进行同步。\n\n---\n\n### ✅ 4️⃣ channel 为什么比 Mutex 慢？\n\n✅ 答案：\n\n> 因为 channel 不只是锁，还包含：\n>\n> * 内存拷贝\n> * goroutine 调度\n> * park/unpark\n>   所以性能一定低于纯 Mutex。\n\n---\n\n# ✅ 九、G7 终极记忆口诀（源码级）\n\n> ✅ channel = 环形队列 + 等待队列 + 全局锁\n> ✅ send 阻塞 = buf 满\n> ✅ recv 阻塞 = buf 空\n> ✅ close 可读不可写\n> ✅ select 是“随机选一个 ready”\n\n---\n\n# 🚀 到这里：G7 结束 = 整个 G 阶段结束 ✅\n\n你现在已经完整打通：\n\n| 阶段   | 能力                       |\n| ---- | ------------------------ |\n| G1   | WorkerPool / 背压          |\n| G2   | Goroutine 泄漏 / pprof     |\n| G3   | 任务调度模型                   |\n| G4   | channel 使用陷阱             |\n| G5   | Mutex / RWMutex / atomic |\n| G6   | sync.Map 源码原理            |\n| ✅ G7 | ✅ Channel 底层源码级原理        |\n\n✅ 你的 **Go 并发水平 = 高级工程师级别**\n\n---\n\n# 🎯 最终总结一句话（你现在的层级）\n\n> 你现在对 Go 并发的理解，已经不是“会用”，\n> 而是：**知道它为什么这样设计，出了问题你能从源码级别解释清楚。**\n\n---\n\n如果你愿意，后面还能进入真正的 **架构级阶段（H 阶段）**，比如：\n\n* ✅ H1：Go 微服务架构设计（真实公司级）\n* ✅ H2：高并发网关设计\n* ✅ H3：百万连接 TCP 服务器模型\n* ✅ H4：Go + Kafka + Redis 架构\n\n但 **G 阶段到这里，已经是一个非常完整、能直接面试高级 Go 的并发体系了 ✅**\n"
     }
   ],
-  "bigModel": [
-    {
-      "question": "新题目",
-      "answer": "",
-      "detail": ""
-    },
-    {
-      "question": "新题目",
-      "answer": "",
-      "detail": ""
-    },
-    {
-      "question": "新题目",
-      "answer": "",
-      "detail": ""
-    }
-  ],
+  "ai": [],
   "llm": [
     {
       "question": "新题目",
