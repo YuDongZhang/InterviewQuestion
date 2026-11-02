@@ -20,15 +20,16 @@ const AiCourseView = ({ items = [] }) => {
   const chapters = useMemo(() => groupByChapter(items), [items]);
   const [activeSeq, setActiveSeq] = useState(items[0]?.seq || '');
   const mainRef = useRef(null);
+  const tocRef = useRef(null);
 
-  // 滚动时高亮目录里当前这一节
+  // 滚动时高亮目录里当前这一节。滚动发生在 .main-content 上，
+  // 所以观察者的 root 必须是视口（传元素反而算不准）
   useEffect(() => {
-    const root = mainRef.current;
-    if (!root || !items.length) return undefined;
+    if (!items.length) return undefined;
     // 老浏览器 / jsdom 里没有 IntersectionObserver，退化成不高亮
     if (typeof IntersectionObserver === 'undefined') return undefined;
 
-    const sections = [...root.querySelectorAll('[data-seq]')];
+    const sections = [...(mainRef.current?.querySelectorAll('[data-seq]') || [])];
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -36,7 +37,7 @@ const AiCourseView = ({ items = [] }) => {
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible[0]) setActiveSeq(visible[0].target.dataset.seq);
       },
-      { root, rootMargin: '-10% 0px -70% 0px', threshold: 0 },
+      { rootMargin: '-8% 0px -72% 0px', threshold: 0 },
     );
 
     sections.forEach((s) => observer.observe(s));
@@ -57,6 +58,10 @@ const AiCourseView = ({ items = [] }) => {
   const jumpTo = (seq) => {
     const el = mainRef.current?.querySelector(`[data-seq="${seq}"]`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const backToToc = () => {
+    tocRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const totalChars = useMemo(
@@ -90,55 +95,66 @@ const AiCourseView = ({ items = [] }) => {
         </div>
       </header>
 
-      <div className="course-body">
-        <nav className="course-toc" aria-label="课程目录">
+      <nav className="course-toc" aria-label="课程目录" ref={tocRef}>
+        <div className="toc-head">
+          <span className="toc-title">本节目录</span>
+          <span className="toc-hint">点标题直接跳过去</span>
+        </div>
+        <div className="toc-grid">
           {chapters.map((ch) => (
             <div className="toc-group" key={ch.title}>
               <div className="toc-chapter">{ch.title}</div>
-              {ch.items.map((it) => (
-                <button
-                  type="button"
-                  key={it.seq}
-                  className={`toc-item ${activeSeq === it.seq ? 'active' : ''}`}
-                  onClick={() => jumpTo(it.seq)}
-                >
-                  <span className="toc-seq">{it.seq}</span>
-                  <span className="toc-label">{it.question}</span>
-                </button>
-              ))}
+              <div className="toc-items">
+                {ch.items.map((it) => (
+                  <button
+                    type="button"
+                    key={it.seq}
+                    className={`toc-item ${activeSeq === it.seq ? 'active' : ''}`}
+                    onClick={() => jumpTo(it.seq)}
+                    title={it.question}
+                  >
+                    <span className="toc-seq">{it.seq}</span>
+                    <span className="toc-label">{it.question}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           ))}
-        </nav>
+        </div>
+      </nav>
 
-        <article className="course-main" ref={mainRef}>
-          {chapters.map((ch) => (
-            <section className="course-chapter" key={ch.title}>
-              <h2 className="course-chapter-title">{ch.title}</h2>
-              {ch.items.map((it) => (
-                <section className="course-section" key={it.seq} data-seq={it.seq}>
-                  <header className="course-section-head">
-                    <span className="course-section-seq">{it.seq}</span>
-                    <h3>{it.question}</h3>
-                  </header>
-                  <div className="course-section-meta">
-                    {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
-                    {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
+      <article className="course-main" ref={mainRef}>
+        {chapters.map((ch) => (
+          <section className="course-chapter" key={ch.title}>
+            <h2 className="course-chapter-title">{ch.title}</h2>
+            {ch.items.map((it) => (
+              <section className="course-section" key={it.seq} data-seq={it.seq}>
+                <header className="course-section-head">
+                  <span className="course-section-seq">{it.seq}</span>
+                  <h3>{it.question}</h3>
+                </header>
+                <div className="course-section-meta">
+                  {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
+                  {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
+                </div>
+                {it.answer && (
+                  <div className="course-lead">
+                    <MarkdownView>{it.answer}</MarkdownView>
                   </div>
-                  {it.answer && (
-                    <div className="course-lead">
-                      <MarkdownView>{it.answer}</MarkdownView>
-                    </div>
-                  )}
-                  <MarkdownView>{it.detail}</MarkdownView>
-                </section>
-              ))}
-            </section>
-          ))}
-          <footer className="course-foot">
-            当前进度：第 {chapters.length} 章 / 全课 16 章。后面章节按大纲顺序补。
-          </footer>
-        </article>
-      </div>
+                )}
+                <MarkdownView>{it.detail}</MarkdownView>
+              </section>
+            ))}
+          </section>
+        ))}
+        <footer className="course-foot">
+          当前进度：第 {chapters.length} 章 / 全课 16 章。后面章节按大纲顺序补。
+        </footer>
+      </article>
+
+      <button type="button" className="course-back-toc" onClick={backToToc} title="回到目录">
+        ↑ 目录
+      </button>
     </div>
   );
 };

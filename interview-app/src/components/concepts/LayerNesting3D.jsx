@@ -64,7 +64,7 @@ const Stack = () => {
 const LayerNesting3D = () => (
   <div className="demo-shell">
     <div className="demo-stage">
-      <Canvas camera={{ position: [5.9, 4.2, 5.9], fov: 44 }} dpr={[1, 2]}>
+      <Canvas camera={{ position: [4.9, 3.5, 4.9], fov: 44 }} dpr={[1, 2]}>
         <color attach="background" args={['#FBFAF7']} />
         <ambientLight intensity={0.7} />
         <hemisphereLight args={['#ffffff', '#d8d3c6', 0.5]} />
