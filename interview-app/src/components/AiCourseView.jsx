@@ -202,6 +202,21 @@ const AiCourseView = ({ items = [] }) => {
                     <span className="course-caret" aria-hidden="true" />
                     <span className="course-section-seq">{it.seq}</span>
                     <h3>{it.question}</h3>
+                    {/* 标题行整体可点，这一枚是给「不知道该点哪」的人看的明示按钮 */}
+                    <button
+                      type="button"
+                      className="fold-pill course-section-pill"
+                      aria-expanded={!closed}
+                      aria-label={`${closed ? '展开' : '收起'}「${it.question}」`}
+                      title={closed ? '展开这一节' : '收起这一节'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSection(it.seq);
+                      }}
+                    >
+                      {closed ? '展开' : '收起'}
+                      <span className="fold-pill-caret" aria-hidden="true" />
+                    </button>
                   </header>
                   {/* 用 hidden 而不是卸载：3D 演示反复卸载会重建 WebGL 上下文 */}
                   <div className="course-section-body" hidden={closed}>

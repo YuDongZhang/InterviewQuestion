@@ -148,6 +148,18 @@ const MarkdownView = ({ children, className = '', collapsible = false, foldComma
                   <InlineMarkdown text={b.title} />
                 </span>
               </button>
+              {/* 标题右侧再挂一个文字按钮：光看左边的小箭头不容易反应到能点 */}
+              <button
+                type="button"
+                className="fold-pill md-fold-pill"
+                aria-expanded={open}
+                aria-label={`${open ? '收起' : '展开'}「${b.title}」`}
+                title={open ? '收起这一段' : '展开这一段'}
+                onClick={() => toggle(i)}
+              >
+                {open ? '收起' : '展开'}
+                <span className="fold-pill-caret" aria-hidden="true" />
+              </button>
             </Head>
             {/* 用 hidden 而不是卸载：3D 演示反复卸载会重建 WebGL 上下文，mermaid 也会重渲染 */}
             <div className="md-fold-body" hidden={!open}>

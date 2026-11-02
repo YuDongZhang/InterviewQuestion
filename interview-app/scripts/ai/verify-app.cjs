@@ -166,6 +166,16 @@ const click = async (el) => {
   await click(firstHead);
   check('再点一次恢复展开', !firstBody.hasAttribute('hidden'));
 
+  // 节标题行末的文字按钮：点它只切换一次，不能被冒泡到行上再切回来
+  const secPill = items[0].querySelector('.course-section-pill');
+  check('节标题右侧有「展开/收起」按钮', !!secPill);
+  check('展开时节按钮文案是「收起」', /收起/.test(secPill?.textContent || ''), secPill?.textContent);
+  await click(secPill);
+  check('点节按钮收起整节（没被冒泡切回）', firstBody.hasAttribute('hidden'));
+  check('节按钮收起后文案变「展开」', /展开/.test(secPill.textContent || ''), secPill.textContent);
+  await click(secPill);
+  check('再点节按钮恢复展开', !firstBody.hasAttribute('hidden'));
+
   // 点小标题 → 只收这一段
   const mdToggle = items[0].querySelector('.md-fold-toggle');
   const mdBody = items[0].querySelector('.md-fold-body');
@@ -176,6 +186,17 @@ const click = async (el) => {
     `${rootEl.querySelectorAll('.md-fold-body[hidden]').length} 段`);
   await click(mdToggle);
   check('再点一次恢复', !mdBody.hasAttribute('hidden'));
+
+  // 小标题右侧还挂了一枚文字按钮，点它同样能收放
+  const mdPill = items[0].querySelector('.md-fold-pill');
+  check('小标题右侧有「展开/收起」按钮', !!mdPill);
+  check('展开时按钮文案是「收起」', /收起/.test(mdPill?.textContent || ''), mdPill?.textContent);
+  await click(mdPill);
+  check('点右侧按钮也能收起这一段', mdBody.hasAttribute('hidden'));
+  check('收起后按钮文案变「展开」', /展开/.test(mdPill.textContent || ''), mdPill.textContent);
+  await click(mdPill);
+  check('再点右侧按钮恢复展开', !mdBody.hasAttribute('hidden'));
+  check('按钮 aria-expanded 跟着变', mdPill.getAttribute('aria-expanded') === 'true', mdPill.getAttribute('aria-expanded'));
 
   // 「全部收起 / 全部展开」要同时管住两级
   await click(foldAllBtn);

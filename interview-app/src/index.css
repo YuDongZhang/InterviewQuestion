@@ -1611,6 +1611,9 @@ pre {
 }
 
 .md-fold-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
   margin-bottom: 0.45rem;
 }
 
@@ -1637,7 +1640,8 @@ pre {
   display: flex;
   align-items: flex-start;
   gap: 0.45rem;
-  width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
   background: none;
   border: 0;
   padding: 0.15rem 0.35rem;
@@ -1682,6 +1686,72 @@ pre {
 
 .md-fold-title {
   min-width: 0;
+}
+
+/* 标题右侧再挂一枚文字按钮：光看左边那个小箭头，不一定会想到「这行能点」。
+   整节标题（0-1）和正文小标题（##/###）共用这一套样式 */
+.fold-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid #d8e0ea;
+  border-radius: 999px;
+  background: #fbfdff;
+  color: #52627a;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.fold-pill:hover {
+  border-color: #7dd3fc;
+  background: #f0f9ff;
+  color: var(--accent-hover);
+}
+
+.fold-pill:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+.fold-pill-caret {
+  flex: none;
+  width: 0.34rem;
+  height: 0.34rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  /* 按钮上的箭头跟动作一致：写「收起」时朝上，写「展开」时朝下 */
+  transform: rotate(-135deg) translate(-1px, -1px);
+  transition: transform 0.16s ease;
+}
+
+/* 收起时点亮，提示「这里还有没看的内容」 */
+.fold-pill[aria-expanded="false"] {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: var(--accent-hover);
+}
+
+.fold-pill[aria-expanded="false"] .fold-pill-caret {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+/* 正文小标题的按钮跟标题文字顶端对齐 */
+.md-fold-pill {
+  margin-top: 0.2rem;
+}
+
+/* 整节标题的按钮贴到行末，和序号一头一尾；字号跟着大标题放大一点才不显小 */
+.course-section-pill {
+  margin-left: auto;
+  padding: 0.14rem 0.7rem;
+  font-size: 0.78rem;
 }
 
 .md-fold-body[hidden] {
