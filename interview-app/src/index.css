@@ -1687,6 +1687,21 @@ pre {
   flex: none;
 }
 
+/* 演示下面那句「这张图在讲什么」 */
+.demo-caption {
+  margin: 0;
+  padding: 0.6rem 1rem 0.75rem;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-color);
+}
+
+.demo-det-note {
+  margin-left: 0.5rem;
+  color: #0f6e56;
+}
+
 .demo-missing {
   margin: 1rem 0;
   padding: 1rem;

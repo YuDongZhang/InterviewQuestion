@@ -116,7 +116,12 @@ const click = async (el) => {
   const mermaidCount = rootEl.querySelectorAll('.mermaid-chart').length;
   check('有 mermaid 图表', mermaidCount > 0, `${mermaidCount} 个`);
   const demoSlots = rootEl.querySelectorAll('.concept-demo').length;
-  check('有 3D 演示区块', demoSlots >= 3, `${demoSlots} 个`);
+  // 期望值从内容里数，别写死：漏渲染一个演示也要能报出来
+  const demoExpect = KDATA.reduce(
+    (n, it) => n + ((it.detail || '').match(/^```demo-/gm) || []).length,
+    0,
+  );
+  check(`有 ${demoExpect} 个 3D 演示区块`, demoSlots === demoExpect, `实际 ${demoSlots} 个`);
 
   const proseText = [...rootEl.querySelectorAll('.course-section p, .course-section li, .course-section td, .course-section th, .course-section h2, .course-section h3')]
     .map((e) => e.textContent)

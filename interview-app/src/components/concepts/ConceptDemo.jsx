@@ -2,6 +2,7 @@ import React from 'react';
 import GradientDescent3D from './GradientDescent3D';
 import BoundarySampling3D from './BoundarySampling3D';
 import LayerNesting3D from './LayerNesting3D';
+import MatrixTransform3D from './MatrixTransform3D';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -14,6 +15,11 @@ const REGISTRY = {
     title: '判别式划界 与 生成式采样',
     hint: '切到「判别式」，它只画一条边界；切到「生成式」，它按分布造出新点。',
     Comp: BoundarySampling3D,
+  },
+  matrix: {
+    title: '矩阵就是一次空间变形',
+    hint: '点上面的按钮换矩阵，看整张网格怎么被拉动。两个彩色箭头是矩阵的两列——它们就是基向量被搬到的位置。',
+    Comp: MatrixTransform3D,
   },
   nesting: {
     title: '五层包含关系',
