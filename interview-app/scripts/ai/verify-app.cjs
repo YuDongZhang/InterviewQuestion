@@ -137,9 +137,46 @@ const click = async (el) => {
   const leak = allText.match(/<\/?(strong|em|code|table)\b/g);
   check('页面无 HTML 标签漏出', !leak, leak ? leak.slice(0, 5).join(' ') : '');
 
-  // 8. 两级折叠：整节标题 + 正文小标题
+  // 8. 三级折叠：章 → 整节 → 正文小标题
   const foldAllBtn = rootEl.querySelector('.toc-fold-all');
   check('目录上有「全部收起/展开」按钮', !!foldAllBtn);
+
+  const chapterHeads = [...rootEl.querySelectorAll('.course-chapter-head')];
+  const chapterBodies = [...rootEl.querySelectorAll('.course-chapter-body')];
+  check(`有 ${EXPECT_CHAPTERS} 个可折叠的章标题行`, chapterHeads.length === EXPECT_CHAPTERS, `${chapterHeads.length} 个`);
+  check('每章都有可隐藏的正文容器', chapterBodies.length === EXPECT_CHAPTERS, `${chapterBodies.length} 个`);
+  check('章默认展开', chapterBodies.every((b) => !b.hasAttribute('hidden')));
+
+  const chPill = chapterHeads[0].querySelector('.course-chapter-pill');
+  check('章标题右侧有「展开/收起」按钮', !!chPill);
+  check('展开时章按钮文案是「收起」', /收起/.test(chPill?.textContent || ''), chPill?.textContent);
+  await click(chPill);
+  check('点章按钮收起整章', chapterBodies[0].hasAttribute('hidden'));
+  check('章收起后按钮文案变「展开」', /展开/.test(chPill.textContent || ''), chPill.textContent);
+  check('章收起时 aria-expanded 变 false', chapterHeads[0].getAttribute('aria-expanded') === 'false');
+  check('只收起点过的那一章', rootEl.querySelectorAll('.course-chapter-body[hidden]').length === 1,
+    `${rootEl.querySelectorAll('.course-chapter-body[hidden]').length} 章`);
+  check(
+    '章收起不会改动节自己的开合状态',
+    rootEl.querySelectorAll('.course-section-body[hidden]').length === 0,
+  );
+  await click(chPill);
+  check('再点章按钮恢复展开', !chapterBodies[0].hasAttribute('hidden'));
+
+  // 章标题行本身也可点
+  await click(chapterHeads[0]);
+  check('点章标题行也能收起整章', chapterBodies[0].hasAttribute('hidden'));
+  await click(chapterHeads[0]);
+  check('再点章标题行恢复展开', !chapterBodies[0].hasAttribute('hidden'));
+
+  // 跳目录到别的章的节：该章要自动打开，不能跳过去看见一片空白
+  const otherChIdx = chapterBodies.findIndex((_, i) => chapterHeads[i] !== chapterHeads[0]);
+  await click(chapterHeads[otherChIdx].querySelector('.course-chapter-pill'));
+  check('先收起后面某一章', chapterBodies[otherChIdx].hasAttribute('hidden'));
+  const targetSeq = chapterBodies[otherChIdx].querySelector('[data-seq]').dataset.seq;
+  const tocBtn = [...rootEl.querySelectorAll('.toc-item')].find((b) => b.textContent.includes(targetSeq));
+  await click(tocBtn);
+  check('点目录跳到收起的章，章会自动展开', !chapterBodies[otherChIdx].hasAttribute('hidden'));
 
   const sectionBodies = [...rootEl.querySelectorAll('.course-section-body')];
   check(`${EXPECT} 节都有可折叠的正文容器`, sectionBodies.length === EXPECT, `${sectionBodies.length} 个`);
@@ -198,8 +235,11 @@ const click = async (el) => {
   check('再点右侧按钮恢复展开', !mdBody.hasAttribute('hidden'));
   check('按钮 aria-expanded 跟着变', mdPill.getAttribute('aria-expanded') === 'true', mdPill.getAttribute('aria-expanded'));
 
-  // 「全部收起 / 全部展开」要同时管住两级
+  // 「全部收起 / 全部展开」要同时管住三级
   await click(foldAllBtn);
+  check('「全部收起」收起所有章',
+    rootEl.querySelectorAll('.course-chapter-body[hidden]').length === EXPECT_CHAPTERS,
+    `${rootEl.querySelectorAll('.course-chapter-body[hidden]').length} 章`);
   check('「全部收起」收起所有节',
     rootEl.querySelectorAll('.course-section-body[hidden]').length === EXPECT,
     `${rootEl.querySelectorAll('.course-section-body[hidden]').length} 节`);
@@ -208,6 +248,7 @@ const click = async (el) => {
     `${rootEl.querySelectorAll('.md-fold-body[hidden]').length} 段`);
 
   await click(foldAllBtn);
+  check('「全部展开」恢复所有章', rootEl.querySelectorAll('.course-chapter-body[hidden]').length === 0);
   check('「全部展开」恢复所有节', rootEl.querySelectorAll('.course-section-body[hidden]').length === 0);
   check('「全部展开」恢复所有小标题', rootEl.querySelectorAll('.md-fold-body[hidden]').length === 0);
 

@@ -25,6 +25,8 @@ const nudgeLayout = () => {
 const AiCourseView = ({ items = [] }) => {
   const chapters = useMemo(() => groupByChapter(items), [items]);
   const [activeSeq, setActiveSeq] = useState(items[0]?.seq || '');
+  // 哪些「章」被收起（按章标题记）。章收起＝整章只剩一行标题
+  const [closedChapters, setClosedChapters] = useState({});
   // 哪些小节被收起。默认全展开，先看得到内容
   const [closedSections, setClosedSections] = useState({});
   // 广播给正文里的小标题：{ open, n }，n 变一次就执行一次
@@ -35,10 +37,36 @@ const AiCourseView = ({ items = [] }) => {
   const mainRef = useRef(null);
   const tocRef = useRef(null);
 
-  const allOpen = items.every((it) => !closedSections[it.seq]);
+  const allOpen =
+    items.every((it) => !closedSections[it.seq]) &&
+    chapters.every((ch) => !closedChapters[ch.title]);
+
+  const chapterOf = (seq) => chapters.find((ch) => ch.items.some((it) => it.seq === seq))?.title;
+
+  // 展开某节时，先确保它所在的章是打开的，否则点开也看不见
+  const openChapterOf = (seq) => {
+    const title = chapterOf(seq);
+    if (!title) return;
+    setClosedChapters((s) => {
+      if (!s[title]) return s;
+      const next = { ...s };
+      delete next[title];
+      return next;
+    });
+  };
 
   const openInnerHeadings = (seq) => {
     setSectionOpenAll((s) => ({ ...s, [seq]: (s[seq] || 0) + 1 }));
+  };
+
+  const toggleChapter = (title) => {
+    setClosedChapters((s) => {
+      const next = { ...s };
+      if (next[title]) delete next[title];
+      else next[title] = true;
+      return next;
+    });
+    nudgeLayout();
   };
 
   const toggleSection = (seq) => {
@@ -50,18 +78,27 @@ const AiCourseView = ({ items = [] }) => {
       return next;
     });
     // 展开整节时，把这一节里的 ## / ### 也一起展开——不这样的话点开还是一屏标题
-    if (reopening) openInnerHeadings(seq);
+    if (reopening) {
+      openChapterOf(seq);
+      openInnerHeadings(seq);
+    }
     nudgeLayout();
   };
 
   const toggleAll = () => {
     const nextOpen = !allOpen;
     const next = {};
-    if (!nextOpen) items.forEach((it) => { next[it.seq] = true; });
+    const nextChapters = {};
+    if (!nextOpen) {
+      items.forEach((it) => { next[it.seq] = true; });
+      chapters.forEach((ch) => { nextChapters[ch.title] = true; });
+    }
     setClosedSections(next);
+    setClosedChapters(nextChapters);
     // 用递增序号而不是时间戳：同一毫秒内连点两次也要能触发
     foldSeq.current += 1;
     setFoldCommand({ open: nextOpen, n: foldSeq.current });
+    nudgeLayout();
   };
 
   // 滚动时高亮目录里当前这一节。滚动发生在 .main-content 上，
@@ -99,6 +136,7 @@ const AiCourseView = ({ items = [] }) => {
         return next;
       });
       setActiveSeq(m[1]);
+      openChapterOf(m[1]);
       openInnerHeadings(m[1]);
       requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
     }
@@ -114,6 +152,7 @@ const AiCourseView = ({ items = [] }) => {
       return next;
     });
     setActiveSeq(seq);
+    openChapterOf(seq);
     openInnerHeadings(seq);
     requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
@@ -185,72 +224,109 @@ const AiCourseView = ({ items = [] }) => {
       </nav>
 
       <article className="course-main" ref={mainRef}>
-        {chapters.map((ch) => (
-          <section className="course-chapter" key={ch.title}>
-            <h2 className="course-chapter-title">{ch.title}</h2>
-            {ch.items.map((it) => {
-              const closed = !!closedSections[it.seq];
-              return (
-                <section
-                  className={`course-section${closed ? ' is-closed' : ''}`}
-                  key={it.seq}
-                  data-seq={it.seq}
+        {chapters.map((ch) => {
+          const chClosed = !!closedChapters[ch.title];
+          return (
+            <section className={`course-chapter${chClosed ? ' is-closed' : ''}`} key={ch.title}>
+              {/* 章标题也能收：整章只剩这一行，扫目录时更快 */}
+              <header
+                className="course-chapter-head"
+                role="button"
+                tabIndex={0}
+                aria-expanded={!chClosed}
+                title={chClosed ? '点标题展开这一章' : '点标题收起这一章'}
+                onClick={() => toggleChapter(ch.title)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleChapter(ch.title);
+                  }
+                }}
+              >
+                <span className="course-caret" aria-hidden="true" />
+                <h2 className="course-chapter-title">{ch.title}</h2>
+                <span className="course-chapter-count">{ch.items.length} 节</span>
+                <button
+                  type="button"
+                  className="fold-pill course-chapter-pill"
+                  aria-expanded={!chClosed}
+                  aria-label={`${chClosed ? '展开' : '收起'}「${ch.title}」`}
+                  title={chClosed ? '展开这一章' : '收起这一章'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleChapter(ch.title);
+                  }}
                 >
-                  <header
-                    className="course-section-head"
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={!closed}
-                    title={closed ? '点标题展开这一节' : '点标题收起这一节'}
-                    onClick={() => toggleSection(it.seq)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        toggleSection(it.seq);
-                      }
-                    }}
-                  >
-                    <span className="course-caret" aria-hidden="true" />
-                    <span className="course-section-seq">{it.seq}</span>
-                    <h3>{it.question}</h3>
-                    {/* 标题行整体可点，这一枚是给「不知道该点哪」的人看的明示按钮 */}
-                    <button
-                      type="button"
-                      className="fold-pill course-section-pill"
-                      aria-expanded={!closed}
-                      aria-label={`${closed ? '展开' : '收起'}「${it.question}」`}
-                      title={closed ? '展开这一节' : '收起这一节'}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSection(it.seq);
-                      }}
+                  {chClosed ? '展开' : '收起'}
+                  <span className="fold-pill-caret" aria-hidden="true" />
+                </button>
+              </header>
+              <div className="course-chapter-body" hidden={chClosed}>
+                {ch.items.map((it) => {
+                  const closed = !!closedSections[it.seq];
+                  return (
+                    <section
+                      className={`course-section${closed ? ' is-closed' : ''}`}
+                      key={it.seq}
+                      data-seq={it.seq}
                     >
-                      {closed ? '展开' : '收起'}
-                      <span className="fold-pill-caret" aria-hidden="true" />
-                    </button>
-                  </header>
-                  {/* 用 hidden 而不是卸载：3D 演示反复卸载会重建 WebGL 上下文 */}
-                  <div className="course-section-body" hidden={closed}>
-                    <div className="course-section-meta">
-                      {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
-                      {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
-                    </div>
-                    {it.answer && (
-                      <div className="course-lead">
-                        <MarkdownView>{it.answer}</MarkdownView>
+                      <header
+                        className="course-section-head"
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={!closed}
+                        title={closed ? '点标题展开这一节' : '点标题收起这一节'}
+                        onClick={() => toggleSection(it.seq)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleSection(it.seq);
+                          }
+                        }}
+                      >
+                        <span className="course-caret" aria-hidden="true" />
+                        <span className="course-section-seq">{it.seq}</span>
+                        <h3>{it.question}</h3>
+                        {/* 标题行整体可点，这一枚是给「不知道该点哪」的人看的明示按钮 */}
+                        <button
+                          type="button"
+                          className="fold-pill course-section-pill"
+                          aria-expanded={!closed}
+                          aria-label={`${closed ? '展开' : '收起'}「${it.question}」`}
+                          title={closed ? '展开这一节' : '收起这一节'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleSection(it.seq);
+                          }}
+                        >
+                          {closed ? '展开' : '收起'}
+                          <span className="fold-pill-caret" aria-hidden="true" />
+                        </button>
+                      </header>
+                      {/* 用 hidden 而不是卸载：3D 演示反复卸载会重建 WebGL 上下文 */}
+                      <div className="course-section-body" hidden={closed}>
+                        <div className="course-section-meta">
+                          {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
+                          {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
+                        </div>
+                        {it.answer && (
+                          <div className="course-lead">
+                            <MarkdownView>{it.answer}</MarkdownView>
+                          </div>
+                        )}
+                        <MarkdownView
+                          collapsible
+                          foldCommand={foldCommand}
+                          openAllSignal={sectionOpenAll[it.seq] || 0}
+                        >{it.detail}</MarkdownView>
                       </div>
-                    )}
-                    <MarkdownView
-                      collapsible
-                      foldCommand={foldCommand}
-                      openAllSignal={sectionOpenAll[it.seq] || 0}
-                    >{it.detail}</MarkdownView>
-                  </div>
-                </section>
-              );
-            })}
-          </section>
-        ))}
+                    </section>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
         <footer className="course-foot">
           当前进度：第 {chapters.length} 章 / 全课 16 章。后面章节按大纲顺序补。
         </footer>

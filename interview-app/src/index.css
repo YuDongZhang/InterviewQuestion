@@ -1437,13 +1437,73 @@ pre {
   margin-bottom: 2.5rem;
 }
 
+/* 章标题行：整行可点，收起后这一章只剩这一行 */
+.course-chapter-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.15rem 0.5rem 0.5rem;
+  margin: 0 -0.5rem 1.5rem;
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 8px 8px 0 0;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.course-chapter-head:hover {
+  background: var(--card-hover);
+}
+
+.course-chapter-head:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
 .course-chapter-title {
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: 1.02rem;
   color: var(--text-secondary);
   font-weight: 600;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--border-color);
-  margin-bottom: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.course-chapter-head:hover .course-chapter-title {
+  color: #0284c7;
+}
+
+.course-chapter-count {
+  flex: none;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 章标题那行比节标题细，按钮贴右端，和节的排版区分开 */
+.course-chapter-pill {
+  margin-left: auto;
+}
+
+.course-chapter.is-closed .course-caret {
+  transform: rotate(-45deg);
+}
+
+.course-chapter.is-closed .course-chapter-head {
+  margin-bottom: 0.7rem;
+}
+
+.course-chapter.is-closed .course-chapter-title {
+  color: #94a3b8;
+}
+
+.course-chapter-body[hidden] {
+  display: none;
 }
 
 .course-section {
