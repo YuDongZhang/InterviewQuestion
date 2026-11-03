@@ -182,7 +182,7 @@ const AiCourseView = ({ items = [] }) => {
           <div className="course-kicker">知识学习 · 不是面试题</div>
           <h1>AI · 从入门到精通</h1>
           <p className="course-sub">
-            按顺序读，每节配一张能拖着转的 3D 图。先看懂概念，再谈实现。
+            按顺序读，每节配一张能点、能拖、会动的图。先看懂概念，再谈实现。
           </p>
         </div>
         <div className="course-stats">

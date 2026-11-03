@@ -121,7 +121,16 @@ const click = async (el) => {
     (n, it) => n + ((it.detail || '').match(/^```demo-/gm) || []).length,
     0,
   );
-  check(`有 ${demoExpect} 个 3D 演示区块`, demoSlots === demoExpect, `实际 ${demoSlots} 个`);
+  check(`有 ${demoExpect} 个演示区块`, demoSlots === demoExpect, `实际 ${demoSlots} 个`);
+
+  // SVG 图示演示：不依赖 WebGL，任何环境都得画出来，而且必须有标题和说明
+  const svgDemos = [...rootEl.querySelectorAll('.concept-demo')].filter((el) => el.querySelector('svg.demo-svg'));
+  check('SVG 图示演示都渲染出了 svg', svgDemos.length === 7, `实际 ${svgDemos.length} 个`);
+  check('每个 SVG 演示都有标题', svgDemos.every((el) => (el.querySelector('.concept-demo-head strong') || {}).textContent));
+  check('每个 SVG 演示都有说明文字', svgDemos.every((el) => (el.querySelector('.concept-demo-hint') || {}).textContent));
+  check('SVG 演示都有自己的读数或图例', svgDemos.every((el) => el.querySelector('.demo-legend, .demo-readout, .demo-controls')));
+  const withViewBox = svgDemos.filter((el) => (el.querySelector('svg.demo-svg').getAttribute('viewBox') || '').startsWith('0 0 880'));
+  check('SVG 演示统一 880 宽的画布', withViewBox.length === svgDemos.length, `${withViewBox.length}/${svgDemos.length}`);
 
   const proseText = [...rootEl.querySelectorAll('.course-section p, .course-section li, .course-section td, .course-section th, .course-section h2, .course-section h3')]
     .map((e) => e.textContent)

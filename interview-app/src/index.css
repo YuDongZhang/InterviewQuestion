@@ -1875,7 +1875,11 @@ pre {
 }
 
 .concept-demo-hint {
+  /* 说明文字别被标题挤成一条竖线：给个基准宽度，放不下就换到下一行 */
+  flex: 1 1 260px;
+  min-width: 200px;
   font-size: 0.76rem;
+  line-height: 1.65;
   color: var(--text-secondary);
 }
 
@@ -1895,6 +1899,56 @@ pre {
 .demo-stage canvas {
   display: block;
   touch-action: none;
+}
+
+/* SVG 演示自己带 viewBox 和宽高比，不需要 16:9 的黑边 */
+.demo-stage.is-svg {
+  aspect-ratio: auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0.2rem 0.4rem 0;
+  background: #fbfaf7;
+  /* 手机屏上整张图缩到 340px 宽时字号只剩 5px，宁可行内横滑也别糊成一团 */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.demo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 660px;
+}
+
+/* 流程图上的「数据在往前流」：虚线偏移一直在跑 */
+.flow-stream {
+  animation: flow-dash 1.25s linear infinite;
+}
+
+@keyframes flow-dash {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-stream {
+    animation: none;
+  }
+}
+
+/* 窄屏下图会横向溢出，给一句提示，不然以为被裁坏了 */
+@media (max-width: 720px) {
+  .concept-demo:has(.demo-stage.is-svg) .demo-shell::after {
+    content: '图比较宽，左右滑动可以看全';
+    display: block;
+    padding: 0.35rem 0.9rem 0.5rem;
+    font-size: 0.7rem;
+    color: #94a3b8;
+  }
 }
 
 .demo-controls {
