@@ -211,6 +211,49 @@ const click = async (el) => {
   check('「全部展开」恢复所有节', rootEl.querySelectorAll('.course-section-body[hidden]').length === 0);
   check('「全部展开」恢复所有小标题', rootEl.querySelectorAll('.md-fold-body[hidden]').length === 0);
 
+  // 展开就是「展开全部」：展开 h2 要连带它下面的 h3
+  const secWithH3 = [...rootEl.querySelectorAll('.course-section')]
+    .find((s) => s.querySelector('.md-fold-l3'));
+  check('找到含 ### 小节的章节', !!secWithH3);
+  const folds = [...secWithH3.querySelectorAll('.md-fold')];
+  const h2i = folds.findIndex(
+    (f, i) => f.classList.contains('md-fold-l2') && folds[i + 1]?.classList.contains('md-fold-l3'),
+  );
+  check('找到 h2 下面挂着 h3 的位置', h2i >= 0);
+  const h2 = folds[h2i];
+  const h2Body = h2.querySelector('.md-fold-body');
+  const childBody = folds[h2i + 1].querySelector('.md-fold-body');
+
+  await click(folds[h2i + 1].querySelector('.md-fold-pill'));
+  check('先收起下层 h3', childBody.hasAttribute('hidden'));
+  await click(h2.querySelector('.md-fold-pill'));
+  check('再收起上层 h2', h2Body.hasAttribute('hidden'));
+
+  const h2PillText = (h2.querySelector('.md-fold-pill').textContent || '').trim();
+  check('挂着子标题的 h2，按钮写「展开全部」', /展开全部/.test(h2PillText), h2PillText);
+  const h3PillText = (folds[h2i + 1].querySelector('.md-fold-pill').textContent || '').trim();
+  check('没有子标题的 h3，按钮只写「展开」', /^展开$/.test(h3PillText), h3PillText);
+
+  await click(h2.querySelector('.md-fold-pill'));
+  check('展开 h2 时自己恢复', !h2Body.hasAttribute('hidden'));
+  check('展开 h2 时下层 h3 也一起展开', !childBody.hasAttribute('hidden'));
+
+  // 整节展开：这一节里的 ## / ### 一起展开，别的节不受影响
+  await click(foldAllBtn);
+  const secBody = secWithH3.querySelector('.course-section-body');
+  await click(secWithH3.querySelector('.course-section-pill'));
+  check('点节按钮展开这一节', !secBody.hasAttribute('hidden'));
+  check(
+    '整节展开时该节内所有小标题一起展开',
+    [...secWithH3.querySelectorAll('.md-fold-body')].every((b) => !b.hasAttribute('hidden')),
+    `${secWithH3.querySelectorAll('.md-fold-body[hidden]').length} 段仍收起`,
+  );
+  const otherHidden = rootEl.querySelectorAll('.course-section-body[hidden]').length;
+  check('只影响这一节，其余节仍收起', otherHidden === EXPECT - 1, `${otherHidden} 节`);
+
+  await click(foldAllBtn);
+  check('恢复全展开', rootEl.querySelectorAll('.course-section-body[hidden]').length === 0);
+
   console.log(failed === 0 ? '\n全部通过' : `\n${failed} 项失败`);
   process.exit(failed === 0 ? 0 : 1);
 })().catch((e) => {

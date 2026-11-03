@@ -90,9 +90,24 @@ const nudgeLayout = () => {
   requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new window.Event('resize'))));
 };
 
+// 展开一个标题时，把它下面的子标题一起展开：点「展开」就该看到全部内容，
+// 而不是展开 h2 之后还得逐个去点下面的 h3。
+const descendantIndexes = (blocks, i) => {
+  const out = [];
+  const lv = blocks[i].level;
+  for (let j = i + 1; j < blocks.length; j++) {
+    const bl = blocks[j].level;
+    if (!bl) continue;            // 无标题的正文块跟着父级走，不用管
+    if (bl <= lv) break;          // 遇到同级或更高级，说明这一支结束了
+    out.push(j);
+  }
+  return out;
+};
+
 // 统一 markdown 渲染入口：GFM + ```mermaid 图表 + ```demo-xxx 3D 演示
 // collapsible=true 时，## / ### 小标题变成可折叠的头
-const MarkdownView = ({ children, className = '', collapsible = false, foldCommand = null }) => {
+// openAllSignal 变化一次 = 把这一篇里所有小标题都展开（整节展开时用）
+const MarkdownView = ({ children, className = '', collapsible = false, foldCommand = null, openAllSignal = 0 }) => {
   const blocks = useMemo(() => (collapsible ? splitByHeading(children) : null), [children, collapsible]);
 
   // 记录「哪些块被收起了」，默认全展开——进来先看得到内容
@@ -108,15 +123,30 @@ const MarkdownView = ({ children, className = '', collapsible = false, foldComma
     nudgeLayout();
   }, [commandSeq]);
 
-  const toggle = (i) => {
+  // 整节标题展开时，把这一节正文里的小标题也全部展开
+  useEffect(() => {
+    if (!openAllSignal || !blocks) return;
+    setClosed({});
+    nudgeLayout();
+  }, [openAllSignal]);
+
+  // open=false 只收起这一层；open=true 连同下面的子标题一起展开
+  const setBlock = (i, open) => {
     setClosed((s) => {
       const next = { ...s };
-      if (next[i]) delete next[i];
-      else next[i] = true;
+      if (open) {
+        delete next[i];
+        descendantIndexes(blocks, i).forEach((j) => { delete next[j]; });
+      } else {
+        next[i] = true;
+      }
       return next;
     });
     nudgeLayout();
   };
+
+  // closed[i] 为真说明当前是收起的，点一下要展开（且连带子级）
+  const toggle = (i) => setBlock(i, !!closed[i]);
 
   if (!blocks) {
     return (
@@ -134,6 +164,9 @@ const MarkdownView = ({ children, className = '', collapsible = false, foldComma
         }
         const open = !closed[i];
         const Head = b.level === 2 ? 'h2' : 'h3';
+        // 底下还挂着子标题时，按钮写「展开全部」——点了确实会把子级一起打开
+        const hasChild = descendantIndexes(blocks, i).length > 0;
+        const openLabel = hasChild ? '展开全部' : '展开';
         return (
           <section className={`md-fold md-fold-l${b.level}${open ? '' : ' is-closed'}`} key={`h-${i}`}>
             <Head className="md-fold-head">
@@ -153,11 +186,11 @@ const MarkdownView = ({ children, className = '', collapsible = false, foldComma
                 type="button"
                 className="fold-pill md-fold-pill"
                 aria-expanded={open}
-                aria-label={`${open ? '收起' : '展开'}「${b.title}」`}
-                title={open ? '收起这一段' : '展开这一段'}
+                aria-label={`${open ? '收起' : openLabel}「${b.title}」`}
+                title={open ? '收起这一段' : hasChild ? '展开这一段（含下面的小标题）' : '展开这一段'}
                 onClick={() => toggle(i)}
               >
-                {open ? '收起' : '展开'}
+                {open ? '收起' : openLabel}
                 <span className="fold-pill-caret" aria-hidden="true" />
               </button>
             </Head>

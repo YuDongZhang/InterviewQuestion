@@ -29,19 +29,28 @@ const AiCourseView = ({ items = [] }) => {
   const [closedSections, setClosedSections] = useState({});
   // 广播给正文里的小标题：{ open, n }，n 变一次就执行一次
   const [foldCommand, setFoldCommand] = useState(null);
+  // 单节级别的「把这一节里的标题全展开」：{ [seq]: n }，n 变一次就展开一次
+  const [sectionOpenAll, setSectionOpenAll] = useState({});
   const foldSeq = useRef(0);
   const mainRef = useRef(null);
   const tocRef = useRef(null);
 
   const allOpen = items.every((it) => !closedSections[it.seq]);
 
+  const openInnerHeadings = (seq) => {
+    setSectionOpenAll((s) => ({ ...s, [seq]: (s[seq] || 0) + 1 }));
+  };
+
   const toggleSection = (seq) => {
+    const reopening = !!closedSections[seq];
     setClosedSections((s) => {
       const next = { ...s };
       if (next[seq]) delete next[seq];
       else next[seq] = true;
       return next;
     });
+    // 展开整节时，把这一节里的 ## / ### 也一起展开——不这样的话点开还是一屏标题
+    if (reopening) openInnerHeadings(seq);
     nudgeLayout();
   };
 
@@ -90,6 +99,7 @@ const AiCourseView = ({ items = [] }) => {
         return next;
       });
       setActiveSeq(m[1]);
+      openInnerHeadings(m[1]);
       requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
     }
   }, [items]);
@@ -104,6 +114,7 @@ const AiCourseView = ({ items = [] }) => {
       return next;
     });
     setActiveSeq(seq);
+    openInnerHeadings(seq);
     requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
@@ -229,7 +240,11 @@ const AiCourseView = ({ items = [] }) => {
                         <MarkdownView>{it.answer}</MarkdownView>
                       </div>
                     )}
-                    <MarkdownView collapsible foldCommand={foldCommand}>{it.detail}</MarkdownView>
+                    <MarkdownView
+                      collapsible
+                      foldCommand={foldCommand}
+                      openAllSignal={sectionOpenAll[it.seq] || 0}
+                    >{it.detail}</MarkdownView>
                   </div>
                 </section>
               );
