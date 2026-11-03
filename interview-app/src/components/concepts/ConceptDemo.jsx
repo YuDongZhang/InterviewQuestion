@@ -11,6 +11,13 @@ import TreeSplit from './TreeSplit';
 import KMeans from './KMeans';
 import Overfit from './Overfit';
 import RocMix from './RocMix';
+import MlpBoundary from './MlpBoundary';
+import ActivationZoo from './ActivationZoo';
+import LossCurves from './LossCurves';
+import BackpropGraph from './BackpropGraph';
+import OptimizerRace from './OptimizerRace';
+import DepthSignal from './DepthSignal';
+import DebugChart from './DebugChart';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -60,6 +67,48 @@ const REGISTRY = {
     Comp: Overfit,
     svg: true,
   },
+  mlp: {
+    title: '同一条数据，一步非线性的差别',
+    hint: '左边和右边是同一个网络（8 个隐藏单元）、同一个学习率、同一批数据。唯一的区别是隐藏层加不加 ReLU：左边的边界怎么训都是一条直线，右边会从直线慢慢卷成闭合的圈。',
+    Comp: MlpBoundary,
+    svg: true,
+  },
+  act: {
+    title: '四个激活函数，以及它们的导数',
+    hint: '上半是函数本身，下半是导数 —— 梯度往回传的时候，每层都要乘上这个数。让 z 扫到两端，看下面那条曲线怎么贴到 0。',
+    Comp: ActivationZoo,
+    svg: true,
+  },
+  loss: {
+    title: '错得越离谱，罚得越狠',
+    hint: '真值是 1，模型给出概率 p。左边是两种损失的数值，右边换成对数轴看梯度大小：交叉熵在 p→0 时会飙到几十，MSE 最大只有 2。',
+    Comp: LossCurves,
+    svg: true,
+  },
+  backprop: {
+    title: '前向算值，反向传梯度',
+    hint: '点「播放」：上面的蓝线把数一路算到损失，下面的橙线再一路把梯度乘回来。注意反向传的不是更新量，而是每个参数该往哪边调。',
+    Comp: BackpropGraph,
+    svg: true,
+  },
+  optim: {
+    title: '五个优化器，同一条峡谷',
+    hint: '这是一个横向极平、纵向极陡的损失面。五个优化器同一个起点、同样 300 步：灰的爬不动，蓝的冲过头，绿的到终点还在跳，橙的最稳。',
+    Comp: OptimizerRace,
+    svg: true,
+  },
+  depth: {
+    title: '信号在 20 层里走了多远',
+    hint: '固定的随机权重，只改缩放系数：乘 1.0 是刚刚好，0.85 缩到千分之一，1.3 放大到一百倍。点「加归一化」，所有曲线立刻变成一条平线。',
+    Comp: DepthSignal,
+    svg: true,
+  },
+  debug: {
+    title: '四种 loss 曲线，四张处方',
+    hint: '训练出问题时，最先看到的就是这四条曲线的形状。点任意一张图，右边给出「症状 → 先查什么 → 处方」。',
+    Comp: DebugChart,
+    svg: true,
+  },
   rocmx: {
     title: '扫一遍阈值：混淆矩阵与 ROC',
     hint: '阈值从高扫到低，左边框住的范围就是「判为正」的样本，中间四个格子跟着变，右边 ROC 被一笔一笔画出来。',
@@ -94,7 +143,7 @@ const supportsWebGL = (() => {
   }
 })();
 
-const ConceptDemo = ({ id }) => {
+const ConceptDemo = ({ id, ...rest }) => {
   const entry = REGISTRY[id];
   if (!entry) {
     return <div className="demo-missing">未注册的演示：{id}</div>;
@@ -121,7 +170,7 @@ const ConceptDemo = ({ id }) => {
         <strong>{title}</strong>
         <span className="concept-demo-hint">{hint}</span>
       </div>
-      <Comp />
+      <Comp {...rest} />
     </figure>
   );
 };
