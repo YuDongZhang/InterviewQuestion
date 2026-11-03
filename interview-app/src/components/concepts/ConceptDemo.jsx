@@ -1,5 +1,6 @@
 import React from 'react';
 import GradientDescent3D from './GradientDescent3D';
+import GradientSteps1D from './GradientSteps1D';
 import BoundarySampling3D from './BoundarySampling3D';
 import LayerNesting3D from './LayerNesting3D';
 import MatrixTransform3D from './MatrixTransform3D';
@@ -10,6 +11,11 @@ const REGISTRY = {
     title: '损失曲面与梯度下降',
     hint: '拖拽旋转、滚轮缩放。把学习率调大，看它怎么在谷底来回弹甚至飞出去。',
     Comp: GradientDescent3D,
+  },
+  gradsteps: {
+    title: '五个学习率，同一条抛物线',
+    hint: '五个球只差学习率。点下面任意一行切换焦点，看它脚下的切线：红箭头是梯度（上坡），绿箭头是负梯度（下坡），箭头越长坡越陡。跑出画面的球会贴在边缘。',
+    Comp: GradientSteps1D,
   },
   boundary: {
     title: '判别式划界 与 生成式采样',
