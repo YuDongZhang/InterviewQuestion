@@ -18,6 +18,13 @@ import BackpropGraph from './BackpropGraph';
 import OptimizerRace from './OptimizerRace';
 import DepthSignal from './DepthSignal';
 import DebugChart from './DebugChart';
+import EmbedSpace from './EmbedSpace';
+import TfIdfBoard from './TfIdfBoard';
+import SkipGramWindow from './SkipGramWindow';
+import SentencePool from './SentencePool';
+import Analogy from './Analogy';
+import AnnIndex from './AnnIndex';
+import ChunkBoard from './ChunkBoard';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -107,6 +114,48 @@ const REGISTRY = {
     title: '四种 loss 曲线，四张处方',
     hint: '训练出问题时，最先看到的就是这四条曲线的形状。点任意一张图，右边给出「症状 → 先查什么 → 处方」。',
     Comp: DebugChart,
+    svg: true,
+  },
+  embed: {
+    title: '语义空间：方向管像不像，长度管有多重',
+    hint: '点任意一个词当查询。四个语义簇本来就各自成团。接着切到「按内积排序」—— 同一个查询名次变了，因为内积把向量长度也算了进去。',
+    Comp: EmbedSpace,
+    svg: true,
+  },
+  tfidf: {
+    title: '一个词在这篇里到底多重要',
+    hint: '点列头选词。TF 高、IDF 高的词权重最大：「喜欢」四篇里三篇都有，压得很低；「鱼」只出现一次，反而被抬高。切换 TF 的三种写法，看长文档的优势怎么被压下去。',
+    Comp: TfIdfBoard,
+    svg: true,
+  },
+  w2v: {
+    title: '拿一个词，去猜它周围',
+    hint: '点「播放滑窗」，蓝色中心词一格一格往右挪，每挪一格产生 4 个训练样本。下面的负采样只抽 5 个假上下文，所以输出层三万列里只更新 6 列。切到 CBOW，箭头整个反过来。',
+    Comp: SkipGramWindow,
+    svg: true,
+  },
+  sent: {
+    title: '把词向量平均一下，就得到句子向量了吗',
+    hint: '左图两句话用的是同一批词向量，只是顺序不同，「猫追狗」和「狗追猫」平均后落在同一个点上，相似度 1.000。右图是 Sentence-BERT 的效果：顺序进了方向，两句话被拉开到 0.29。',
+    Comp: SentencePool,
+    svg: true,
+  },
+  analogy: {
+    title: '「国王 − 男人 + 女人」到底是什么',
+    hint: '左边那个平行四边形，是这句话唯一严格成立的地方 —— 图本来就是照着这个结论画的。右边是真实模型里的 top-5：第一名经常不是女王，原词自己还常挤进前三。',
+    Comp: Analogy,
+    svg: true,
+  },
+  ann: {
+    title: '三种检索：全比、只比一堆、跳着比',
+    hint: '四栏合起来代表 100 万条向量。左边每个点都比一遍，最准也最慢；中间先聚类只进最近两个桶；右边建分层图从上往下跳。点任意一栏，重跑一次扫描。',
+    Comp: AnnIndex,
+    svg: true,
+  },
+  chunk: {
+    title: '切块：检索质量的分水岭',
+    hint: '同一篇文档、同一个查询「退款多久到账」，三种切法。绿色那块刚好是一节，答案完整；最后一行的硬切把「1-3 个工作日」切到了下一块，命中的是半句话。',
+    Comp: ChunkBoard,
     svg: true,
   },
   rocmx: {
