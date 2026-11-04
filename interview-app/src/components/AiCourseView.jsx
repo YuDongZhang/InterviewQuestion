@@ -142,6 +142,33 @@ const AiCourseView = ({ items = [] }) => {
     }
   }, [items]);
 
+  // 支持 #demo-kv 这种直达某个演示的链接：先展开它所在的节，再滚过去
+  // 只执行一次：滚动会触发视口内的演示重渲染，而 items 每次重渲染都是新引用，
+  // 不加这个闸门会变成「渲染 → 滚动 → 渲染」的死循环
+  const demoHashDone = useRef(false);
+  useEffect(() => {
+    if (demoHashDone.current) return;
+    const m = /^#demo-([\w-]+)$/.exec(typeof window !== 'undefined' ? window.location.hash : '');
+    if (!m) return;
+    const el = mainRef.current?.querySelector(`#demo-${m[1]}`);
+    if (!el) return;
+    demoHashDone.current = true;
+    const seq = el.closest('[data-seq]')?.getAttribute('data-seq');
+    if (seq) {
+      setClosedSections((s) => {
+        if (!s[seq]) return s;
+        const next = { ...s };
+        delete next[seq];
+        return next;
+      });
+      setActiveSeq(seq);
+      openChapterOf(seq);
+      openInnerHeadings(seq);
+    }
+    // 演示是 SVG，等一帧布局稳定再滚，否则 scrollIntoView 会停在偏上一点的位置
+    setTimeout(() => el.scrollIntoView({ block: 'start' }), 160);
+  }, [items]);
+
   const jumpTo = (seq) => {
     const el = mainRef.current?.querySelector(`[data-seq="${seq}"]`);
     if (!el) return;

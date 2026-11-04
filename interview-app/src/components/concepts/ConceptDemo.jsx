@@ -34,6 +34,14 @@ import ScalingLaw from './ScalingLaw';
 import DecodeDist from './DecodeDist';
 import KvCache from './KvCache';
 import ResidualFlow from './ResidualFlow';
+import PromptShrink from './PromptShrink';
+import PromptAnatomy from './PromptAnatomy';
+import FewShotBoard from './FewShotBoard';
+import CotDepth from './CotDepth';
+import JsonRepair from './JsonRepair';
+import InjectionWall from './InjectionWall';
+import ContextBudget from './ContextBudget';
+import EvalBoard from './EvalBoard';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -221,6 +229,54 @@ const REGISTRY = {
     Comp: KvCache,
     svg: true,
   },
+  shrink: {
+    title: '一句 Prompt 怎么把 24 条路砍到 1 条',
+    hint: '四层约束依次叠加：角色砍闲聊腔开头，schema 砍字段结构，示例砍前缀，拒答规则砍尾注。最后剩下的那 1 条形状对了，但内容对不对是另一件事。',
+    Comp: PromptShrink,
+    svg: true,
+  },
+  anatomy: {
+    title: '六个部件，少一个就换一种坏法',
+    hint: '点任意一块把它关掉，右边立刻变成「缺了这块」的典型输出：语域漂移、自由发挥、编造规则、超长带术语、格式跑偏、解析不了。',
+    Comp: PromptAnatomy,
+    svg: true,
+  },
+  fewshot: {
+    title: '24 条候选，三种挑法',
+    hint: '随机挑方差最大，最相似的四条全同类、边界学不到，分层覆盖每类一条且优先边界。看三个指标怎么变，尤其「最大同类」那一栏。',
+    Comp: FewShotBoard,
+    svg: true,
+  },
+  cot: {
+    title: '草稿纸值多少层',
+    hint: '一次前向穿 32 层，八步推理就是 8×32=256 层。GSM8K 上 17.9% 与 56.9% 的差距就在这里。切到事实问答，同一套机制变成负收益。',
+    Comp: CotDepth,
+    svg: true,
+  },
+  jsonout: {
+    title: '七种解析失败，三层修法',
+    hint: '前四种是格式瑕疵，本地宽容解析就能救；字段缺失和类型漂移只能带错误回填重试；截断根本不是 Prompt 的问题，是 max_tokens 配小了。',
+    Comp: JsonRepair,
+    svg: true,
+  },
+  inject: {
+    title: '三道防线，只有一道真能兜住',
+    hint: '攻击者只在会被检索到的文档里埋了段白字。标记声明只能降概率，工具白名单让危险动作不存在，输出校验拦住越权参数。看右下角的最大损失。',
+    Comp: InjectionWall,
+    svg: true,
+  },
+  budget: {
+    title: '8192 的窗口，六张嘴在抢',
+    hint: '默认配置只剩 54 个 token 余量。加一块检索就变负，右侧给出四种应对各能省多少——注意任何单一策略都填不满那个坑。',
+    Comp: ContextBudget,
+    svg: true,
+  },
+  eval: {
+    title: '20 条用例的逐条 diff',
+    hint: 'A 版 14/20，B 版 17/20，净增 3。切到「逐条对比」看那三条从绿变橙的用例——它们全是「已拆封但应当退」，平均通过率把这次退化藏起来了。',
+    Comp: EvalBoard,
+    svg: true,
+  },
   rocmx: {
     title: '扫一遍阈值：混淆矩阵与 ROC',
     hint: '阈值从高扫到低，左边框住的范围就是「判为正」的样本，中间四个格子跟着变，右边 ROC 被一笔一笔画出来。',
@@ -276,7 +332,7 @@ const ConceptDemo = ({ id, ...rest }) => {
   }
 
   return (
-    <figure className="concept-demo">
+    <figure className="concept-demo" id={`demo-${id}`}>
       <div className="concept-demo-head">
         <span className="concept-demo-badge">{svg ? '图示演示' : '3D 演示'}</span>
         <strong>{title}</strong>

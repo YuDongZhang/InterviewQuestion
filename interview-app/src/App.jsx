@@ -8,11 +8,12 @@ import defaultKnowledgeData from './data/knowledge.json';
 
 const KNOWLEDGE_CATEGORIES = ['flutter', 'framework', 'kotlin', 'compose', 'go', 'ai', 'java'];
 
-// 支持 #ai 直达、#sec-0-3 直达某一节，省得每次都点一遍侧栏
+// 支持 #ai 直达、#sec-0-3 直达某一节、#demo-kv 直达某个演示，省得每次都点一遍侧栏
 const hashRaw = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
 const isSectionHash = /^sec-\d+-\d+$/.test(hashRaw);
-const startInKnowledge = KNOWLEDGE_CATEGORIES.includes(hashRaw) || isSectionHash;
-const startCategory = isSectionHash ? 'ai' : hashRaw;
+const isDemoHash = /^demo-[\w-]+$/.test(hashRaw);
+const startInKnowledge = KNOWLEDGE_CATEGORIES.includes(hashRaw) || isSectionHash || isDemoHash;
+const startCategory = isSectionHash || isDemoHash ? 'ai' : hashRaw;
 
 function App() {
   const [mode, setMode] = useState(startInKnowledge ? 'knowledge' : 'questions'); // 'questions' or 'knowledge'
