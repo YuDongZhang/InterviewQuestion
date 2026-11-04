@@ -51,6 +51,16 @@ import RerankStage from './RerankStage';
 import QueryRewrite from './QueryRewrite';
 import Assemble from './Assemble';
 import RagEval from './RagEval';
+import AgentLoop from './AgentLoop';
+import ToolSchema from './ToolSchema';
+import ReactTrace from './ReactTrace';
+import PlanExec from './PlanExec';
+import Reflect from './Reflect';
+import AgentMemory from './AgentMemory';
+import ToolDesign from './ToolDesign';
+import McpHub from './McpHub';
+import Guard from './Guard';
+import AgentCost from './AgentCost';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -338,6 +348,66 @@ const REGISTRY = {
     title: '20 条用例：90% 的召回，55% 的通过',
     hint: 'recall@50 是 90.6%，看着能上线；但它一路掉到端到端只剩 11 条通过。7 条是材料没进 top8，2 条是把没答案的题编了出来。',
     Comp: RagEval,
+    svg: true,
+  },
+  agentloop: {
+    title: '循环怎么把钱烧掉',
+    hint: '每根柱子是那一次调用发进去的 token，一根比一根高。8 步合计 21000，是单次问答的 20 倍。',
+    Comp: AgentLoop,
+    svg: true,
+  },
+  toolschema: {
+    title: 'schema 怎么写，选择就怎么错',
+    hint: '同一批请求、同一组工具，只改 description。切到「只写名字」看第 3、5、8 条开始选错。',
+    Comp: ToolSchema,
+    svg: true,
+  },
+  reacttrace: {
+    title: '一次跑歪的 ReAct，四个检测器各抓到什么',
+    hint: '绕圈、幻觉工具、忽略观察、过早收敛，四类都被宿主侧的代码标出来了 —— 关掉检测就一个都拦不住。',
+    Comp: ReactTrace,
+    svg: true,
+  },
+  planexec: {
+    title: '同一件事，两种范式的账',
+    hint: 'ReAct 平方级涨，Plan 线性涨。6 步省 30%，重规划一次仍省 20%。',
+    Comp: PlanExec,
+    svg: true,
+  },
+  reflect: {
+    title: '有信号和没信号，反思差多少',
+    hint: '有测试信号时 62% → 82.9%；没有信号时反思内容变成「我认为没问题」，成本照付、收益为零。',
+    Comp: Reflect,
+    svg: true,
+  },
+  agentmemory: {
+    title: '三层记忆，各自装了什么',
+    hint: '50 轮全塞历史会在第 39 轮爆窗，丢掉的正是第 1 轮的订单号；状态机那 80 token 反而一直在。',
+    Comp: AgentMemory,
+    svg: true,
+  },
+  tooldesign: {
+    title: '同一个能力，三种接口设计',
+    hint: '细粒度贵但都能做，粗粒度便宜但做不到「只查政策」，设计糟糕那套又贵又全失败。',
+    Comp: ToolDesign,
+    svg: true,
+  },
+  mcp: {
+    title: 'M×N 变 M+N：这个账不用争',
+    hint: '5 个宿主 8 个工具是 40 份适配，走协议只需 13 份。纯算术，和向量库选型一样。',
+    Comp: McpHub,
+    svg: true,
+  },
+  guard: {
+    title: '五个动作，三道闸各拦什么',
+    hint: '全自动时「发邮件到外部地址」直接执行；全部确认时四次确认已进入审批疲劳区。',
+    Comp: Guard,
+    svg: true,
+  },
+  agentcost: {
+    title: '四个杠杆，各压多少',
+    hint: '分流 90% 省 86%，缓存和早停是个位数到两位数。但优化顺序要反过来 —— 先提成功率。',
+    Comp: AgentCost,
     svg: true,
   },
   rocmx: {

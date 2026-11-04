@@ -125,7 +125,7 @@ const click = async (el) => {
 
   // SVG 图示演示：不依赖 WebGL，任何环境都得画出来，而且必须有标题和说明
   const svgDemos = [...rootEl.querySelectorAll('.concept-demo')].filter((el) => el.querySelector('svg.demo-svg'));
-  check('SVG 图示演示都渲染出了 svg', svgDemos.length === 47, `实际 ${svgDemos.length} 个`);
+  check('SVG 图示演示都渲染出了 svg', svgDemos.length === 57, `实际 ${svgDemos.length} 个`);
   check('每个 SVG 演示都有标题', svgDemos.every((el) => (el.querySelector('.concept-demo-head strong') || {}).textContent));
   check('每个 SVG 演示都有说明文字', svgDemos.every((el) => (el.querySelector('.concept-demo-hint') || {}).textContent));
   check('SVG 演示都有自己的读数或图例', svgDemos.every((el) => el.querySelector('.demo-legend, .demo-readout, .demo-controls')));
