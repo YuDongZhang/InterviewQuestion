@@ -1883,6 +1883,26 @@ pre {
   color: var(--text-secondary);
 }
 
+/* SVG 演示组件自带一段「怎么读这张图」的说明。标题在外层 concept-demo-head 里已经有了，
+   所以这里只留说明文字，别让它以默认 16px 无样式正文的样子贴在标题下面 */
+.demo-head {
+  padding: 0.6rem 1rem 0;
+}
+
+.demo-title {
+  display: none;
+}
+
+.demo-hint {
+  font-size: 0.78rem;
+  line-height: 1.72;
+  color: var(--text-secondary);
+}
+
+.demo-body {
+  padding: 0 0.35rem;
+}
+
 .demo-shell {
   background: #fbfaf7;
 }

@@ -42,6 +42,15 @@ import JsonRepair from './JsonRepair';
 import InjectionWall from './InjectionWall';
 import ContextBudget from './ContextBudget';
 import EvalBoard from './EvalBoard';
+import RagWhy from './RagWhy';
+import RagPipe from './RagPipe';
+import ChunkSplit from './ChunkSplit';
+import VecIndex from './VecIndex';
+import HybridRank from './HybridRank';
+import RerankStage from './RerankStage';
+import QueryRewrite from './QueryRewrite';
+import Assemble from './Assemble';
+import RagEval from './RagEval';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -275,6 +284,60 @@ const REGISTRY = {
     title: '20 条用例的逐条 diff',
     hint: 'A 版 14/20，B 版 17/20，净增 3。切到「逐条对比」看那三条从绿变橙的用例——它们全是「已拆封但应当退」，平均通过率把这次退化藏起来了。',
     Comp: EvalBoard,
+    svg: true,
+  },
+  ragwhy: {
+    title: '三条路的年成本，差三个数量级',
+    hint: '2250 万 token 全塞进上下文，每次查询要付 11 元；RAG 只处理 2880 token，每次 6 厘。差的不在模型，在 prefill 了多少 token。',
+    Comp: RagWhy,
+    svg: true,
+  },
+  ragpipe: {
+    title: '35000 块到 6 块，每段都在丢什么',
+    hint: '点任意一段看它坏了会表现成什么样。保留率最低的召回段（0.14%）决定上限，后面几段只能力所能及地挑。',
+    Comp: RagPipe,
+    svg: true,
+  },
+  chunksplit: {
+    title: '同一篇 4500 token，四种切法',
+    hint: '固定长度切断 3 处语义边界，重叠补回上下文但 token 涨 16.7%，父子块同时拿到「小块检索准」和「大块生成全」。',
+    Comp: ChunkSplit,
+    svg: true,
+  },
+  vecindex: {
+    title: '延迟随规模的曲线：三万块只要 3ms',
+    hint: '暴力检索是斜线，HNSW 几乎平。两条线在 50 万块附近交叉——在那之前，索引换不到任何东西。',
+    Comp: VecIndex,
+    svg: true,
+  },
+  hybrid: {
+    title: '同一批候选，三种排名',
+    hint: '切到「错误码」看 BM25 怎么救场，切到「口语提问」看向量怎么救场。RRF 把头部压平，两路共识常常压过单路第一。',
+    Comp: HybridRank,
+    svg: true,
+  },
+  rerank: {
+    title: '重排前后：谁从门外跳进了前六',
+    hint: '「售后政策第二章」从第 7 跳到第 1，「支付渠道说明」从第 3 掉到第 6。recall@6 从 60% 到 80%，代价 50ms。',
+    Comp: RerankStage,
+    svg: true,
+  },
+  queryrw: {
+    title: '同一句提问，四种改写命中的块',
+    hint: '不改写只命中 1 块，多查询命中 5 块。多花的 9ms 相对生成 2400ms 可以忽略，这是全链路性价比最高的一步。',
+    Comp: QueryRewrite,
+    svg: true,
+  },
+  assemble: {
+    title: '六块材料怎么排，以及抽材料测试',
+    hint: '最相关那块贴最后，「两头强」能多榨出 20% 的有效信息。点「抽走材料」——回答必须变成「无法回答」，否则这台 RAG 是假的。',
+    Comp: Assemble,
+    svg: true,
+  },
+  rageval: {
+    title: '20 条用例：90% 的召回，55% 的通过',
+    hint: 'recall@50 是 90.6%，看着能上线；但它一路掉到端到端只剩 11 条通过。7 条是材料没进 top8，2 条是把没答案的题编了出来。',
+    Comp: RagEval,
     svg: true,
   },
   rocmx: {
