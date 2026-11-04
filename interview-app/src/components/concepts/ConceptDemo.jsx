@@ -25,6 +25,15 @@ import SentencePool from './SentencePool';
 import Analogy from './Analogy';
 import AnnIndex from './AnnIndex';
 import ChunkBoard from './ChunkBoard';
+import RnnBottleneck from './RnnBottleneck';
+import QkvLookup from './QkvLookup';
+import AttnHeat from './AttnHeat';
+import PosEnc from './PosEnc';
+import TrainStages from './TrainStages';
+import ScalingLaw from './ScalingLaw';
+import DecodeDist from './DecodeDist';
+import KvCache from './KvCache';
+import ResidualFlow from './ResidualFlow';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -156,6 +165,60 @@ const REGISTRY = {
     title: '切块：检索质量的分水岭',
     hint: '同一篇文档、同一个查询「退款多久到账」，三种切法。绿色那块刚好是一节，答案完整；最后一行的硬切把「1-3 个工作日」切到了下一块，命中的是半句话。',
     Comp: ChunkBoard,
+    svg: true,
+  },
+  rnn: {
+    title: '同一句话，两种走法',
+    hint: '左边 RNN 必须一格一格往前传，右边注意力一步看到全部。点播放看两种走法的差距：路径长度 6 对 1，梯度 0.59 对 1.00。',
+    Comp: RnnBottleneck,
+    svg: true,
+  },
+  qkv: {
+    title: '注意力就是一次带权重的查字典',
+    hint: '当前词「猫」拿查询向量 q 去和四个词条的索引 k 做点积，softmax 变成权重，再加权取回 value。点按钮去掉 ÷√d，看分布怎么被压成 one-hot。',
+    Comp: QkvLookup,
+    svg: true,
+  },
+  attn: {
+    title: '一个头，一张 6×6 的关系表',
+    hint: '同一个句子，四个头看到四种不同的关系：看前一个词、代词找先行词、都去看动词、几乎平摊。打开因果遮罩，右上角就被挖空了。',
+    Comp: AttnHeat,
+    svg: true,
+  },
+  pos: {
+    title: '位置信息：从「加一串波」到「转一个角」',
+    hint: '正弦编码给每个位置一串固定波形，可学习编码超出训练长度就失效，RoPE 把向量按位置旋转 —— 点「整体后移」看相对夹角为什么不变。',
+    Comp: PosEnc,
+    svg: true,
+  },
+  stage: {
+    title: '一个基座模型的三次改造',
+    hint: '预训练 15 万亿 token 学知识，SFT 一百万条学格式，对齐十万对学偏好。三步结构相同，数据量差七个数量级。',
+    Comp: TrainStages,
+    svg: true,
+  },
+  resid: {
+    title: '残差流：每层只往主线上加一点',
+    hint: '注意力的输出是加回主干，不是替换。增量正交时模长按 √L 涨，同向时按 L 涨 —— 这就是深层必须归一化的原因。',
+    Comp: ResidualFlow,
+    svg: true,
+  },
+  scale: {
+    title: '算力固定，参数和数据怎么分',
+    hint: '固定算力下损失曲线有个最低点，落在 D ≈ 20N 附近。切三档预算看最优点怎么移动，右边是同一笔钱的三种花法。',
+    Comp: ScalingLaw,
+    svg: true,
+  },
+  decode: {
+    title: '同一个分布，五种取词方式',
+    hint: '温度改分布的陡峭程度，top-k 砍名次，top-p 砍概率质量。拖两个滑块，看哪些候选被裁掉、剩下的怎么重新归一化。',
+    Comp: DecodeDist,
+    svg: true,
+  },
+  kv: {
+    title: '上下文越长，显存去哪儿了',
+    hint: '7B 模型每 token 的 KV Cache 是 512KB：128k 上下文就是 68.7GB，比权重还大。切 GQA / MQA 看省下多少。',
+    Comp: KvCache,
     svg: true,
   },
   rocmx: {
