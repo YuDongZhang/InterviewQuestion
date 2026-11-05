@@ -74,9 +74,47 @@ const saveCategoryHandler = async (req, res) => {
   }
 }
 
+/**
+ * 过渡期兼容：重启 dev server 之前还开着的旧页面仍在用整包接口。
+ * 收下整包后按分类拆开落盘，避免那个标签页点保存时报「保存失败」。
+ * 旧页面关掉之后这两条路由可以删。
+ */
+const LEGACY_ENDPOINTS = { '/api/save-questions': 'questions', '/api/save-knowledge': 'knowledge' }
+
+const legacySaveHandler = async (req, res, setId) => {
+  try {
+    const raw = await readBody(req)
+    const data = JSON.parse(raw)
+    const config = readConfig()
+    const setConfig = config[setId]
+
+    const srcFile = path.join(SRC_DIR, `${setId}.json`)
+    const originalText = fs.existsSync(srcFile) ? fs.readFileSync(srcFile, 'utf8') : ''
+    const eol = originalText.includes('\r\n') ? '\r\n' : '\n'
+    fs.writeFileSync(srcFile, JSON.stringify(data, null, 2).replace(/\n/g, eol), 'utf8')
+
+    for (const cat of setConfig.categories) {
+      if (cat.kind === 'component' || !Array.isArray(data[cat.id])) continue
+      const shard = path.join(__dirname, 'public', 'data', setConfig.dir, `${cat.id}.json`)
+      fs.mkdirSync(path.dirname(shard), { recursive: true })
+      fs.writeFileSync(shard, JSON.stringify(data[cat.id], null, 2), 'utf8')
+    }
+
+    sendJson(res, 200, { success: true, legacy: true })
+  } catch (error) {
+    console.error('[api] 兼容保存失败:', error)
+    sendJson(res, 500, { error: error.message })
+  }
+}
+
 const handleRequest = (req, res) => {
   if (req.url === '/api/save-category' && req.method === 'POST') {
     saveCategoryHandler(req, res)
+    return true
+  }
+  const legacySet = LEGACY_ENDPOINTS[req.url]
+  if (legacySet && req.method === 'POST') {
+    legacySaveHandler(req, res, legacySet)
     return true
   }
   return false
