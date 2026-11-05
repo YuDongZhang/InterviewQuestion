@@ -101,6 +101,16 @@ import Latpercent from './Latpercent';
 import Cigate from './Cigate';
 import Halludenom from './Halludenom';
 import Evaldecay from './Evaldecay';
+import Layertrace from './Layertrace';
+import Tierroute from './Tierroute';
+import Cachecurve from './Cachecurve';
+import Canarydays from './Canarydays';
+import Fallbackchain from './Fallbackchain';
+import Fbfunnel from './Fbfunnel';
+import Injectgate from './Injectgate';
+import Piimask from './Piimask';
+import Promptvcs from './Promptvcs';
+import Sloburn from './Sloburn';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -688,6 +698,66 @@ const REGISTRY = {
     title: '分数一直是 84%，但尺子在变形',
     hint: '标注腐坏最快（第 3 季度 11.8% 判定失效），过拟合次之（4.3 点虚高），分布漂移最慢但最隐蔽。评分那条线一动不动，这正是问题。',
     Comp: Evaldecay,
+    svg: true,
+  },
+  layertrace: {
+    title: '1330ms 里，900ms 在等模型吐字',
+    hint: '五层串行相加，模型首字加解码占 67.7%。拖动输出长度看解码段线性增长，到 1330 token 左右撞上 1500ms 的 SLO 线。',
+    Comp: Layertrace,
+    svg: true,
+  },
+  tierroute: {
+    title: '质量、延迟、成本：混法决定斜率',
+    hint: '固定比例混合画出来是一条直线，每提升 1 个点恒定 ¥0.0082。所以决策不是找最优点，而是先定质量底线再读横轴。',
+    Comp: Tierroute,
+    svg: true,
+  },
+  cachecurve: {
+    title: '阈值调低一点，命中率涨得很欢，答错也涨',
+    hint: '语义缓存的命中率与错配率此消彼长，净收益（命中 − 3×错配）在 τ=0.94 见顶。日常拍脑袋定的 0.92 比最优点少赚 0.5 个百分点。',
+    Comp: Cachecurve,
+    svg: true,
+  },
+  canarydays: {
+    title: '灰度 1% 要跑 18 天，才够判 2 个点',
+    hint: '灰度比例同时控制风险与样本量。1% 只有 300 条/天，判 2 点要 17.6 天；10% 只要 1.8 天。',
+    Comp: Canarydays,
+    svg: true,
+  },
+  fallbackchain: {
+    title: '四级降级：把「失败」摊成「变差」',
+    hint: '成功率几乎不掉，但期望质量从 91.2 掉到 72.8。注意这个模型假设各层独立失败，真实故障多半同源。',
+    Comp: Fallbackchain,
+    svg: true,
+  },
+  fbfunnel: {
+    title: '10 万次请求，换来 242 条能用的难例',
+    hint: '五级漏斗丢 99.8%，最狠一刀是「能定位到 trace」——58% 的反馈没有可回放上下文，根本无从修起。',
+    Comp: Fbfunnel,
+    svg: true,
+  },
+  injectgate: {
+    title: '三道闸把 68% 打到 2.6%，代价在另一根柱子上',
+    hint: '每加一道闸，攻击成功率掉一截、误拦率涨一截。闸二（工具白名单与参数校验）才是真正管用的那道。',
+    Comp: Injectgate,
+    svg: true,
+  },
+  piimask: {
+    title: '遮得越狠，漏得越少，模型也越读不懂',
+    hint: '正则换成正则+NER，漏出降 5.8 倍而退化不变；再换全遮，漏出不变但退化从 4.1% 翻到 9.3%。',
+    Comp: Piimask,
+    svg: true,
+  },
+  promptvcs: {
+    title: 'prompt 也是代码：8 个版本，两次事故',
+    hint: 'v3 改输出格式被门禁拦下，v5 只删两行 system 没走 review，线上格式合规率从 98.2% 掉到 91.5%。',
+    Comp: Promptvcs,
+    svg: true,
+  },
+  sloburn: {
+    title: '99.5% 的可用性，只给了 216 分钟',
+    hint: '第 4 天一次供应商故障吃掉 42 分钟，按当时速率外推月底要烧到 315 分钟。预算烧掉一半就该冻结发布。',
+    Comp: Sloburn,
     svg: true,
   },
   rocmx: {
