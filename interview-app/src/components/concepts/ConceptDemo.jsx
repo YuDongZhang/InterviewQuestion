@@ -81,6 +81,16 @@ import Ttftbar from './Ttftbar';
 import Qosgate from './Qosgate';
 import Costline from './Costline';
 import Router from './Router';
+import Modroute from './Modroute';
+import Patchcount from './Patchcount';
+import Projratio from './Projratio';
+import Infonce from './Infonce';
+import Docthree from './Docthree';
+import Whisperwin from './Whisperwin';
+import Framebudget from './Framebudget';
+import Mmrag from './Mmrag';
+import Mmeval from './Mmeval';
+import Pipebudget from './Pipebudget';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -548,6 +558,66 @@ const REGISTRY = {
     title: '七成问题不需要最大的模型',
     hint: '七成流量给小模型，成本 ¥9 降到 ¥3.6，质量只掉 7 分。路由准确率掉到 80%，质量立刻崩。',
     Comp: Router,
+    svg: true,
+  },
+  modroute: {
+    title: '三条拼装路：图能不能提前算',
+    hint: '双塔只编码一句 query 就能检索百万张图，融合编码器每换一句 query 都要把图重算一遍。切到「100 万张」，两者差近百万倍。',
+    Comp: Modroute,
+    svg: true,
+  },
+  patchcount: {
+    title: '分辨率决定 token 数',
+    hint: '224² 是 256 个 token，4K 截图是 42,625 个。token 涨 4 倍，注意力涨 16 倍。切到 4K 看它能吃掉多少上下文。',
+    Comp: Patchcount,
+    svg: true,
+  },
+  projratio: {
+    title: '投影层决定压不压、压多少',
+    hint: 'MLP 直通不压，一张图 288 MB KV；Q-Former 压到 32 个，只剩 16 MB，并发翻 18 倍，但「表格有几行」从 91% 掉到 52%。',
+    Comp: Projratio,
+    svg: true,
+  },
+  infonce: {
+    title: 'batch size 就是负样本数',
+    hint: 'batch 从 256 到 32768，负样本多 128 倍，loss 下界只从 5.55 抬到 10.40 nats。大 batch 买的是「撞到难负样本」的概率。',
+    Comp: Infonce,
+    svg: true,
+  },
+  docthree: {
+    title: '文档解析的三条路',
+    hint: '扫描件这一档：截图直喂声称 98%，扣掉 4.2% 的编造只剩 93.8%，反而低于 OCR 的 96.7%。漏读能被规则抓住，编造不能。',
+    Comp: Docthree,
+    svg: true,
+  },
+  whisperwin: {
+    title: '30 秒窗口与它的边界问题',
+    hint: '不重叠时切点钉在 30/60/90 秒，被切断的词两边都没有完整上下文；加 2 秒重叠（超过一个词的长度），这些词就都能找到备份窗，救不回的断点从 6 个降到 0。',
+    Comp: Whisperwin,
+    svg: true,
+  },
+  framebudget: {
+    title: '帧率是第一决策，不是模型',
+    hint: '30fps 全帧 1,037 万 token，是 32k 的 316 倍；关键帧 60 帧只有 3.5 万。全帧和关键帧差 300 倍，比模型价差大两个数量级。',
+    Comp: Framebudget,
+    svg: true,
+  },
+  mmrag: {
+    title: '图片进检索的三个错法',
+    hint: '「先写描述再检索」最差：61%，因为描述是有损压缩。切到「精确文字类」，CLIP 掉到 51%、描述 68%，融合才到 79%。',
+    Comp: Mmrag,
+    svg: true,
+  },
+  mmeval: {
+    title: '200 条样本测不出 3 个点',
+    hint: '200 条时 95% 区间是 ±4.9 个点，新旧模型两条线大面积重叠；要到 1,000 条才收窄到 ±2.2 个点、开始分离。',
+    Comp: Mmeval,
+    svg: true,
+  },
+  pipebudget: {
+    title: '延迟看输出，成本看输入',
+    hint: '输出 200→80：延迟省 37%，成本只省 2.5%。切块 9→4：成本省 53%，延迟只省一点。两个方向的优化手段是相反的。',
+    Comp: Pipebudget,
     svg: true,
   },
   rocmx: {
