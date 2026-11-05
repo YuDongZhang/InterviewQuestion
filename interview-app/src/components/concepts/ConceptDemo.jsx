@@ -61,6 +61,16 @@ import ToolDesign from './ToolDesign';
 import McpHub from './McpHub';
 import Guard from './Guard';
 import AgentCost from './AgentCost';
+import FtDecision from './FtDecision';
+import FtMem from './FtMem';
+import LoraRank from './LoraRank';
+import QloraFit from './QloraFit';
+import SftData from './SftData';
+import DataMine from './DataMine';
+import DpoBoard from './DpoBoard';
+import ForgetCurve from './ForgetCurve';
+import DistillTemp from './DistillTemp';
+import FtEval from './FtEval';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -408,6 +418,66 @@ const REGISTRY = {
     title: '四个杠杆，各压多少',
     hint: '分流 90% 省 86%，缓存和早停是个位数到两位数。但优化顺序要反过来 —— 先提成功率。',
     Comp: AgentCost,
+    svg: true,
+  },
+  ftdecision: {
+    title: '三岔口的账：7500 条是分水岭',
+    hint: '微调的成本在标注，RAG 的成本在建档。两条线在 7500 条处交叉；再乘上一年要更新几次，答案可能整个反过来。',
+    Comp: FtDecision,
+    svg: true,
+  },
+  ftmem: {
+    title: '全参微调的账本里，权重只占一成七',
+    hint: '全参微调时 Adam 的两份 FP32 状态吃掉 53 GB。切到 LoRA 看它们怎么缩成一条线，切到 QLoRA 看权重塌到 3.3。',
+    Comp: FtMem,
+    svg: true,
+  },
+  lora: {
+    title: '16.78M 的改动，0.13M 就能装下',
+    hint: '两张热图是同一个 ΔW 的低秩近似。默认停在 r=4 是为了看清差别 —— 切到 16，两张图几乎一样，那正是结论。',
+    Comp: LoraRank,
+    svg: true,
+  },
+  qlora: {
+    title: '塞得进哪张卡，是一道除法题',
+    hint: '四行模型、三列精度，格子里是训练总显存。70B 在 80G 卡上也得走 NF4；标橙的那几格余量不到 3 GB，实际会 OOM。',
+    Comp: QloraFit,
+    svg: true,
+  },
+  sftdata: {
+    title: '一条样本里，哪些 token 该被算 loss',
+    hint: '切到「全算」，39% 的梯度在教模型怎么提问 —— 这就是「微调完开始自问自答」的成因。底下还有去重的账。',
+    Comp: SftData,
+    svg: true,
+  },
+  datamine: {
+    title: '十万条数据，三条来路差 3.3 倍',
+    hint: '人工最贵最准，生成最便宜最单调，难例挖掘最贴真实流量。成本按合格率折算过，所以条数不是同一条基准。',
+    Comp: DataMine,
+    svg: true,
+  },
+  dpo: {
+    title: 'DPO 把四张卡的事，做成两个向量的差',
+    hint: 'RLHF 要挂四个模型，DPO 只要两个。四行 loss 里，第四行「两个都跌」也能拿低分 —— 它只看相对差。',
+    Comp: DpoBoard,
+    svg: true,
+  },
+  forget: {
+    title: '微调拿走的东西，要用通用数据买回来',
+    hint: '掺到 20% 时领域只丢 0.8 点，通用多保住 4.1 点。LoRA 天生忘得少，但 0% 混入时同样掉 3 点。',
+    Comp: ForgetCurve,
+    svg: true,
+  },
+  distill: {
+    title: '软标签里那 0.116，就是「狗和猫很像」',
+    hint: '硬标签只有一个 1。拉高温度，第二三名被放大到看得见 —— 这才是蒸馏真正在传的东西。',
+    Comp: DistillTemp,
+    svg: true,
+  },
+  fteval: {
+    title: '200 条测不出 3 个点',
+    hint: 'A 版 80%、B 版 83%，n=200 时误差棒大幅重叠。拖到 1400 条，差异的标准误才压到 3 点以内；下面三行是三种「假提升」。',
+    Comp: FtEval,
     svg: true,
   },
   rocmx: {
