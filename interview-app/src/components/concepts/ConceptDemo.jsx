@@ -91,6 +91,16 @@ import Framebudget from './Framebudget';
 import Mmrag from './Mmrag';
 import Mmeval from './Mmeval';
 import Pipebudget from './Pipebudget';
+import Evalnoise from './Evalnoise';
+import Centsize from './Centsize';
+import Metricmap from './Metricmap';
+import Judgebias from './Judgebias';
+import Kapkappa from './Kapkappa';
+import Simpson from './Simpson';
+import Latpercent from './Latpercent';
+import Cigate from './Cigate';
+import Halludenom from './Halludenom';
+import Evaldecay from './Evaldecay';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -618,6 +628,66 @@ const REGISTRY = {
     title: '延迟看输出，成本看输入',
     hint: '输出 200→80：延迟省 37%，成本只省 2.5%。切块 9→4：成本省 53%，延迟只省一点。两个方向的优化手段是相反的。',
     Comp: Pipebudget,
+    svg: true,
+  },
+  evalnoise: {
+    title: '什么都不改，跑两次能差多少',
+    hint: '300 条评测集、通过率 84% 时，三次里有一次会看到假的 3 点提升；拉到 1000 条才降到 6.7%。单题方差 91.1% 来自题目难度，所以配对设计能省掉大部分噪声。',
+    Comp: Evalnoise,
+    svg: true,
+  },
+  centsize: {
+    title: '评测集能抓到多罕见的错',
+    hint: '5% 的错 59 条就够，1% 的要 299 条，0.3% 的要 998 条。这就是为什么对抗集和边界集只能人工构造，随机抽样抽不到罕见问题。',
+    Comp: Centsize,
+    svg: true,
+  },
+  metricmap: {
+    title: '自动指标测的是「像不像」',
+    hint: '四种指标与人工的 kappa 都在 0.32 到 0.48。向量相似度 AUC 0.824 看着还行，但把误判压到 5% 时只有 24.1% 的正确回答能过——两个分布重叠太多。',
+    Comp: Metricmap,
+    svg: true,
+  },
+  judgebias: {
+    title: 'Judge 的四种偏见',
+    hint: '位置偏见让 47.1% 的样本只换个显示顺序就翻转结论；长度偏见让加 40% 客套话多拿 13 个点；自我偏好虚高 9 个点；评分刻度把 78% 的分数挤在 7/8/9 三档。',
+    Comp: Judgebias,
+    svg: true,
+  },
+  kapkappa: {
+    title: 'kappa 悖论：基准率越偏它越苛刻',
+    hint: '一致率 96% 的一组，因为 95% 的样本本来就都是「对」，kappa 只有 0.579，反而低于一致率 94% 那组的 0.751。报 kappa 必须连边际分布一起报。',
+    Comp: Kapkappa,
+    svg: true,
+  },
+  simpson: {
+    title: '离线 +6 点、在线 -0.4 点',
+    hint: '短问题涨 0.3、长问题跌 3.6，加权后就是 -0.4，而离线两组都是正的。临界点只有 7.7%——长问题超过这个占比，在线就是负的，离线永远看不出来。',
+    Comp: Simpson,
+    svg: true,
+  },
+  latpercent: {
+    title: '平均值 821ms，但有人等 3.5 秒',
+    hint: 'p50 620、p90 1621、p99 3549、均值 821。日活一万时每天 300 次请求落在 p99 上，而仪表盘上平均值一直是绿的。',
+    Comp: Latpercent,
+    svg: true,
+  },
+  cigate: {
+    title: '门禁：只有加样本才能同时变好',
+    hint: '300 条 + 2 点阈值误报 17.2%、检出 68.2%；抬阈值到 4 点，误报降到 2.9% 但检出只剩 31.8%；1200 条 + 2 点才是误报 2.9%、检出 82.8%，而且总成本更低。',
+    Comp: Cigate,
+    svg: true,
+  },
+  halludenom: {
+    title: '幻觉率 3.1% 还是 0.9%？看分母',
+    hint: '同一个 37 条，分母取回答数得 3.1%、取声明数得 0.9%、取有核查机会的回答得 4.7%，最大差 5.4 倍。下面是拒答的两难：拦住 98% 的代价是误拒 13.2%。',
+    Comp: Halludenom,
+    svg: true,
+  },
+  evaldecay: {
+    title: '分数一直是 84%，但尺子在变形',
+    hint: '标注腐坏最快（第 3 季度 11.8% 判定失效），过拟合次之（4.3 点虚高），分布漂移最慢但最隐蔽。评分那条线一动不动，这正是问题。',
+    Comp: Evaldecay,
     svg: true,
   },
   rocmx: {

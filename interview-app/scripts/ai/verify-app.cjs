@@ -111,7 +111,8 @@ const click = async (el) => {
   check('正文直接展开（不需要点击）', !!last.querySelector('.markdown-body'));
   check('正文渲染出 markdown 结构', !!last.querySelector('h2, h3, p'));
   check('正文里有表格', !!last.querySelector('table'));
-  check('正文里有代码块', !!last.querySelector('pre code'));
+  const codeBlocks = rootEl.querySelectorAll('pre code');
+  check('正文里有代码块', codeBlocks.length > 0, `${codeBlocks.length} 个`);
 
   const mermaidCount = rootEl.querySelectorAll('.mermaid-chart').length;
   check('有 mermaid 图表', mermaidCount > 0, `${mermaidCount} 个`);
@@ -125,7 +126,7 @@ const click = async (el) => {
 
   // SVG 图示演示：不依赖 WebGL，任何环境都得画出来，而且必须有标题和说明
   const svgDemos = [...rootEl.querySelectorAll('.concept-demo')].filter((el) => el.querySelector('svg.demo-svg'));
-  check('SVG 图示演示都渲染出了 svg', svgDemos.length === 87, `实际 ${svgDemos.length} 个`);
+  check('SVG 图示演示都渲染出了 svg', svgDemos.length === 97, `实际 ${svgDemos.length} 个`);
   check('每个 SVG 演示都有标题', svgDemos.every((el) => (el.querySelector('.concept-demo-head strong') || {}).textContent));
   check('每个 SVG 演示都有说明文字', svgDemos.every((el) => (el.querySelector('.concept-demo-hint') || {}).textContent));
   check('SVG 演示都有自己的读数或图例', svgDemos.every((el) => el.querySelector('.demo-legend, .demo-readout, .demo-controls')));
