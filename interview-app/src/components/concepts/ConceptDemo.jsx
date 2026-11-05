@@ -111,6 +111,16 @@ import Injectgate from './Injectgate';
 import Piimask from './Piimask';
 import Promptvcs from './Promptvcs';
 import Sloburn from './Sloburn';
+import Projmatrix from './Projmatrix';
+import Chunkpick from './Chunkpick';
+import Reranklift from './Reranklift';
+import Refusetau from './Refusetau';
+import Evalsetmix from './Evalsetmix';
+import Toolcrowd from './Toolcrowd';
+import Stepbudget from './Stepbudget';
+import Loramem from './Loramem';
+import Loradata from './Loradata';
+import Onroute from './Onroute';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -760,6 +770,66 @@ const REGISTRY = {
     Comp: Sloburn,
     svg: true,
   },
+  projmatrix: {
+    title: '四个项目练四种肌肉，别指望一个项目全占',
+    hint: '点每一行看这个项目真正的难点和被追问的点。一个项目做到 5 分，比四个都做到 3 分好卖。',
+    Comp: Projmatrix,
+    svg: true,
+  },
+  chunkpick: {
+    title: '切片大小：512 token 是召回的最高点',
+    hint: '拖动看三本账怎么变。块数按 4 倍的速度涨，向量存储跟着涨，而嵌入成本一直是 ¥3.07 —— 总 token 是不变的。',
+    Comp: Chunkpick,
+    svg: true,
+  },
+  reranklift: {
+    title: '重排不改召回上限，只把好料挪到前 5 块',
+    hint: '向量召回 94% 的天花板在 top-20 就摸到了，但模型只吃前 5 块。重排花 120ms 把 5 到 20 名里的正确答案提上来。',
+    Comp: Reranklift,
+    svg: true,
+  },
+  refusetau: {
+    title: '拒答阈值：两条线一个往下走，一个往上走',
+    hint: '阈值调到 0.30，域外问题有一多半会被硬答；调到 0.70，域内问题反而被自己的系统拒掉 3/4。等权正确率在 0.45 到 0.50 是平台。',
+    Comp: Refusetau,
+    svg: true,
+  },
+  evalsetmix: {
+    title: '42 条错题，一半以上死在检索',
+    hint: '点每一行看修法。先按「没召回 / 排得靠后 / 切块切坏 / 模型自己编」归因，再决定改哪儿。',
+    Comp: Evalsetmix,
+    svg: true,
+  },
+  toolcrowd: {
+    title: '工具从 5 个加到 40 个，选对率从 94% 掉到 58%',
+    hint: '工具定义要全塞进上下文，更麻烦的是相邻工具互相干扰。深色是 schema 写清楚的一组。',
+    Comp: Toolcrowd,
+    svg: true,
+  },
+  stepbudget: {
+    title: '步数上限从 5 放到 20，成功率只多 8 个点',
+    hint: '折线是成功率，柱是单任务成本（对数轴）。第 8 步之后每多花一元只换 25 个点，成本却涨得比步数快。',
+    Comp: Stepbudget,
+    svg: true,
+  },
+  loramem: {
+    title: '7.6B 全参要 121.6GB，QLoRA 只要 10.5GB',
+    hint: '拖动改 rank：从 8 拉到 64，参数多 8 倍，显存只涨 1.8GB —— 大头是 4bit 底座和激活。',
+    Comp: Loramem,
+    svg: true,
+  },
+  loradata: {
+    title: '同样 2000 条数据：风格涨 18 点，知识只涨 3 点',
+    hint: '微调教的是「怎么说」，不是「说什么」。灰线几乎平的，这就是证据。',
+    Comp: Loradata,
+    svg: true,
+  },
+  onroute: {
+    title: '端侧只在输出短于 49 token 时更快',
+    hint: '端侧首字快但吐字慢，云端反过来。拖动分流阈值看本地占比和平均延迟怎么变。',
+    Comp: Onroute,
+    svg: true,
+  },
   rocmx: {
     title: '扫一遍阈值：混淆矩阵与 ROC',
     hint: '阈值从高扫到低，左边框住的范围就是「判为正」的样本，中间四个格子跟着变，右边 ROC 被一笔一笔画出来。',
@@ -819,7 +889,7 @@ const ConceptDemo = ({ id, ...rest }) => {
       <div className="concept-demo-head">
         <span className="concept-demo-badge">{svg ? '图示演示' : '3D 演示'}</span>
         <strong>{title}</strong>
-        <span className="concept-demo-hint">{hint}</span>
+        <span className="concept-demo-hint" style={svg ? { display: 'none' } : undefined}>{hint}</span>
       </div>
       <Comp {...rest} />
     </figure>
