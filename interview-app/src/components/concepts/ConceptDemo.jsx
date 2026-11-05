@@ -71,6 +71,16 @@ import DpoBoard from './DpoBoard';
 import ForgetCurve from './ForgetCurve';
 import DistillTemp from './DistillTemp';
 import FtEval from './FtEval';
+import Inftwo from './Inftwo';
+import Kvbudget from './Kvbudget';
+import Contbatch from './Contbatch';
+import Quantstep from './Quantstep';
+import Pagekv from './Pagekv';
+import Specdec from './Specdec';
+import Ttftbar from './Ttftbar';
+import Qosgate from './Qosgate';
+import Costline from './Costline';
+import Router from './Router';
 
 // markdown 里写 ```demo-<id> 就会渲染成对应的 three.js 演示
 const REGISTRY = {
@@ -478,6 +488,66 @@ const REGISTRY = {
     title: '200 条测不出 3 个点',
     hint: 'A 版 80%、B 版 83%，n=200 时误差棒大幅重叠。拖到 1400 条，差异的标准误才压到 3 点以内；下面三行是三种「假提升」。',
     Comp: FtEval,
+    svg: true,
+  },
+  inftwo: {
+    title: 'decode 吃带宽，prefill 吃算力',
+    hint: 'decode 每 token 读一遍权重，加 batch 摊薄；撞到算力屋顶就再也压不下去。切 INT4 屋顶抬四倍，落点还是那条红线。',
+    Comp: Inftwo,
+    svg: true,
+  },
+  kvbudget: {
+    title: 'KV Cache 才是并发数的天花板',
+    hint: '一个 token 的 KV 是 512 KB。4k 上下文一条就 2.1 GB，80G 卡扣掉权重只装得下 30 路；拉到 32k 只剩 3 路。',
+    Comp: Kvbudget,
+    svg: true,
+  },
+  contbatch: {
+    title: '静态批处理在等最慢的那个',
+    hint: '短请求陪着长请求干等，浪费的不是算力是槽位。长度越不均衡，静态批越亏 —— 切到「极不均衡」看那半边的红框。',
+    Comp: Contbatch,
+    svg: true,
+  },
+  quantstep: {
+    title: '4bit 省的是带宽，掉的是精度',
+    hint: 'INT4 的量化误差是 INT8 的十倍以上，困惑度却只多 0.1 —— 噪声被下一层平均掉了。3bit 以下才是真崩。',
+    Comp: Quantstep,
+    svg: true,
+  },
+  pagekv: {
+    title: '预分配按最大长度占坑，分页按需发页',
+    hint: '按 max_len 预分配，九成显存是空坑；分页后浪费 1%。拖平均长度看坑有多浪费，并发数从 30 涨到 300 多。',
+    Comp: Pagekv,
+    svg: true,
+  },
+  specdec: {
+    title: '小模型猜 k 个，大模型一次验完',
+    hint: 'α=0.7、k=4 净赚 2.19 倍；α 掉到 0.5 只剩 1.5 倍。k 不是越大越好，每条曲线都有拐点。',
+    Comp: Specdec,
+    svg: true,
+  },
+  ttftbar: {
+    title: '首字延迟里排队往往比算得快慢更致命',
+    hint: '1000 token 的 prefill 只要 85 ms，QPS 到 9 时排队吃掉 450 ms。利用率过 80% 那条曲线就陡起来。',
+    Comp: Ttftbar,
+    svg: true,
+  },
+  qosgate: {
+    title: '队列是缓冲，也是放大器',
+    hint: '这张卡每秒做完 12 个，QPS 14 时队列先涨。加大队列上限不提高成功率，只是把失败换成超时。',
+    Comp: Qosgate,
+    svg: true,
+  },
+  costline: {
+    title: '自建的单价随用量下降，API 是一条平线',
+    hint: '满负荷 ¥1.33/M，利用率掉到 60% 就是 ¥2.22。交叉点随租价和利用率一起移动。',
+    Comp: Costline,
+    svg: true,
+  },
+  router: {
+    title: '七成问题不需要最大的模型',
+    hint: '七成流量给小模型，成本 ¥9 降到 ¥3.6，质量只掉 7 分。路由准确率掉到 80%，质量立刻崩。',
+    Comp: Router,
     svg: true,
   },
   rocmx: {
