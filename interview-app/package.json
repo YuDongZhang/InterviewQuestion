@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/check-data.cjs && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "split": "node scripts/split-data.cjs",
     "split:check": "node scripts/split-data.cjs --check",
-    "split:merge": "node scripts/split-data.cjs --merge"
+    "split:merge": "node scripts/split-data.cjs --merge",
+    "check:data": "node scripts/check-data.cjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
