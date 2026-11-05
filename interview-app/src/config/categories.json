@@ -1,0 +1,31 @@
+{
+  "questions": {
+    "label": "面试题库",
+    "dir": "questions",
+    "categories": [
+      { "id": "base", "label": "基础面试" },
+      { "id": "resume", "label": "简历面试题" },
+      { "id": "android", "label": "Android 面试题" },
+      { "id": "kotlin", "label": "Kotlin 面试题" },
+      { "id": "flutter", "label": "Flutter 面试题" },
+      { "id": "vehicle", "label": "车载面试题" },
+      { "id": "framework", "label": "Framework 面试题" },
+      { "id": "learn", "label": "学习方法", "hidden": true },
+      { "id": "animations", "label": "动画演示", "kind": "component" }
+    ]
+  },
+  "knowledge": {
+    "label": "知识学习",
+    "dir": "knowledge",
+    "categories": [
+      { "id": "flutter", "label": "Flutter" },
+      { "id": "framework", "label": "Framework" },
+      { "id": "kotlin", "label": "Kotlin" },
+      { "id": "compose", "label": "Compose" },
+      { "id": "go", "label": "Go" },
+      { "id": "ai", "label": "AI" },
+      { "id": "java", "label": "Java" },
+      { "id": "llm", "label": "LLM", "hidden": true }
+    ]
+  }
+}

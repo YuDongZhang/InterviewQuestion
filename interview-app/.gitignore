@@ -15,6 +15,10 @@ dist-ssr
 # 脚本产出的临时预览页 / 截图 / 打包中间文件
 .tmp*
 
+# 按分类拆出来的数据分片：由 scripts/split-data.cjs 从 src/data/*.json 生成，
+# dev 启动和 build 时都会自动重建，不进版本库（真源在 src/data）
+public/data
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

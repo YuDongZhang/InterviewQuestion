@@ -22,6 +22,17 @@ global.cancelAnimationFrame = (id) => clearTimeout(id);
 global.IS_REACT_ACT_ENVIRONMENT = true;
 dom.window.HTMLElement.prototype.scrollIntoView = () => {};
 
+// 数据现在按分类 fetch，jsdom 里用本地文件桩住
+global.fetch = async (input) => {
+  const rel = String(input).replace(/^https?:\/\/[^/]+/, '').replace(/^\//, '');
+  const file = path.join(root, 'public', rel);
+  if (!fs.existsSync(file)) return { ok: false, status: 404, json: async () => ({}) };
+  const text = fs.readFileSync(file, 'utf8');
+  return { ok: true, status: 200, json: async () => JSON.parse(text), text: async () => text };
+};
+dom.window.fetch = global.fetch;
+
+
 require('esbuild').buildSync({
   entryPoints: [path.join(root, 'src/App.jsx')],
   bundle: true,
@@ -37,12 +48,19 @@ require('esbuild').buildSync({
 const React = require('react');
 const { createRoot } = require('react-dom/client');
 const { act } = require('react');
+
+// 数据是异步取的：点完要等 React 把新状态刷进 DOM
+const settle = async (ms = 60) => {
+  await act(async () => { await new Promise((res) => setTimeout(res, ms)); });
+};
+
 const App = require(path.join(root, '.tmp-app.cjs')).default;
 
 (async () => {
   const rootEl = document.getElementById('root');
   const r = createRoot(rootEl);
   await act(async () => { r.render(React.createElement(App)); });
+  await settle();
 
   let failed = 0;
   const check = (n, c, e = '') => {
@@ -63,6 +81,8 @@ const App = require(path.join(root, '.tmp-app.cjs')).default;
     flutterBtn.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
   });
 
+  await settle();
+
   const items = [...rootEl.querySelectorAll('.question-item')];
   check('点击后渲染出 68 条题目', items.length === 68, `实际 ${items.length}`);
 
@@ -76,6 +96,8 @@ const App = require(path.join(root, '.tmp-app.cjs')).default;
   await act(async () => {
     items[0].dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
   });
+
+  await settle();
   const answerBox = rootEl.querySelector('.answer-html');
   check('展开后出现答案区', !!answerBox);
   check('答案里有表格', !!answerBox?.querySelector('table'));

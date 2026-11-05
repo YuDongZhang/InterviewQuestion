@@ -3,80 +3,141 @@ import react from '@vitejs/plugin-react'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { createRequire } from 'module'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const require = createRequire(import.meta.url)
+const { splitAll, readConfig, SRC_DIR } = require('./scripts/split-data.cjs')
 
-// Custom plugin to handle API requests
+// 必须先把 Buffer 收齐再一次性转字符串。
+// 以前是每收到一个 chunk 就 chunk.toString() 再拼起来，汉字一旦跨在 chunk 边界上，
+// 两半会各自变成 U+FFFD 替换字符——题库里累计的 150 多个乱码就是这样来的。
+const readBody = (req) =>
+  new Promise((resolve, reject) => {
+    const chunks = []
+    req.on('data', (chunk) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+
+const sendJson = (res, statusCode, payload) => {
+  res.setHeader('Content-Type', 'application/json')
+  res.statusCode = statusCode
+  res.end(JSON.stringify(payload))
+}
+
+/**
+ * 保存一个分类。
+ * 前端只传被改的那一份（以前是整包 0.9MB / 2MB）；
+ * 服务端把它合并回 src/data/<set>.json（内容流水线的真源），
+ * 同时刷新 public/data/<set>/<cat>.json（浏览器按需取的那份）。
+ */
+const saveCategoryHandler = async (req, res) => {
+  try {
+    const raw = await readBody(req)
+    const { set, category, items } = JSON.parse(raw)
+
+    const config = readConfig()
+    const setConfig = config[set]
+    if (!setConfig) return sendJson(res, 400, { error: `未知集合：${set}` })
+
+    const declared = setConfig.categories.find((c) => c.id === category)
+    if (!declared) return sendJson(res, 400, { error: `分类 ${category} 未在配置里声明` })
+    if (declared.kind === 'component') return sendJson(res, 400, { error: `分类 ${category} 是组件，没有数据文件` })
+    if (!Array.isArray(items)) return sendJson(res, 400, { error: 'items 必须是数组' })
+
+    // 路径由配置拼出，不接受外部传入的路径片段
+    const srcFile = path.join(SRC_DIR, `${set}.json`)
+    const shardFile = path.join(__dirname, 'public', 'data', setConfig.dir, `${declared.id}.json`)
+
+    const originalText = fs.existsSync(srcFile) ? fs.readFileSync(srcFile, 'utf8') : ''
+    // 保持源文件原有的行尾，否则 git 会把每次保存都当成整文件重写
+    const eol = originalText.includes('\r\n') ? '\r\n' : '\n'
+
+    const full = originalText ? JSON.parse(originalText) : {}
+    full[declared.id] = items
+    fs.writeFileSync(srcFile, JSON.stringify(full, null, 2).replace(/\n/g, eol), 'utf8')
+
+    fs.mkdirSync(path.dirname(shardFile), { recursive: true })
+    fs.writeFileSync(shardFile, JSON.stringify(items, null, 2), 'utf8')
+
+    sendJson(res, 200, {
+      success: true,
+      saved: path.relative(__dirname, shardFile).replace(/\\/g, '/'),
+      count: items.length,
+    })
+  } catch (error) {
+    console.error('[api] save-category 失败:', error)
+    sendJson(res, 500, { error: error.message })
+  }
+}
+
+const handleRequest = (req, res) => {
+  if (req.url === '/api/save-category' && req.method === 'POST') {
+    saveCategoryHandler(req, res)
+    return true
+  }
+  return false
+}
+
+// 启动时把 src/data 同步成 public/data，并在流水线改动 src/data 时自动重拆
+const dataSyncPlugin = () => {
+  let timer = null
+  const resplit = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      try {
+        const { rows, problems } = splitAll({ write: true })
+        const total = rows.reduce((sum, r) => sum + r.count, 0)
+        console.log(`[data] 已同步 ${rows.length} 个分类 / ${total} 条`)
+        problems.forEach((p) => console.warn('[data] ' + p))
+      } catch (err) {
+        console.error('[data] 拆分失败：', err.message)
+      }
+    }, 300)
+  }
+
+  return {
+    name: 'data-sync',
+    // 分片是构建产物，必须在拷贝 public 目录之前就位
+    enforce: 'pre',
+    buildStart() {
+      const { rows, problems } = splitAll({ write: true })
+      const total = rows.reduce((sum, r) => sum + r.count, 0)
+      this.info(`同步 ${rows.length} 个分类 / ${total} 条数据到 public/data`)
+      problems.forEach((p) => this.warn(p))
+    },
+    configureServer(server) {
+      resplit()
+      server.watcher.add(SRC_DIR)
+      server.watcher.on('change', (file) => {
+        if (path.resolve(file).startsWith(path.resolve(SRC_DIR)) && file.endsWith('.json')) resplit()
+      })
+    },
+  }
+}
+
 const apiPlugin = () => ({
   name: 'api-plugin',
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
-      console.log(`[DEBUG] ${req.method} ${req.url}`)
-
-      if (req.url === '/api/save-questions' && req.method === 'POST') {
-        console.log('[API] Handling save-questions request')
-        let body = ''
-
-        req.on('data', chunk => {
-          body += chunk.toString()
-        })
-
-        req.on('end', () => {
-          try {
-            const data = JSON.parse(body)
-            const filePath = path.join(__dirname, 'src', 'data', 'questions.json')
-            console.log('[API] Writing to:', filePath)
-
-            fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8')
-            console.log('[API] File saved successfully')
-
-            res.setHeader('Content-Type', 'application/json')
-            res.statusCode = 200
-            res.end(JSON.stringify({ success: true }))
-          } catch (error) {
-            console.error('[API] Error:', error)
-            res.setHeader('Content-Type', 'application/json')
-            res.statusCode = 500
-            res.end(JSON.stringify({ error: error.message }))
-          }
-        })
-      } else if (req.url === '/api/save-knowledge' && req.method === 'POST') {
-        console.log('[API] Handling save-knowledge request')
-        let body = ''
-
-        req.on('data', chunk => {
-          body += chunk.toString()
-        })
-
-        req.on('end', () => {
-          try {
-            const data = JSON.parse(body)
-            const filePath = path.join(__dirname, 'src', 'data', 'knowledge.json')
-            console.log('[API] Writing to:', filePath)
-
-            fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8')
-            console.log('[API] File saved successfully')
-
-            res.setHeader('Content-Type', 'application/json')
-            res.statusCode = 200
-            res.end(JSON.stringify({ success: true }))
-          } catch (error) {
-            console.error('[API] Error:', error)
-            res.setHeader('Content-Type', 'application/json')
-            res.statusCode = 500
-            res.end(JSON.stringify({ error: error.message }))
-          }
-        })
-      } else {
-        next()
-      }
+      if (handleRequest(req, res)) return
+      next()
     })
-  }
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (handleRequest(req, res)) return
+      next()
+    })
+  },
 })
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), apiPlugin()],
+  plugins: [react(), dataSyncPlugin(), apiPlugin()],
   server: {
     host: '0.0.0.0',
   },

@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import AndroidViewDrawCycle from './animations/AndroidViewDrawCycle';
-import FlutterArchitectureDemo from './animations/FlutterArchitectureDemo';
 import FlutterRenderingFactory from './animations/FlutterRenderingFactory';
 import FlutterStreamDemo from './animations/FlutterStreamDemo';
 import KotlinFlowDemo from './animations/KotlinFlowDemo';
 import SharedFlowDemo from './animations/SharedFlowDemo';
+
+// 只有这个演示用 WebGL（three + fiber + drei），单独切成一个 chunk，
+// 不点开它就不用下载那一整套三维依赖。
+const FlutterArchitectureDemo = lazy(() => import('./animations/FlutterArchitectureDemo'));
 
 const AnimationList = () => {
     const [selectedAnimation, setSelectedAnimation] = useState(null);
@@ -58,7 +61,9 @@ const AnimationList = () => {
                 >
                     ← 返回列表
                 </button>
-                <Component />
+                <Suspense fallback={<div className="empty-state">正在加载 3D 演示…</div>}>
+                    <Component />
+                </Suspense>
             </div>
         );
     }

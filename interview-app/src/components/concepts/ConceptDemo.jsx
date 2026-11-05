@@ -1,9 +1,11 @@
-import React from 'react';
-import GradientDescent3D from './GradientDescent3D';
-import GradientSteps1D from './GradientSteps1D';
-import BoundarySampling3D from './BoundarySampling3D';
-import LayerNesting3D from './LayerNesting3D';
-import MatrixTransform3D from './MatrixTransform3D';
+import React, { Suspense, lazy } from 'react';
+// 这 5 个演示用 WebGL（three + fiber + drei）。124 个演示里只有 6 个需要三维，
+// 所以它们各自切成独立 chunk：不点开就不下载那套三维依赖。
+const GradientDescent3D = lazy(() => import('./GradientDescent3D'));
+const GradientSteps1D = lazy(() => import('./GradientSteps1D'));
+const BoundarySampling3D = lazy(() => import('./BoundarySampling3D'));
+const LayerNesting3D = lazy(() => import('./LayerNesting3D'));
+const MatrixTransform3D = lazy(() => import('./MatrixTransform3D'));
 import ParadigmFlow from './ParadigmFlow';
 import LinearFit from './LinearFit';
 import Sigmoid from './Sigmoid';
@@ -891,7 +893,9 @@ const ConceptDemo = ({ id, ...rest }) => {
         <strong>{title}</strong>
         <span className="concept-demo-hint" style={svg ? { display: 'none' } : undefined}>{hint}</span>
       </div>
-      <Comp {...rest} />
+      <Suspense fallback={<div className="demo-loading">正在加载 3D 演示…</div>}>
+        <Comp {...rest} />
+      </Suspense>
     </figure>
   );
 };

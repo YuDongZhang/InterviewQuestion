@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "split": "node scripts/split-data.cjs",
+    "split:check": "node scripts/split-data.cjs --check",
+    "split:merge": "node scripts/split-data.cjs --merge"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
