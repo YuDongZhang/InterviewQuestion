@@ -36,17 +36,17 @@ const Sidebar = ({ activeCategory, onSelectCategory, mode, onSwitchMode }) => {
           {externalLinks.length > 0 && (
             <li className="sidebar-separator" aria-hidden="true" />
           )}
+          {/* 默认在当前页跳转：预览面板/沙箱 iframe 常不允许 target="_blank" 弹新标签，
+              那样点击会完全没反应。想保留主应用时用 Ctrl/⌘(或中键)+点击，浏览器会原生新开标签。 */}
           {externalLinks.map((link) => (
             <li key={link.id}>
               <a
                 className="nav-item nav-external-link"
                 href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
                 title={link.hint}
               >
                 <span>{link.label}</span>
-                <span className="nav-external-arrow" aria-hidden="true">↗</span>
+                <span className="nav-external-arrow" aria-hidden="true">→</span>
               </a>
             </li>
           ))}
