@@ -1,0 +1,21 @@
+// 独立教程 / 外部页面的侧栏入口。
+//
+// 这些页面不走 categories.json：没有数据分片、不参与 split-data 与 check-data 的分类校验，
+// 也不参与 hash 直达逻辑。它们只是「挂在某个模式侧栏里的链接」，点开就是另一个页面。
+// 这样新增一门独立课程不需要碰数据流水线。
+//
+// href 用 /web3/index.html 而不是 /web3/：Vite dev / preview 对 /web3/ 会走 SPA fallback
+// 返回主应用的 index.html，必须指向真实文件。
+export const EXTERNAL_LINKS = [
+  {
+    id: 'web3',
+    label: 'Web3 教程',
+    hint: '从入门到精通 · 独立页面',
+    href: '/web3/index.html',
+    set: 'knowledge',
+  },
+];
+
+export function externalLinksFor(setId) {
+  return EXTERNAL_LINKS.filter((link) => link.set === setId);
+}

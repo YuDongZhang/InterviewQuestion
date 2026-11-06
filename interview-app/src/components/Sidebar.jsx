@@ -1,8 +1,10 @@
 import React from 'react';
 import { SETS, SET_IDS, sidebarCategories } from '../config/categories';
+import { externalLinksFor } from '../config/externalLinks';
 
 const Sidebar = ({ activeCategory, onSelectCategory, mode, onSwitchMode }) => {
   const categories = sidebarCategories(mode);
+  const externalLinks = externalLinksFor(mode);
 
   return (
     <aside className="sidebar">
@@ -29,6 +31,23 @@ const Sidebar = ({ activeCategory, onSelectCategory, mode, onSwitchMode }) => {
               >
                 {category.label}
               </button>
+            </li>
+          ))}
+          {externalLinks.length > 0 && (
+            <li className="sidebar-separator" aria-hidden="true" />
+          )}
+          {externalLinks.map((link) => (
+            <li key={link.id}>
+              <a
+                className="nav-item nav-external-link"
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={link.hint}
+              >
+                <span>{link.label}</span>
+                <span className="nav-external-arrow" aria-hidden="true">↗</span>
+              </a>
             </li>
           ))}
         </ul>

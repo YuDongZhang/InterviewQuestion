@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Web3 从入门到精通独立教程：区块链原理、以太坊与 Solidity、安全工程、扩容与账户抽象，以及 2026 年前沿热点。" />
+  <title>Web3 学习教程 · 从入门到精通</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- 内联图标：避免浏览器自动请求 /favicon.ico 产生 404，也保持 file:// 下零外部依赖 -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='16' y='21' font-size='12' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EW3%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="layout">
+    <div class="scrim" id="scrim"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">W3</div>
+        <div class="brand-text">
+          <strong>Web3 学习教程</strong>
+          <span>从入门到精通 · 2026</span>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="搜索知识点、术语…" autocomplete="off" aria-label="搜索教程内容" />
+        <kbd>/</kbd>
+      </div>
+      <div class="search-results" id="searchResults" hidden></div>
+
+      <nav class="toc" id="toc" aria-label="课程目录"></nav>
+
+      <div class="side-foot">
+        <div class="progress-row">
+          <span>学习进度</span>
+          <span id="progressText">0 / 0</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="side-actions">
+          <button type="button" id="resetBtn">清空进度</button>
+          <a id="backLink" href="../">← 返回知识库</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录">☰</button>
+        <div class="crumb" id="crumb"></div>
+        <div class="top-actions">
+          <span class="badge" id="levelBadge"></span>
+          <button type="button" class="icon-btn" id="themeBtn" aria-label="切换深浅色" title="切换深浅色">◐</button>
+        </div>
+      </header>
+
+      <div class="content" id="content"></div>
+
+      <footer class="pager" id="pager"></footer>
+    </main>
+  </div>
+
+  <noscript>这门教程需要启用 JavaScript 才能显示目录与内容。</noscript>
+
+  <!-- 普通 script（非 module）：file:// 双击打开也能正常工作 -->
+  <script src="data/part1.js"></script>
+  <script src="data/part2.js"></script>
+  <script src="data/part3.js"></script>
+  <script src="data/part4.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
