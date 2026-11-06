@@ -13,11 +13,11 @@ export function sidebarCategories(setId) {
   return set.categories.filter((c) => !c.hidden);
 }
 
-/** 有数据文件的分类（排除纯组件分类与隐藏分类） */
+/** 有数据文件的分类：只排除纯组件（animations）；hidden 只是侧栏不显示，文件照样存在 */
 export function dataCategories(setId) {
   const set = config[setId];
   if (!set) return [];
-  return set.categories.filter((c) => !c.hidden && c.kind !== 'component');
+  return set.categories.filter((c) => c.kind !== 'component');
 }
 
 /** 该分类是否走数据加载；animations 这类纯组件返回 false */

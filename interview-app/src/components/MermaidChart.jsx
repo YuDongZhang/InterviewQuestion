@@ -65,6 +65,15 @@ const loadMermaid = () => {
   return mermaidPromise;
 };
 
+// mermaid.render 会往 document 里塞临时节点，多个实例同时跑会互相干扰，
+// 而且 AI 课程一页有 166 张图，全量并发会把主线程堵十几秒。排队串行执行。
+let renderTail = Promise.resolve();
+const queueRender = (fn) => {
+  const job = renderTail.then(fn, fn);
+  renderTail = job.catch(() => {});
+  return job;
+};
+
 // 放大区间：小图最多放到 2.2 倍，宽图最少缩到 0.85 倍；同时限制最大高度，避免窄图被拉成一长条
 const MAX_SCALE = 2.2;
 const MIN_SCALE = 0.85;
@@ -82,9 +91,12 @@ let seq = 0;
 const MermaidChart = ({ code }) => {
   const holderRef = useRef(null);
   const zoomRef = useRef(null);
+  const chartRef = useRef(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [zoom, setZoom] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
 
   // 按容器可用宽度等比缩放 svg（含字号一起放大）
   const fit = useCallback((scope) => {
@@ -102,18 +114,47 @@ const MermaidChart = ({ code }) => {
     svg.style.height = `${Math.round(h * scale)}px`;
   }, []);
 
+  // 屏外的图先不画：只占一个占位高度，滚到附近再真正解析 + 出图。
+  // jsdom（校验脚本）没有 IntersectionObserver，直接当「已可见」走原路径。
   useEffect(() => {
+    if (near) return undefined;
+    const box = chartRef.current;
+    if (!box || typeof IntersectionObserver === 'undefined') {
+      setNear(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' }
+    );
+    io.observe(box);
+    return () => io.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    if (!near) return undefined;
     let cancelled = false;
     setLoading(true);
     setError('');
 
-    loadMermaid()
-      .then(async (mermaid) => {
+    queueRender(() => {
+      if (cancelled) return Promise.resolve(null);
+      return loadMermaid().then(async (mermaid) => {
         const id = `mermaid-svg-${++seq}`;
         const { svg } = await mermaid.render(id, code);
-        if (cancelled || !holderRef.current) return;
+        return svg;
+      });
+    })
+      .then((svg) => {
+        if (cancelled || !svg || !holderRef.current) return;
         holderRef.current.innerHTML = svg;
         setLoading(false);
+        setReady(true);
         // 等布局稳定后再量
         requestAnimationFrame(() => fit());
       })
@@ -121,12 +162,13 @@ const MermaidChart = ({ code }) => {
         if (cancelled) return;
         setError(err?.message || '图表渲染失败');
         setLoading(false);
+        setReady(true);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [code, fit]);
+  }, [near, code, fit]);
 
   // 窗口尺寸变化时重新适配
   useEffect(() => {
@@ -196,16 +238,21 @@ const MermaidChart = ({ code }) => {
   return (
     <>
       <div
-        className="mermaid-chart"
+        ref={chartRef}
+        className={`mermaid-chart${ready ? '' : ' is-pending'}`}
         onClick={() => !loading && setZoom(true)}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') setZoom(true);
+          if (e.key === 'Enter' && !loading) setZoom(true);
         }}
         title="点击放大查看"
       >
-        {loading && <div className="mermaid-loading">图表绘制中…</div>}
+        {loading && (
+          <div className="mermaid-loading">
+            {near ? '图表绘制中…' : '滚动到此处时绘制'}
+          </div>
+        )}
         <div ref={holderRef} className="mermaid-canvas" />
         {!loading && (
           <div className="mermaid-hint">

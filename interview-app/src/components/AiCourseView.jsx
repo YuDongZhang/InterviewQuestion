@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import MarkdownView from './MarkdownView';
 
+// 一节的真实高度中位数约 5780px ≈ 正文字符数 × 1.8（实测 135 节拟合）。
+// 屏外正文还没挂载时用它撑高度，滚动条比例、#sec 锚点落点才不会跳。
+const estimateHeight = (it) => {
+  const chars = (it.answer || '').length + (it.detail || '').length;
+  return Math.max(600, Math.min(16000, Math.round(chars * 1.8)));
+};
+
 // 把扁平的条目按 chapter 分组，保持原始顺序
 const groupByChapter = (items) => {
   const out = [];
@@ -36,6 +43,58 @@ const AiCourseView = ({ items = [] }) => {
   const foldSeq = useRef(0);
   const mainRef = useRef(null);
   const tocRef = useRef(null);
+  // 只挂载滚到附近的正文。135 节全量挂载会一次性造 4 万+ DOM 节点（约 1 秒长任务），
+  // 屏外只留等高占位；jsdom（端到端校验）没有 IntersectionObserver，就全量挂载。
+  const [extraMounted, setExtraMounted] = useState({});
+
+  // 首屏先挂前两节；带锚点进来时把目标那一节也提前挂上，
+  // 否则 #demo-xxx 找不到元素（#sec-xxx 只有头也能滚，但正文要尽快跟上）。
+  // 这是 items 的纯函数，直接在渲染期算，不必用 effect 触发二次渲染。
+  const baseMounted = useMemo(() => {
+    const seed = {};
+    if (!items.length) return seed;
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    const sec = /^#sec-(\d+-\d+)$/.exec(hash);
+    const demo = /^#demo-([\w-]+)$/.exec(hash);
+    if (typeof IntersectionObserver === 'undefined') {
+      items.forEach((it) => { seed[it.seq] = true; });
+    } else {
+      items.slice(0, 2).forEach((it) => { seed[it.seq] = true; });
+    }
+    if (sec) seed[sec[1]] = true;
+    if (demo) {
+      const hit = items.find((it) => (it.detail || '').includes('```demo-' + demo[1]));
+      if (hit) seed[hit.seq] = true;
+    }
+    return seed;
+  }, [items]);
+  const mountedBodies = useMemo(
+    () => ({ ...baseMounted, ...extraMounted }),
+    [baseMounted, extraMounted]
+  );
+
+  // 滚到附近再挂正文；挂过一次就留在 DOM 里，避免反复卸载重建 WebGL / mermaid。
+  useEffect(() => {
+    if (!items.length || typeof IntersectionObserver === 'undefined') return undefined;
+    const sections = [...(mainRef.current?.querySelectorAll('[data-seq]') || [])];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const hits = entries.filter((e) => e.isIntersecting).map((e) => e.target.dataset.seq).filter(Boolean);
+        if (hits.length) {
+          setExtraMounted((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            hits.forEach((s) => { if (!next[s]) { next[s] = true; changed = true; } });
+            return changed ? next : prev;
+          });
+        }
+        entries.forEach((e) => { if (e.isIntersecting) io.unobserve(e.target); });
+      },
+      { rootMargin: '1000px 0px' }
+    );
+    sections.forEach((s) => io.observe(s));
+    return () => io.disconnect();
+  }, [items]);
 
   const allOpen =
     items.every((it) => !closedSections[it.seq]) &&
@@ -95,6 +154,12 @@ const AiCourseView = ({ items = [] }) => {
     }
     setClosedSections(next);
     setClosedChapters(nextChapters);
+    // 折叠命令要广播到每一节正文，所以这时把屏外未挂载的也补齐
+    setExtraMounted((prev) => {
+      const all = { ...prev };
+      items.forEach((it) => { all[it.seq] = true; });
+      return all;
+    });
     // 用递增序号而不是时间戳：同一毫秒内连点两次也要能触发
     foldSeq.current += 1;
     setFoldCommand({ open: nextOpen, n: foldSeq.current });
@@ -167,7 +232,8 @@ const AiCourseView = ({ items = [] }) => {
     }
     // 演示是 SVG，等一帧布局稳定再滚，否则 scrollIntoView 会停在偏上一点的位置
     setTimeout(() => el.scrollIntoView({ block: 'start' }), 160);
-  }, [items]);
+    // 屏外正文是按需挂载的：目标节还没挂上时要再试，否则 #demo-xxx 会落到空处
+  }, [items, mountedBodies]);
 
   const jumpTo = (seq) => {
     const el = mainRef.current?.querySelector(`[data-seq="${seq}"]`);
@@ -296,6 +362,7 @@ const AiCourseView = ({ items = [] }) => {
                       className={`course-section${closed ? ' is-closed' : ''}`}
                       key={it.seq}
                       data-seq={it.seq}
+                      style={{ containIntrinsicSize: `auto ${estimateHeight(it)}px` }}
                     >
                       <header
                         className="course-section-head"
@@ -330,23 +397,30 @@ const AiCourseView = ({ items = [] }) => {
                           <span className="fold-pill-caret" aria-hidden="true" />
                         </button>
                       </header>
-                      {/* 用 hidden 而不是卸载：3D 演示反复卸载会重建 WebGL 上下文 */}
-                      <div className="course-section-body" hidden={closed}>
-                        <div className="course-section-meta">
-                          {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
-                          {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
-                        </div>
-                        {it.answer && (
-                          <div className="course-lead">
-                            <MarkdownView>{it.answer}</MarkdownView>
+                      {/* 屏外只留等高占位；滚到附近才挂正文。已挂过的用 hidden 收起，
+                          避免反复卸载重建 WebGL 上下文和 mermaid 图 */}
+                      {mountedBodies[it.seq] ? (
+                        <div className="course-section-body" hidden={closed}>
+                          <div className="course-section-meta">
+                            {it.level && <span className={`course-tag tag-${it.level}`}>{it.level}</span>}
+                            {it.prereq && <span className="course-prereq">前置 · {it.prereq}</span>}
                           </div>
-                        )}
-                        <MarkdownView
-                          collapsible
-                          foldCommand={foldCommand}
-                          openAllSignal={sectionOpenAll[it.seq] || 0}
-                        >{it.detail}</MarkdownView>
-                      </div>
+                          {it.answer && (
+                            <div className="course-lead">
+                              <MarkdownView>{it.answer}</MarkdownView>
+                            </div>
+                          )}
+                          <MarkdownView
+                            collapsible
+                            foldCommand={foldCommand}
+                            openAllSignal={sectionOpenAll[it.seq] || 0}
+                          >{it.detail}</MarkdownView>
+                        </div>
+                      ) : (
+                        <div className="course-section-placeholder" style={{ height: estimateHeight(it) }}>
+                          <span>本节内容将在滚动到附近时展开</span>
+                        </div>
+                      )}
                     </section>
                   );
                 })}

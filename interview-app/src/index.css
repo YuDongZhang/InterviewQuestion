@@ -1043,6 +1043,14 @@ pre {
   padding: 1rem 0;
 }
 
+/* 未绘制的图先占一个高度，滚到附近真正出图时不会把下面的内容顶下去 */
+.mermaid-chart.is-pending {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .mermaid-chart-error {
   background-color: #fff7ed;
   border-color: #fed7aa;
@@ -1513,6 +1521,22 @@ pre {
   padding: 1.75rem 2rem;
   margin-bottom: 1.5rem;
   scroll-margin-top: 1rem;
+  /* 一页 135 节 / 4 万+ DOM 节点：屏外的章节让浏览器跳过样式、布局和绘制。
+     auto 会在渲染过一次后记住真实高度，锚点跳转和滚动条不会乱跳。 */
+  content-visibility: auto;
+  /* 真正的估算值按每节字数写在行内 style 上，这里只是兜底 */
+  contain-intrinsic-size: auto 900px;
+}
+
+/* 尚未挂载的正文占位：高度按字数估算，滚动条和锚点位置不跳 */
+.course-section-placeholder {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 1.25rem;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  opacity: 0.55;
 }
 
 .course-section-head {
