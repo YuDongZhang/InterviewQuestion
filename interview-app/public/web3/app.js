@@ -182,6 +182,7 @@
       esc(sec.minutes || 10) + ' 分钟</span><span>' + esc(sec.id) + '</span></div>';
     if (sec.summary) html += '<p class="lead">' + esc(sec.summary) + '</p>';
     html += renderPoints(sec.points);
+    if (window.WEB3_DEMO_API) html += window.WEB3_DEMO_API.markup(sec.id);
     html += renderTable(sec.table);
     html += renderCode(sec.code);
     html += renderGlossary(sec);
@@ -191,6 +192,7 @@
     if (sec.tip) html += '<div class="tip"><b>提示</b><span>' + esc(sec.tip) + '</span></div>';
     html += '</article>';
     contentEl.innerHTML = html;
+    if (window.WEB3_DEMO_API) window.WEB3_DEMO_API.mount(contentEl, sec.id);
     renderPager(sec);
   }
 
@@ -241,6 +243,7 @@
       '<li>页面为纯静态文件，也可直接双击 index.html 离线阅读，不需要服务器或构建工具。</li>' +
       '</ul></div></article>';
     contentEl.innerHTML = html;
+    if (window.WEB3_DEMO_API) window.WEB3_DEMO_API.unmountAll();
     $('pager').innerHTML =
       '<button type="button" disabled><small>上一节</small>课程概览</button>' +
       '<button type="button" class="next" data-goto="0-1"><small>开始学习</small>0-1 这门课怎么学</button>';
