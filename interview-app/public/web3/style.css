@@ -362,6 +362,9 @@ dl.glossary dd { margin: 3px 0 0; color: var(--text-soft); font-size: 12.5px; li
 /* 声明式帧：只有带 .on 的元素完全显现 */
 .demo-svg [data-at] { opacity: .05; transition: opacity .45s ease; }
 .demo-svg [data-at].on { opacity: 1; }
+/* 首帧引导层：未激活时必须完全透明，否则淡影会和末步说明文字叠在同一行 */
+.demo-svg .demo-intro[data-at] { opacity: 0; }
+.demo-svg .demo-intro[data-at].on { opacity: 1; }
 .demo-svg .is-hi { filter: drop-shadow(0 0 5px var(--accent)); }
 .demo-svg .is-err .d-db { stroke: var(--err); fill: var(--surface-2); }
 .demo-svg .is-err .d-tx, .demo-svg .is-err .d-ts { fill: var(--err); }

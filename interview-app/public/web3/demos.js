@@ -96,7 +96,7 @@
   (function () {
     var out = '';
     out += T(25, 22, '① 哈希的雪崩效应', 'd-title', 14);
-    out += R(25, 32, 225, 46, 'd-db') + T(38, 60, '转账 1 ETH 给 Alice', 'd-tx', 13);
+    out += G('data-at="0" data-until="1"', R(25, 32, 225, 46, 'd-db') + T(38, 60, '转账 1 ETH 给 Alice', 'd-tx', 13));
     out += G('data-at="2"', R(25, 32, 225, 46, 'd-dba') + T(38, 60, '转账 2 ETH 给 Alice', 'd-ta', 13));
     out += A(256, 55, 306, 55, 'd-ln');
     out += R(310, 32, 120, 46, 'd-dba') + T(370, 60, 'Keccak-256', 'd-ta d-center', 12);
@@ -146,6 +146,8 @@
     var out = '';
     var leaves = ['Tx0', 'Tx1', 'Tx2', 'Tx3'];
     var lx = [40, 190, 340, 490];
+    /* 第 0 步引导：这台图形全部从第 1 步才点亮，避免首帧全白 */
+    out += G('class="demo-intro" data-at="0" data-until="0"', T(340, 160, '点击「下一步」或等待自动播放，逐层看这张图 ↓', 'd-ts d-center', 12));
     leaves.forEach(function (t, i) {
       var hi = i === 2 ? ' data-hi="4"' : '';
       var sib = i === 3 ? ' data-hi="4"' : '';
@@ -281,7 +283,7 @@
       T(340, 232, '节点各自投票，网络延迟让两边都先有支持者', 'd-ts d-center', 12));
     out += G('data-at="3"', blk(480, 42, 'B4a', 'd-dbok') + A(450, 63, 478, 63, 'd-lok') +
       T(560, 32, '更长 / 更重', 'd-tok d-center', 12));
-    out += G('data-at="4"', T(404, 190, '✕', 'd-terr d-center', 24) +
+    out += G('data-at="4"', T(466, 172, '✕', 'd-terr d-center', 18) +
       T(455, 190, '孤块，交易回滚', 'd-terr', 12));
     out += G('data-at="5"', R(480, 108, 180, 52, 'd-dbok') +
       T(570, 130, 'FINALIZED', 'd-tok d-center', 15) +
