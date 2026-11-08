@@ -315,7 +315,7 @@
     var html = '<article class="article"><div class="hero">';
     html += '<div class="eyebrow">独立课程 · 不依赖现有题库体系</div>';
     html += '<h1>Web3 从入门到精通</h1>';
-    html += '<p class="sub">从哈希与签名讲起，一路到智能合约、安全审计、Rollup 与账户抽象，最后拆解 2026 年最热的机器支付、AI Agent 钱包、RWA、ZK 与协议路线图。只讲可验证的技术原理与工程实践。</p>';
+    html += '<p class="sub">从哈希与签名讲起，一路到智能合约、安全审计、Rollup、Restaking 共享安全与账户抽象，最后拆解 2026 年最热的机器支付、AI Agent 钱包、RWA、ZK 与协议路线图。只讲可验证的技术原理与工程实践。</p>';
     html += '<div class="stat-row">';
     html += '<div class="stat"><b>' + STAGES.length + '</b><span>阶段</span></div>';
     html += '<div class="stat"><b>' + SECTIONS.length + '</b><span>小节</span></div>';
