@@ -297,6 +297,58 @@ function deposit(uint96 amount) public {
             ['错误价格或执行结果', '主观', '依赖链外事实或争议期', '由 oracle 或争议解决层判定']
           ]
         }
+      },
+      {
+        id: '4-8',
+        title: 'BTCFi 与比特币 L2：UTXO 范式下的可验证计算',
+        level: '进阶',
+        minutes: 18,
+        summary: '比特币没有全局可变状态，也没有图灵完备的合约；因此「L2 安不安全」不取决于它能跑多复杂的逻辑，而只取决于 operator 消失时你能不能自己把钱取回 L1。',
+        points: [
+          '先把模型差异摆正：账户模型（EVM）维护一棵全局状态树，合约可以在一笔交易里读写任意状态；UTXO 模型只有一组「未花费输出」，每笔交易整体消耗若干旧输出、生成若干新输出，脚本只回答「这个输出能不能被花」。没有循环、没有跨交易可变状态，也就没有 ERC-20 那样的「余额变量」——所谓余额是扫描 UTXO 集合求和得到的，链下索引器承担了 2-8 讲过的角色。',
+          'Taproot（BIP-340/341，2021 年激活）改变了能表达的条件复杂度：Schnorr 签名可聚合，让 n-of-n 多签在链上看起来像一次普通签名；MAST 把多个解锁分支压成一个 Merkle root，花费时只暴露实际使用的那条路径。Ordinals inscription 则把数据塞进 taproot 脚本路径的 witness 里并借 SegWit 折扣，链上只保证「数据被打包」，sat 编号与集合语义完全由链下索引器解释——这和事件日志是同一类工程问题，不是链上 NFT 合约。',
+          '为什么「在比特币上跑智能合约」很难：L1 脚本无法验证一段任意计算的执行结果，也没有合约可以在争议时重放状态。于是 BTC L2 的桥普遍走向两条路：一条是联邦/多签（信任一批签名者），另一条是 BitVM2 式的乐观验证 —— 预先签好一整套交易树，链下执行后由证明者声明结果，若有人说谎，挑战者可在挑战期内用少量链上脚本揭示矛盾并阻止错误结算。它的核心假设是「至少一个诚实挑战者在线」，代价是较长的挑战期与退出延迟，以及需要流动性提供者先垫付提款。',
+          'Babylon 走的是另一条路：BTC 不跨链、不包装，留在 L1 的时间锁输出里，通过 EOTS（可提取一次性签名）让「对同一高度签两次」在数学上等价于泄露私钥，从而实现可罚没的原生质押，为外部 PoS 链提供经济担保。注意它提供的是「可罚没的抵押」，不是「执行环境」——这与 4-7 讲的客观可归因过错正好对上：双签有密码学证据，才适合自动罚没。',
+          '因此评估任何 BTC L2 都问同样四件事：资金托管在哪（联邦多签 / 预签 UTXO / 时间锁）、谁需要保持在线（签名者 / 挑战者 / 流动性提供者）、退出路径能否绕开 operator 直接在 L1 生效（逃生舱）、失败时多久、按什么顺序拿回。EVM Rollup 那套 Stage 0/1/2 分级不能直接照搬，因为分级的前提是「L1 能验证证明」，而比特币 L1 目前做不到。',
+          '工程落地的额外一层：既然链上没有全局状态，L2 里的份额、订单、余额都必须由链下索引器按 UTXO 或事件重建，并且要处理比特币的重组与长时间确认。做 BTCFi 应用时，把「L1 只做结算与争议仲裁」当成架构前提，比试图把 EVM 合约直接移植过去更现实。'
+        ],
+        table: {
+          head: ['方案', '资金在哪里', '谁来验证', '退出路径', '主要信任假设'],
+          rows: [
+            ['联邦侧链', '联邦多签地址', '一批签名者（n-of-m）', '由联邦签发 L1 交易', '多数签名者诚实且在线'],
+            ['BitVM2 桥', '预签交易树锁定的 UTXO', '挑战者在争议期发起欺诈证明', '挑战期结束后 L1 结算', '至少 1 个诚实挑战者在线 + 有人垫付提款'],
+            ['Babylon 原生质押', 'BTC 留在 L1 时间锁输出', 'EOTS 双签即可暴露密钥', '到期解锁或按规则罚没', '密码学与时间锁，无跨链桥'],
+            ['EVM Rollup（对照）', 'L1 桥合约', 'L1 验证欺诈 / 有效性证明', '强制包含 + 逃生舱', 'DA 可用 + 证明系统正确']
+          ]
+        },
+        code: {
+          lang: 'js',
+          label: 'UTXO 状态转移：没有「余额变量」，只有输出集合',
+          body: `// 状态不是「alice 有 1200」，而是两张可被整体花掉的收据
+const utxos = [
+  { id: 'tx0#0', value: 700, owner: 'alice' },
+  { id: 'tx0#1', value: 500, owner: 'alice' }
+]
+
+// 付 900 给 bob：必须整张消耗输入，再生成全新输出（含找零）
+function spend(ins, outs) {
+  const sumIn  = ins.reduce((a, u) => a + u.value, 0)
+  const sumOut = outs.reduce((a, o) => a + o.value, 0)
+  if (sumIn < sumOut) throw new Error('输入不足')
+  return { consumed: ins.map(u => u.id), created: outs, fee: sumIn - sumOut }
+}
+
+const tx = spend(utxos, [
+  { value: 900, owner: 'bob' },
+  { value: 290, owner: 'alice' }   // 找零是一个全新的 UTXO
+])
+// tx0#0 / tx0#1 从此消失；alice 的余额 = 扫描 UTXO 集合求和 = 290
+// 推论：BTC L2 里的份额 / 订单 / 余额，只能由链下索引重建`
+        },
+        refs: [
+          { label: 'BIP-341：Taproot（Schnorr + MAST）', url: 'https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki' },
+          { label: 'Bitcoin Developer Guide：UTXO 与交易模型', url: 'https://developer.bitcoin.org/devguide/transactions.html' }
+        ]
       }
     ]
   },
