@@ -11,7 +11,8 @@
     "split": "node scripts/split-data.cjs",
     "split:check": "node scripts/split-data.cjs --check",
     "split:merge": "node scripts/split-data.cjs --merge",
-    "check:data": "node scripts/check-data.cjs"
+    "check:data": "node scripts/check-data.cjs",
+    "java:build": "node scripts/java/build-course.cjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
