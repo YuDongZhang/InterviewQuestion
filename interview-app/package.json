@@ -18,7 +18,8 @@
     "car:verify": "node scripts/car-framework/verify.cjs",
     "car:audit": "node scripts/car-framework/audit.cjs",
     "car:measure": "node scripts/car-framework/measure-flow.cjs",
-    "car:shot": "node scripts/car-framework/shot.cjs"
+    "car:shot": "node scripts/car-framework/shot.cjs",
+    "car:crop": "node scripts/car-framework/crop-long.cjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

@@ -88,6 +88,8 @@ function getJson(url) {
     { id: 's4-08', name: 'InputReader（9 步）' },
     { id: 's2-01', name: 'Binder 开篇（短流程对照）' },
     { id: 's4-24', name: 'ACTION_CANCEL（7 步）' },
+    { id: 's9-11', name: '切片发送（7 步，新阶段）' },
+    { id: 's9-32', name: '音频框架（6 步，新阶段）' },
   ];
   const WIDTHS = [1440, 1200, 1024, 900, 760, 420];
 
