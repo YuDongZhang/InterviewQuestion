@@ -19,7 +19,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const DATA_DIR = path.join(ROOT, 'public/car-framework/data');
 const OUT_DIR = path.join(ROOT, 'public/car-framework');
-const STAGE_FILES = ['stage1.json', 'stage2.json', 'stage3.json', 'stage4.json', 'stage5.json', 'stage6.json'];
+const STAGE_FILES = ['stage1.json', 'stage2.json', 'stage3.json', 'stage4.json', 'stage5.json', 'stage6.json', 'stage7.json', 'stage8.json'];
 const CHECK_ONLY = process.argv.includes('--check');
 
 const errors = [];
@@ -138,7 +138,7 @@ const course = {
     title: '千里马 · 汽车（车机）Android Framework 体系课',
     subtitle: '按网盘课程顺序整理 · 同名分集合并 · 每课讲透并落到车机场景',
     headline: '从「会用 Android」到「能改车机系统」',
-    intro: '这六张截图是「千里马」车机 Android 系统课程的全部六个专题：入门与开发环境、Binder 与跨进程、开机启动链、Input 输入子系统、WMS 窗口系统、分屏/PIP/自由窗口。前四个专题讲「系统怎么跑起来、事件怎么进来」，后两个专题讲「画面怎么摆上去」——WMS 决定谁能显示在哪一层，分屏/PIP/自由窗口决定一块屏上怎么同时放几个东西。车机 Android 就是 AOSP + 汽车扩展（CarService / Vehicle HAL），这些基础机制与手机完全同源；每一课都额外给出「车机视角」，把机制对应到真实座舱场景。',
+    intro: '这八张截图是「千里马」车机 Android 系统课程的八个专题：入门与开发环境、Binder 与跨进程、开机启动链、Input 输入子系统、WMS 窗口系统、分屏/PIP/自由窗口、车载多屏互动实战、Framework 底层与显示。前四个专题讲「系统怎么跑起来、事件怎么进来」，中间两个讲「画面怎么摆上去」，第七个是一条完整的多屏互动项目线，第八个一路下沉到 HAL、SurfaceFlinger、VSYNC 与硬件合成。八层连起来就是一台车机从开机到上屏的完整路径。车机 Android 就是 AOSP + 汽车扩展（CarService / Vehicle HAL），这些基础机制与手机完全同源；每一课都额外给出「车机视角」，把机制对应到真实座舱场景。',
     note: '课程标题按截图目录抄录并按顺序编号；标题相同、分多讲的内容已合并为一课，并在每课标注「原第 X 讲」；原目录完整清单保留在「原目录与合并对照」页。少量截图字迹模糊的条目按 Android 术语语境做了规范化还原。',
     sourceNote: '内容为依据课程目录重新编写的教学讲解，不是视频逐字稿；源码路径与机制以 AOSP 主干为参照，不同 Android 版本细节会有差异。',
     stats: {
