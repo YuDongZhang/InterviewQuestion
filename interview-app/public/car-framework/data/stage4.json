@@ -1,0 +1,3071 @@
+{
+  "id": "s4",
+  "no": 4,
+  "title": "Input 输入子系统",
+  "subtitle": "从 getevent 的原始字节，一路追到 View 的 onTouchEvent",
+  "source": "截图 1：我的网盘 / 1.Android手机人…统专题实战课 / 2.视频（按文件名排序，共 39 个文件）",
+  "why": "车机上每一次中控屏触摸、每一个方向盘按键、每一块副驾屏的多指手势，都要走完这条链。学完你能回答「为什么点了没反应」「为什么 CANCEL 了」「为什么 ANR 说输入超时」。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "input课程背景及收获"
+    },
+    {
+      "no": 2,
+      "title": "input课程内容课表介绍"
+    },
+    {
+      "no": 3,
+      "title": "android源码环境下debug"
+    },
+    {
+      "no": 4,
+      "title": "input课程环境准备"
+    },
+    {
+      "no": 5,
+      "title": "getevent详细讲解"
+    },
+    {
+      "no": 6,
+      "title": "多指触控协议深入分析"
+    },
+    {
+      "no": 7,
+      "title": "InputManager启动源码分析"
+    },
+    {
+      "no": 8,
+      "title": "inputreader源码分析1"
+    },
+    {
+      "no": 9,
+      "title": "inputreader源码分析2"
+    },
+    {
+      "no": 10,
+      "title": "inputreader源码分析3"
+    },
+    {
+      "no": 11,
+      "title": "inputreader源码分析4"
+    },
+    {
+      "no": 12,
+      "title": "inputreader源码分析5"
+    },
+    {
+      "no": 13,
+      "title": "inputreader中数据加工1"
+    },
+    {
+      "no": 14,
+      "title": "inputreader中数据加工2"
+    },
+    {
+      "no": 15,
+      "title": "inputreader总结部分"
+    },
+    {
+      "no": 16,
+      "title": "项目实战之动态控制触摸功能"
+    },
+    {
+      "no": 17,
+      "title": "事件分发源码分析1"
+    },
+    {
+      "no": 18,
+      "title": "事件分发源码分析2"
+    },
+    {
+      "no": 19,
+      "title": "事件分发源码分析3"
+    },
+    {
+      "no": 20,
+      "title": "事件分发源码分析4"
+    },
+    {
+      "no": 21,
+      "title": "事件分发源码分析5"
+    },
+    {
+      "no": 22,
+      "title": "事件分发源码分析6"
+    },
+    {
+      "no": 23,
+      "title": "key事件拦截分析1"
+    },
+    {
+      "no": 24,
+      "title": "key事件拦截分析2"
+    },
+    {
+      "no": 25,
+      "title": "触摸事件分离分析1"
+    },
+    {
+      "no": 26,
+      "title": "触摸事件分离分析2"
+    },
+    {
+      "no": 27,
+      "title": "dumpsys分析input"
+    },
+    {
+      "no": 28,
+      "title": "anr产生源码分析"
+    },
+    {
+      "no": 29,
+      "title": "anr实例分析1"
+    },
+    {
+      "no": 30,
+      "title": "anr实例分析2"
+    },
+    {
+      "no": 31,
+      "title": "触摸轨迹源码分析"
+    },
+    {
+      "no": 32,
+      "title": "触摸小圈源码分析"
+    },
+    {
+      "no": 33,
+      "title": "实战项目-过滤某个窗口不接受触摸"
+    },
+    {
+      "no": 34,
+      "title": "实战项目-触摸事件注入1"
+    },
+    {
+      "no": 35,
+      "title": "实战项目-触摸事件注入2"
+    },
+    {
+      "no": 36,
+      "title": "项目实战-没有systemserver情况下触摸识别"
+    },
+    {
+      "no": 37,
+      "title": "项目实战-后台监听触摸事件"
+    },
+    {
+      "no": 38,
+      "title": "Action_Cancel事件相关问题"
+    },
+    {
+      "no": 39,
+      "title": "Input Cancel产生情况分析2"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s4-01",
+      "title": "课程背景：一次触摸要走过哪些层",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 14,
+      "hook": "你手指按下的那一瞬间，发生的物理事实只有一个：屏幕某处的电容变了。但你看到的却是「按钮被点击了」——中间隔着五道转译，每一道都可能出问题。",
+      "scene": "车机屏幕上「空调温度 +」按钮偶尔要点两下才生效。你第一反应是改 onClick，改完毫无变化。因为事件可能压根没到 View：要么驱动没上报，要么 InputReader 把坐标映射到了别处，要么 InputDispatcher 把事件给了另一个窗口。不知道链路，就只能靠猜。",
+      "analogy": "一次触摸像一封跨国外交电报：传感器写的是原始码（input_event），翻译官（InputReader）把它译成本国语言（MotionEvent），邮局（InputDispatcher）按地址投递到某个窗口，收件人（ViewRootImpl）拆封，最后才轮到具体科室（View）处理。任何一环出错，你都会以为是收件人没看信。",
+      "goal": "能画出 Input 的五层链路图，并说出每一层的输入与输出分别是什么；能用一条命令验证每一层是否正常工作；遇到「点了没反应」知道该从哪一端开始查。",
+      "terms": [
+        {
+          "k": "input_event",
+          "v": "内核上报的最小结构体：type、code、value 加时间戳，MOTION 与 KEY 都从它开始"
+        },
+        {
+          "k": "EventHub",
+          "v": "native 层负责打开 /dev/input/eventX 并读取原始事件的组件"
+        },
+        {
+          "k": "InputReader",
+          "v": "把原始事件加工成 KeyEvent / MotionEvent 的组件，跑在自己的线程里"
+        },
+        {
+          "k": "InputDispatcher",
+          "v": "决定事件该给哪个窗口，并通过 InputChannel 投递，同时做超时检测"
+        },
+        {
+          "k": "InputChannel",
+          "v": "一对 socket，native 侧与 App 侧各一端，事件靠它跨进程传递"
+        }
+      ],
+      "points": [
+        "完整五层，从上往下：内核 /dev/input/eventX 上报 input_event → EventHub 读取并做设备发现（热插拔也归它管）→ InputReader 把原始事件映射成 KeyEvent/MotionEvent（涉及坐标变换、多指、去抖）→ InputDispatcher 按焦点与窗口区域选目标并投递 → InputChannel 送进 App 进程 → ViewRootImpl 收到后通过 DecorView 向 View 树分发。每一层的输入输出格式都不同，这是排查时定位层次的基础。",
+        "两条线程，不是一条：InputReaderThread 只负责「读与加工」，InputDispatcherThread 只负责「选目标与投递」。两者通过 Queue 里的 NotifyMotionArgs / NotifyKeyArgs 解耦。这个设计的意义在于：加工慢不会直接卡住投递，但如果 dispatcher 的队列堆积，表现就是「滑动不跟手」——那时该看的是投递队列长度，而不是 Reader。",
+        "关键分界线在进程边界：InputReader 与 InputDispatcher 都跑在 system_server 进程内的 native 层（inputflinger），事件跨过 InputChannel 之后才进入应用的 Java 世界。所以「是不是系统的问题」这句话有明确判据——看 dumpsys input 里有没有投递记录，有就是 App 侧，没有就往上游查。",
+        "排查第一原则是定位层次，而不是定位代码：先 getevent 看有没有原始事件（没有 → 驱动/设备节点问题），再看 dumpsys input 的 Dispatcher 段有没有待处理事件（没有 → Reader 到 Dispatcher 之间），最后看 App 有没有收到 MotionEvent。三步下去，问题区域立刻缩小一个数量级，比直接读源码快得多。",
+        "车机比手机多两类输入源：方向盘/面板硬按键（很多车厂经 Vehicle HAL 上报，再由 CarInputService 转成 KeyEvent 注入），以及副驾/后排第二块屏的独立触摸流。它们最终的归宿仍然是同一套 InputDispatcher 与窗口体系，所以排查方法完全通用，只是「事件从哪来」这一段要额外认设备节点。"
+      ],
+      "steps": [
+        {
+          "t": "内核驱动上报 input_event",
+          "d": "触摸 IC 检测到电容变化，驱动把坐标、压力、时间戳写成 input_event 塞进 /dev/input/eventX。"
+        },
+        {
+          "t": "EventHub 从 /dev/input 读取",
+          "d": "EventHub 打开设备节点、读取原始事件，并负责设备热插拔的发现与移除。"
+        },
+        {
+          "t": "InputReader 映射为 NotifyArgs",
+          "d": "把原始码翻译成 KeyEvent/MotionEvent 语义，做坐标变换、多指合成、去抖。"
+        },
+        {
+          "t": "InputDispatcher 选目标窗口",
+          "d": "按焦点窗口与触摸区域决定事件给谁，并负责超时检测（超时就是 ANR 的来源之一）。"
+        },
+        {
+          "t": "InputChannel 送进 App",
+          "d": "通过一对 socket 把事件跨进程送到应用侧，App 的 InputEventReceiver 收下。"
+        },
+        {
+          "t": "ViewRootImpl 到 View 树分发",
+          "d": "ViewRootImpl 收到后交给 DecorView，再沿 View 树 dispatchTouchEvent 逐层下传。"
+        }
+      ],
+      "code": {
+        "title": "五层链路，每层一条验证命令",
+        "body": "# 第 1 层：内核有没有上报（最底层，先看这个）\nadb shell getevent -lt\nadb shell cat /proc/bus/input/devices          # 认清哪个 eventX 对应哪个物理设备\n\n# 第 2 层：EventHub 读到的设备表与能力\nadb shell dumpsys input | head -40            # Device 段：轴、范围、分辨率\n\n# 第 3 层：InputReader 加工后的结果（坐标是否合理、多指是否正确）\nadb shell dumpsys input | grep -A20 \"Reader\"\n\n# 第 4 层：InputDispatcher 的焦点与待处理队列（超时/丢事件看这里）\nadb shell dumpsys input | grep -A15 \"FocusedWindow\"\nadb shell dumpsys input | grep -iE \"PendingEvent|InboundQueue|OutboundQueue\"\n\n# 第 5 层：App 侧有没有收到（应用内埋点最可靠）\n# @Override public boolean dispatchTouchEvent(MotionEvent ev) {\n#     Log.d(\"TOUCH\", ev.getActionMasked() + \" \" + ev.getX() + \",\" + ev.getY());\n#     return super.dispatchTouchEvent(ev);\n# }\n\n# 顺带看一眼输入设备的中断与丢包（驱动层问题的信号）\nadb shell cat /proc/interrupts | grep -i touch",
+        "note": "这五条不要一起跑，按顺序一条条排除。能定位到「哪一层开始断了」，就已经解决了一半问题——剩下的一半是读那一层的代码。"
+      },
+      "car": "车机上常见的一类「点了没反应」根本不在 App 层：面板按键经 MCU 上报，再由 CarInputService 转成 KeyEvent 注入，中间任何一环（CAN 信号丢失、映射表没配、注入权限不足）都会表现为「App 没收到」。所以车机排查要在这条标准链路前面再加一段：先确认物理输入有没有被车控侧接收到。",
+      "pitfalls": [
+        "一上来就怀疑 App 的 onClick，跳过了内核与 native 层的验证，改了也白改。",
+        "以为触摸事件由 Activity 直接接收，忽略 Window 与 InputChannel 这一层。",
+        "把 Reader 与 Dispatcher 当成一条线程，看到「滑动卡」就去查 Reader，方向就错了。",
+        "只看 dumpsys 的 Device 段，不看 Dispatcher 的待处理队列，漏掉投递侧堆积。"
+      ],
+      "quiz": [
+        {
+          "q": "最先读取原始输入事件的组件是？",
+          "o": [
+            "ViewRootImpl",
+            "EventHub",
+            "Activity"
+          ],
+          "a": 1,
+          "w": "EventHub 直接打开并读取 /dev/input/eventX，是最上游的 native 组件。"
+        },
+        {
+          "q": "InputReader 与 InputDispatcher 的关系是？",
+          "o": [
+            "同一线程顺序调用",
+            "两条线程，通过 NotifyArgs 队列解耦",
+            "两个进程用 Binder 通信"
+          ],
+          "a": 1,
+          "w": "都在 system_server 的 inputflinger 里，但各自一条线程，靠队列解耦。"
+        },
+        {
+          "q": "getevent 有事件输出，但 dumpsys input 看不到待处理事件，问题区间是？",
+          "o": [
+            "内核没上报",
+            "Reader 到 Dispatcher 之间",
+            "App 的 View 树"
+          ],
+          "a": 1,
+          "w": "原始事件已到，说明上游正常，故障在中间这一段。"
+        }
+      ],
+      "task": "画出五层链路图，在每一层旁边写一条你实际跑过的验证命令，并用一句话说明「这一层的输出长什么样」。然后拿一个真实的手势（比如双指缩放），在 getevent 与 App 埋点两处各抓一份数据，对比同一个动作在两端看到的时间差与坐标差——这张图会成为你后面所有排查的地图。",
+      "recap": [
+        "五层链路：input_event → EventHub → InputReader → InputDispatcher → InputChannel → ViewRootImpl → View 树。",
+        "Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦，都在 system_server 的 native 层。",
+        "排查顺序永远是自底向上：getevent → dumpsys input → App 埋点，先把层次定位出来再读代码。"
+      ]
+    },
+    {
+      "id": "s4-02",
+      "title": "课表与学习路径",
+      "from": [
+        2
+      ],
+      "level": "入门",
+      "minutes": 10,
+      "hook": "Input 这一块的内容看起来零碎，其实是四层结构：工具、读取、分发、实战。只要你知道自己在哪一层，就不会学着学着迷路。",
+      "scene": "很多人学 Input 的方式是「从 InputReader.cpp 第一行读到最后一行」，读到六百行就放弃了。不是不努力，而是顺序错了——没有运行时现象做锚点，源码读起来就是一串没有意义的函数名。",
+      "analogy": "学 Input 像学看病：先学会量脉搏（getevent 看原始事件），再学会看化验单（dumpsys input 看系统状态），最后才学做手术（改分发逻辑、写注入）。跳过前两步直接拿刀，风险极高。",
+      "goal": "知道 24 课分成哪四组、每组解决什么问题；能根据自己的短板选一条最短学习路径；能说清「工具 → 读取 → 分发 → 实战」这个顺序为什么不能颠倒。",
+      "terms": [
+        {
+          "k": "工具层",
+          "v": "getevent、dumpsys input、源码调试与单编，是一切分析的观察手段"
+        },
+        {
+          "k": "读取层",
+          "v": "EventHub、多指协议、InputReader 与各类 Mapper，回答「事件怎么被造出来」"
+        },
+        {
+          "k": "分发层",
+          "v": "InputDispatcher、窗口焦点、View 树分发，回答「事件给了谁」"
+        },
+        {
+          "k": "策略与实战层",
+          "v": "拦截、分离、过滤、注入、监听、ANR、CANCEL，回答「出问题怎么办 / 要怎么改」"
+        }
+      ],
+      "points": [
+        "第一组「工具与环境」（s4-03 ~ s4-05）：源码环境怎么调试、getevent 与 input_event 结构、环境准备。这一组不教你改代码，只教你看。听起来最不「高级」，但后面每一课都要用它取数，跳过它等于蒙着眼走路。",
+        "第二组「读取与加工」（s4-06 ~ s4-11）：多指触控协议、InputManager 启动、InputReader 五讲合并、数据加工、动态控制触摸开关。这一组回答的是「事件怎么被造出来」——坐标为什么是这个值、多指为什么变成这样、哪些设备被识别成了触摸屏。",
+        "第三组「分发与策略」（s4-12 ~ s4-15）：事件分发六讲合并、Key 事件拦截、触摸事件分离、dumpsys input 分析。这一组回答「事件给了谁、为什么给了它」——焦点窗口、窗口区域命中、拦截规则都在这里，是车机上「点了给了别人」类问题的核心。",
+        "第四组「异常与实战」（s4-16 ~ s4-24）：ANR 源码与实例、触摸轨迹与 Show taps、窗口过滤、事件注入、无 system_server 识别触摸、后台监听、ACTION_CANCEL。这一组回答「出问题时怎么办」，也是把前面知识变成可交付能力的部分。",
+        "顺序为什么不能颠倒：工具层给你「怎么看」，读取层给你「它是什么」，分发层给你「它去哪」，实战层才是「怎么改」。反过来先学实战，你会得到一堆能跑但不知道为什么能跑的代码；等到线上出问题，就没有往下钻的能力了。"
+      ],
+      "steps": [
+        {
+          "t": "工具层：先学会观察",
+          "d": "掌握 getevent、dumpsys input、源码单编与日志，先具备「看到现场」的能力。"
+        },
+        {
+          "t": "读取层：搞清事件怎么造出来",
+          "d": "EventHub 与 InputReader 把原始字节翻译成语义事件，坐标变换与多指合成都在这里。"
+        },
+        {
+          "t": "分发层：搞清事件给了谁",
+          "d": "InputDispatcher 按焦点与区域选窗口，再经 InputChannel 投递到 App 的 View 树。"
+        },
+        {
+          "t": "策略层：学会拦截与分离",
+          "d": "Key 拦截、触摸分离、窗口过滤，决定事件在途中被谁改道或被丢弃。"
+        },
+        {
+          "t": "实战层：把知识变成能力",
+          "d": "注入、监听、ANR 分析、CANCEL 场景处理，都是在真实设备上落地的部分。"
+        }
+      ],
+      "code": {
+        "title": "四组课表 + 每组一条验收命令",
+        "body": "# ── 第一组　工具与环境（3 课）：先把观察手段准备好\n#   s4-03 源码环境下调试 Input      s4-04 Input 课程环境准备\n#   s4-05 getevent 与 input_event 结构\nadb shell getevent -il                 # 这一组的验收：能列出设备与能力\nadb shell dumpsys input > input.txt    # 能导出一份完整快照\n\n# ── 第二组　读取与加工（6 课）：事件怎么被造出来\n#   s4-06 多指协议   s4-07 InputManager 启动   s4-08 InputReader\n#   s4-09 数据加工   s4-10 Reader 总结           s4-11 动态控制触摸\nadb shell getevent -lp /dev/input/event2 | grep ABS_MT_SLOT   # 确认 Type A/B\nrg -n \"class TouchInputMapper\" frameworks/native/services/inputflinger/reader\n\n# ── 第三组　分发与策略（4 课）：事件给了谁\n#   s4-12 事件分发   s4-13 Key 拦截   s4-14 触摸分离   s4-15 dumpsys 分析\nadb shell dumpsys input | grep -A15 \"FocusedWindow\"           # 谁在收事件\nrg -n \"mFirstTouchTarget\" frameworks/base/core/java/android/view/ViewGroup.java\n\n# ── 第四组　异常与实战（9 课）：出问题怎么办\n#   s4-16 ANR 源码   s4-17 ANR 实例   s4-18 触摸轨迹   s4-19 显示点按\n#   s4-20 窗口过滤   s4-21 事件注入   s4-22 无 system_server\n#   s4-23 后台监听   s4-24 ACTION_CANCEL\nadb logcat -d | grep -iE \"ANR in|Input dispatching timed out\" | tail\nadb shell settings put system show_touches 1                  # 现场定位工具\nadb shell input tap 640 360                                   # 注入验证\n\n# ── 自查：每组挑一条命令跑通，跑不通的那组就是你该补的\n#   四组全部跑通 = 你已具备完整的分层排查能力",
+        "note": "四组共 24 课。如果时间有限，最小可用路径是 s4-05（getevent）→ s4-08（InputReader）→ s4-12（分发）→ s4-16（ANR），四课就能覆盖 80% 的日常排查。"
+      },
+      "car": "学车机输入时建议按同样的顺序映射一遍：先确认 CAN/面板按键有没有上报（对应工具层），再看 CarInputService 有没有把它转成 KeyEvent（对应读取层），然后看事件给了哪个窗口（分发层），最后才处理应用为什么没响应（实战层）。四层一一对应，学一套就能同时应付触摸和硬按键。",
+      "pitfalls": [
+        "跳过工具层直接读源码，看不到运行时状态，读着读着就失去方向。",
+        "把 ANR 一律当 App 层问题，忽略 InputDispatcher 的等待队列，方向从一开始就错。",
+        "把「实战」当成入门：先抄一堆注入代码，出问题时却没有往下钻的能力。",
+        "只学触摸、不学 Key 事件：车机上硬按键的问题量一点不比触摸少。"
+      ],
+      "quiz": [
+        {
+          "q": "排查「点了没反应」，最先应该用什么手段？",
+          "o": [
+            "改 onTouchEvent 试一下",
+            "getevent 看是否有原始事件",
+            "重装应用"
+          ],
+          "a": 1,
+          "w": "先确认最底层有没有数据，才能决定往哪个方向查。"
+        },
+        {
+          "q": "事件分发这组课主要解决什么问题？",
+          "o": [
+            "事件如何被造出来",
+            "事件给了哪个窗口 / View",
+            "内核驱动怎么写"
+          ],
+          "a": 1,
+          "w": "分发阶段决定目标与消费路径，是「给了别人」类问题的核心。"
+        },
+        {
+          "q": "为什么不能先学实战层？",
+          "o": [
+            "实战太难",
+            "缺少观察与原理支撑，出问题后没有向下钻的能力",
+            "实战代码不能用"
+          ],
+          "a": 1,
+          "w": "顺序是为了让你先能看见现场、再理解机制，最后才动手改。"
+        }
+      ],
+      "task": "把 24 课按「工具 / 读取 / 分发 / 实战」四类写在一张纸上，给每一课标一个你现在的掌握度（0 会查、1 会说、2 会改）。标完你会发现短板集中在某一两组——接下来就按那个顺序补，不要从第一课顺序读到底。",
+      "recap": [
+        "24 课分四组：工具与环境、读取与加工、分发与策略、异常与实战，各自回答一个明确的问题。",
+        "顺序不能颠倒：先会观察，再懂机制，最后才动手改，否则实战只是抄代码。",
+        "最小可用路径：getevent → InputReader → 事件分发 → ANR，四课覆盖大部分日常排查。"
+      ]
+    },
+    {
+      "id": "s4-03",
+      "title": "源码环境下调试 Input",
+      "from": [
+        3
+      ],
+      "level": "进阶",
+      "minutes": 22,
+      "hook": "调试 Input 的核心不是「会加日志」，而是「知道该把摄像头装在哪一段」。装错位置，你看到的永远是别人的结论。",
+      "scene": "用户说「滑动列表时会跳」。你在 App 里加日志，看到收到的坐标是连续的，于是在 App 里找了三天。真相是 InputReader 里坐标变换用错了显示区域，事件在进入 App 之前就已经是错的——你观察的位置，根本看不到问题发生的地方。",
+      "analogy": "调试 Input 像在一条传送带上装摄像头：EventHub 是原料入口，InputReader 是加工车间，InputDispatcher 是分拣线，App 是收货方。你得先判断问题出在哪一段，再把摄像头装到那一段的出口，而不是永远盯着最后的收货记录。",
+      "goal": "知道 Input 的四个可观测点分别能看到什么；能在源码环境里加日志、单编 inputflinger、推上去生效；能用 getevent 与 dumpsys input 对照，形成自己的取证链路。",
+      "terms": [
+        {
+          "k": "inputflinger",
+          "v": "Input 的 native 主体，Android 10 起拆成 reader/ 与 dispatcher/ 等子目录"
+        },
+        {
+          "k": "EventHub",
+          "v": "读取 /dev/input 并管理设备，是四个观测点里最靠上游的一个"
+        },
+        {
+          "k": "NotifyMotionArgs",
+          "v": "InputReader 产出的中间结构，是「加工后、分发前」的关键观测点"
+        },
+        {
+          "k": "单编（mmm）",
+          "v": "只编译某个模块，出 libinputflinger.so，用于快速验证改动"
+        },
+        {
+          "k": "ALOGW / ALOGE",
+          "v": "release 编译也不会被裁掉的日志级别，调试时优先用它们"
+        }
+      ],
+      "points": [
+        "先把代码位置找对，否则一切都是空谈：Android 10 起 inputflinger 被拆分，frameworks/native/services/inputflinger/ 下有 reader/（InputReader 与各类 InputMapper）、dispatcher/（InputDispatcher）、以及 EventHub 相关文件。老的单一 InputReader.cpp 已经不存在了，照着 Android 9 的路径去找只会 404，然后误以为源码不全。",
+        "四个观测点，看到的东西完全不同：① /dev/input 原始事件（getevent）——只有 type/code/value；② EventHub 读到的原始事件——同样原始但带设备上下文；③ InputReader 产出的 NotifyMotionArgs——已有坐标、压力、多指结构；④ InputDispatcher 投递与 App 收到的 MotionEvent——已绑定目标窗口。同一个动作在四层的坐标与时间戳都可能不一样，差异本身就是线索。",
+        "日志不是想开就开：native 侧的 ALOGD 在 release 编译时会被裁掉，user 版上你怎么开 log.tag 都看不到。要看得用 userdebug/eng，或者自己在关键路径加 ALOGW/ALOGE 再单编 inputflinger 推上去。这一点不知道，会让你怀疑「代码改了没生效」，白耗半天。",
+        "单编与替换的标准流程：在源码树里 mmm frameworks/native/services/inputflinger/ 得到 libinputflinger.so，push 到 /system/lib64/（或 lib/ 对应 32 位），然后重启 system_server。重启期间会短暂黑屏，属正常现象。注意库要跟系统版本严格匹配，混用不同版本的 so 极易 crash。",
+        "dumpsys input 是最省事的快照：它同时包含 Device 段（设备轴、范围、分辨率）与 Dispatcher 段（焦点窗口、待处理队列），一次就能看到「谁被识别成了触摸屏」和「事件当前给了谁」。所以正确顺序是先看 dumpsys 建立全局印象，再决定要不要 getevent 抓细节、要不要加日志钻代码。"
+      ],
+      "steps": [
+        {
+          "t": "先在 dumpsys input 看全局",
+          "d": "确认设备列表、焦点窗口、待处理队列，建立「当前系统认为发生了什么」的印象。"
+        },
+        {
+          "t": "用 getevent -lt 确认原始事件",
+          "d": "看设备节点有没有上报、上报的是什么类型，确认最底层是否正常。"
+        },
+        {
+          "t": "判断问题在 Reader 还是 Dispatcher",
+          "d": "原始事件有、Dispatcher 没有待处理事件 → 故障在中间；反之在投递或 App 侧。"
+        },
+        {
+          "t": "按需在源码加日志",
+          "d": "在怀疑的 Mapper 或 Dispatcher 关键路径插 ALOGW，避免用会被裁掉的 ALOGD。"
+        },
+        {
+          "t": "单编 inputflinger",
+          "d": "mmm 出 libinputflinger.so，确保与当前系统版本匹配，不要混用不同 build 的库。"
+        },
+        {
+          "t": "push 并重启 system_server",
+          "d": "推送到 /system/lib64/ 后重启 system_server，短暂黑屏属正常，等它自己回来。"
+        },
+        {
+          "t": "对照四层时间戳与坐标",
+          "d": "同一次触摸在四层各取一份数据，比对差异，把问题锁定到具体一层。"
+        },
+        {
+          "t": "改完复测同一动作",
+          "d": "用完全相同的操作路径复测，确认修复，并确认没有引入新的坐标偏差。"
+        }
+      ],
+      "code": {
+        "title": "四个观测点的具体命令与单编流程",
+        "body": "# 1) 原始事件：设备节点直接读（最底层，能看到有没有上报）\nadb shell getevent -lt\nadb shell getevent -lp /dev/input/event2        # 看这个设备的轴与范围\n\n# 2) 设备表：内核视角的输入设备\nadb shell cat /proc/bus/input/devices\n\n# 3) 系统快照：Device 段 + Dispatcher 段（焦点、待处理队列）\nadb shell dumpsys input | head -60\nadb shell dumpsys input | grep -A10 \"FocusedWindow\"\nadb shell dumpsys input | grep -iE \"PendingEvent|InboundQueue|OutboundQueue\"\n\n# 4) 找代码位置（版本变化时别信记忆，直接搜）\nrg -n \"class InputReader\" frameworks/native/services/inputflinger\nrg -n \"notifyMotion\" frameworks/native/services/inputflinger/reader\nrg -n \"class InputDispatcher\" frameworks/native/services/inputflinger/dispatcher\n\n# 5) 单编并替换（会短暂黑屏，属正常）\n#   注意：不要用 ALOGD，release 下会被裁掉\nsource build/envsetup.sh && lunch <product>-userdebug\nmmm frameworks/native/services/inputflinger/\nadb root && adb remount\nadb push $OUT/system/lib64/libinputflinger.so /system/lib64/\nadb shell stop && adb shell start              # 或只重启 system_server\n\n# 6) 抓 native 侧日志\nadb logcat -b all | grep -iE \"InputReader|InputDispatcher|EventHub\"",
+        "note": "关键判据：getevent 有事件、而 dumpsys input 的 Dispatcher 段看不到待处理事件时，问题基本就在 Reader 到 Dispatcher 之间，不用再往下查。这一条能省掉大量无效排查。"
+      },
+      "car": "车机上 Input 调试有一个额外变量：同一块屏幕可能同时存在触摸设备与旋钮/按键设备，甚至同一个物理面板被拆成两个 event 节点。按键通常走 KEY 事件而不是 MOTION，走的是完全不同的 Mapper。查问题的第一步应该是 cat /proc/bus/input/devices 认清节点归属，比在代码里猜设备名快得多。",
+      "pitfalls": [
+        "照着 Android 9 的路径找 InputReader.cpp，找不到就以为源码不全。",
+        "在 user 版上开 ALOGD，看不到日志就怀疑代码没生效——其实是编译期被裁掉了。",
+        "只看 dumpsys input 就下结论，不去核对 getevent 的原始上报，容易把上游问题判成下游问题。",
+        "push 了不同 build 的 libinputflinger.so，直接 crash 或行为异常，反而掩盖了原问题。"
+      ],
+      "quiz": [
+        {
+          "q": "Android 10 之后 InputReader 的代码位置是？",
+          "o": [
+            "frameworks/base/services/input/InputReader.cpp",
+            "frameworks/native/services/inputflinger/reader/",
+            "frameworks/base/core/java/android/view/InputReader.java"
+          ],
+          "a": 1,
+          "w": "inputflinger 被拆成 reader/ 与 dispatcher/ 等子目录。"
+        },
+        {
+          "q": "user 版上看不到 ALOGD 日志，原因是？",
+          "o": [
+            "运行时日志等级过滤",
+            "ALOGD 在 release 编译时被裁掉，需用 userdebug 或改 ALOGW",
+            "需要 root"
+          ],
+          "a": 1,
+          "w": "这是编译期裁剪，运行时开关救不回来。"
+        },
+        {
+          "q": "getevent 有事件、但 Dispatcher 段没有待处理事件，问题区间是？",
+          "o": [
+            "内核没上报",
+            "Reader 到 Dispatcher 之间",
+            "App 的 View 树"
+          ],
+          "a": 1,
+          "w": "原始事件已到，说明上游正常，应往中间这段查。"
+        }
+      ],
+      "task": "在一个真实触摸动作上同时取三份数据：getevent 的时间戳、dumpsys input 的待处理事件、App 埋点的 MotionEvent 时间。算出相邻两层的延迟，并判断这个延迟是否正常（正常应在几十毫秒内，超过 100ms 就要查投递队列）。然后再做一次单编替换练习，把「改代码 → 生效」这条链路跑通一遍。",
+      "recap": [
+        "代码位置要按版本找：inputflinger 已拆成 reader/ 与 dispatcher/，别照旧路径硬找。",
+        "四个观测点分别对应原始事件、Reader 产出、Dispatcher 投递、App 收到，差异本身就是线索。",
+        "ALOGD 在 release 会被裁掉，调试用 ALOGW/ALOGE；单编 inputflinger 后 push 并重启 system_server。"
+      ]
+    },
+    {
+      "id": "s4-04",
+      "title": "Input 课程环境准备",
+      "from": [
+        4
+      ],
+      "level": "入门",
+      "minutes": 12,
+      "hook": "调试 Input 只需要四件工具：看原始事件、看系统状态、造事件、造按键。工具不齐，你就只能靠别人的结论干活。",
+      "scene": "同事说「这个触摸屏有抖动，驱动组看看」，把问题甩给了别组。你手上有 getevent，三十秒就能确认原始数据是干净的还是有毛刺——有这个能力，责任边界就清楚了；没有，就只能接受别人的判断。",
+      "analogy": "四件套像医生的器具：getevent 是听诊器（听最原始的声音），dumpsys input 是病历本（系统自述的状态），input 命令是手术刀（主动造出标准事件来验证），sendevent 是直接扎针（绕开系统往设备节点里灌数据）。先用听诊器，再翻病历，最后才动刀。",
+      "goal": "能用 getevent 列出并识别设备能力；能保存并读懂 dumpsys input 快照；能用 input 命令造出可复现的触摸与按键；知道 sendevent 为什么在量产机上常常用不了。",
+      "terms": [
+        {
+          "k": "getevent -i",
+          "v": "打印设备信息与能力位图，判断它支不支持坐标、压力、多指"
+        },
+        {
+          "k": "getevent -l",
+          "v": "把 type/code 显示成名字（如 EV_ABS ABS_MT_POSITION_X），可读性最好"
+        },
+        {
+          "k": "sendevent",
+          "v": "直接往 /dev/input/eventX 写原始事件，权限与 SELinux 限制严格"
+        },
+        {
+          "k": "input 命令",
+          "v": "系统侧封装，走 InputManager.injectInputEvent，需要 INJECT_EVENTS 权限"
+        },
+        {
+          "k": "dumpsys input",
+          "v": "一次导出设备、Reader、Dispatcher 与窗口状态，最省事的快照"
+        }
+      ],
+      "points": [
+        "getevent 的四个组合用法要分清：-i 打设备信息与能力，-l 把 code 翻译成名字，-p 打设备的轴范围与能力位图，-t 加时间戳。-lt 是最常用的组合——带时间戳的可读事件流，判断「有没有上报」「上报间隔是否正常」全靠它。新手最常犯的错是只背了 getevent 一个命令，然后看不懂输出。",
+        "设备节点的编号不是固定的：event2 这次是触摸屏，重启或换了设备就可能变成 event4。所以不要写死编号，先 getevent -i 看一遍名字（比如 /dev/input/event2: xxxx Touch Screen），再决定过滤哪个。写死编号的脚本在换机器后必然出错，而且是那种「命令跑了但没输出」的安静错误。",
+        "sendevent 与 input 命令是两条完全不同的路：sendevent 直接写设备节点，绕开整个系统，但需要设备写权限，量产版本上通常被 SELinux 拦住（你会看到 Permission denied，而误以为是命令写错）；input 命令走的是 InputManager.injectInputEvent，是系统认可的注入路径，需要 INJECT_EVENTS 权限，一般用 adb shell 就够。做自动化测试用 input，做驱动级验证才用 sendevent。",
+        "dumpsys input 要存成文件再看：adb shell dumpsys input > input.txt，然后用编辑器搜索段名（Devices、FocusedWindow、PendingEvent）。直接在滚动的终端里找会漏东西。这份快照的价值在于它同时包含「设备能力」和「当前分发状态」，是唯一能一次看全的视图。",
+        "权限是这一课真正的门槛：adb root 在工程机与模拟器上通常可用，在量产车上往往已经被封；getevent 需要读 /dev/input 的权限（一般 shell 就有）；dumpsys input 需要 DUMP 权限（shell 有）。所以「工具能不能用」本身就是一条信息——量产车上跑不了 sendevent，不是命令错了，是策略不允许。"
+      ],
+      "steps": [
+        {
+          "t": "adb root（视设备而定）",
+          "d": "工程机与模拟器通常可以，量产车常被封；拿不到 root 就用 shell 权限能做的部分。"
+        },
+        {
+          "t": "getevent -i 列出设备",
+          "d": "看清有几个输入设备、各自名字与 capabilities，先认清「谁是谁」。"
+        },
+        {
+          "t": "getevent -l 观察真实输入",
+          "d": "做一次真实触摸或按键，确认哪个节点在动、上报了什么类型。"
+        },
+        {
+          "t": "dumpsys input 存快照",
+          "d": "导出到文件，后续用搜索定位 Devices 段与 Dispatcher 段。"
+        },
+        {
+          "t": "input 命令做可复现注入",
+          "d": "用 input tap / keyevent 造出标准事件，验证「系统链路本身是否正常」。"
+        },
+        {
+          "t": "对比真实输入与注入结果",
+          "d": "两者表现不一致时，问题往往在设备映射或驱动，而系统侧是好的。"
+        }
+      ],
+      "code": {
+        "title": "四件套速查（含权限说明）",
+        "body": "# ── 工具 1：getevent（看原始事件，最常用）\nadb shell getevent -il                    # 设备列表 + 能力\nadb shell getevent -lp /dev/input/event2  # 指定设备的轴范围与能力位图\nadb shell getevent -lt /dev/input/event2  # 带时间戳的可读事件流（最常用）\n\n# ── 工具 2：dumpsys input（看系统状态）\nadb shell dumpsys input > input.txt\nadb shell dumpsys input | grep -A10 \"FocusedWindow\"\n\n# ── 工具 3：input 命令（系统认可的高级注入，需 INJECT_EVENTS）\nadb shell input tap 640 360               # 点击\nadb shell input swipe 200 800 200 200 300 # 滑动 300ms\nadb shell input keyevent 24                # KEYCODE_VOLUME_UP\nadb shell input text \"hello\"              # 输入文本\n\n# ── 工具 4：sendevent（直写设备节点，量产机常被 SELinux 拦）\n#   格式：sendevent <device> <type> <code> <value>\n#   注意 type/code/value 都要用十进制，getevent 的十六进制要换算\nadb shell sendevent /dev/input/event2 3 57 100   # ABS_MT_TRACKING_ID = 100\nadb shell sendevent /dev/input/event2 3 53 640   # ABS_MT_POSITION_X\nadb shell sendevent /dev/input/event2 3 54 360   # ABS_MT_POSITION_Y\nadb shell sendevent /dev/input/event2 0 0 0      # SYN_REPORT\n\n# 顺带：内核视角的设备表（判断驱动有没有注册成功）\nadb shell cat /proc/bus/input/devices",
+        "note": "eventX 编号与设备对应关系会变，先 getevent -i 确认再过滤。sendevent 的参数是十进制，而 getevent 显示的是十六进制——这是最容易算错的地方。"
+      },
+      "car": "车机上输入设备比手机多得多：主屏触摸、副屏触摸、方向盘按键、旋钮、甚至后排屏。getevent -i 能一次看清每个设备的 capabilities，这是判断「这个旋钮到底走不走 /dev/input」的第一步。有些车厂的按键根本不进 /dev/input，而是走 Vehicle HAL，此时 getevent 里永远看不到，要去 dumpsys car_service 或 VHAL 日志里找。",
+      "pitfalls": [
+        "写死 event2 编号，换设备或重启后指向了别的设备，命令跑了但没输出。",
+        "在量产 user 版上试 sendevent 被 SELinux 拒绝，还以为是命令参数写错了。",
+        "用 input 命令注入成功，就认定「用户的真实触摸也没问题」——注入绕过了驱动与映射，两者不等价。",
+        "dumpsys input 直接在终端里滚着看，漏掉关键段，应该先导出成文件再搜。"
+      ],
+      "quiz": [
+        {
+          "q": "查看设备支持哪些按键与轴，应该用？",
+          "o": [
+            "getevent -i / -p",
+            "getevent -l",
+            "dumpsys activity"
+          ],
+          "a": 0,
+          "w": "-i 打印设备信息，-p 打印能力位图，两者合起来才完整。"
+        },
+        {
+          "q": "input tap 底层通过什么实现？",
+          "o": [
+            "直接写 /dev/input",
+            "InputManager.injectInputEvent",
+            "发送广播"
+          ],
+          "a": 1,
+          "w": "它是系统侧注入接口，需要 INJECT_EVENTS 权限，不碰驱动。"
+        },
+        {
+          "q": "sendevent 在量产车上失败，最可能的原因？",
+          "o": [
+            "命令语法错误",
+            "SELinux 或权限不允许写设备节点",
+            "设备不支持触摸"
+          ],
+          "a": 1,
+          "w": "量产版本通常禁止直接写 /dev/input，这是策略而非语法问题。"
+        }
+      ],
+      "task": "把四件套全部跑一遍：① getevent -i 列出所有输入设备与能力；② 用 getevent -lt 抓一次真实触摸；③ dumpsys input 导出成文件，找到 FocusedWindow 段；④ 用 input tap 在屏幕上点一个按钮，确认 App 有响应。最后回答一个问题：真实触摸与注入点击，在 getevent 里看到的差异是什么？这个差异就是「驱动层」和「系统层」的分界线。",
+      "recap": [
+        "四件套：getevent 看原始事件、dumpsys input 看系统状态、input 造标准事件、sendevent 直写设备节点。",
+        "eventX 编号会变，先 getevent -i 认设备；sendevent 参数是十进制而 getevent 显示十六进制。",
+        "注入成功不代表真实触摸正常：注入绕过了驱动与映射，两者排查的层次不同。"
+      ]
+    },
+    {
+      "id": "s4-05",
+      "title": "getevent 与 input_event 结构",
+      "from": [
+        5
+      ],
+      "level": "入门",
+      "minutes": 18,
+      "hook": "内核其实只会说三个词：什么类型（type）、哪个轴或键（code）、值是多少（value）。所有的手势——点击、滑动、双指缩放——都只是这三个词的序列。",
+      "scene": "抓到一份 getevent 输出，几十行十六进制，看不出哪里是「按下」。你以为是数据不对，其实是没有按 SYN_REPORT 分帧：这一帧的边界就是一次「系统看到的状态变化」，不分帧等于把整段话读成一个字。",
+      "analogy": "input_event 像电报的单个字码：type 是「这是关于什么的」（按键/坐标/同步），code 是「具体哪一项」（X 轴/Y 轴/某个键），value 是「数值多少」。SYN_REPORT 是电报的句号——不到句号，这一句就没说完，收报方不会处理。",
+      "goal": "能读懂 getevent 的输出并说出每个字段含义；能理解 EV_KEY/EV_ABS/EV_REL/EV_SYN 的分工；能靠 ABS_MT_TRACKING_ID 准确判断手指按下与抬起，而不是靠坐标。",
+      "terms": [
+        {
+          "k": "input_event",
+          "v": "内核上报结构：时间戳 + type + code + value，一切输入的最小单位"
+        },
+        {
+          "k": "EV_KEY",
+          "v": "按键类事件，value 1 按下、0 抬起、2 长按重复"
+        },
+        {
+          "k": "EV_ABS",
+          "v": "绝对坐标类事件，触摸屏的 X/Y/压力/接触面积都走这一类"
+        },
+        {
+          "k": "EV_SYN",
+          "v": "同步事件，其中 SYN_REPORT 表示「这一帧到此结束，可以处理了」"
+        },
+        {
+          "k": "ABS_MT_TRACKING_ID",
+          "v": "手指的身份标识：出现即按下，变成 -1 即抬起"
+        }
+      ],
+      "points": [
+        "结构体只有四个字段，值得背：struct input_event { struct timeval time; __u16 type; __u16 code; __s32 value; }。getevent 的输出就是它的符号化版本：第一列 type、第二列 code、第三列 value（十六进制）。看懂这三列，getevent 就从「天书」变成「流水账」。",
+        "四种 type 各管一摊：EV_KEY 是按键（物理键与触摸屏的 BTN_TOUCH 都算），value 1/0/2 分别代表按下、抬起、重复；EV_ABS 是绝对坐标（触摸的 X/Y、压力、接触面积）；EV_REL 是相对位移（鼠标、滚轮）；EV_SYN 是同步，其中 SYN_REPORT 表示一帧结束。排查时先看 type 分布，就能知道这个设备「在说什么类型的话」。",
+        "SYN_REPORT 是分帧的关键，也是最容易被忽略的一点：触摸芯片在一帧里会上报多个轴的变化（X、Y、压力、接触面积），系统必须等 SYN_REPORT 才把这些变化当成「同一时刻的状态」来处理。所以看到一串 EV_ABS 不要急着逐条解释，先把到 SYN_REPORT 之前的所有行当成一组。不分帧去读，就会得出「手指在乱跳」的错误结论。",
+        "判断按下与抬起要靠 TRACKING_ID，不能靠坐标：TRACKING_ID 从无到有（一个非负值）= 这根手指按下；TRACKING_ID 置为 -1 且随后有 SYN_REPORT = 这根手指抬起。用「坐标归零」或「压力变小」判断抬起，在多指场景下必然出错——另一根手指还在，坐标当然不会归零。",
+        "读 getevent 之前先确认设备是对的：getevent -lp /dev/input/eventX 会打印这个设备的轴范围（比如 ABS_MT_POSITION_X: min 0, max 4095）。很多「坐标不对」的疑惑其实是设备分辨率与屏幕分辨率不同，中间还要经过 InputReader 的坐标变换——原始值 4095 对应屏幕宽度，而不是像素值。"
+      ],
+      "steps": [
+        {
+          "t": "打开 /dev/input/eventX",
+          "d": "确认节点对应哪个物理设备（getevent -i），不要写死编号。"
+        },
+        {
+          "t": "循环 read() 拿到事件",
+          "d": "每次 read 得到若干 input_event，getevent 逐行打印出来。"
+        },
+        {
+          "t": "按 type 分类解读",
+          "d": "EV_KEY 看按键状态，EV_ABS 看坐标与压力，EV_REL 看相对位移。"
+        },
+        {
+          "t": "遇到 EV_SYN/SYN_REPORT 收帧",
+          "d": "把这一帧内的所有变化打包，作为「同一时刻的系统状态」提交给上层。"
+        },
+        {
+          "t": "上层生成 MotionEvent",
+          "d": "InputReader 依据帧数据算出 pointer 数量、坐标、动作类型，产出 MotionEvent。"
+        }
+      ],
+      "code": {
+        "title": "读懂一帧触摸：从原始码到动作语义",
+        "body": "# 一帧典型的「单指按下」，注意最后一行是句号\n#   时间戳        type  code                     value\n[  1234.567890] EV_ABS  ABS_MT_TRACKING_ID       000000a1   ← 手指有了身份 = 按下\n[  1234.567890] EV_ABS  ABS_MT_POSITION_X        00000280   ← 原始 X（注意是十六进制）\n[  1234.567890] EV_ABS  ABS_MT_POSITION_Y        000001e0   ← 原始 Y\n[  1234.567890] EV_ABS  ABS_MT_PRESSURE          0000003c   ← 压力\n[  1234.567890] EV_SYN  SYN_REPORT               00000000   ← 这一帧结束，可以处理了\n\n# 手指抬起：TRACKING_ID 变成 -1（即 ffffffff）\n[  1234.678901] EV_ABS  ABS_MT_TRACKING_ID       ffffffff\n[  1234.678901] EV_SYN  SYN_REPORT               00000000\n\n# 自己抓一遍（-t 带时间戳，-l 显示名字）\nadb shell getevent -lt /dev/input/event2\n\n# 先认清设备与轴范围（原始值 4095 对应屏幕宽，不是像素）\nadb shell getevent -lp /dev/input/event2 | head -20\nadb shell cat /proc/bus/input/devices | grep -A3 -i touch\n\n# 只看坐标与同步，屏蔽噪声\nadb shell getevent -lt /dev/input/event2 | grep -E \"POSITION|TRACKING_ID|SYN_REPORT\"\n\n# 物理按键：value 1 按下、0 抬起、2 长按重复\n# [  1234.567890] EV_KEY  KEY_VOLUMEUP  00000001\n# [  1234.601234] EV_KEY  KEY_VOLUMEUP  00000000",
+        "note": "TRACKING_ID 从无到有即 DOWN，置 -1 即 UP；先确认节点是对的、轴范围是多少，再解读数值。把 getevent 的十六进制坐标直接当像素用，是新手最常见的误解。"
+      },
+      "car": "车机方向盘按键若走 Vehicle HAL 而不是 /dev/input，getevent 里永远看不到——这时要去看 dumpsys car_service 或 VHAL 日志里的 HW_KEY_INPUT 属性。所以「抓不到按键事件」有两种完全不同的原因：设备节点选错了，或者这个按键压根不走 Input 子系统。先分清是哪一种，再往下查。",
+      "pitfalls": [
+        "把每个 EV_ABS 当成一次独立事件，忽略 SYN_REPORT 分帧，读出来「手指在乱跳」。",
+        "用坐标变化判断手指抬起，多指时会错乱；正确做法是看 TRACKING_ID = -1。",
+        "把 getevent 的十六进制坐标直接当屏幕像素，忽略了轴范围与坐标变换。",
+        "不先确认设备节点就抓，抓到了别的设备（比如旋钮）的数据还在硬解释。"
+      ],
+      "quiz": [
+        {
+          "q": "EV_SYN/SYN_REPORT 的作用是？",
+          "o": [
+            "表示按键重复",
+            "标记一批事件构成一帧，可以提交处理",
+            "表示设备热插拔"
+          ],
+          "a": 1,
+          "w": "上层按 SYN_REPORT 边界组装 MotionEvent，它是帧的分隔符。"
+        },
+        {
+          "q": "判断一根手指离开，应该看？",
+          "o": [
+            "坐标归零",
+            "ABS_MT_TRACKING_ID 变成 -1",
+            "压力变大"
+          ],
+          "a": 1,
+          "w": "Tracking ID 是手指的身份，置 -1 才是它离开的权威信号。"
+        },
+        {
+          "q": "getevent 里坐标显示 00000280，能否直接当像素用？",
+          "o": [
+            "可以，就是像素",
+            "不能，要先看设备轴范围再做坐标变换",
+            "要除以 2"
+          ],
+          "a": 1,
+          "w": "原始值是设备坐标系下的值，需按 min/max 映射到屏幕像素。"
+        }
+      ],
+      "task": "抓一次双指缩放的 getevent -l 输出，做三件事：① 用横线把每一帧（到 SYN_REPORT）分开；② 标出两个不同的 TRACKING_ID 各自从哪一帧出现、哪一帧消失；③ 把它翻译成对应的 MotionEvent 动作序列（DOWN → POINTER_DOWN → MOVE → POINTER_UP → UP）。翻译得出来，这一课就真的学会了。",
+      "recap": [
+        "input_event 只有 type/code/value 三个语义字段，getevent 输出就是它的符号化版本。",
+        "SYN_REPORT 是帧的分隔符，必须先把一帧圈出来再解读，否则会读成「手指乱跳」。",
+        "按下与抬起看 TRACKING_ID（出现 / 变成 -1），不要用坐标或压力来判断。"
+      ]
+    },
+    {
+      "id": "s4-06",
+      "title": "多指触控协议深入分析",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 20,
+      "hook": "两根手指同时按在屏幕上，内核怎么告诉系统「这是两根、各自在哪」？答案是槽位（slot）与身份（tracking id）——一个负责住在哪，一个负责是谁。",
+      "scene": "地图双指缩放时，偶尔会「跳一下」。你在 App 里看 pointerCount 一直是 2，看不出问题。真相在原始事件里：某一次 slot 被复用了，而代码把 slot 编号当成了手指身份，于是第二根手指的坐标被算到了第一根身上。",
+      "analogy": "Type B 协议像酒店前台：slot 是房间号（会重复使用），TRACKING_ID 是客人的身份证（唯一）。你不能因为「301 房住过人」就认为「还是那个客人」——房间会换人住，但身份证永远跟着人。",
+      "goal": "能区分 MT Protocol A 与 B；能读懂 Type B 的 slot 序列；能解释 pointerId 与 pointerIndex 的区别，并在代码里取对值。",
+      "terms": [
+        {
+          "k": "Type A 协议",
+          "v": "每帧上报所有手指数据，用 SYN_MT_REPORT 分隔；已少见"
+        },
+        {
+          "k": "Type B 协议",
+          "v": "用 ABS_MT_SLOT 指定槽位，只上报变化量；现代触屏主流"
+        },
+        {
+          "k": "ABS_MT_SLOT",
+          "v": "槽位编号，决定「接下来的事件说的是哪个位置的手指」，会复用"
+        },
+        {
+          "k": "TRACKING_ID",
+          "v": "手指的唯一身份，跨帧稳定；slot 复用也不影响它"
+        },
+        {
+          "k": "actionIndex",
+          "v": "ACTION_POINTER_DOWN/UP 里指明「变的是第几个 pointer」"
+        }
+      ],
+      "points": [
+        "两代协议的区别在「省不省带宽」：Type A 每帧把所有手指的坐标全报一遍，靠 SYN_MT_REPORT 分隔手指，数据量大；Type B 引入 slot，内核为每个 slot 保存状态，只有变化时才上报，带宽省很多。判断设备用哪种协议很简单——getevent -lp 的输出里有 ABS_MT_SLOT 就是 Type B，没有就是 Type A。",
+        "Type B 的读法是「先切槽、再赋值」：ABS_MT_SLOT 表示「接下来这段说的是 0 号位」，然后跟一串这个位置的属性（TRACKING_ID、POSITION_X/Y、PRESSURE），直到下一个 ABS_MT_SLOT 或 SYN_REPORT 结束。所以读 Type B 时不能逐行线性解释，要按「槽位块」来分组。",
+        "slot 与 TRACKING_ID 必须分开理解，这是本课最重要的一条：slot 是物理位置（可以复用，一根手指走了，下一根手指可以住进同一个 slot），TRACKING_ID 是身份（新手指必然是新的 ID，绝不复用）。把 slot 当身份，就会在多指场景下把两根手指搞混——这正是「双指缩放跳一下」的经典根因。",
+        "MotionEvent 里的 pointerId 与 pointerIndex 是同一组概念的 Java 映射：pointerId 对应 TRACKING_ID（稳定，整个手势内不变，可以放心当 Map 的 key）；pointerIndex 是在当前事件数组里的下标（0 到 pointerCount-1，会随着手指增减而变动）。所以正确的取值方式永远是 findPointerIndex(pointerId) 拿到 index，再用 getX(index)，反过来用 index 当身份必错。",
+        "ACTION_POINTER_DOWN 与 ACTION_POINTER_UP 携带的 actionIndex 直接对应 pointerIndex，而不是 pointerId：这个细节在写多指逻辑时坑过很多人。要拿到变的是哪个身份，必须用 getPointerId(actionIndex) 反查。另外 ACTION_MOVE 里不指明是哪根手指——它表示「这一帧所有存活手指的状态都在里面了」，需要自己遍历。"
+      ],
+      "steps": [
+        {
+          "t": "固件按 slot 上报变化",
+          "d": "触摸 IC 只在手指状态变化时上报，不再每帧重报所有手指。"
+        },
+        {
+          "t": "ABS_MT_SLOT 指定槽位",
+          "d": "先声明「接下来这段说的是第几个位置」，后续事件都归属这个槽位。"
+        },
+        {
+          "t": "上报该槽的 ID 与坐标",
+          "d": "在这一槽位块内给出 TRACKING_ID、POSITION_X/Y、PRESSURE 等属性。"
+        },
+        {
+          "t": "SYN_REPORT 结束一帧",
+          "d": "所有槽位的变化提交为一帧，系统据此更新全部手指状态。"
+        },
+        {
+          "t": "TouchInputMapper 汇总 slot",
+          "d": "把各槽位状态整理成「每个 pointer 一份完整状态」，并维护 ID 与 index 映射。"
+        },
+        {
+          "t": "生成多 pointer 的 MotionEvent",
+          "d": "产出 pointerCount、每个 pointerId 的坐标，以及带 actionIndex 的 POINTER_* 动作。"
+        }
+      ],
+      "code": {
+        "title": "Type B 两指帧示例与正确取值方式",
+        "body": "# ── Type B：先切槽（ABS_MT_SLOT），再报该槽的属性\n[  100.000000] EV_ABS  ABS_MT_SLOT           00000000   ← 切到 0 号位\n[  100.000000] EV_ABS  ABS_MT_TRACKING_ID    000000a1   ← 0 号位上有了一根手指\n[  100.000000] EV_ABS  ABS_MT_POSITION_X     00000280\n[  100.000000] EV_ABS  ABS_MT_POSITION_Y     000001e0\n[  100.000000] EV_ABS  ABS_MT_SLOT           00000001   ← 切到 1 号位\n[  100.000000] EV_ABS  ABS_MT_TRACKING_ID    000000b2   ← 1 号位上也有一根\n[  100.000000] EV_ABS  ABS_MT_POSITION_X     000003c0\n[  100.000000] EV_ABS  ABS_MT_POSITION_Y     00000200\n[  100.000000] EV_SYN  SYN_REPORT            00000000   ← 两指状态同时生效\n\n# ── 确认设备用的是 Type B（有 ABS_MT_SLOT 就是 B）\nadb shell getevent -lp /dev/input/event2 | grep -E \"ABS_MT_SLOT|ABS_MT_TRACKING_ID\"\n\n# ── 只观察槽位切换与身份变化\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_SLOT|TRACKING_ID|SYN_REPORT\"\n\n# ── Java 侧正确取值：pointerId 当身份，index 只是下标\nint idx = ev.findPointerIndex(pointerId);      // 每次都用 id 反查 index\nif (idx >= 0) {\n    float x = ev.getX(idx);                    // 用 index 取坐标\n    float y = ev.getY(idx);\n}\n\n// 多指变化：actionIndex 是 index，不是 id\nint changedIdx  = ev.getActionIndex();\nint changedId   = ev.getPointerId(changedIdx); // 要身份必须反查\n\n// 遍历当前所有存活的手指\nfor (int i = 0; i < ev.getPointerCount(); i++) {\n    int id = ev.getPointerId(i);\n    Log.d(\"MT\", \"pointerId=\" + id + \" x=\" + ev.getX(i) + \" y=\" + ev.getY(i));\n}",
+        "note": "没有 ABS_MT_SLOT 说明是 Type A 协议，多个点直接追加，不能用 slot 的思路去读。另外 slot 会复用，真正的身份永远是 TRACKING_ID / pointerId。"
+      },
+      "car": "车机中控大屏常支持双指缩放地图，副驾屏甚至支持独立的多指操作；手套模式会改变压力与接触面积的阈值，这些映射参数放在 InputDevice 的 .idc 配置文件里（比如 touch.pressure.scale、touch.size.scale）。所以「戴手套点不动」这类问题，先看 .idc 与 getevent 里的 PRESSURE 值，而不是先怀疑应用。",
+      "pitfalls": [
+        "把 slot 编号当成手指 ID：slot 会复用，真正的身份是 TRACKING_ID。",
+        "只处理 ACTION_DOWN / UP，漏掉 ACTION_POINTER_*，导致第二根手指完全不生效。",
+        "用 pointerIndex 当身份存进 Map，手指增减后数据错位。",
+        "把 actionIndex 当成 pointerId 用，取到了错误的手指坐标。"
+      ],
+      "quiz": [
+        {
+          "q": "Type B 协议区分手指靠什么？",
+          "o": [
+            "slot 编号本身就是身份",
+            "slot 定位 + TRACKING_ID 定身份",
+            "坐标出现顺序"
+          ],
+          "a": 1,
+          "w": "slot 会复用，身份必须靠 TRACKING_ID。"
+        },
+        {
+          "q": "第二根手指按下对应哪个动作？",
+          "o": [
+            "ACTION_DOWN",
+            "ACTION_POINTER_DOWN（带 actionIndex）",
+            "ACTION_MOVE"
+          ],
+          "a": 1,
+          "w": "非主 pointer 的变化用 POINTER_* 动作，并携带变化的 index。"
+        },
+        {
+          "q": "在整个手势期间保持不变的标识是？",
+          "o": [
+            "pointerIndex",
+            "pointerId",
+            "actionIndex"
+          ],
+          "a": 1,
+          "w": "pointerId 稳定，pointerIndex 会随手指增减变化。"
+        }
+      ],
+      "task": "解释清楚为什么 MotionEvent 里 pointerId 稳定而 pointerIndex 会变，并写出正确的取值方式（findPointerIndex → getX）。然后做一个实验：写一段代码在双指缩放时打印每根手指的 pointerId 与坐标，同时在终端跑 getevent 抓 TRACKING_ID，把两边数据对齐——你会第一次真正「看见」协议到 Java 对象的翻译过程。",
+      "recap": [
+        "Type A 每帧重报所有手指，Type B 用 slot 只报变化；有 ABS_MT_SLOT 就是 Type B。",
+        "slot 是位置会复用，TRACKING_ID 是身份永不复用；把两者混了就是多指错乱的根源。",
+        "pointerId 稳定、pointerIndex 会变；actionIndex 是 index 不是 id，取身份必须反查。"
+      ]
+    },
+    {
+      "id": "s4-07",
+      "title": "InputManager 启动源码",
+      "from": [
+        7
+      ],
+      "level": "源码",
+      "minutes": 22,
+      "hook": "InputManagerService 在 system_server 里只做两件事：开张，和传话。真正读设备、翻译事件、决定给谁的是 native 侧的三个对象加两条线程——它们全都跑在 system_server 进程内部。",
+      "scene": "车机偶发「触摸僵住三秒，之后又自己好了」。你以为是某个应用卡了，结果查下来是 system_server 里某条输入线程被别的服务拖住。因为输入线程和 AMS、WMS 同住一个进程，它一卡就是「整车级」的卡。",
+      "analogy": "InputManagerService 是总调度室的一间办公室：它挂牌（注册服务）、配人（建 native 对象）、开门（start）。真正跑运输的是三支队伍——EventHub 找货、InputReader 分拣、InputDispatcher 派送。调度室塌了，三支队伍一起停。",
+      "goal": "能说清 InputManagerService 在 SystemServer 的哪一段被创建、native 侧哪三个对象与两条线程被搭起来、start() 的时机为什么必须在窗口系统之后；能用 ps -T 与 dumpsys 判断输入线程是否健康。",
+      "terms": [
+        {
+          "k": "InputManagerService",
+          "v": "Java 侧门面，注册为系统服务，在 startOtherServices 阶段创建并 start"
+        },
+        {
+          "k": "NativeInputManager",
+          "v": "JNI 桥接对象，持有 native 的 InputManager 与一个 Looper，连接 Java 与 native"
+        },
+        {
+          "k": "EventHub",
+          "v": "负责 epoll 监听所有 /dev/input/event*，并处理设备热插拔"
+        },
+        {
+          "k": "InputReaderThread",
+          "v": "native 线程，跑 InputReader 的循环，负责读与加工"
+        },
+        {
+          "k": "InputDispatcherThread",
+          "v": "native 线程，跑 InputDispatcher 的循环，负责选窗口与投递"
+        }
+      ],
+      "points": [
+        "Java 侧的创建位置很明确：frameworks/base/services/core/java/com/android/server/input/InputManagerService.java，在 SystemServer 的 startOtherServices 阶段被 new 出来并调用 start()。它被放在 Other 段而不是 Bootstrap 段，原因很直接——输入依赖窗口系统，而窗口系统（WMS）也在 Other 段，且必须排在它前面。顺序错了，就会出现「有事件但无窗口可投」。",
+        "JNI 桥是理解全局的关键：frameworks/base/services/core/jni/com_android_server_input_InputManagerService.cpp 里创建 NativeInputManager，它持有 native 侧的 InputManager 对象和一个 Looper。Java 侧的调用（注入事件、查询设备、设置参数）全部经过它转给 native。所以「Java 改了参数没生效」，第一嫌疑是没走到 JNI 这一层。",
+        "native 三件套都在 frameworks/native/services/inputflinger/InputManager.cpp 里被搭起来：EventHub（设备发现与读取）、InputReader（把原始事件翻译成 NotifyMotionArgs/NotifyKeyArgs）、InputDispatcher（决定投给哪个窗口）。注意它们不是三个进程，而是同一个进程里的三个对象——这点常被误解，也是「输入问题会拖累整个系统」的结构性原因。",
+        "两条线程都跑在 system_server 进程里：InputReaderThread 与 InputDispatcherThread 都是 native Looper 线程。你可以用 ps -T -p $(pidof system_server) 直接看到它们。它们的健康状态决定了整机的交互手感——一旦其中一条长期处于 D 状态（不可中断睡眠）或被别的锁拖住，表现就是「触摸没反应、按键丢失」，甚至倒车影像切不过来。",
+        "start() 的时机是设计出来的，不是随手放的：必须等窗口系统准备好之后才开始投递。所以开机早期 dumpsys input 里出现 Waiting because no window has focus 是完全正常的，它只是状态描述，不是错误。很多人把这条日志当成故障上报，白折腾一轮。判断标准是「持续时间」：启动早期几秒内出现正常，稳定运行后还一直出现才是问题。"
+      ],
+      "steps": [
+        {
+          "t": "SystemServer startOtherServices",
+          "d": "进入 Other 段，此时 WMS 等窗口相关服务已经排在前面创建完成。"
+        },
+        {
+          "t": "new InputManagerService",
+          "d": "Java 侧门面被创建，并向 SystemServiceManager 注册，成为系统服务之一。"
+        },
+        {
+          "t": "JNI 建 NativeInputManager",
+          "d": "通过 JNI 创建桥接对象，它持有 native InputManager 与一个 Looper。"
+        },
+        {
+          "t": "native InputManager 初始化",
+          "d": "在 InputManager.cpp 里准备容器，接下来依次创建三件套。"
+        },
+        {
+          "t": "创建 EventHub",
+          "d": "EventHub 开始 epoll 监听 /dev/input，并建立 inotify 用于设备热插拔。"
+        },
+        {
+          "t": "创建 Reader 与线程",
+          "d": "InputReader 与 InputReaderThread 被创建，但线程还没开始跑。"
+        },
+        {
+          "t": "创建 Dispatcher 与线程",
+          "d": "InputDispatcher 与 InputDispatcherThread 被创建，同样处于待命状态。"
+        },
+        {
+          "t": "IMS.start() 启动线程",
+          "d": "两条线程真正跑起来，Reader 开始读设备，Dispatcher 开始等队列。"
+        },
+        {
+          "t": "WMS 就绪后正常投递",
+          "d": "有焦点窗口之后事件才有归宿，此前出现的无窗口日志属于正常状态。"
+        }
+      ],
+      "code": {
+        "title": "确认服务、线程与投递状态",
+        "body": "# 1) InputManagerService 是否已注册（服务名一般是 input）\nadb shell service list | grep -i input\nadb shell dumpsys input | head -20\n\n# 2) 两个 native 线程是否在 system_server 里跑着（关键检查）\nadb shell ps -T -p $(pidof system_server) | grep -iE \"InputReader|InputDispatcher\"\n# 期望看到两行，STATE 一般是 S（可中断睡眠，正常等事件）\n# 若长期是 D，说明被内核或其他锁拖住，优先怀疑存储/驱动阻塞\n\n# 3) 投递侧状态：焦点窗口、队列长度、是否在等窗口\nadb shell dumpsys input | grep -A12 \"Input Dispatcher State\"\nadb shell dumpsys input | grep -iE \"FocusedWindow|PendingEvent|InboundQueue|OutboundQueue\"\n\n# 4) 找 native 初始化代码（版本不同路径略有差异）\nrg -n \"InputManager::InputManager\" frameworks/native/services/inputflinger\nrg -n \"sp<InputReaderThread>\" frameworks/native/services/inputflinger\nrg -n \"class NativeInputManager\" frameworks/base/services/core/jni\n\n# 5) 看启动顺序（确认 IMS 是否排在 WMS 之后）\nadb logcat -b system -d | grep -iE \"Starting service.*(Input|Window)\"",
+        "note": "dumpsys input 里出现 Waiting because no window has focus 往往只是启动早期或切换窗口的瞬间状态，别当故障上报。判断看持续时长，稳定运行后还一直出现才是问题。"
+      },
+      "car": "车机上 system_server 的输入线程被拖住，表现非常「整车级」：触摸没反应、方向盘按键丢失、甚至倒车影像切不过来。定位方法是两条命令——ps -T 看两个线程是否长期处于 D 状态，dumpsys input 看队列长度是否持续增长。这两条一起看，就能区分「上游没数据」和「下游投不出去」。",
+      "pitfalls": [
+        "以为 InputManagerService 自己读设备：它只是门面，真正的读写全在 native 三件套里。",
+        "把「无窗口可投」的日志当崩溃原因上报，浪费一轮排查。",
+        "在 WMS 就绪前就断言输入坏了，实际上投递还没开始。",
+        "把三件套当成三个独立进程：它们同住 system_server，一荣俱荣一损俱损。"
+      ],
+      "quiz": [
+        {
+          "q": "InputManagerService 在哪个阶段被创建？",
+          "o": [
+            "startBootstrapServices",
+            "startOtherServices",
+            "Zygote 预加载时"
+          ],
+          "a": 1,
+          "w": "它依赖窗口系统，属于 Other 段，且排在 WMS 之后。"
+        },
+        {
+          "q": "InputReader 与 InputDispatcher 线程跑在哪个进程里？",
+          "o": [
+            "独立的 inputflinger 进程",
+            "system_server 进程内",
+            "每个应用进程各一份"
+          ],
+          "a": 1,
+          "w": "它们是 system_server 里的 native 线程，用 ps -T 能看到。"
+        },
+        {
+          "q": "dumpsys input 显示 no window has focus，通常说明？",
+          "o": [
+            "系统已经崩了",
+            "当前没有可投递的焦点窗口，可能只是启动早期或切换瞬间",
+            "输入设备坏了"
+          ],
+          "a": 1,
+          "w": "这是状态描述而非错误，要看持续时间来判断是否异常。"
+        }
+      ],
+      "task": "在设备上做两件事：① 用 ps -T 确认两个 native 输入线程存在，并记录它们的 STATE；② 从头抓一次开机日志，找出第一条 no window has focus 与最后一条之间的时间差。这个时间差就是「输入已经开始工作、但还没有窗口可投」的窗口期——理解它，你就不会再被这条日志误导。",
+      "recap": [
+        "IMS 在 startOtherServices 阶段创建并 start，native 三件套是 EventHub + InputReader + InputDispatcher。",
+        "两条线程同住 system_server，所以输入卡住会影响整机，用 ps -T 看它们的状态是最快的健康检查。",
+        "start 必须在 WMS 之后就绪，因此早期的无焦点窗口日志是正常状态，看持续时长而不是看有没有。"
+      ]
+    },
+    {
+      "id": "s4-08",
+      "title": "InputReader 源码精讲（五讲合并）",
+      "from": [
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "level": "源码",
+      "minutes": 30,
+      "hook": "InputReader 是整个输入链路里唯一「既懂硬件、又懂屏幕」的地方：它一手拿着设备上报的原始轴值，一手拿着屏幕的分辨率与旋转角度，把前者翻译成后者。",
+      "scene": "副驾屏点左边，响应出现在右边。你在 App 里改了半天的坐标补偿，换个分辨率又错。真相是 TouchInputMapper 的 Viewport 配错了——它拿中控屏的宽高去换算副驾屏的原始坐标，错在系统层，改 App 永远改不完。",
+      "analogy": "InputReader 是分拣车间：EventHub 把一堆贴着设备号的原件倒在传送带上，Reader 按设备号找到对应的分拣工（InputMapper），把「传感器方言的坐标」加工成「屏幕普通话的事件包」，再交给派送员（Dispatcher）。",
+      "goal": "能跟完 InputReaderThread::threadLoop → loopOnce → EventHub::getEvents → processEventsLocked → Mapper → NotifyArgs 的完整路径；能说出各类 InputMapper 的分工；能解释坐标从原始轴值到屏幕像素的换算依据。",
+      "terms": [
+        {
+          "k": "loopOnce",
+          "v": "InputReader 循环的单次执行体：取事件、处理、推给 Dispatcher"
+        },
+        {
+          "k": "InputMapper",
+          "v": "按设备类型分工的处理器：键盘、触摸、多点、鼠标、摇杆各一个"
+        },
+        {
+          "k": "Viewport",
+          "v": "描述显示区域的结构：分辨率、方向、displayId，坐标换算的依据"
+        },
+        {
+          "k": "NotifyMotionArgs",
+          "v": "Reader 产出交给 Dispatcher 的中间结构，含坐标、时间、源设备"
+        },
+        {
+          "k": "inbound 队列",
+          "v": "Dispatcher 侧的入站队列，Reader 推进去、Dispatcher 从里面取"
+        }
+      ],
+      "points": [
+        "主循环的骨架值得逐行记住：InputReaderThread::threadLoop 反复调用 loopOnce()，loopOnce 里做三件事——mEventHub->getEvents(timeout) 拿原始事件、processEventsLocked 逐个按 deviceId 分发给对应 Mapper 处理、最后把这一轮攒下的 args 一次性推入 Dispatcher 的 inbound 队列并唤醒它。注意「一次性推入」这个设计：批处理减少锁竞争，也让同一帧的事件保持原子性。",
+        "EventHub 只做搬运，不做解释：它用 epoll 监听所有 /dev/input/event*，用 inotify 监听设备增删，把「设备号 + type + code + value」原样交给上层。它不知道什么是坐标、什么是按键语义——那些都属于 Mapper 的职责。所以「设备插上没反应」要先查 EventHub 有没有发现设备（dumpsys input 的 Devices 段），而不是查 Mapper。",
+        "InputMapper 按设备类型分工，选错了整条链就错：KeyboardInputMapper 管按键与键盘布局映射（车机的方向盘按键通常落在这里）；TouchInputMapper 管单点触摸与坐标变换；MultiTouchInputMapper 管多点（ABS_MT_* 协议）；CursorInputMapper 管鼠标类；JoystickInputMapper 管摇杆。判断一个设备被分给哪个 Mapper，看 getevent -i 的 capabilities 与 dumpsys input 里的 Sources 字段。",
+        "坐标换算全在 TouchInputMapper 里，依据是 Viewport：设备给的是原始轴值（比如 0~4095），要按 Viewport 的 min/max、显示宽高、rotation、surface 方向做线性映射，还要处理 displayId 与 orientation。多屏车机的坐标错位几乎都出在这一步——配错 displayId 就会拿错屏的宽高去换算，表现是整体偏移或只有半屏能点。",
+        "Reader 与 Dispatcher 之间是「推完就走」：Reader 在持锁状态下把 NotifyMotionArgs 追加到 inbound 队列，然后立刻回去继续读设备，不等 Dispatcher 处理完。这个设计让读取不受投递阻塞，但也意味着「Dispatcher 慢」会直接体现为队列增长。所以看到队列持续上涨，问题在投递侧或 App 侧，不在 Reader。"
+      ],
+      "steps": [
+        {
+          "t": "InputReaderThread::threadLoop",
+          "d": "native 线程的主循环，反复调用 loopOnce，是整条读取链的发动机。"
+        },
+        {
+          "t": "loopOnce → EventHub::getEvents",
+          "d": "以超时方式等待事件，超时返回空表示这段时间没有输入，循环继续。"
+        },
+        {
+          "t": "epoll 返回就绪设备",
+          "d": "内核告知哪些 /dev/input/eventX 有数据可读，EventHub 逐个读出原始事件。"
+        },
+        {
+          "t": "processEventsLocked 按设备分发",
+          "d": "按 deviceId 找到该设备绑定的 InputMapper，把原始事件交给它处理。"
+        },
+        {
+          "t": "Mapper 处理原始轴值",
+          "d": "触摸走 Touch/MultiTouch，按键走 Keyboard，各自把原始码解释成语义。"
+        },
+        {
+          "t": "TouchInputMapper 换算坐标",
+          "d": "按 Viewport 的尺寸、方向、displayId 把原始轴值线性映射为屏幕像素。"
+        },
+        {
+          "t": "生成 NotifyMotionArgs",
+          "d": "打包成含坐标、压力、时间、source、displayId 的中间结构。"
+        },
+        {
+          "t": "推入 Dispatcher inbound 队列",
+          "d": "在持锁状态下追加到队列，随后唤醒 Dispatcher 线程，自己立刻返回继续读。"
+        },
+        {
+          "t": "唤醒 InputDispatcherThread",
+          "d": "Dispatcher 从队列取走事件，进入选窗口与投递流程（下一课的内容）。"
+        }
+      ],
+      "code": {
+        "title": "看设备能力、看原始序列、找坐标换算",
+        "body": "# 1) 设备能力（轴范围决定坐标怎么换算，这是换算的输入之一）\nadb shell getevent -lp /dev/input/event2\nadb shell dumpsys input | grep -A18 \"Device 0\"     # 看 Sources 与 Viewport\n\n# 2) 原始多点触摸序列（ABS_MT_* 协议）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION|SYN_REPORT\"\n\n# 3) 关键：Viewport 在哪里、配成什么样（多屏坐标错位必查）\nadb shell dumpsys input | grep -iE \"Viewport|displayId|orientation|logicalFrame|physicalFrame\"\n\n# 4) 找 Mapper 与坐标换算代码\nrg -n \"class TouchInputMapper\" frameworks/native/services/inputflinger/reader\nrg -n \"class MultiTouchInputMapper\" frameworks/native/services/inputflinger/reader\nrg -n \"rotateAndScale\" frameworks/native/services/inputflinger/reader\nrg -n \"configureVirtualKey\" frameworks/native/services/inputflinger/reader\n\n# 5) 判断某个设备被分给哪个 Mapper（看 Sources 字段）\n#    SOURCE_TOUCHSCREEN → Touch/MultiTouchInputMapper\n#    SOURCE_KEYBOARD    → KeyboardInputMapper\n#    SOURCE_MOUSE       → CursorInputMapper\nadb shell dumpsys input | grep -B2 -A6 \"Sources\"",
+        "note": "ABS_MT_POSITION_X/Y 的数值不是像素。必须先拿 getevent -lp 的 min/max，再加 dumpsys input 的 Viewport 宽高与方向，才能换算出屏幕坐标。跳过这两步去解释数值，一定对不上。"
+      },
+      "car": "多屏车机的坐标错位是高频问题：中控与副驾共用一套触摸设备时，若 Viewport 的 uniqueId / displayId / orientation 配错，Reader 会按错屏的宽高换算，表现为「点在左边、响应在右边」或「只有半屏能点」。正确顺序是先对 Viewport 配置，再看代码——直接改 Mapper 是治不好的，因为错的是输入参数不是算法。",
+      "pitfalls": [
+        "把 ABS_MT 原始值当像素用，换算出来永远对不上，还以为是驱动不准。",
+        "以为 Reader 会等 Dispatcher 处理完再读：它推完队列就走，队列涨说明下游慢。",
+        "多屏项目只改 Reader 逻辑不改 Viewport 配置，坐标依旧错。",
+        "把「设备插上没反应」直接怀疑 Mapper，其实要先确认 EventHub 有没有发现设备。"
+      ],
+      "quiz": [
+        {
+          "q": "InputReader 的原始事件从哪来？",
+          "o": [
+            "InputDispatcher 转发",
+            "EventHub::getEvents 通过 epoll 读 /dev/input",
+            "应用通过 Binder 上报"
+          ],
+          "a": 1,
+          "w": "EventHub 是设备层的唯一入口。"
+        },
+        {
+          "q": "多点触摸（ABS_MT_*）由哪个 Mapper 处理？",
+          "o": [
+            "KeyboardInputMapper",
+            "MultiTouchInputMapper",
+            "CursorInputMapper"
+          ],
+          "a": 1,
+          "w": "它专门处理 ABS_MT 协议的多点数据。"
+        },
+        {
+          "q": "多屏车机「点左边响应在右边」，最可能错在？",
+          "o": [
+            "触摸屏硬件坏了",
+            "TouchInputMapper 的 Viewport（尺寸/方向/displayId）配置",
+            "View 树的点击区域"
+          ],
+          "a": 1,
+          "w": "坐标换算依据 Viewport，配错就整体偏移或缩放。"
+        }
+      ],
+      "task": "抓一段 ABS_MT 原始序列，做一次手工换算：用 getevent -lp 拿到 min/max，用 dumpsys input 拿到 Viewport 的宽高，把原始坐标线性映射成像素，再与屏幕上实际触点位置对比，算出偏差比例。如果能对得上，说明你真正理解了坐标变换；如果对不上，偏差的模式（偏移还是缩放）会直接告诉你哪一项配置错了。",
+      "recap": [
+        "主循环：threadLoop → loopOnce → EventHub::getEvents → processEventsLocked → Mapper → NotifyMotionArgs → 推入 inbound 队列。",
+        "EventHub 只搬运不解释，语义全在 InputMapper；设备类型决定用哪个 Mapper，选错整条链都错。",
+        "坐标换算依据 Viewport（尺寸/方向/displayId），多屏错位先对配置再改代码。"
+      ]
+    },
+    {
+      "id": "s4-09",
+      "title": "InputReader 中的数据加工（两讲合并）",
+      "from": [
+        13,
+        14
+      ],
+      "level": "源码",
+      "minutes": 20,
+      "hook": "原始坐标是传感器说的「方言」，屏幕要听的是「普通话」。旋转、缩放、校准、压力阈值、防误触——这一整套翻译工作，全在 InputReader 里完成，一行都不用改 App。",
+      "scene": "车机屏幕是横屏装的，但触摸屏是竖屏贴的。用户在横屏界面上点右上角，响应出现在右下角。App 组说要加坐标补偿，你翻开 idc 配置发现只要改一行方向设置——这就是「加工层」的价值：改对了地方，一行顶一千行。",
+      "analogy": "这一层像海关：货物（原始事件）进来要过检疫（防误触与阈值）、要换算单位（坐标映射）、要贴标签（source 与 displayId）、要登记归类（按键映射）。所有转换都在关口完成，出了关就是标准品，下游不需要知道它原来是什么样。",
+      "goal": "理解从 raw 坐标到 MotionEvent 坐标的关键变换；知道 idc / kl / kcm 三类配置文件各管什么、放在哪里；能在不改 App 的前提下完成横屏映射、手套模式、自定义按键这三类车机常见定制。",
+      "terms": [
+        {
+          "k": ".idc 文件",
+          "v": "InputDeviceConfiguration，配触摸设备类型、压力/尺寸校准、关联 display、方向"
+        },
+        {
+          "k": ".kl 文件",
+          "v": "KeyLayoutMap，把扫描码（scan code）映射成 Android key code"
+        },
+        {
+          "k": ".kcm 文件",
+          "v": "KeyCharacterMap，决定按键在文字输入时产生什么字符"
+        },
+        {
+          "k": "DisplayViewport",
+          "v": "描述一块显示区域的尺寸与方向，坐标变换的目标坐标系"
+        },
+        {
+          "k": "source",
+          "v": "事件来源标记（触摸屏/键盘/鼠标），下游据此决定怎么处理"
+        }
+      ],
+      "points": [
+        "坐标变换是这一层最核心的加工：TouchInputMapper 拿到 DisplayViewport（含 orientation、logical/physical size、displayId），把设备的原始轴范围线性映射到显示坐标系。旋转屏的处理也在这里——同一个物理触摸屏，在横屏与竖屏下算出来的坐标完全不同，靠的就是 Viewport 里的方向信息。所以「旋转后坐标错」永远是这一层的问题。",
+        "按键的处理分两步，分别由两个文件负责：KeyboardInputMapper 先用 KeyLayoutMap（.kl）把驱动上报的扫描码映射成 Android key code（比如把某个 raw code 映射成 KEYCODE_VOLUME_UP），再由 KeyCharacterMap（.kcm）决定这个键在文字输入场景下产生什么字符。.kl 管「是哪个键」，.kcm 管「打出什么字」，两者不能混。",
+        "配置文件的位置与生效方式必须知道：/system/usr/idc/*.idc、/system/usr/keylayout/*.kl、/system/usr/keychars/*.kcm。文件名要与设备名匹配（把设备名里的空格换成下划线），否则配了也不生效——这是最常见的「改了没反应」原因。车厂通常把改动放 vendor 分区，此时还要注意 SELinux 标签，标签不对同样读不到。",
+        "加工产物是一份完整的 MotionEvent 语义：pointerCount、每个 pointer 的 x/y/pressure/size、action、downTime、eventTime、source、displayId。这些字段在下游全都会被用到——比如 Dispatcher 用 displayId 判断事件属于哪块屏，View 用 pressure 判断是否够格算点击。所以加工层出偏差，下游会用「看似无关」的方式表现出来。",
+        "车机定制几乎都落在这一层，这是本课最实用的结论：横屏坐标映射改 idc 的方向与尺寸；手套模式改压力与接触面积的阈值（touch.pressure.scale、touch.size.scale）；面板按键映射成自定义 KEYCODE 改 .kl。三件事都不用改 App，也不用改框架代码——找对配置文件，是最省成本也最不容易回归的做法。"
+      ],
+      "steps": [
+        {
+          "t": "RawEvent 累积到一帧",
+          "d": "EventHub 交上来的是单条原始事件，要按 SYN_REPORT 攒成一帧再处理。"
+        },
+        {
+          "t": "按设备选择处理路径",
+          "d": "根据设备的 capabilities 与 source，决定交给 Touch、MultiTouch 还是 Keyboard Mapper。"
+        },
+        {
+          "t": "读取 idc/kl/kcm 配置",
+          "d": "加载该设备的配置文件，得到校准参数、方向、按键映射表。"
+        },
+        {
+          "t": "坐标与方向变换",
+          "d": "按 Viewport 做线性映射与旋转，把设备坐标变成屏幕坐标。"
+        },
+        {
+          "t": "压力校准与阈值过滤",
+          "d": "按配置缩放压力与接触面积，过滤掉低于阈值的误触。"
+        },
+        {
+          "t": "生成带 displayId 的事件",
+          "d": "打包成含 source 与 displayId 的 MotionEvent 语义，明确它属于哪块屏。"
+        },
+        {
+          "t": "交给 Dispatcher 找窗口",
+          "d": "推入 inbound 队列，由 Dispatcher 依据 displayId 与焦点选目标窗口。"
+        }
+      ],
+      "code": {
+        "title": "三类配置文件与车机常见定制",
+        "body": "# ── 配置文件在哪（文件名要匹配设备名，空格换成下划线）\nadb shell ls /system/usr/idc/\nadb shell ls /system/usr/keylayout/\nadb shell ls /system/usr/keychars/\n\n# 看设备名（决定配置文件名该叫什么）\nadb shell getevent -i | grep -iE \"name|add device\"\n\n# ── .idc 常用项（触摸设备校准与屏幕关联）\n# touch.deviceType = touchScreen\n# touch.orientationAware = 1\n# touch.pressure.scale = 0.5          ← 手套模式常调这个\n# touch.size.scale = 0.8\n# touch.associatedDisplayId = 0       ← 多屏关键：这块触摸属于哪块屏\n# touch.orientation = ORIENTATION_90  ← 横屏贴竖屏屏时改这里\n\n# ── .kl 常用项（扫描码 → Android key code）\n# key 158    BACK\n# key 172    HOME\n# key 288    KEYCODE_GM_MEDIA          ← 车厂自定义键直接写自己的 keycode\n\n# ── 改了没反应时的三个检查\nadb shell dumpsys input | grep -iE \"KeyLayout|idc|Configuration\"   # 是否真的加载了\nadb shell ls -Z /system/usr/idc/                                   # SELinux 标签对不对\nadb logcat | grep -iE \"InputDevice|idc|KeyLayout\"                  # 加载失败会有日志\n\n# ── 验证：横屏映射是否生效（同一点在旋转前后坐标应跟着变）\nadb shell getevent -lt /dev/input/event2\nadb shell dumpsys input | grep -iE \"Viewport|orientation\"",
+        "note": "改完配置不需要重编框架，但要重启对应输入设备或整个 system_server 才会重新加载。文件名与设备名不匹配、或 SELinux 标签不对，都会表现为「改了完全没生效」——先查这两个，再怀疑配置项写错。"
+      },
+      "car": "车机定制最常见的三件事全在这一层：横屏坐标映射、手套模式阈值、把面板按键映射成自定义 KEYCODE。它们都在配置文件里，不用改 App、不用改框架代码，因此改动风险最低、最容易回归验证。反过来，如果看到有人在 App 里硬编码坐标补偿，基本可以判断他没找到这一层——这种补偿换个分辨率就失效。",
+      "pitfalls": [
+        "在 App 里硬编码坐标补偿，换屏或换系统版本立刻失效。",
+        "修改 .kl 后忘记同步到 vendor 分区或忘改 SELinux 标签，改动看起来没生效。",
+        "把 .kl 和 .kcm 搞混：前者决定是哪个键，后者决定打出什么字符。",
+        "配置文件名与设备名不匹配（空格、大小写），文件放对了却根本没被加载。"
+      ],
+      "quiz": [
+        {
+          "q": "屏幕旋转后的坐标变换主要发生在？",
+          "o": [
+            "View.onTouchEvent",
+            "TouchInputMapper + DisplayViewport",
+            "SurfaceFlinger"
+          ],
+          "a": 1,
+          "w": "native 层在生成 MotionEvent 前完成坐标映射，App 收到时已经是屏幕坐标。"
+        },
+        {
+          "q": "新增自定义车机按键的扫描码映射应改哪个文件？",
+          "o": [
+            "AndroidManifest.xml",
+            ".kl（KeyLayoutMap），并配合 idc 配置",
+            "bootanimation.zip"
+          ],
+          "a": 1,
+          "w": "键布局与字符映射属于输入设备配置层。"
+        },
+        {
+          "q": "多屏车机上，指定某块触摸屏属于哪块显示区域用哪个配置项？",
+          "o": [
+            "touch.orientationAware",
+            "touch.associatedDisplayId",
+            "touch.pressure.scale"
+          ],
+          "a": 1,
+          "w": "associatedDisplayId 决定这块触摸与哪块屏关联，是坐标映射的前提。"
+        }
+      ],
+      "task": "找出设备上的一个 idc 文件，逐行解释它的配置含义（特别是 touch.deviceType、touch.pressure.scale、touch.associatedDisplayId 三项）。然后做一次实验：把 pressure.scale 调大，用同样的力度触摸，观察 getevent 里的 PRESSURE 与 App 收到的 getPressure() 有什么变化——你会直观看到「加工」这个词的含义。",
+      "recap": [
+        "坐标变换靠 TouchInputMapper + DisplayViewport，旋转与多屏错位都出在这一层。",
+        ".kl 决定「是哪个键」，.kcm 决定「打出什么字符」，.idc 管触摸校准与屏幕关联。",
+        "改配置不改代码：横屏映射、手套模式、自定义按键都能在 /system/usr 下解决，前提是文件名与设备名匹配、SELinux 标签正确。"
+      ]
+    },
+    {
+      "id": "s4-10",
+      "title": "InputReader 总结：从字节到事件",
+      "from": [
+        15
+      ],
+      "level": "源码",
+      "minutes": 14,
+      "hook": "InputReader 的职责只有一句话：把设备事件变成标准的 Android 输入事件。它不决定给谁，不判断窗口，也不会产生 ANR——把这条边界记牢，排查时就不会改错地方。",
+      "scene": "同事报了「滑动时坐标偏 20px」的 bug，另一个同事花两天在 View 里加了坐标补偿，上线后换个分辨率又错。其实这个 bug 只需要三步排查，五分钟就能定位到 idc 里的一行配置——差别只在「知不知道 Reader 负责什么」。",
+      "analogy": "整条收货线复盘：读货（EventHub）、分类（选 Mapper）、加工（坐标与映射）、贴标签（source/displayId）、交给下一站（NotifyArgs）。任何一次「事件不对」，都能在这五步里定位到具体一站，而不是在终点大喊。",
+      "goal": "能用一句话概括 InputReader 的职责边界；能把四类常见 bug（设备没识别、坐标不对、按键码不对、事件丢失）准确对应到具体位置；能写出一份三步排查清单并指明每步用哪个工具。",
+      "terms": [
+        {
+          "k": "职责边界",
+          "v": "Reader 只造事件，不选窗口、不判 ANR、不改可见性"
+        },
+        {
+          "k": "帧聚合",
+          "v": "把到 SYN_REPORT 之前的原始事件攒成一帧，是「事件丢失」类 bug 的高发区"
+        },
+        {
+          "k": "设备识别",
+          "v": "EventHub 通过 inotify 发现新设备，识别失败就永远没有事件"
+        },
+        {
+          "k": "NotifyArgs 队列",
+          "v": "Reader 与 Dispatcher 之间的解耦缓冲，两侧卡顿都体现在这里"
+        }
+      ],
+      "points": [
+        "边界先划清，这是本课最重要的一条：Reader 只负责「把设备事件变成标准 Android 输入事件」。它不决定发给哪个窗口（那是 Dispatcher）、不判断窗口是否可见（那是 WMS）、不产生 ANR（ANR 来自 Dispatcher 等不到完成信号）。所以「点了没反应」如果发生在 Reader 之后的环节，改 Reader 一点用都没有。",
+        "四类常见 bug 与位置的对应关系，背下来能省很多时间：① 设备没被识别 → EventHub 的 inotify、设备权限、SELinux；② 坐标不对 → Mapper 的 Viewport 与 idc 配置；③ 按键码不对 → .kl 与 .kcm 映射表；④ 事件丢失或合并异常 → 帧聚合与 SYN_REPORT 处理。这四类占了 Reader 相关问题的绝大多数。",
+        "队列是双向的体温计：Reader 与 Dispatcher 之间用 NotifyArgs 队列解耦，dumpsys input 里能看到队列长度。如果 Reader 侧卡（比如某个 Mapper 里做了耗时操作），Dispatcher 就饿着；如果 Dispatcher 侧卡（比如目标窗口不响应），队列就会涨。同一根温度计，两个方向都能读。",
+        "「事件丢失」有一个容易被忽略的根因：帧聚合。Reader 必须把到 SYN_REPORT 之前的原始事件当成一帧来处理，如果驱动少发了一个 SYN_REPORT（或发晚了），这一帧就会被推迟甚至与下一帧合并，表现是「偶尔丢一个移动点」或「轨迹被拉直」。这类问题在 getevent 里能看出来——数一下每一帧的行数与 SYN 出现的节奏。",
+        "把边界内化成一个判断句：拿到任何输入问题，先问「事件有没有被正确造出来」。有 getevent 数据、有 dumpsys 的 Reader 输出、坐标与按键都合理，那问题一定在 Dispatcher 或 App 侧；反之就老老实实待在这一层查。这一句话能挡掉大半的方向性错误。"
+      ],
+      "steps": [
+        {
+          "t": "getevent 确认内核有数据",
+          "d": "最底层验证：设备节点有没有上报、帧结构是否完整（有没有按 SYN_REPORT 分帧）。"
+        },
+        {
+          "t": "EventHub 是否识别到设备",
+          "d": "看 dumpsys input 的 Devices 段，确认设备被发现且 capabilities 正确。"
+        },
+        {
+          "t": "Mapper 加工结果是否符合预期",
+          "d": "核对坐标映射（Viewport/idc）与按键映射（kl/kcm），确认语义正确。"
+        },
+        {
+          "t": "NotifyArgs 是否推到 Dispatcher",
+          "d": "看 inbound 队列与 Dispatcher 状态，确认事件已经交接过去。"
+        },
+        {
+          "t": "前四步正常则问题在下游",
+          "d": "此时应转向 Dispatcher 的目标窗口选择或 App 侧的 View 树分发。"
+        }
+      ],
+      "code": {
+        "title": "五步复盘与四类 bug 的定位口诀",
+        "body": "# ── 五步复盘（按顺序，不要跳）\n# 1) 内核有数据吗\nadb shell getevent -lt /dev/input/event2\n\n# 2) EventHub 认到设备了吗（Devices 段有没有它、capabilities 对不对）\nadb shell dumpsys input | grep -A12 \"Device 0\"\n\n# 3) Mapper 加工对吗（坐标 → Viewport / idc；按键 → kl / kcm）\nadb shell dumpsys input | grep -iE \"Viewport|KeyLayout|Configuration\"\n\n# 4) 事件推到 Dispatcher 了吗（队列长度）\nadb shell dumpsys input | grep -iE \"InboundQueue|PendingEvent\"\n\n# 5) 下游：目标窗口与 App\nadb shell dumpsys input | grep -B2 -A8 \"FocusedWindow\"\n\n# ── 四类 bug 的定位口诀\n# 「设备没识别」→ inotify / 设备权限 / SELinux 标签\nadb shell ls -Z /dev/input/\n# 「坐标不对」   → Viewport / idc（屏幕尺寸、方向、displayId）\nadb shell dumpsys input | grep -iE \"logicalFrame|physicalFrame|orientation\"\n# 「按键码不对」 → .kl / .kcm\nadb shell dumpsys input | grep -i \"KeyLayout\"\n# 「事件丢失」   → 帧聚合，数每帧的行数与 SYN_REPORT 节奏\nadb shell getevent -lt /dev/input/event2 | grep -c SYN_REPORT",
+        "note": "这五步的价值在于「不跳步」。跳过第 1、2 步直接看 App，是把 80% 的时间花在 20% 可能性的地方——而真正的原因往往就在被跳过的那两步里。"
+      },
+      "car": "车机「方向盘音量键无效」的标准排查顺序是：VHAL 有没有上报 → CarInputService 有没有转成 KeyEvent → Mapper 的映射表对不对 → Dispatcher 有没有把它派给焦点窗口 → App 有没有处理。前两步是车机特有的（手机上没有），后三步与本课完全相同。把这条顺序写成 checklist，比每次凭感觉猜要快得多。",
+      "pitfalls": [
+        "把 Reader 层的问题拿到 View 层打补丁，换个分辨率或版本就复发。",
+        "只看 App 日志，不做 getevent / dumpsys 的分层验证，永远定位不到真因。",
+        "把「事件丢失」归为「驱动不稳」，不去数 SYN_REPORT 的节奏，漏掉帧聚合问题。",
+        "在 Reader 里找 ANR 的原因，方向从第一步就错了。"
+      ],
+      "quiz": [
+        {
+          "q": "InputReader 不负责下面哪一项？",
+          "o": [
+            "坐标变换",
+            "设备识别",
+            "选择目标窗口"
+          ],
+          "a": 2,
+          "w": "选窗口是 InputDispatcher 的职责，边界要分清。"
+        },
+        {
+          "q": "按键码不对，优先检查什么？",
+          "o": [
+            "kl / kcm 映射表",
+            "Launcher 的布局",
+            "bootanimation.zip"
+          ],
+          "a": 0,
+          "w": "键布局表决定 scan code 到 key code 的映射。"
+        },
+        {
+          "q": "判断问题是 Reader 侧还是 Dispatcher 侧，最直接的依据是？",
+          "o": [
+            "App 有没有崩",
+            "NotifyArgs 队列长度与 Dispatcher 的待处理事件",
+            "屏幕刷新率"
+          ],
+          "a": 1,
+          "w": "队列是两侧共用的温度计，涨与空分别指向不同的卡点。"
+        }
+      ],
+      "task": "为「坐标偏移 20px」写一份三步排查清单，每一步都写明用什么工具、看什么字段、满足什么条件就跳到下一步。写完之后再为「按键按了没反应」写一份五步清单（含车机特有的 VHAL 两步）。这两份清单就是你的输入问题诊断手册。",
+      "recap": [
+        "Reader 只造事件：不选窗口、不判 ANR，边界清楚才不会改错地方。",
+        "四类 bug 对应四个位置：设备识别、坐标映射、按键映射、帧聚合。",
+        "五步复盘不能跳步，队列长度是 Reader 与 Dispatcher 两侧共用的体温计。"
+      ]
+    },
+    {
+      "id": "s4-11",
+      "title": "实战：动态控制触摸功能",
+      "from": [
+        16
+      ],
+      "level": "实战",
+      "minutes": 16,
+      "hook": "「行驶中禁用车机触摸」听起来像关个开关，实际上有三个完全不同的实现层次，选错层次的结果是：要么影响范围过大，要么被第三方窗口轻松绕过。",
+      "scene": "需求是「车辆行驶中，副驾屏不能操作视频界面」。有人直接关掉了整块副驾触摸屏，结果空调控制也一起不能用了，用户投诉。正确的做法是按窗口与场景禁用，而不是按设备禁用。",
+      "analogy": "给触摸装闸门有三种位置：总闸（设备层）、分区闸（分发/窗口层）、房间开关（应用层）。总闸一拉全屋黑，分区闸只关一间屋，房间开关只管自己那盏灯。选哪个，取决于你要影响的范围。",
+      "goal": "能说清动态控制触摸的三种层次及各自影响范围；能处理「手指还在屏幕上时拉闸」这个关键细节；能为一个真实的车机安全限制需求选出合适的实现层次。",
+      "terms": [
+        {
+          "k": "设备层禁用",
+          "v": "让 InputDevice 不再上报，或直接控制 /sys/class/input，影响该设备的全部窗口"
+        },
+        {
+          "k": "分发层禁用",
+          "v": "在 Dispatcher 或策略层按 displayId / 窗口 flags 丢弃或改道，粒度到屏或窗口"
+        },
+        {
+          "k": "应用层禁用",
+          "v": "View 的 enabled、onInterceptTouchEvent 或 FLAG_NOT_TOUCHABLE，只影响自己"
+        },
+        {
+          "k": "CarUxRestrictions",
+          "v": "车机的驾驶限制服务，行驶中会下发限制等级，是这类需求的典型状态来源"
+        },
+        {
+          "k": "ACTION_CANCEL",
+          "v": "中断手势的补偿事件，让接收方清理按下态，避免状态悬挂"
+        }
+      ],
+      "points": [
+        "设备层是最彻底也最危险的：通过 InputManagerService 把某个 InputDevice 置为不可用，或直接控制 /sys/class/input 下的设备节点，效果是「这块屏完全没有事件」。优点是一次生效、无法绕过；缺点是同一块屏上的所有界面（包括空调、仪表）一起失效——这正是前面那个投诉的成因。除非你要禁用的是整块物理屏，否则不要用这一层。",
+        "分发层是车机最常用的层次：在 InputDispatcher 或策略层按 displayId、窗口 flags、当前场景决定丢弃或改道事件。粒度可以到「某块屏的某类窗口」，既能实现安全限制，又不影响同一屏上的其他功能。车机的驾驶限制（CarUxRestrictions）通常就落在这一层——由限制服务下发状态，分发侧据此过滤。",
+        "应用层最轻但最容易被绕过：View 的 enabled=false、onInterceptTouchEvent 返回 true、或者给窗口加 FLAG_NOT_TOUCHABLE。它只影响自己的界面，改起来最省事，但如果系统里有别的窗口（比如悬浮的第三方应用、系统弹窗）压在同一个位置，它们照样能收到事件——所以「全局禁用」这种需求不能用这层实现。",
+        "拉闸时必须补发 ACTION_CANCEL，这是本课最容易漏的一条细节：如果用户手指还按在屏幕上时你禁用了触摸，那个 View 会一直以为自己处于按下态——高亮不消失、拖拽停在半路、长按计时器继续跑。正确做法是在禁用生效前，对当前正在接收事件的窗口补一个 ACTION_CANCEL，让它走正常的清理流程。",
+        "恢复比禁用更需要小心：恢复时要确认三件事——设备或窗口状态是否已重建、之前被 CANCEL 的手势是否需要丢弃（一般是不需要的，用户得重新按下）、以及多点场景下所有 pointer 是否都已经清空。很多「恢复后第一次触摸无效」的 bug，根源都在恢复流程里没有完全重置状态。"
+      ],
+      "steps": [
+        {
+          "t": "明确开关粒度",
+          "d": "先确定要禁用的是整机、某块屏、还是某个窗口，粒度决定层次。"
+        },
+        {
+          "t": "选定实现层次",
+          "d": "整块物理屏用设备层，按屏或窗口用分发层，只管自己界面用应用层。"
+        },
+        {
+          "t": "切换时保存 pointer 状态",
+          "d": "记录当前有哪些手指在屏上、分别属于哪个窗口，作为后续补偿的依据。"
+        },
+        {
+          "t": "对在途手势补发 CANCEL",
+          "d": "在禁用生效前给正在接收事件的窗口补 ACTION_CANCEL，避免状态悬挂。"
+        },
+        {
+          "t": "恢复时重建状态",
+          "d": "恢复后确认设备与窗口状态已重置，不残留按下态与 pointer 记录。"
+        },
+        {
+          "t": "回归多点与旋转场景",
+          "d": "专门测多指、旋转、分屏与新插入设备，这些是动态开关最易出问题的地方。"
+        }
+      ],
+      "code": {
+        "title": "三个层次的实现要点与 CANCEL 处理",
+        "body": "// ── 层次一：应用层（最轻，只管自己的界面）\n// 方式 A：窗口不可触摸\ngetWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);\n// 方式 B：拦截并吞掉事件\n@Override public boolean onInterceptTouchEvent(MotionEvent ev) {\n    if (mTouchDisabled) {\n        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {\n            // 注意：吞 DOWN 就收不到后续，直接把手势置为无效\n            return true;\n        }\n        return true;\n    }\n    return super.onInterceptTouchEvent(ev);\n}\n\n// ── 层次二：分发层（按屏 / 窗口，车机最常用）\n// 在策略侧按 displayId 过滤：伪代码示意\n// if (isTouchDisabledForDisplay(args.displayId)) {\n//     dropEvent(args);          // 直接丢弃\n//     return;\n// }\n\n// ── 关键：拉闸时给在途手势补 CANCEL\nprivate void cancelOngoingGesture() {\n    long now = SystemClock.uptimeMillis();\n    MotionEvent cancel = MotionEvent.obtain(\n            mDownTime, now, MotionEvent.ACTION_CANCEL, mLastX, mLastY, 0);\n    dispatchTouchEvent(cancel);   // 让 View 树走正常的清理流程\n    cancel.recycle();\n}\n\n// ── 恢复时必须重置的状态\n// mDownTime = 0; mActivePointerId = INVALID; mTouchDisabled = false;\n// 多点场景：清空所有 pointer 记录，不要只清主 pointer\n\n# 命令行验证：确认某个设备当前是否可用\nadb shell dumpsys input | grep -iE \"Device .*:|Enabled|Disabled\"\nadb shell getevent -lt /dev/input/event2   # 禁用生效后这里应无输出",
+        "note": "只看代码容易漏掉「在途手势」：用户按着屏幕时开关被切换，是最容易出状态悬挂的时刻。测试时一定要在按住不放的情况下触发禁用与恢复各一次。"
+      },
+      "car": "车机的驾驶安全限制（CarUxRestrictions）会在行驶中禁用视频与复杂交互，这类需求基本都在分发/策略层实现：由 UX 限制服务下发状态，分发侧据此按 displayId 或窗口过滤，而不是粗暴关掉整屏触摸。这样既能满足法规要求，又不会把空调、车窗这些必须可用的控制一起禁掉——这是车机与手机在输入策略上最大的差别。",
+      "pitfalls": [
+        "直接关设备不补 CANCEL，App 以为手指还按着，出现卡住的高亮或半途的拖拽。",
+        "在应用层做「全局禁用」，第三方窗口照样能收到事件，需求其实没实现。",
+        "用设备层实现「只禁视频界面」，结果整块屏的空调控制一起失效。",
+        "恢复流程只重置主 pointer，多点场景下残留的手指记录导致第一次触摸异常。"
+      ],
+      "quiz": [
+        {
+          "q": "中途禁用触摸时，必须补发哪个事件？",
+          "o": [
+            "ACTION_UP",
+            "ACTION_CANCEL",
+            "ACTION_DOWN"
+          ],
+          "a": 1,
+          "w": "CANCEL 让接收方清理手势状态，UP 会被误当成一次正常抬起。"
+        },
+        {
+          "q": "只禁用某个界面触摸，最轻量的做法是？",
+          "o": [
+            "关掉 /dev/input 设备",
+            "窗口 FLAG_NOT_TOUCHABLE 或 View 拦截",
+            "重启 system_server"
+          ],
+          "a": 1,
+          "w": "窗口级 flags 影响范围最小，也不会波及其他界面。"
+        },
+        {
+          "q": "「行驶中禁用副驾屏视频触摸」应优先落在哪一层？",
+          "o": [
+            "设备层，直接关副驾触摸屏",
+            "分发/策略层，按 displayId 与窗口过滤",
+            "应用层，让视频 App 自己禁"
+          ],
+          "a": 1,
+          "w": "既要生效范围准确又要不可绕过，分发层是车机的常规选择。"
+        }
+      ],
+      "task": "设计「行驶中禁用副驾屏视频触摸」的完整方案，写出四件事：① 状态来源（CarUxRestrictions 还是自定义信号）；② 生效层次与过滤条件；③ 拉闸时如何给在途手势补 CANCEL；④ 恢复流程要重置哪些状态。写完后自己挑一个反例：如果用户按着屏幕时车辆启动，你的方案会发生什么？",
+      "recap": [
+        "三个层次影响范围不同：设备层是整块屏、分发层可按屏或窗口、应用层只管自己。",
+        "拉闸必须补 ACTION_CANCEL，否则 View 的按下态会悬挂；恢复时要重置所有 pointer。",
+        "车机的安全限制走分发/策略层配 CarUxRestrictions，不要用关设备的方式实现。"
+      ]
+    },
+    {
+      "id": "s4-12",
+      "title": "事件分发源码（六讲合并精讲）",
+      "from": [
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "level": "源码",
+      "minutes": 30,
+      "hook": "事件分发是两个部门接力：系统那一侧只决定「这一单派给哪个窗口」，应用这一侧才决定「窗口内部由哪个 View 接」。搞混这两件事，就会在错误的楼层找错人。",
+      "scene": "一个滑动删除的列表项，偶尔会在滑动中途「弹回去」，手指还没抬。你怀疑是动画冲突，其实是父容器在 MOVE 阶段突然 intercept 了事件，子 View 收到了 ACTION_CANCEL，它按设计把状态回滚了——不是 bug，是你没理解分发的规则。",
+      "analogy": "像送快递：分拣中心（Dispatcher）只看地址（坐标 + 窗口 z 序）决定送到哪栋楼；楼里的前台（ViewGroup）再按房间号（子 View 顺序）逐层问「这是你的吗」。一旦某一层签收了（返回 true），后面的 MOVE 就直接送到那一层，不再重新问一遍。",
+      "goal": "能跟完 InputDispatcher → InputChannel → ViewRootImpl → ViewGroup → View 的完整链路；能解释 mFirstTouchTarget 的作用与 ACTION_CANCEL 的由来；能用三层嵌套布局写出可验证的分发实验。",
+      "terms": [
+        {
+          "k": "findTouchedWindowTargetsLocked",
+          "v": "Dispatcher 侧按坐标与 z 序找触摸目标窗口的方法"
+        },
+        {
+          "k": "InputChannel",
+          "v": "一对 socketpair，Dispatcher 与 ViewRootImpl 各持一端，事件跨进程靠它"
+        },
+        {
+          "k": "enqueueInputEvent",
+          "v": "App 侧把事件放进 ViewRootImpl 队列的入口"
+        },
+        {
+          "k": "mFirstTouchTarget",
+          "v": "ViewGroup 记住「消费了 DOWN 的那个子 View」，后续事件直接给它"
+        },
+        {
+          "k": "ACTION_CANCEL",
+          "v": "父容器中途拦截时，给原本消费的子 View 的补偿事件"
+        }
+      ],
+      "points": [
+        "派送侧的动作链很短但要记准：InputDispatcher.cpp 的 dispatchOnce → dispatchOnceInnerLocked → 按键走 findFocusedWindowTargetsLocked、触摸走 findTouchedWindowTargetsLocked → dispatchEventLocked 把事件写进目标窗口的 InputChannel。按键看焦点，触摸看坐标与 z 序——这是两者最本质的差别，也是「按键给了错误的窗口」和「触摸给了错误的窗口」排查方向不同的原因。",
+        "InputChannel 是一对 socketpair，不是 Binder：Dispatcher 持一端，应用侧 ViewRootImpl 里的 WindowInputEventReceiver 持另一端。事件跨进程传递走的是 socket 读写，所以它不受 Binder 事务大小与线程池的限制，但也会受 socket 缓冲区影响——极端的「事件堆积」在 App 侧表现为输入延迟，而不是 Binder 超时。",
+        "App 侧入口要记住四层：ViewRootImpl.enqueueInputEvent → doProcessInputEvents → deliverInputEvent → ViewPostImeInputStage.processPointerEvent → mView.dispatchPointerEvent。这之后才进入 DecorView/ViewGroup 的 Java 分发。中间任何一层做耗时操作（比如在主线程做重计算），都会让「事件进了进程但没被处理」，表现为卡顿而不是丢事件。",
+        "ViewGroup.dispatchTouchEvent 的规则是这一课的核心：DOWN 时先问自己的 onInterceptTouchEvent（默认 false），然后按 z 序（通常是从后往前，即后添加的先收到）遍历子 View 的 dispatchTouchEvent。一旦某个子 View 返回 true，ViewGroup 就把 mFirstTouchTarget 指向它；之后的 MOVE/UP 直接交给它，不再重新遍历整棵树——这个优化让滑动性能可控，但也意味着「后续事件不会再给别的子 View 机会」。",
+        "返回值的语义必须精确理解：onTouchEvent 返回 true 表示「我消费了这个事件」，Dispatcher 收到 handled 才会把事件从等待队列移除并继续下一个；如果整条链都不消费，DOWN 最终会回到 Activity.onTouchEvent（默认返回 false，事件被丢弃）。而当父容器在 MOVE 阶段开始 intercept 时，原本消费的子 View 会收到 ACTION_CANCEL——这不是错误补偿，而是让它有机会清理按下态（清除高亮、取消拖拽、停掉长按）。"
+      ],
+      "steps": [
+        {
+          "t": "Dispatcher 收到 NotifyMotionArgs",
+          "d": "来自 InputReader 的中间结构进入 Dispatcher 的 inbound 队列，被 dispatchOnce 取出。"
+        },
+        {
+          "t": "按坐标与 z 序找目标窗口",
+          "d": "触摸走 findTouchedWindowTargetsLocked，命中坐标且在最上层的窗口成为目标。"
+        },
+        {
+          "t": "写入 InputChannel",
+          "d": "事件被写入目标窗口的 socketpair 服务端，跨进程传递不经过 Binder。"
+        },
+        {
+          "t": "App 侧 onInputEvent",
+          "d": "ViewRootImpl 的 WindowInputEventReceiver 从 socket 读到事件，进入 Java 世界。"
+        },
+        {
+          "t": "enqueueInputEvent 入队",
+          "d": "事件进入 ViewRootImpl 的输入队列，等待主线程按顺序处理。"
+        },
+        {
+          "t": "doProcessInputEvents 取事件",
+          "d": "主线程在下一轮消息中取出并送入输入处理阶段（InputStage 链）。"
+        },
+        {
+          "t": "ViewPostImeInputStage",
+          "d": "处理指针事件，调用 mView.dispatchPointerEvent，进入 DecorView。"
+        },
+        {
+          "t": "ViewGroup 倒序遍历子 View",
+          "d": "DOWN 时先 onInterceptTouchEvent，再按 z 序逐个询问子 View 是否消费。"
+        },
+        {
+          "t": "记住 mFirstTouchTarget",
+          "d": "某个子 View 返回 true 就记下它，后续 MOVE / UP 直接投给它，不再遍历。"
+        },
+        {
+          "t": "handle 后 finishInputEvent",
+          "d": "Dispatcher 收到消费确认才移除事件；若中途被拦截，子 View 收到 ACTION_CANCEL。"
+        }
+      ],
+      "code": {
+        "title": "看窗口级派送 + 三层嵌套分发实验",
+        "body": "# ── 系统侧：看重放与目标窗口\nadb shell dumpsys input | grep -A20 \"Input Dispatcher State\"\nadb shell dumpsys input | grep -B2 -A8 \"FocusedWindow\"\n\n# ── 注入事件验证链路（注意：注入在 Reader 之前就分叉，别用它验驱动层）\nadb shell input tap 500 800\nadb shell input swipe 300 1200 300 400 300\n\n# ── 找源实现\nrg -n \"mFirstTouchTarget\" frameworks/base/core/java/android/view/ViewGroup.java\nrg -n \"findTouchedWindowTargetsLocked\" frameworks/native/services/inputflinger/dispatcher\n\n// ── 三层嵌套实验：每层都打印，滑动一次看真实顺序\n// 外层 ParentLayout / 中层 ChildLayout / 内层 TargetView\n@Override public boolean onInterceptTouchEvent(MotionEvent ev) {\n    Log.d(\"TOUCH\", name() + \" intercept action=\" + ev.getActionMasked());\n    return false;   // 先都不拦截，看完整下传路径\n}\n@Override public boolean onTouchEvent(MotionEvent ev) {\n    Log.d(\"TOUCH\", name() + \" onTouch action=\" + ev.getActionMasked());\n    if (ev.getActionMasked() == MotionEvent.ACTION_CANCEL) {\n        Log.d(\"TOUCH\", name() + \" 收到 CANCEL，应清理按下态\");\n    }\n    return true;    // 消费，观察 mFirstTouchTarget 的效果\n}\n\n// ── 反例实验：让外层在第 3 个 MOVE 开始拦截\n// if (ev.getActionMasked() == ACTION_MOVE && ++mMoveCount > 3) return true;\n// 预期：内层立刻收到 ACTION_CANCEL，随后 MOVE 全部由外层处理",
+        "note": "input tap / swipe 走的是 InputManager 注入通道，与真实触摸在 InputReader 之前就分叉了。用它验证 App 侧分发完全够用，但不要用它验证驱动层与坐标映射。"
+      },
+      "car": "车机上「方向盘按键不触发」的排查要严格分层：先在 getevent 看按键有没有进来（驱动层），再看 dumpsys input 的 Dispatcher 是否把它派给了焦点窗口（系统层），最后才看 View 树有没有处理。跳过前两层直接改 App，是最常见的白干——尤其是按键走焦点、触摸走坐标这条差别，很多人不知道，于是一直在错误的窗口上找问题。",
+      "pitfalls": [
+        "以为事件跨进程走 Binder：实际是 InputChannel 的 socketpair。",
+        "DOWN 被拦截后还指望子 View 继续收 MOVE——它收到的第一件事是 ACTION_CANCEL。",
+        "在 onInterceptTouchEvent 里做耗时判断，导致滑动首帧明显延迟。",
+        "把「事件没人消费」当成丢事件：DOWN 全链返回 false 时会被直接丢弃，这是设计行为。"
+      ],
+      "quiz": [
+        {
+          "q": "系统把事件送到应用窗口，靠的是什么通道？",
+          "o": [
+            "Binder 事务",
+            "InputChannel（socketpair）",
+            "共享内存 + 信号"
+          ],
+          "a": 1,
+          "w": "Dispatcher 与 ViewRootImpl 各持 socketpair 的一端。"
+        },
+        {
+          "q": "mFirstTouchTarget 的作用是？",
+          "o": [
+            "记录消费了 DOWN 的子 View，后续事件直接给它",
+            "记录屏幕刷新目标",
+            "标记窗口焦点"
+          ],
+          "a": 0,
+          "w": "避免每个 MOVE 都重新遍历整棵 View 树。"
+        },
+        {
+          "q": "父容器中途拦截后，原本消费的子 View 会收到？",
+          "o": [
+            "ACTION_UP",
+            "ACTION_CANCEL",
+            "什么也收不到"
+          ],
+          "a": 1,
+          "w": "CANCEL 让它有机会清理按下态，这是设计上的补偿。"
+        }
+      ],
+      "task": "写一个三层嵌套布局（外层 ViewGroup → 中层 ViewGroup → 叶子 View），在每层的 onInterceptTouchEvent 与 onTouchEvent 里打印日志，先让所有层都返回 false 滑一次，再让所有层都返回 true 滑一次，最后让外层在第 3 个 MOVE 开始拦截滑一次。三次日志对照，画出实际事件流，找出与你的预期不一致的地方——那个差异点就是这一课真正要教你的东西。",
+      "recap": [
+        "两个部门接力：Dispatcher 按坐标与 z 序选窗口（按键按焦点），ViewGroup 在窗口内按 View 树选目标。",
+        "InputChannel 是 socketpair 不是 Binder；mFirstTouchTarget 让后续 MOVE 不再重新遍历。",
+        "父容器中途拦截会给子 View 发 ACTION_CANCEL，这是补偿设计，不是 bug。"
+      ]
+    },
+    {
+      "id": "s4-13",
+      "title": "Key 事件拦截分析（两讲合并）",
+      "from": [
+        23,
+        24
+      ],
+      "level": "源码",
+      "minutes": 20,
+      "hook": "按键要过两道安检：入队前决定「系统要不要直接收走」，分发前再决定「要不要交给窗口」。你在 App 里等不到那个键，很可能在第一次安检就被拦下了。",
+      "scene": "产品要求「方向盘语音键按下时，当前 App 弹一个自定义面板」。你写了 onKeyDown 等 KEYCODE_VOICE，怎么按都没反应。日志里连 keyDown 都没打印——因为那个键在 PhoneWindowManager 里就被系统处理掉了，压根没有走到窗口。",
+      "analogy": "两道安检像进机场：第一道在门口查「这个包根本不让带上飞机」（电源键、唤醒键这类全局键），第二道在登机口查「这个包可以带但不许进客舱」（音量、返回、HOME 这类系统要用的键）。没通过第一道，你连候机厅都进不去。",
+      "goal": "能说清 interceptKeyBeforeQueueing 与 interceptKeyBeforeDispatching 的差别与各自负责的按键类型；知道策略在 Java 层（PhoneWindowManager）实现、却由 native 分发线程同步调用；能判断一个按键为什么到不了 App。",
+      "terms": [
+        {
+          "k": "interceptKeyBeforeQueueing",
+          "v": "入队前的拦截：处理电源键、唤醒、全局快捷键，此时事件还没进队列"
+        },
+        {
+          "k": "interceptKeyBeforeDispatching",
+          "v": "分发到窗口前的拦截：处理音量、返回、HOME、车机自定义键"
+        },
+        {
+          "k": "InputDispatcherPolicy",
+          "v": "native 侧的策略接口，实际实现在 Java 的 PhoneWindowManager，通过 JNI 回调"
+        },
+        {
+          "k": "拦截位掩码",
+          "v": "返回值决定是否交给 App、是否延时、是否触发系统动作，三者独立"
+        },
+        {
+          "k": "CarInputService",
+          "v": "车机侧把 VHAL/面板按键转成 KeyEvent 并做场景路由的服务"
+        }
+      ],
+      "points": [
+        "两个拦截点的位置决定了它们能做什么：interceptKeyBeforeQueueing 在事件刚进来、还没进入 inbound 队列时被调用，适合处理「必须立刻响应的全局键」——电源键、唤醒键、组合键，因为此时不做就可能错过唤醒时机；interceptKeyBeforeDispatching 在事件即将投给窗口之前被调用，适合处理「系统要吃掉、但可以晚一点判断」的键——音量、返回、HOME，因为这里已经知道当前焦点窗口是谁。",
+        "策略虽然写在 Java 层，却在 native 的关键路径上：实现类通常是 PhoneWindowManager，通过 native 的 InputDispatcherPolicy 接口回调。这意味着 native 的 InputDispatcherThread 会同步等一次 Java 侧的结果。所以你在拦截策略里做任何耗时操作（读文件、等锁、连 Binder），卡的不是某个 App，而是整机的按键响应——这是最容易造成「全局卡顿」的地方之一。",
+        "返回值是位掩码，不是布尔值，这一点必须清楚：它同时表达「是否交给 App」「是否延时处理」「是否触发系统行为」三件事。所以判断「按键去哪了」不能只看 true/false，要看具体哪一位被置上。被拦截的按键不会出现在任何窗口的 dispatchKeyEvent 里——不是被消费，是压根没送到。",
+        "按键与触摸在派送侧的找目标方式不同，这是排查方向的分水岭：触摸按坐标与 z 序找窗口（findTouchedWindowTargetsLocked），按键按焦点找窗口（findFocusedWindowTargetsLocked）。所以「按键给了错误的窗口」几乎都是焦点问题，而不是坐标问题——查焦点窗口（dumpsys input 里的 FocusedWindow）比查坐标有效得多。",
+        "车机按键多走一条额外链路：方向盘/面板按键常经 VHAL 上报，由 CarInputService 转成 KeyEvent 注入，再按场景路由（音量给音频、语音给助手、导航给地图）。所以车机上「App 收不到某个键」有三种可能：在 CarInputService 就被路由走了、在第一个拦截点被系统收走、在第二个拦截点被策略吃掉。判断顺序应当是从车机特有的那一层开始，再往标准链路走。"
+      ],
+      "steps": [
+        {
+          "t": "Dispatcher 收到 NotifyKeyArgs",
+          "d": "按键从 InputReader 过来，进入 Dispatcher 的处理路径，此时还没入队。"
+        },
+        {
+          "t": "interceptKeyBeforeQueueing",
+          "d": "先问策略「系统要不要直接处理」，电源键、唤醒键在这一步就被拿走。"
+        },
+        {
+          "t": "入 inboundQueue",
+          "d": "通过第一道安检的按键进入队列，等待分发时机。"
+        },
+        {
+          "t": "dispatchKeyLocked 前再拦截",
+          "d": "即将投给窗口前调用 interceptKeyBeforeDispatching，音量/返回/HOME 在此决断。"
+        },
+        {
+          "t": "策略决定拦截与系统动作",
+          "d": "返回位掩码，决定是否交给 App、是否延时、是否触发系统行为。"
+        },
+        {
+          "t": "未拦截则经 InputChannel 发送",
+          "d": "确定交给窗口后，按焦点窗口写入它的 InputChannel，跨进程送到 App。"
+        },
+        {
+          "t": "App dispatchKeyEvent",
+          "d": "ViewRootImpl 收到后走 dispatchKeyEvent → onKeyDown/onKeyUp，或交给 View 树。"
+        }
+      ],
+      "code": {
+        "title": "判断一个按键到底被谁拿走了",
+        "body": "# 1) 最底层：按键有没有进来（没有 → 驱动或 VHAL 层）\nadb shell getevent -lt | grep -E \"EV_KEY\"\n\n# 2) 事件层：系统有没有记录这个按键（有记录说明进了 Input 系统）\nadb shell logcat -b events -d | grep -iE \"key|am_\" | tail -20\n\n# 3) 焦点窗口是谁（按键按焦点派送，焦点错就全错）\nadb shell dumpsys input | grep -B2 -A6 \"FocusedWindow\"\n\n# 4) 打开策略层的按键日志（userdebug / eng）\nadb shell setprop log.tag.WindowManager VERBOSE\nadb shell setprop log.tag.PhoneWindowManager VERBOSE\nadb logcat -b system -d | grep -iE \"interceptKey|PhoneWindowManager|KeyEvent\" | tail -30\n\n# 5) 看代码里的两个拦截点\nrg -n \"interceptKeyBeforeQueueing\" frameworks/base/services/core/java/com/android/server/policy\nrg -n \"interceptKeyBeforeDispatching\" frameworks/base/services/core/java/com/android/server/policy\nrg -n \"interceptKeyBeforeDispatching\" frameworks/native/services/inputflinger/dispatcher\n\n# 6) 车机侧：按键是否在路由表里被分走了\nadb shell dumpsys car_service | grep -iE \"input|key\" | head -20",
+        "note": "电源键、唤醒键这类在第一道安检就被处理，App 里永远收不到；音量、返回、HOME 在第二道被吃。所以「等不到某个键」先分类，再决定要不要改代码。"
+      },
+      "car": "方向盘的「语音助手」「上一曲」这类按键通常不交给当前 App，而是系统直接处理：实现位置就在这两个拦截点，或者在 CarInputService 的按键路由表里。理解这一点能立刻解释「为什么 App 收不到这个键」——也让你在需求评审时就能说清「这个键要不要走系统」。反过来，如果产品确实要 App 拿到它，改动点不是 App，而是策略层的路由与拦截规则。",
+      "pitfalls": [
+        "在 App 里等一个被系统拦截的按键，永远收不到，还以为是焦点问题。",
+        "在拦截策略里做耗时操作，阻塞 native 分发线程，引发全局按键卡顿。",
+        "把按键当触摸查坐标：按键按焦点派送，查焦点才有效。",
+        "忽略 CarInputService 的路由层，在标准链路里找一个已经被车机侧分走的键。"
+      ],
+      "quiz": [
+        {
+          "q": "决定「按键是否交给窗口」的是？",
+          "o": [
+            "InputReader",
+            "PhoneWindowManager 的拦截策略（经 InputDispatcherPolicy 回调）",
+            "ViewRootImpl"
+          ],
+          "a": 1,
+          "w": "native 侧通过策略接口同步回调 Java 实现。"
+        },
+        {
+          "q": "电源键通常在哪个拦截点被处理？",
+          "o": [
+            "interceptKeyBeforeQueueing（入队前）",
+            "App 的 onKeyDown",
+            "onDraw"
+          ],
+          "a": 0,
+          "w": "全局唤醒类按键在入队前就要处理，否则可能错过唤醒时机。"
+        },
+        {
+          "q": "按键派送给哪个窗口，依据是什么？",
+          "o": [
+            "坐标与 z 序",
+            "焦点窗口",
+            "Activity 栈顶"
+          ],
+          "a": 1,
+          "w": "按键走 findFocusedWindowTargetsLocked，焦点决定归属。"
+        }
+      ],
+      "task": "挑一个系统按键（建议用音量键和语音键各一次），从 getevent 一路追到最终消费点：先用 getevent 确认它进了系统，再用 dumpsys 看焦点窗口，然后打开策略层日志看两个拦截点的判定结果，最后在 App 的 dispatchKeyEvent 里确认有没有收到。把「在哪一层消失」写下来——这就是按键排查的标准动作。",
+      "recap": [
+        "两个拦截点：入队前管全局键（电源/唤醒），分发前管系统键（音量/返回/HOME）。",
+        "策略在 Java（PhoneWindowManager）实现，却被 native 分发线程同步调用，里面做耗时操作会全局卡。",
+        "按键按焦点派送、触摸按坐标派送；车机还要先排除 CarInputService 的路由层。"
+      ]
+    },
+    {
+      "id": "s4-14",
+      "title": "触摸事件分离分析（两讲合并）",
+      "from": [
+        25,
+        26
+      ],
+      "level": "进阶",
+      "minutes": 18,
+      "hook": "一根手指本该只属于一个窗口。但现实中两只手可能同时在不同区域操作，系统手势还要随时「抢走」你的一根手指——分离机制就是解决「谁的手指归谁」的规则。",
+      "scene": "地图正在双指缩放，用户从屏幕边缘往内滑想调出返回手势，地图立刻收到 CANCEL，缩放被打断并回弹。用户觉得「卡了一下」，其实这是系统手势抢走了 pointer 的正常行为——不知道这条机制，就会去改地图代码。",
+      "analogy": "多指事件像一桌客人点菜：DOWN 那一刻系统就给每位客人分配了服务员（pointer → 窗口映射），之后上菜都找同一位，不会每道菜重新问「谁点的」。如果有人被领班临时叫走（pilferPointers），那位客人会被告知「你这单取消了」（CANCEL）。",
+      "goal": "能说清 DOWN 时建立的 pointer → 窗口映射如何决定后续分发；能区分 split touch 与 pilferPointers 两种机制；能解释系统手势导致 CANCEL 的完整过程；能在代码里正确处理分离后的 pointer 变化。",
+      "terms": [
+        {
+          "k": "pointer → 窗口映射",
+          "v": "DOWN 时为每个 pointer 记录归属窗口，之后 MOVE/UP 按映射分发而非重新找窗口"
+        },
+        {
+          "k": "split touch",
+          "v": "FLAG_SPLIT_TOUCH 允许同一次手势的不同手指落到不同窗口"
+        },
+        {
+          "k": "pilferPointers",
+          "v": "系统手势夺走指定 pointer 的机制，被夺走的窗口会收到 CANCEL"
+        },
+        {
+          "k": "TouchedWindow",
+          "v": "Dispatcher 里记录「哪个窗口正在被哪根手指触摸」的结构"
+        },
+        {
+          "k": "手势区",
+          "v": "屏幕边缘的保留区域，系统在此优先识别自己的手势"
+        }
+      ],
+      "points": [
+        "建映射的时机是 DOWN，这是理解分离机制的前提：系统在手指按下那一刻，就为每个 pointer 记录它落在哪个窗口（TouchedWindow），之后的 MOVE/UP 都按这份映射分发，而不是每个 MOVE 重新按坐标找窗口。这个设计让「手指滑出窗口边界」不会导致事件跑到别的窗口，但也意味着「映射建错了，整个手势都会给错窗口」。",
+        "split touch 解决的是「多指跨窗口」：默认情况下一次多指手势会归属同一个窗口（即使第二根手指落在别的区域），开启 FLAG_SPLIT_TOUCH 后，不同手指可以各自落到各自所在的窗口，各收各的事件。它的实际价值在于：一个半屏地图 + 半屏面板的界面里，两只手可以同时操作两边，而不必抢同一个窗口的事件流。",
+        "pilferPointers 是「系统抢手指」的正式机制：当系统识别出自己的手势（边缘返回、状态栏下拉、车机的手势条），它会调用 pilferPointers 把相关 pointer 从原窗口夺走。被夺走的窗口收到的是一份 ACTION_CANCEL（或对应 pointer 的 UP），必须据此清理状态。所以「滑到一半突然回弹」往往是系统手势的正常表现，不是应用 bug。",
+        "App 侧必须用 pointerId 而不是 index 跟踪手指：分离发生后，某个窗口收到的 MotionEvent 里 pointerCount 会变化，index 也随之重排，但 pointerId 保持不变。用 index 存状态（比如把「第 0 根手指」当主手指）在分离场景下必然错乱——这也是上一课「pointerId 稳定、index 会变」在这里的具体后果。",
+        "车机的分离规则比手机更严格，因为主驾与副驾可能同时操作：常见做法是按 displayId 做硬隔离（不同屏的触摸完全不混），再在屏内按手势区做软分离。理解这套规则，才能解释「为什么副驾的手势影响了主驾的地图」这类跨屏串扰问题——多数情况下是 displayId 绑定或分离规则配错了。"
+      ],
+      "steps": [
+        {
+          "t": "ACTION_DOWN 记录目标窗口",
+          "d": "为每个 pointer 记录它落点所在的窗口，建立 TouchedWindow 映射。"
+        },
+        {
+          "t": "系统策略判断是否分离",
+          "d": "根据 FLAG_SPLIT_TOUCH 与手势区规则，决定这些 pointer 是否共用一个窗口。"
+        },
+        {
+          "t": "MOVE 按映射分发",
+          "d": "后续移动按已建立的映射投给各自窗口与 InputChannel，不重新按坐标找。"
+        },
+        {
+          "t": "必要时 pilferPointers 夺走",
+          "d": "系统手势识别成功时，把相关 pointer 从原窗口手中夺走。"
+        },
+        {
+          "t": "被夺窗口收到 CANCEL",
+          "d": "原窗口收到 ACTION_CANCEL，需清理按下态与拖拽状态，避免悬挂。"
+        },
+        {
+          "t": "UP 时移除映射",
+          "d": "手指抬起后清除对应映射，为下一次手势重新建立做准备。"
+        }
+      ],
+      "code": {
+        "title": "正确处理分离：用 pointerId 跟踪，按 actionIndex 判断变化",
+        "body": "// ── 正确做法：pointerId 当身份，index 只是下标\nprivate final SparseArray<PointF> mPointers = new SparseArray<>();\n\n@Override public boolean onTouchEvent(MotionEvent ev) {\n    int action = ev.getActionMasked();\n    switch (action) {\n        case MotionEvent.ACTION_DOWN:\n        case MotionEvent.ACTION_POINTER_DOWN: {\n            int idx = ev.getActionIndex();\n            int id  = ev.getPointerId(idx);      // 身份\n            mPointers.put(id, new PointF(ev.getX(idx), ev.getY(idx)));\n            break;\n        }\n        case MotionEvent.ACTION_MOVE: {\n            // MOVE 不指明是哪根手指，必须遍历所有存活 pointer\n            for (int i = 0; i < ev.getPointerCount(); i++) {\n                int id = ev.getPointerId(i);\n                PointF p = mPointers.get(id);\n                if (p != null) { p.set(ev.getX(i), ev.getY(i)); }\n            }\n            break;\n        }\n        case MotionEvent.ACTION_POINTER_UP:\n        case MotionEvent.ACTION_UP: {\n            int idx = ev.getActionIndex();\n            mPointers.remove(ev.getPointerId(idx));  // 只移除离开的那根\n            break;\n        }\n        case MotionEvent.ACTION_CANCEL: {\n            // 分离或被系统夺走：全部清理，不要试图继续原手势\n            mPointers.clear();\n            break;\n        }\n    }\n    return true;\n}\n\n# 命令行侧：观察分离与夺走\nadb shell dumpsys input | grep -A10 \"TouchedWindow\"     # 谁在接收触摸\nadb shell dumpsys input | grep -iE \"displayId|SPLIT_TOUCH|NOT_TOUCHABLE\"",
+        "note": "ACTION_CANCEL 之后不要继续沿用之前的手指状态：系统已经把这个手势判为结束，继续用旧坐标画线就会出现「断线后突然连到新位置」的诡异轨迹。"
+      },
+      "car": "主驾与副驾同时操作中控双屏、或系统手势条与地图共存时，触摸分离直接决定「谁的手指归谁」。车机常按 displayId 做硬隔离，再在屏内做软分离；一旦绑定错了，「副驾操作影响主驾」这种跨屏串扰就会反复出现。排查时先看 dumpsys input 里的 displayId 与 TouchedWindow，再怀疑应用代码。",
+      "pitfalls": [
+        "用 index 猜手指，分离后 pointerCount 与 index 变化，事件立刻错乱。",
+        "假设一次手势的所有 MOVE 都会到同一个窗口，忽略 split touch 与系统夺走。",
+        "收到 ACTION_CANCEL 后继续沿用旧的按下态，出现断线、瞬移、拖影。",
+        "把系统手势导致的 CANCEL 当应用 bug，在应用层做无效修补。"
+      ],
+      "quiz": [
+        {
+          "q": "跨窗口的多指分发依赖什么？",
+          "o": [
+            "每次 MOVE 重新按坐标找窗口",
+            "DOWN 时建立的 pointer → 窗口映射",
+            "Activity 栈顺序"
+          ],
+          "a": 1,
+          "w": "Dispatcher 维护 TouchedWindow 映射，后续事件按映射分发。"
+        },
+        {
+          "q": "系统手势夺走手指后，原窗口会收到什么？",
+          "o": [
+            "ACTION_CANCEL",
+            "ACTION_DOWN",
+            "什么也收不到"
+          ],
+          "a": 0,
+          "w": "被夺走的目标必须收到 CANCEL 才能清理手势状态。"
+        },
+        {
+          "q": "分离发生后，哪个标识保持稳定？",
+          "o": [
+            "pointerIndex",
+            "pointerId",
+            "actionIndex"
+          ],
+          "a": 1,
+          "w": "pointerId 是身份，index 会随 pointer 增减重排。"
+        }
+      ],
+      "task": "写一个双指分别落在两个不同窗口的场景（可以是一个 Activity 两个分区，各带 FLAG_SPLIT_TOUCH），说明并验证三件事：① MotionEvent 的 actionIndex 在第二根手指按下时是什么；② pointerId 从按下到抬起是否保持不变；③ 当其中一根被模拟夺走时，窗口收到的是哪个动作。把三条结论写下来，比读十遍源码有用。",
+      "recap": [
+        "pointer → 窗口映射在 DOWN 时建立，后续 MOVE/UP 按映射分发，不重新按坐标找。",
+        "split touch 让不同手指落到不同窗口；pilferPointers 让系统能夺走手指，被夺走的窗口收 CANCEL。",
+        "跟踪手指必须用 pointerId；收到 CANCEL 必须全量清理，不能沿用旧状态。"
+      ]
+    },
+    {
+      "id": "s4-15",
+      "title": "dumpsys input 分析",
+      "from": [
+        27
+      ],
+      "level": "实战",
+      "minutes": 16,
+      "hook": "dumpsys input 是输入系统的一张 X 光片：设备、窗口、队列、最近一次 ANR 原因全在里面。学会读它，一半的现场勘查就不用远程连设备了。",
+      "scene": "用户报「副驾屏点不动」。你没有复现环境，只能要到一份日志。如果只要到 dumpsys input，你就能立刻判断：那块屏的窗口是不是被加了 NOT_TOUCHABLE、displayId 绑定对不对、waitQueue 有没有堆积。一份快照顶十次猜。",
+      "analogy": "读这份输出像看体检报告：Event Hub 段是「器官有没有接上」，Reader 段是「消化功能是否正常」，Dispatcher 段是「血液循环有没有堵」，末尾的 ANR 记录是「上次急救的原因」。从前往后看，先确认零件齐了，再看通路。",
+      "goal": "能按顺序读完 dumpsys input 的关键段落；能通过 Event Hub / Reader / Dispatcher 三段判断问题所在层次；能从窗口 flags 与队列长度定位「点不动」与「卡顿」两类问题。",
+      "terms": [
+        {
+          "k": "Event Hub State",
+          "v": "列出打开的 /dev/input 设备与其能力，设备没出现就是内核或权限问题"
+        },
+        {
+          "k": "Input Reader State",
+          "v": "每个设备的 Mapper 配置摘要，可核对坐标变换与 display 绑定"
+        },
+        {
+          "k": "Input Dispatcher State",
+          "v": "焦点窗口、touched windows、窗口 flags、队列长度、最近 ANR"
+        },
+        {
+          "k": "NOT_TOUCHABLE",
+          "v": "窗口 flag，表示这个窗口不接受触摸——「点不动」最常见的直接原因"
+        },
+        {
+          "k": "waitQueue",
+          "v": "已分发但未收到完成确认的事件队列，持续堆积就是输入 ANR 的前兆"
+        }
+      ],
+      "points": [
+        "读的顺序很重要，建议固定为四段：Input Manager State（全局配置与设备列表）→ Event Hub State（设备有没有被打开）→ Input Reader State（Mapper 与坐标配置）→ Input Dispatcher State（窗口与队列）。这个顺序对应数据流的顺序，从上游往下游读，能保证你不在下游解释上游的缺失。",
+        "Event Hub State 是「设备在不在」的唯一判据：它列出 /dev/input 下被成功打开的路径、设备能力、以及 .kl/.idc 的加载结果。如果目标设备根本没出现在这一段，问题一定在内核驱动、设备权限或 SELinux 标签，去看 Mapper 是浪费时间。这一条能立刻省掉大量无效排查。",
+        "Input Dispatcher State 是信息量最大的一段，重点看四样：① focused window 是不是你预期的那个窗口（按键全靠它）；② touched windows 与它们的 flags（触摸靠它）；③ inboundQueue 与 waitQueue 的长度（看有没有堆积）；④ 末尾的 recent ANR 段落（看上次为什么超时）。四样一起看，能区分「没给到」和「给了没处理」。",
+        "「点不动」与「卡顿」在报告里长得完全不一样，学会区分很重要：点不动通常是窗口 flags 的问题——看有没有 NOT_TOUCHABLE、有没有被 UX 限制动态加了不可触摸、或者该窗口压根不在 touched windows 里；卡顿则是队列问题——waitQueue 持续增长说明 App 没及时 finishInputEvent，也就是主线程忙。前者查 flags，后者查主线程。",
+        "把输出存成文件再 grep，是最实用的操作习惯：adb shell dumpsys input > input.txt，然后用 grep -n 定位段名。直接在终端里滚动查看，几乎一定会漏掉末尾的 ANR 记录——而那段往往就是答案。另外注意段名在不同 Android 版本上略有差异，先 grep 一遍确认实际名字，再按名字搜索。"
+      ],
+      "steps": [
+        {
+          "t": "导出到文件",
+          "d": "adb shell dumpsys input > input.txt，避免终端滚动漏掉关键段落。"
+        },
+        {
+          "t": "看 Event Hub State 查设备",
+          "d": "确认目标设备被打开、能力正确，设备不在就停在这里查驱动与权限。"
+        },
+        {
+          "t": "看 Input Reader State 核配置",
+          "d": "核对 Mapper 与坐标配置、displayId 绑定，判断加工层是否配错。"
+        },
+        {
+          "t": "看 Dispatcher 的焦点与窗口",
+          "d": "确认焦点窗口与 touched windows 是否符合预期，检查窗口 flags。"
+        },
+        {
+          "t": "检查队列长度与 ANR 段落",
+          "d": "waitQueue 堆积说明 App 未及时确认；末尾的 recent ANR 给出上次超时原因。"
+        },
+        {
+          "t": "回到源码定位异常层",
+          "d": "根据前面判断出的层次，直接去那一层的代码找，不再全链路乱翻。"
+        }
+      ],
+      "code": {
+        "title": "分段读取与关键字段过滤",
+        "body": "# 导出后按段定位（比在终端滚动可靠得多）\nadb shell dumpsys input > input.txt\ngrep -n \"Input Manager State\\|Event Hub State\\|Input Reader State\\|Input Dispatcher State\" input.txt\n\n# ── 第一段：设备在不在（不在 → 驱动/权限/SELinux）\ngrep -n -A20 \"Event Hub State\" input.txt\nadb shell ls -Z /dev/input/          # 顺带看权限与 SELinux 标签\n\n# ── 第二段：Reader 的配置对不对（坐标、displayId）\ngrep -n -A15 \"Input Reader State\" input.txt\ngrep -inE \"Viewport|displayId|orientation|KeyLayout\" input.txt\n\n# ── 第三段：Dispatcher 的窗口与队列（信息量最大）\ngrep -n -A25 \"Input Dispatcher State\" input.txt\ngrep -inE \"FocusedApplication|FocusedWindow|TouchedWindow|NOT_TOUCHABLE|waitQueue|inboundQueue\" input.txt\n\n# ── 第四段：最近的 ANR 与丢弃记录（常被漏看，往往就是答案）\ngrep -inE \"ANR|Application is not responding|drop|Dropped\" input.txt | tail -20\n\n# 常用组合：一份快照 + 一次实时抓取，互相印证\nadb shell dumpsys input | grep -iE \"FocusedWindow|NOT_TOUCHABLE\"\nadb shell getevent -lt /dev/input/event2 &   # 同时看原始事件有没有在动",
+        "note": "把输出存文件再 grep，比在终端滚动查看可靠得多。段名在不同版本略有差异，先 grep 一遍确认实际名字，再按名字搜索——照抄别人的关键字经常搜不到。"
+      },
+      "car": "车机「副驾屏点不动」的第一动作就是看 Dispatcher State：先确认该 display 的窗口 flags 里有没有被动态加上 NOT_TOUCHABLE（很多是 UX 限制或儿童锁加上去的），再确认 displayId 绑定是否正确。这两项能解释掉大部分「某块屏不响应」的问题，且不需要复现环境——只要一份 dumpsys 快照就够。",
+      "pitfalls": [
+        "只看输出开头，漏掉末尾的 ANR / drop 记录，而那正是答案所在。",
+        "把 NOT_FOCUSABLE 当成不能触摸：真正拒绝触摸的是 NOT_TOUCHABLE 等 flags。",
+        "设备没在 Event Hub 段出现，却去查 Mapper 与 View 树，方向从一开始就错。",
+        "照抄别人给的 grep 关键字，版本不同段名不一致，搜不到就以为没有这一项。"
+      ],
+      "quiz": [
+        {
+          "q": "设备未被识别，应该看哪一段？",
+          "o": [
+            "Event Hub State",
+            "Input Dispatcher State",
+            "Recent ANR"
+          ],
+          "a": 0,
+          "w": "Event Hub 列出它成功打开的输入设备，没有就是没被发现。"
+        },
+        {
+          "q": "waitQueue 持续堆积意味着什么？",
+          "o": [
+            "App 未及时 finishInputEvent（主线程忙）",
+            "屏幕分辨率配错",
+            "内核没有上报事件"
+          ],
+          "a": 0,
+          "w": "分发后等不到完成确认，正是输入 ANR 的前兆。"
+        },
+        {
+          "q": "「某个窗口点不动」最该先查什么？",
+          "o": [
+            "该窗口的 flags 是否含 NOT_TOUCHABLE",
+            "屏幕亮度",
+            "应用是否装了最新版"
+          ],
+          "a": 0,
+          "w": "flags 是触摸是否生效的直接开关，也包括 UX 限制动态加上的情况。"
+        }
+      ],
+      "task": "导出一份 dumpsys input，做四件事：① 找出当前 focused window 是哪个；② 找出一个带 NOT_TOUCHABLE 的窗口并解释它为什么需要这个 flag；③ 记录 inboundQueue 与 waitQueue 的长度；④ 找末尾有没有 ANR 记录，如果有，说明当时是哪个窗口超时。这四步做完，你就拥有了一份自己设备输入系统的完整「体检报告」。",
+      "recap": [
+        "读的顺序固定在四段：Manager → Event Hub → Reader → Dispatcher，与数据流同向。",
+        "Event Hub 段判「设备在不在」，缺了就别往 Mapper 里查。",
+        "点不动看窗口 flags（NOT_TOUCHABLE），卡顿看 waitQueue；末尾 ANR 段落最容易被漏，却常是答案。"
+      ]
+    },
+    {
+      "id": "s4-16",
+      "title": "ANR 产生源码分析",
+      "from": [
+        28
+      ],
+      "level": "源码",
+      "minutes": 24,
+      "hook": "Input ANR 不是一句「应用慢」就能概括的：它是「事件派出去了，窗口在 5 秒内没把回执交回来」这一件具体的事。判定的不是 AMS，也不是你的应用，而是 InputDispatcher。",
+      "scene": "logcat 里跳出 ANR in com.example.map。开发一看主线程栈停在 Looper.loop，立刻说「主线程是空闲的，不是我们的问题」。但日志上半句写着 Input dispatching timed out，等的是另一个窗口——真正卡住的是焦点切换，不是这个应用的主线程。只看栈，结论一定错一半。",
+      "analogy": "像快递员按门铃没人应：包裹（事件）已经送到了，收件方（窗口）5 秒内既没签收也没拒收，系统就记一笔投诉（ANR）。但「没人应」有两种情况——家里有人但腾不出手（主线程忙），或者压根送错了门（窗口没焦点）。这两种处理方式完全不同。",
+      "goal": "能说清 Input ANR 的判定者与超时机制；能区分「投出去没回执」与「没有可投窗口」两类超时；能按「日志 → traces → dumpsys」三步建立完整证据链，并据栈形态判断修复方向。",
+      "terms": [
+        {
+          "k": "finishInputEvent",
+          "v": "应用处理完事件后回给 Dispatcher 的完成确认，缺了它就算超时"
+        },
+        {
+          "k": "waitQueue",
+          "v": "Dispatcher 里「已投递、等回执」的队列，ANR 就是从它超时触发的"
+        },
+        {
+          "k": "Input dispatching timed out",
+          "v": "输入超时的标志日志，后半句会写明等的是哪个窗口"
+        },
+        {
+          "k": "nativePollOnce",
+          "v": "主线程空闲等消息时的栈顶，看到它说明主线程没在忙"
+        },
+        {
+          "k": "traces 文件",
+          "v": "/data/anr/ 下的调用栈快照，是 ANR 分析的核心证据"
+        }
+      ],
+      "points": [
+        "判定权在 Dispatcher，这一点决定了排查入口：事件投递后进入等待队列，超时（Input ANR 的超时是 5 秒量级）仍未收到 finishInputEvent，就触发 ANR 流程，再回调 InputManagerService 上报给 AMS。所以「谁判的」是 Dispatcher，「谁记的」是 AMS——你在应用里找判定逻辑永远找不到。",
+        "两类超时必须先分清，否则方向全错：一类是「投出去了但没回执」——应用主线程卡住、或者处理太慢，这是真 ANR；另一类是「根本没有可投窗口」——窗口未就绪、焦点丢失、或者目标窗口标了 not touchable，日志里是 waiting 而不是 ANR。后者经常被误报成 ANR，实际系统并没有判定任何应用超时。",
+        "「ANR in」后面那半句比栈更有用：日志通常会写明等的是哪个窗口、队列里有什么、以及为什么没能派送（比如 Waiting because the focused window has not finished processing）。这句话直接指出卡在哪一步，比翻 Stack 快得多——很多人习惯先看 traces，其实应该先读这句。",
+        "栈形态决定修复方向，三种典型不要混：① 主线程在 BinderProxy.transact → 同步 IPC 等服务端，解法是异步化加超时；② 主线程在 SQLite / BitmapFactory / 文件 IO → 主线程做了重活，解法是移到工作线程；③ 主线程在 nativePollOnce → 主线程空闲，问题在窗口焦点或事件没送达，改应用代码没用。用「加线程」应付第三种，是典型的药不对症。",
+        "证据链要三方对齐才算成立：logcat 的 ANR 记录（时间点与原因）→ /data/anr/ 下的 traces（当时的栈）→ dumpsys input 的等待队列（当时的窗口与队列状态）。三者时间对得上，才能说「是这一串因果导致的」。只拿其中一份下结论，很容易把结果当原因——比如把 ANR 时刻的高 CPU 占用当成根因，其实那是前面积压造成的后果。"
+      ],
+      "steps": [
+        {
+          "t": "Dispatcher 投递事件到窗口",
+          "d": "事件写入目标窗口的 InputChannel，同时记入等待队列准备收尾。"
+        },
+        {
+          "t": "事件进入等待队列",
+          "d": "此时系统开始计时，等应用回一个「我处理完了」的确认。"
+        },
+        {
+          "t": "5 秒内未收到 finishInputEvent",
+          "d": "超时计时到期，Dispatcher 认定这次投递失败，进入 ANR 流程。"
+        },
+        {
+          "t": "触发 ANR 流程",
+          "d": "记录超时原因、等待的窗口、队列内容，作为后续分析的原始材料。"
+        },
+        {
+          "t": "回调 IMS 上报 AMS",
+          "d": "通过 InputManagerService 把超时信息上报给 ActivityManagerService。"
+        },
+        {
+          "t": "AMS 抓 traces 并记录日志",
+          "d": "AMS 抓取各进程栈写入 /data/anr/，并在 logcat 打印 ANR in 记录。"
+        },
+        {
+          "t": "logcat 出现 ANR in",
+          "d": "开发看到的入口日志，注意紧随其后的原因说明往往比栈更关键。"
+        },
+        {
+          "t": "按栈形态分类定位",
+          "d": "依主线程栈判断是同步 IPC、主线程重活，还是窗口焦点问题。"
+        }
+      ],
+      "code": {
+        "title": "还原一次 Input ANR 的完整证据链",
+        "body": "# 1) 先确认是输入超时，而不是别的 ANR（内存、服务启动超时等）\nadb logcat -d | grep -iE \"ANR in|Input dispatching timed out\" | tail -20\n# 关键：读「Input dispatching timed out」后面半句，它写明等的是哪个窗口\n\n# 2) 看 Dispatcher 当时在等什么（队列与焦点）\nadb shell dumpsys input | grep -A25 \"Input Dispatcher State\" | \\\n  grep -iE \"PendingEvent|waitQueue|outboundQueue|FocusedWindow|TouchedWindow\"\n\n# 3) 拿 traces（部分设备需 root，或者直接用 bugreport 最稳）\nadb shell ls -lt /data/anr/ | head\nadb shell cat /data/anr/anr_* | head -100\n\n# 4) 一份完好的 bugreport 包含全部三方证据，最推荐\nadb bugreport ./bugreport.zip\n\n# 5) 在 traces 里定位主线程栈（找 \"main\" prio=5 那一段）\n#    三种典型：BinderProxy.transact / SQLite|BitmapFactory|FileInputStream / nativePollOnce\n\n# 6) 时间线对齐：ANR 时刻往前推 5 秒，看那段时间有什么操作\nadb logcat -d -v time | grep -B5 -A5 \"Input dispatching timed out\"",
+        "note": "日志里 Input dispatching timed out 后面通常跟着「等的是哪个窗口、队列里有什么」，这半句比栈更有用。先读它，再决定要不要翻 traces。"
+      },
+      "car": "车机 ANR 有很强的场景性：倒车影像一进来就抢占焦点，原来的前台窗口立刻失去焦点，此时正好有触摸事件就会报「无可投窗口」。这类不算应用的 ANR，但如果产品要求「倒车时后台服务不能卡」，就得从窗口与焦点策略上改，而不是去查那个被切到后台的应用代码。识别这种场景性，是车机 ANR 分析区别于手机的关键。",
+      "pitfalls": [
+        "把「无窗口可投」的 waiting 日志当成 ANR 上报，误报一个不存在的超时。",
+        "只看栈不看等待队列，结论往往错一半——栈可能完全正常。",
+        "主线程栈在 nativePollOnce 就断言「应用没问题」，也可能没拿到焦点、事件根本没送达。",
+        "把 ANR 时刻的高 CPU 当成根因，其实它往往是前面积压造成的后果。"
+      ],
+      "quiz": [
+        {
+          "q": "Input ANR 的判定发生在？",
+          "o": [
+            "应用主线程",
+            "InputDispatcher 等待回执超时",
+            "AMS 定时轮询"
+          ],
+          "a": 1,
+          "w": "Dispatcher 等不到 finishInputEvent 才触发并上报。"
+        },
+        {
+          "q": "主线程栈停在 nativePollOnce，最可能的解释是？",
+          "o": [
+            "主线程在忙计算",
+            "主线程空闲，问题在窗口焦点或事件未送达",
+            "内存不足"
+          ],
+          "a": 1,
+          "w": "这表示主线程在等消息，不表示它被卡住。"
+        },
+        {
+          "q": "「Input dispatching timed out」后面哪部分信息最有用？",
+          "o": [
+            "进程名",
+            "等待的窗口与队列内容",
+            "设备型号"
+          ],
+          "a": 1,
+          "w": "它直接告诉你卡在哪一步、等的是谁。"
+        }
+      ],
+      "task": "用 bugreport（或在测试机上构造一次同步 Binder 阻塞）抓一次真实的 Input 超时，写出三要素：等待的窗口是哪个、队列里积压了什么、主线程栈顶在哪。然后判断它属于「投出去没回执」还是「没有可投窗口」，并给出对应的修复方向。这个三要素模板是你以后处理所有 ANR 的固定动作。",
+      "recap": [
+        "Input ANR 由 Dispatcher 判定：投递后 5 秒没收到 finishInputEvent 就上报 AMS。",
+        "两类超时要分清：没回执（真 ANR）与无窗口可投（不是应用问题），日志关键词不同。",
+        "栈形态决定修复方向：同步 IPC、主线程重活、主线程空闲（焦点问题）三种处理方式完全不同。"
+      ]
+    },
+    {
+      "id": "s4-17",
+      "title": "ANR 实例分析（两讲合并）",
+      "from": [
+        29,
+        30
+      ],
+      "level": "实战",
+      "minutes": 20,
+      "hook": "一份 ANR 报告就像一份病历：先看超时原因，再看主线程栈，最后回看 5 秒前的日志。三段对齐才能确诊——只看其中一段，都是在猜。",
+      "scene": "两份报告摆在面前：一份主线程在等 Binder，一份主线程在做图片解码。看起来都是「主线程卡住」，但修复方案完全不同——一个要异步化加超时，一个要把重活挪走。如果都用「加个线程试试」，至少有一份会白改。",
+      "analogy": "像看急诊病历：主诉（Reason）说「胸口疼」，但心电图（栈）显示是心肌问题，血检（前后日志）显示两小时前刚剧烈运动。只凭主诉开药，是最危险的诊断方式。",
+      "goal": "能按固定套路读完一份 ANR 报告；能把主线程栈的三种典型形态对应到三种修复方向；能从前后 5 秒的日志里找到真正的触发事件，而不是把结果当原因。",
+      "terms": [
+        {
+          "k": "Reason",
+          "v": "报告开头的原因说明，通常就是「Input dispatching timed out」加窗口信息"
+        },
+        {
+          "k": "BinderProxy.transact",
+          "v": "主线程在等同步 Binder 返回的典型栈标志"
+        },
+        {
+          "k": "SQLite / BitmapFactory",
+          "v": "主线程做数据库或图片解码的典型栈标志"
+        },
+        {
+          "k": "5 秒窗口",
+          "v": "超时计时覆盖的时间段，触发事件就在这段时间内"
+        },
+        {
+          "k": "降级策略",
+          "v": "车机常见做法：重启服务或回退简化界面，避免影响驾驶安全"
+        }
+      ],
+      "points": [
+        "读报告的顺序要固定，不要跳：Reason → 进程与窗口 → 主线程栈 → CPU/IO 负载 → 前后 5 秒 logcat。Reason 告诉你「是什么超时」，进程与窗口告诉你「谁受影响」，栈告诉你「卡在哪类操作」，负载告诉你「是不是资源问题」，logcat 告诉你「谁触发的」。顺序错了容易把结果当原因。",
+        "典型一：主线程在等同步 Binder。栈里出现 BinderProxy.transact 或类似符号，说明它调了一个跨进程接口并在等服务端返回。根因通常在服务端——线程池打满、某个方法里做了重活、或者死锁。修复方向是异步化（把调用挪到工作线程）加超时，只在自己的代码里加 try-catch 是治不好的。",
+        "典型二：主线程在做重活。栈里出现 SQLite、BitmapFactory、FileInputStream、JSON 解析这类符号，说明主线程自己扛了不该扛的活。修复方向很明确：移到工作线程，再做必要的缓存与预加载。这类问题在列表页、首屏加载、图片墙里最常见，也最容易改——难的是发现，一旦栈指出来就没什么争议。",
+        "典型三：窗口未获得焦点或前一个事件没回执。日志里通常是 Waiting because the focused window has not finished processing 这类原因说明，栈可能完全正常（主线程在 nativePollOnce）。这时要往前追更早的事件：是不是前一次触摸的处理还没结束、是不是焦点切换卡在动画或转场里。改应用代码没用，得看窗口与焦点流程。",
+        "把「5 秒窗口」当成一条时间轴来用：ANR 记录的是结果时刻，但原因是这段时间里发生的某件事。所以一定要回看超时前约 5 秒的 logcat——那里会有「用户点了什么」「哪个窗口切到了前台」「哪个服务开始忙碌」。新手最容易犯的错是只看出事那一秒的日志，看到的全是后果。"
+      ],
+      "steps": [
+        {
+          "t": "导出报告",
+          "d": "/data/anr/anr_* 或一份完整 bugreport，后者含更多上下文。"
+        },
+        {
+          "t": "读 Reason 与进程名",
+          "d": "先确认是输入超时还是其他类型，以及受影响的是哪个进程与窗口。"
+        },
+        {
+          "t": "定位主线程栈顶",
+          "d": "判断属于同步 Binder、主线程重活、还是主线程空闲（焦点问题）三类之一。"
+        },
+        {
+          "t": "对照前 5 秒日志",
+          "d": "在超时前的时间窗里找触发事件：用户操作、窗口切换、服务变忙。"
+        },
+        {
+          "t": "复现并验证修复",
+          "d": "用同样的操作路径复现，修复后确认 waitQueue 不再堆积、超时不再出现。"
+        }
+      ],
+      "code": {
+        "title": "两份典型报告的读法与验证命令",
+        "body": "# ── 通用读法：先抓 Reason 与主线程栈\nadb shell cat /data/anr/anr_* | head -60\n# 关注三行：\n#   Reason: Input dispatching timed out (...等待的窗口...)\n#   \"main\" prio=5 tid=1 ...      ← 主线程栈开始\n#   at android.os.BinderProxy.transact(...) 或 at android.database.sqlite...\n\n# ── 典型一：同步 Binder 阻塞（需要往服务端查）\nadb logcat -d | grep -iE \"Binder|transaction failed|Slow operation\" | tail -30\nadb shell dumpsys activity services | grep -iE \"app=ProcessRecord|threads\" | head\n\n# ── 典型二：主线程重活（找慢方法）\nadb shell cat /data/anr/anr_* | grep -A30 '\"main\"' | grep -E \"sqlite|Bitmap|File|JSON|Crypto\"\n\n# ── 典型三：窗口未获焦点 / 前一事件未回执\nadb shell dumpsys input | grep -iE \"Waiting because|has not finished processing|FocusedWindow\"\nadb shell dumpsys window | grep -iE \"mCurrentFocus|mFocusedApp\"\n\n# ── 前后 5 秒的时间线（把结果当结果、找真正的因）\nadb logcat -d -v time | grep -B30 -A10 \"ANR in\" | grep -iE \"am_|wm_|Activity|Input|start\" | tail -40\n\n# ── 修复后验证：队列不再堆积\nadb shell dumpsys input | grep -iE \"waitQueue|PendingEvent\"",
+        "note": "同一台设备上连续出现多次 ANR 时，先把它们的 Reason 归类：如果多数都是输入超时且等的是同一个窗口，那问题在那个窗口的处理链路，而不是散在各处的应用代码。"
+      },
+      "car": "车机 ANR 更危险：导航或仪表卡住会直接影响驾驶安全，所以厂商常对系统应用设置更严格的看门狗与降级策略——超时后重启服务、或者回退到简化界面。理解这套策略很重要：有时候「应用看起来恢复了」不是它自己修好了，而是降级机制起作用了，根因还在。",
+      "pitfalls": [
+        "只看栈顶一处 Java 方法就下结论，忽略底层的 native 锁等待或 Binder 阻塞。",
+        "把 ANR 时刻的 CPU、内存占用当成原因，其实往往是结果。",
+        "不复现就改代码，改完无法证明有效，问题下次照样出现。",
+        "把降级机制生效误认为问题已修复，根因被掩盖。"
+      ],
+      "quiz": [
+        {
+          "q": "主线程栈显示 BinderProxy.transact 说明什么？",
+          "o": [
+            "正在绘制界面",
+            "在等同步跨进程调用返回",
+            "应用已经崩溃"
+          ],
+          "a": 1,
+          "w": "同步 Binder 会阻塞调用线程，直到服务端返回。"
+        },
+        {
+          "q": "分析输入 ANR 必须回看哪段日志？",
+          "o": [
+            "只看出事那一刻",
+            "超时前约 5 秒的日志与事件",
+            "开机日志"
+          ],
+          "a": 1,
+          "w": "超时窗口始于更早的那次分发，触发事件在那段时间内。"
+        },
+        {
+          "q": "主线程栈全在 nativePollOnce，说明？",
+          "o": [
+            "主线程在忙",
+            "主线程空闲，应转向窗口焦点与事件送达链路",
+            "应用一定没问题"
+          ],
+          "a": 1,
+          "w": "空闲说明卡的不是主线程计算，但问题可能在其他环节。"
+        }
+      ],
+      "task": "找一份真实的 ANR 报告，按模板写出五行：① Reason 原文；② 受影响进程与窗口；③ 主线程栈顶三行；④ 超时前 5 秒的关键日志；⑤ 你推断的根因与一条具体修复建议。写完后自我检查：如果只给你第 ③ 行，你能得出同样的结论吗？如果不能，说明这一份的价值在于前后对齐，而不在栈本身。",
+      "recap": [
+        "读报告的顺序固定：Reason → 进程窗口 → 主线程栈 → 负载 → 前后 5 秒日志。",
+        "三种栈形态三种解法：同步 IPC 要异步化加超时、主线程重活要挪走、主线程空闲要查焦点。",
+        "ANR 记录的是结果，原因在前 5 秒；不复现就改代码，等于没有验证。"
+      ]
+    },
+    {
+      "id": "s4-18",
+      "title": "触摸轨迹源码分析",
+      "from": [
+        31
+      ],
+      "level": "源码",
+      "minutes": 24,
+      "hook": "你在屏幕上划一道线，系统收到的不是一条线，而是一串点。硬件按固定频率采样，系统按 vsync 打包，中间被合并的点藏在 historical 里——轨迹分析的真相全在这些点的时间戳上。",
+      "scene": "手写签名功能上线后用户反馈「线条有棱角，不像手指画的」。开发把渲染帧率从 60 提到 120，毫无改善。真正的原因是代码只用了 getX/getY（每个事件只要最后一个点），而两次 vsync 之间的多个采样点全被丢在 getHistoricalX 里没用。",
+      "analogy": "像用连拍相机拍一只飞鸟：硬件按固定频率「咔嚓咔嚓」，但系统每隔一段时间才把这一批照片装订成册（一个 MotionEvent）。如果你只翻每册的最后一页，看到的当然是一段段跳跃的轨迹——中间那些帧一直都在，只是你没去取。",
+      "goal": "能说清一次滑动在原始层、Reader 层、MotionEvent 层分别有多少个点、时间戳从哪来；会用 historical 数据还原完整轨迹；能通过两端数据对齐判断是「系统合并」还是「硬件采样不足」。",
+      "terms": [
+        {
+          "k": "采样率",
+          "v": "触摸屏上报频率，常见 120Hz，而屏幕可能只有 60Hz"
+        },
+        {
+          "k": "vsync 打包",
+          "v": "Reader 把两次屏幕刷新之间的多个采样合并进同一个 MotionEvent"
+        },
+        {
+          "k": "getHistoricalX/Y",
+          "v": "取同一事件内被合并的中间点，getHistorySize 返回个数"
+        },
+        {
+          "k": "VelocityTracker",
+          "v": "依每个点自带时间戳算速度，历史点质量直接决定甩动手感"
+        },
+        {
+          "k": "掉点",
+          "v": "原始采样有、事件里没有，或间隔不稳，两种情况根因完全不同"
+        }
+      ],
+      "points": [
+        "三层各自看到的点数完全不同，这是理解轨迹问题的起点：原始层（/dev/input）每次采样后跟一个 SYN_REPORT，一对 X/Y 加一次 SYN 就是一次采样；Reader 层会把两次 vsync 之间的多个采样打包进同一个 NotifyMotionArgs；App 层收到的 MotionEvent 因此是「一批点」而不是「一个点」。所以「为什么我的事件里点数比 getevent 少」不是丢事件，是被合并了。",
+        "合并是设计，不是缺陷：屏幕一次刷新只能显示一个状态，把每次采样都做成独立事件只会让应用处理不过来。所以系统选择在 vsync 边界打包，把细节留在 historical 里。真正的问题在于——很多应用只读 getX/getY，把 historical 全丢了。这就是「线条有棱角」的直接原因，而不是渲染帧率不够。",
+        "取历史点的写法必须牢记：getHistorySize() 拿个数，getHistoricalX(i)/getHistoricalY(i) 拿坐标，getHistoricalEventTime(i) 拿该点的时间戳。注意这两个方法只接受 index，不接受 pointerIndex——多指场景下取历史点要用 getHistoricalX(pointerIndex, historyIndex) 这个重载，很多人在这里取错了手指。",
+        "速度计算依赖时间戳而不是 vsync 时间，这是甩动手感的根源：VelocityTracker 用的是每个点自带的事件时间（历史点也有自己的时间），所以历史点的质量直接决定「甩出去」的速度是否跟手。只喂最后一个点的应用，算出来的速度往往偏慢、方向也不稳——表现是「甩不动」或「甩了没反应」。",
+        "掉点判断要靠两端对齐，这是唯一能定性的证据：如果 getevent 里每次采样间隔稳定（比如固定 8ms），而 MotionEvent 的 historical 数量明显偏少，说明中间被合并或丢弃；如果 getevent 本身就间隔不稳（时长时短），那是驱动或硬件采样的问题，改应用侧的平滑算法完全没用。先对齐，再决定改哪一层。"
+      ],
+      "steps": [
+        {
+          "t": "硬件按固定频率采样",
+          "d": "触摸 IC 每隔固定时间上报一次 ABS_MT_POSITION_X/Y，采样率通常高于屏幕刷新率。"
+        },
+        {
+          "t": "每次采样后发 SYN_REPORT",
+          "d": "一对坐标加一个 SYN 构成一次完整采样，这是原始层的最小单位。"
+        },
+        {
+          "t": "EventHub 读出一批原始事件",
+          "d": "一次 epoll 就绪可能返回多个采样，EventHub 原样交出，不做合并。"
+        },
+        {
+          "t": "Mapper 按 slot 组织 pointer",
+          "d": "MultiTouchInputMapper 把连续的 ABS_MT 采样整理成每个 pointer 的状态序列。"
+        },
+        {
+          "t": "按 vsync 边界打包",
+          "d": "两次刷新之间的多个采样被打包成一个 NotifyMotionArgs，中间点进入 historical。"
+        },
+        {
+          "t": "Dispatcher 投递 MotionEvent",
+          "d": "打包后的事件经 InputChannel 送到应用，成为一次 onTouchEvent 的输入。"
+        },
+        {
+          "t": "App 取 historical 中间点",
+          "d": "用 getHistorySize 与 getHistoricalX/Y 取出被合并的点，还原完整轨迹。"
+        },
+        {
+          "t": "VelocityTracker 算速度",
+          "d": "用各点自带的时间戳计算速度，历史点越完整，甩动越跟手。"
+        }
+      ],
+      "code": {
+        "title": "对齐原始采样与 MotionEvent 历史点",
+        "body": "# ── 原始层：看采样间隔是否稳定（这是判断硬件问题的唯一依据）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION_[XY]|SYN_REPORT\"\n\n# ── 设备轴范围（换算轨迹坐标用）\nadb shell getevent -lp /dev/input/event2 | grep -E \"ABS_MT_POSITION\"\n\n// ── App 层：把历史点完整打出来（单指）\n@Override public boolean onTouchEvent(MotionEvent e) {\n    int n = e.getHistorySize();\n    for (int h = 0; h < n; h++) {\n        Log.d(\"TRACE\", \"hist \" + h + \" t=\" + e.getHistoricalEventTime(h)\n              + \" x=\" + e.getHistoricalX(h) + \" y=\" + e.getHistoricalY(h));\n    }\n    Log.d(\"TRACE\", \"cur t=\" + e.getEventTime() + \" x=\" + e.getX() + \" y=\" + e.getY());\n    return true;\n}\n\n// ── 多指场景：历史点也要带 pointerIndex，别用错重载\nfor (int p = 0; p < e.getPointerCount(); p++) {\n    for (int h = 0; h < e.getHistorySize(); h++) {\n        float hx = e.getHistoricalX(p, h);   // 注意是两个参数\n        float hy = e.getHistoricalY(p, h);\n    }\n}\n\n// ── 正确的轨迹绘制：先画历史点，再画当前点\nPath path = new Path();\nboolean first = true;\nfor (int h = 0; h < e.getHistorySize(); h++) {\n    float x = e.getHistoricalX(h), y = e.getHistoricalY(h);\n    if (first) { path.moveTo(x, y); first = false; } else { path.lineTo(x, y); }\n}\npath.lineTo(e.getX(), e.getY());\n\n# ── 统计对比：原始采样数 vs 历史点总数\nadb shell getevent -lt /dev/input/event2 | grep -c SYN_REPORT",
+        "note": "对比两边的点数与时间戳间隔，才能判断是「系统合并」还是「硬件采样不足」——这是唯一能定性的证据。只统计点数不比对间隔，得出的结论经常是错的。"
+      },
+      "car": "车机上手写签名、轨迹回放这类需求对历史点特别敏感：不少车机触摸屏只有 60Hz 甚至更低，只画 getX 会明显折线。正确做法是用 historical 插值或贝塞尔平滑，而不是提高渲染帧率——后者在低采样率下完全无效。先量采样率，再决定用插值还是平滑，是这类需求的标准动作。",
+      "pitfalls": [
+        "只用 getX/getY 画轨迹，然后抱怨线条有棱角，把问题归给渲染。",
+        "把 vsync 时间当成触摸发生时间，速度算出来偏慢、方向不稳。",
+        "getevent 间隔本身就不稳，还去优化应用侧的平滑算法，方向完全错。",
+        "多指时用了单参数的 getHistoricalX(index)，取到了错误的手指。"
+      ],
+      "quiz": [
+        {
+          "q": "两次 vsync 之间的多个采样点去哪了？",
+          "o": [
+            "被丢弃",
+            "合并进同一个 MotionEvent，用 historical 访问",
+            "各自成为独立的 MotionEvent"
+          ],
+          "a": 1,
+          "w": "合并是为了减少事件数，细节保留在 historical 里。"
+        },
+        {
+          "q": "判断掉点该先对齐哪两份数据？",
+          "o": [
+            "getevent 时间戳与 MotionEvent 的 historical 时间戳",
+            "CPU 使用率与帧率",
+            "应用内存与 GC 日志"
+          ],
+          "a": 0,
+          "w": "只有对齐两端，才能定性是系统合并还是硬件采样不足。"
+        },
+        {
+          "q": "VelocityTracker 计算速度依赖什么？",
+          "o": [
+            "vsync 时间",
+            "每个点自带的事件时间戳",
+            "当前帧率"
+          ],
+          "a": 1,
+          "w": "所以历史点的质量直接影响甩动手感。"
+        }
+      ],
+      "task": "抓一次滑动，做两件统计：① getevent 里 SYN_REPORT 的个数与平均间隔；② App 收到的 MotionEvent 总个数与 historical 总数。把四个数字摆在一起，判断是否存在丢点或过度合并。如果 total_hist + total_events 明显小于原始采样数，再去看是间隔被拉长（合并过度）还是中间有缺口（真丢点）。",
+      "recap": [
+        "三层点数不同：原始层按采样、Reader 按 vsync 打包、App 收到的是「一批点」。",
+        "中间点藏在 historical 里，只读 getX 就会得到折线轨迹；多指要用双参数重载。",
+        "掉点定性靠两端对齐：原始间隔稳而点数少是合并，原始间隔不稳是硬件。"
+      ]
+    },
+    {
+      "id": "s4-19",
+      "title": "触摸小圈（Show taps）源码分析",
+      "from": [
+        32
+      ],
+      "level": "源码",
+      "minutes": 20,
+      "hook": "「显示点按操作」这个开关的本质，是系统在屏幕上盖了一层透明的观察窗：它不改事件流，只是把经过的事件顺手画成小圈。所以它能在所有界面生效，也完全不影响手感。",
+      "scene": "售后反馈「中间那一列图标点不动」，但你到现场怎么点都正常。打开显示点按，让操作员按遍屏幕，小圈在某一片区域集体消失——问题定位到触摸屏分区不良，十分钟出结论，不用刷诊断包、不用改代码。",
+      "analogy": "像在传送带旁边加一台摄像机：货物（事件）照原路走，摄像机只是在每一件经过时拍一张照（画小圈）。拆掉摄像机传送带照样转，装上它也不会让货物变慢——它只是观察者，从不插手分拣。",
+      "goal": "知道这个功能由哪个系统设置控制、实现在哪一侧、为什么它不影响事件消费；能自己用命令开关它并定位实现代码；能把它当成「显示问题还是分发问题」的判定工具。",
+      "terms": [
+        {
+          "k": "show_touches",
+          "v": "系统设置项，控制是否在触点位置画小圈"
+        },
+        {
+          "k": "pointer_location",
+          "v": "另一个设置项，显示坐标十字线与轨迹信息，常用于看精确坐标"
+        },
+        {
+          "k": "叠加层",
+          "v": "挂在 DisplayContent 上的透明视图，不参与事件消费"
+        },
+        {
+          "k": "DisplayContent",
+          "v": "系统里代表一块显示区域的对象，决定叠加层画在哪块屏上"
+        },
+        {
+          "k": "观察者模式",
+          "v": "只接收不改写，这是它不影响手感的根本原因"
+        }
+      ],
+      "points": [
+        "开关就是两个系统设置项，命令行能直接改：show_touches 控制小圈，pointer_location 控制坐标十字线与轨迹信息。改完立刻生效，不用重启——开发者选项里那两个勾，改的就是它们。这是本课最实用的一条，因为它让你在任何一台设备上都能秒开这个能力。",
+        "实现位置在系统侧，不在应用里：它由常驻的系统进程（通常与 SystemUI 相关）叠加一层透明视图实现，因此能在所有界面生效——包括没有源码的第三方应用、甚至开机早期的界面。所以「小圈是谁画的」这个问题的答案是系统，去应用里找代码永远找不到。",
+        "它为什么不影响触摸，这是理解它的关键：叠加层不拦截、不消费、不返回 true，只做观察与绘制。事件照旧投给真正的目标窗口。正因为如此，它才能当判定工具用——如果打开小圈后点某处毫无反应但小圈出现了，说明事件已经进了系统并完成分发，问题在应用消费侧；如果小圈都不出现，才该怀疑事件没进系统。",
+        "多屏车机上要特别注意叠加层挂在哪块 DisplayContent 上：小圈只会在它所属的那块屏上画出来。所以「副驾屏按了没有小圈」不等于副驾触摸坏了——很可能只是叠加层只挂在中控屏。判断办法是先确认这块屏有没有独立显示，再看叠加层归属，而不是直接判硬件故障。",
+        "定位实现别靠记类名，靠搜常量：版本之间视图类名会变（PointerLocationView 之类），但设置项字符串 show_touches 基本稳定。所以正确做法是 rg -n \"show_touches\" frameworks/base 先找到读取该设置的代码，再顺着找到视图类。这比背类名可靠得多。"
+      ],
+      "steps": [
+        {
+          "t": "settings 打开 show_touches",
+          "d": "adb shell settings put system show_touches 1，立即生效，不需要重启任何进程。"
+        },
+        {
+          "t": "系统侧监听设置变化",
+          "d": "常驻进程注册 ContentObserver，设置一变就创建或移除叠加视图。"
+        },
+        {
+          "t": "在对应 Display 挂透明视图",
+          "d": "叠加层属于某块 DisplayContent，决定了小圈只会出现在哪块屏上。"
+        },
+        {
+          "t": "Dispatcher 投递事件给真实窗口",
+          "d": "事件流完全不变，仍然按坐标与 z 序投给真正的目标窗口。"
+        },
+        {
+          "t": "观察层同步收到事件副本",
+          "d": "叠加视图作为观察者收到同一批事件，只读不改，不返回消费。"
+        },
+        {
+          "t": "在触点位置画小圈",
+          "d": "按事件的坐标绘制圆点与轨迹，纯视觉反馈，没有副作用。"
+        },
+        {
+          "t": "事件照旧被应用消费",
+          "d": "应用正常收到并处理事件，因此手感、性能、行为都不受影响。"
+        }
+      ],
+      "code": {
+        "title": "开关、核对、定位实现",
+        "body": "# 1) 打开 / 关闭「显示点按操作」\nadb shell settings put system show_touches 1\nadb shell settings get system show_touches       # 1=开 0=关\n\n# 2) 指针位置（坐标十字线与历史轨迹，比小圈信息更多）\nadb shell settings put system pointer_location 1\nadb shell settings get system pointer_location\n\n# 3) 定位实现代码（类名随版本变，直接搜设置项常量最稳）\nrg -n \"show_touches\" frameworks/base\nrg -n \"pointer_location\" frameworks/base\nrg -n \"class PointerLocationView|showTouches\" frameworks/base/packages/SystemUI\n\n# 4) 验证它不影响事件：开着它跑一次点击逻辑，看应用是否照常响应\nadb shell input tap 500 800\n\n# 5) 多屏场景：确认叠加层挂在哪块屏（displayId）\nadb shell dumpsys display | grep -iE \"DisplayDeviceInfo|uniqueId\" | head\nadb shell dumpsys window displays | grep -iE \"Display: mDisplayId\"",
+        "note": "如果打开后小圈出现但点击无效，问题在分发侧或应用消费侧；小圈完全不出现，才该怀疑事件没进系统。这一条能把「显示问题」和「分发问题」一次性分开。"
+      },
+      "car": "车机产线与售后自检常用这一招：打开显示点按，让操作员按遍屏幕各处，肉眼就能看出哪块区域触摸失效（分区不良）。比刷诊断包快得多，也不会改变系统行为，属于「零风险、高信息量」的现场手段。多屏车型记得先确认小圈挂在哪块屏，否则会把「没挂叠加层」误判成硬件故障。",
+      "pitfalls": [
+        "以为开了它会影响手感或性能——它只是观察者，不参与事件消费。",
+        "以为小圈是应用画的，跑去应用里找代码，方向完全错。",
+        "副驾屏没小圈就判定副驾触摸坏，忽略叠加层只挂在某一块 Display 上。",
+        "靠记视图类名去找实现，换版本就搜不到；应该搜设置项字符串常量。"
+      ],
+      "quiz": [
+        {
+          "q": "「显示点按操作」对应哪个设置项？",
+          "o": [
+            "system.show_touches",
+            "system.show_touches 与 system.pointer_location 各管一项",
+            "global.touch_debug"
+          ],
+          "a": 1,
+          "w": "两个键分别对应小圈与坐标十字线，常一起用。"
+        },
+        {
+          "q": "它会影响触摸事件的消费吗？",
+          "o": [
+            "会，会拦截事件",
+            "不会，只做观察者绘制",
+            "取决于应用是否支持"
+          ],
+          "a": 1,
+          "w": "不拦截、不消费，纯叠加绘制，所以完全不影响手感。"
+        },
+        {
+          "q": "开着它点击仍无反应，说明问题在？",
+          "o": [
+            "显示层故障",
+            "事件分发或应用消费侧",
+            "设置没生效"
+          ],
+          "a": 1,
+          "w": "小圈出现说明事件已进系统并完成投递，应往上查分发与消费。"
+        }
+      ],
+      "task": "用 settings 打开小圈与 pointer_location，在屏幕上标出四个角、中心、以及你认为最容易失效的边缘区域，记录哪些位置不响应。然后关掉它，用 getevent 在同一位置再测一次，对比两次结论是否一致——如果小圈不响应但 getevent 有数据，问题就在分发或应用侧，这一课的价值就体现出来了。",
+      "recap": [
+        "开关就是 system.show_touches 与 system.pointer_location，命令行立即生效。",
+        "实现是系统侧的一层透明观察视图，不拦截不消费，所以在所有界面生效且不影响手感。",
+        "它是最好的「显示 vs 分发」判定工具；多屏要注意叠加层挂在哪块 Display 上。"
+      ]
+    },
+    {
+      "id": "s4-20",
+      "title": "实战：过滤某个窗口不接受触摸",
+      "from": [
+        33
+      ],
+      "level": "实战",
+      "minutes": 16,
+      "hook": "「让这个窗口不收触摸」看似一句话，实际有两种做法，而它们的差别决定了事件是被「跳过」还是被「吞掉」——跳过会穿透，吞掉才不会误点下层。",
+      "scene": "倒车影像浮层盖在主屏上，但用户点浮层下方区域时，底下的桌面图标居然被点开了。你在浮层里写了 return true 拦截触摸，可有的点击还是漏下去。原因是事件根本没投给浮层——它被系统判成了不可触摸，于是直接给了下层窗口。",
+      "analogy": "像在派送中心加一条地址规则：可以写「这家今天不收件，转给楼下」（跳过，会穿透），也可以写「这家今天不收件，就地销毁」（吞掉，不穿透）。选错了，包裹就送到了不该去的地方。",
+      "goal": "能实现「按窗口/包名过滤触摸」的两种方案并说清取舍；能处理事件穿透这个关键副作用；能在动态切换时正确补发 CANCEL。",
+      "terms": [
+        {
+          "k": "FLAG_NOT_TOUCHABLE",
+          "v": "窗口 flag，Dispatcher 在找目标时直接跳过它，事件会落到下层"
+        },
+        {
+          "k": "事件穿透",
+          "v": "跳过顶层窗口后，事件被下层窗口接住，常是意外点击的成因"
+        },
+        {
+          "k": "findTouchedWindowTargetsLocked",
+          "v": "Dispatcher 按坐标与 z 序找触摸目标的入口，flags 在这里生效"
+        },
+        {
+          "k": "策略层过滤",
+          "v": "在 Dispatcher 或 PhoneWindowManager 里按包名/窗口类型丢弃事件"
+        },
+        {
+          "k": "吞掉 vs 跳过",
+          "v": "吞掉=事件到此为止；跳过=继续往下找目标，两者语义完全不同"
+        }
+      ],
+      "points": [
+        "方案 A 是窗口属性：给目标窗口加 FLAG_NOT_TOUCHABLE（或直接改它 InputWindowHandle 的 flags），Dispatcher 在 findTouchedWindowTargetsLocked 阶段就会把它当不存在，事件落到下层窗口。优点是实现简单、系统原生支持；缺点是必然穿透——你无法用这个 flag 表达「既不收也不给别人」。",
+        "方案 B 是策略层过滤：在 Dispatcher 或 PhoneWindowManager 里按包名、窗口类型、当前场景判断并丢弃事件。它适合「某类窗口在特定场景下统一禁用」，也适合需要「吞掉而不穿透」的场景。代价是要改系统代码，且判断逻辑放在 native 分发的关键路径上——必须保证足够快，否则会影响全局响应。",
+        "「跳过」与「吞掉」的语义差别是本课的核心：跳过（不把该窗口作为目标）会让事件继续寻找下一个候选窗口，于是穿透；吞掉（选中后丢弃，或直接把事件标记为已处理）则到此为止。很多「浮层挡不住点击」的 bug，都是本来想吞掉、实际做成了跳过。",
+        "动态改变时必须处理在途手势：如果用户手指正按在目标窗口上，你此时把窗口设为不可触摸，那个窗口会一直以为自己处于按下态——高亮不消失、拖拽停在半路。正确做法是在切换生效前补一个 ACTION_CANCEL 给它（与动态控制触摸那一课是同一套机制）。",
+        "车机上更推荐「区域 + 场景」的策略而不是逐个窗口加 flags：驾驶模式浮层、倒车影像覆盖层这类的需求会反复变化，用集中式的策略表（哪个场景、哪个区域、禁用还是吞掉）更好维护，也更容易在评审时说清楚行为。逐个改 flags 的写法散在各处，半年后就没人说得清最终行为是什么。"
+      ],
+      "steps": [
+        {
+          "t": "确定过滤条件",
+          "d": "先明确按什么过滤：某个窗口、某个包名、某块屏、还是某个场景下的某类窗口。"
+        },
+        {
+          "t": "选择 flags 还是策略",
+          "d": "只需不收且可穿透用 flags，需要吞掉不穿透就得走策略层。"
+        },
+        {
+          "t": "在目标查找阶段生效",
+          "d": "flags 由 Dispatcher 在找触摸目标时处理，策略则在选目标前后介入。"
+        },
+        {
+          "t": "对在途指针补发 CANCEL",
+          "d": "切换生效前给正在接收事件的窗口补 CANCEL，避免按下态悬挂。"
+        },
+        {
+          "t": "回归下层窗口行为",
+          "d": "重点验证是否发生意外穿透，下层窗口有没有收到不该收的点击。"
+        }
+      ],
+      "code": {
+        "title": "两种方案的写法与穿透验证",
+        "body": "// ── 方案 A：窗口属性（简单，但会穿透）\n// App 侧：让本窗口不收触摸\ngetWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);\n// 注意：加了这个 flag，事件会落到下层窗口，不是「到此为止」\n\n// 系统侧：批量给某类窗口设 flags（示意）\n// inputWindowHandle->setFlags(flags | InputWindowInfo::Flag::NOT_TOUCHABLE);\n\n// ── 方案 B：策略层过滤（可吞掉，不穿透）\n// 在 Dispatcher 的选目标阶段按窗口/包名判断\n// if (shouldSwallowTouchFor(windowHandle)) {\n//     // 吞掉：不投给任何窗口，事件到此为止\n//     return;                     // 而不是 continue 去尝试下一个候选\n// }\n\n// ── 切换时给在途手势补 CANCEL（两种方案都需要）\nprivate void cancelOngoingGestureIfAny() {\n    if (mTrackingPointerId < 0) return;\n    MotionEvent cancel = MotionEvent.obtain(\n            mDownTime, SystemClock.uptimeMillis(),\n            MotionEvent.ACTION_CANCEL, mLastX, mLastY, 0);\n    dispatchTouchEvent(cancel);\n    cancel.recycle();\n    mTrackingPointerId = -1;\n}\n\n# ── 命令行验证：窗口 flags 与穿透结果\nadb shell dumpsys input | grep -iE \"NOT_TOUCHABLE|TouchedWindow|FocusedWindow\"\nadb shell dumpsys window windows | grep -iE \"Window #|mTouchableInsets|flags\" | head -40\n\n# 验证是否穿透：在被过滤窗口下方放一个会打日志的界面，点它，看有没有收到事件\nadb shell input tap 500 800",
+        "note": "写完之后一定要问自己一句：我要的是「不收，也别给别人」还是「不收，给别人」？这一个问题决定了你该用策略吞掉还是用 flags 跳过，选错的后果是意外的穿透点击。"
+      },
+      "car": "车机的驾驶模式浮层、倒车影像覆盖层常要求「某些区域不接受触摸」。用「区域 + 场景」的集中策略比逐个窗口加 flags 好维护得多：一处定义、一处评审、一处回归。反过来，如果 flags 散落在各个应用的代码里，出问题时要翻遍所有相关模块才能拼出真实行为——这在跨团队协作里几乎不可能做到。",
+      "pitfalls": [
+        "只跳过目标窗口，造成事件穿透，下层窗口收到意外点击。",
+        "在应用里 return true「吞事件」，但系统侧仍可能把事件选中给了别的窗口。",
+        "动态切换时不补 CANCEL，被过滤的窗口留下悬挂的按下态。",
+        "混淆 NOT_FOCUSABLE 与 NOT_TOUCHABLE：前者影响焦点，后者才拒绝触摸。"
+      ],
+      "quiz": [
+        {
+          "q": "让窗口完全不接收触摸的 flag 是？",
+          "o": [
+            "FLAG_NOT_FOCUSABLE",
+            "FLAG_NOT_TOUCHABLE",
+            "FLAG_SECURE"
+          ],
+          "a": 1,
+          "w": "Dispatcher 在找触摸目标时按该 flag 排除窗口。"
+        },
+        {
+          "q": "过滤顶层窗口后必须额外考虑什么？",
+          "o": [
+            "事件是否穿透到下层",
+            "APK 体积",
+            "字体缩放"
+          ],
+          "a": 0,
+          "w": "跳过不等于吞掉，不处理就会误点下层。"
+        },
+        {
+          "q": "需要「既不收也不给别人」时应该？",
+          "o": [
+            "加 FLAG_NOT_TOUCHABLE",
+            "在策略层吞掉事件",
+            "把窗口设为不可见"
+          ],
+          "a": 1,
+          "w": "flags 只能跳过，吞掉必须走策略层。"
+        }
+      ],
+      "task": "写出「倒车时主屏桌面不接受触摸，但状态栏仍可用」的策略伪代码，要覆盖四件事：过滤条件（哪个场景、哪些窗口）、选择跳过还是吞掉、在途手势如何补 CANCEL、以及如何回归验证「状态栏仍然可用」这条不对称要求。写完自查：如果用户正按着桌面图标时挂入倒挡，你的方案会发生什么？",
+      "recap": [
+        "两种方案：窗口 flags（简单但会穿透）与策略层过滤（可吞掉但要改系统且要快）。",
+        "「跳过」与「吞掉」语义不同，选错就是意外穿透；动态切换必须补 ACTION_CANCEL。",
+        "车机推荐集中式「区域 + 场景」策略，避免 flags 散落各处导致行为不可维护。"
+      ]
+    },
+    {
+      "id": "s4-21",
+      "title": "实战：触摸事件注入（两讲合并）",
+      "from": [
+        34,
+        35
+      ],
+      "level": "实战",
+      "minutes": 20,
+      "hook": "注入是不走内核的「伪造快递」：你把一条 MotionEvent 直接塞进派送中心，后面的分发流程和真实触摸一模一样——但 getevent 里永远看不到它。",
+      "scene": "自动化测试里，你用脚本连点十次，前八次成功，后两次失败。日志显示事件都注入了，坐标也对。原因是十次点击用了同一个 eventTime，系统把它们判成了同一帧的重复数据，后几次被合并掉了。",
+      "analogy": "像给邮局递一份自己写的信：地址、收件人都对，邮局照常分拣投递（系统分发流程完全相同），但这封信没经过寄件人的手（内核驱动），所以寄件记录里查不到它。",
+      "goal": "理解 injectInputEvent 的入口、权限与两种注入模式；知道注入事件绕过了哪两层、因此在哪些工具里看不到；能构造一条时间戳正确、source 与 displayId 正确的注入序列。",
+      "terms": [
+        {
+          "k": "injectInputEvent",
+          "v": "系统侧注入入口，InputManager 提供，直接进 Dispatcher 队列"
+        },
+        {
+          "k": "INJECT_EVENTS",
+          "v": "注入所需权限，系统签名或 adb shell 具备"
+        },
+        {
+          "k": "INJECT_INPUT_EVENT_MODE_ASYNC",
+          "v": "常用注入模式，异步不等待处理结果"
+        },
+        {
+          "k": "eventTime",
+          "v": "事件发生时间，连续注入必须递增，否则会被当成同一帧"
+        },
+        {
+          "k": "source",
+          "v": "事件来源标记，注入时设错会导致手势判定或 View 行为异常"
+        }
+      ],
+      "points": [
+        "注入绕过的是读取与加工两层：事件不进 EventHub、不过 InputReader，直接进入 Dispatcher 的 inboundQueue。所以它不会出现在 getevent 里（getevent 读的是 /dev/input 原始节点），但会出现在 dumpsys input 与应用的 onTouchEvent 里。这一条能解释绝大多数「注入失败」的误判——注入根本没失败，只是你查错了地方。",
+        "权限是硬门槛：注入需要 INJECT_EVENTS，系统签名应用或 adb shell 具备，普通第三方应用没有。所以「我在自己的 App 里调 injectInputEvent 没反应」不是 API 用错，而是权限不足——这类需求通常要通过无障碍服务或系统侧配合实现。",
+        "构造 MotionEvent 有四个必填语义：downTime、eventTime、action、坐标，此外 source 与 displayId 也会影响行为。source 设错（比如把触摸设成鼠标）会让下游按不同分支处理；displayId 设错则可能投到另一块屏。多屏车机上这两个字段尤其容易出错，排查时先核对它们。",
+        "连续注入的时间戳必须递增，这是脚本化测试最常见的坑：如果一串 MOVE 用同一个 eventTime，系统会把它们视为同一帧的重复数据而合并，表现是「滑动了但只走了一小段」或「点击只生效一次」。正确做法是按真实节奏给出递增的时间戳（比如每次 +16ms），让系统把它当成一个正常手势。",
+        "adb shell input tap/swipe/keyevent 就是这套能力的命令行封装，够用时优先用它。但它覆盖不到走 VHAL 的硬按键——车机上方向盘按键往往要模拟属性上报，单纯 input keyevent 只能验证「系统侧收到按键之后」的链路，无法验证 VHAL 到 CarInputService 这一段。这是车机自动化测试必须知道的边界。"
+      ],
+      "steps": [
+        {
+          "t": "构造 KeyEvent / MotionEvent",
+          "d": "填好 downTime、eventTime、action、坐标、source 与 displayId，缺一项都可能异常。"
+        },
+        {
+          "t": "校验权限与 displayId",
+          "d": "确认调用方有 INJECT_EVENTS，且 displayId 指向你真正想操作的那块屏。"
+        },
+        {
+          "t": "调用 injectInputEvent",
+          "d": "通过 InputManager 注入，常用 ASYNC 模式，不阻塞等结果。"
+        },
+        {
+          "t": "进入 Dispatcher inboundQueue",
+          "d": "事件直接进队列，跳过 EventHub 与 InputReader 两层。"
+        },
+        {
+          "t": "按正常流程找窗口",
+          "d": "后续与真实触摸完全一致：按坐标与 z 序选目标窗口并投递。"
+        },
+        {
+          "t": "App 收到并回执",
+          "d": "应用正常消费并回 finishInputEvent，链路闭环。"
+        }
+      ],
+      "code": {
+        "title": "命令行注入与系统 API 注入",
+        "body": "# ── 命令行注入（优先用这个，够用且不用写代码）\nadb shell input tap 640 360\nadb shell input swipe 300 800 300 200 300      # 300ms 的滑动\nadb shell input keyevent 24                     # KEYCODE_VOLUME_UP\nadb shell input text \"hello\"\n\n// ── 系统侧 API 注入（需要 INJECT_EVENTS 权限）\nlong downTime = SystemClock.uptimeMillis();\nMotionEvent down = MotionEvent.obtain(\n        downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0);\ndown.setSource(InputDevice.SOURCE_TOUCHSCREEN);   // 别漏了 source\nInputManager.getInstance().injectInputEvent(\n        down, InputManager.INJECT_INPUT_EVENT_MODE_ASYNC);\n\n// ── 一串 MOVE：eventTime 必须递增（最常见的脚本 bug）\nfor (int i = 1; i <= 10; i++) {\n    long t = downTime + i * 16;                    // 约 60Hz 的节奏\n    float y = y0 + (y1 - y0) * i / 10f;\n    MotionEvent move = MotionEvent.obtain(\n            downTime, t, MotionEvent.ACTION_MOVE, x, y, 0);\n    move.setSource(InputDevice.SOURCE_TOUCHSCREEN);\n    InputManager.getInstance().injectInputEvent(\n            move, InputManager.INJECT_INPUT_EVENT_MODE_ASYNC);\n    move.recycle();\n}\n\n# ── 验证注入是否进了系统（注意：getevent 里看不到，这是正常的）\nadb shell dumpsys input | grep -iE \"PendingEvent|InboundQueue|FocusedWindow\"\nadb logcat | grep -iE \"InputDispatcher|inject\"",
+        "note": "注入点的坐标系是目标 display 的坐标，不是物理屏原始坐标。多屏设备上如果点在错误的屏上，先检查 displayId，而不是怀疑坐标算错。"
+      },
+      "car": "车机自动化测试（中控屏点击、方向盘按键模拟）大量依赖注入；但经 VHAL 上报的硬按键往往要模拟属性上报，单纯 input keyevent 覆盖不到那条链路。所以测试方案要分清两段：VHAL → CarInputService 用属性模拟验证，CarInputService → 应用用注入验证。混在一起测，出了问题说不清责任在哪一段。",
+      "pitfalls": [
+        "注入后去 getevent 找事件，当然找不到，误以为注入失败。",
+        "注入一串 MOVE 却用同一个 eventTime，被手势识别当成同一帧而合并。",
+        "忘了设 source，下游按错误的设备类型处理，行为异常。",
+        "多屏车机上 displayId 设错，事件投到了另一块屏，还在查坐标计算。"
+      ],
+      "quiz": [
+        {
+          "q": "injectInputEvent 注入的事件会经过哪些阶段？",
+          "o": [
+            "EventHub 与 InputReader",
+            "直接进入 InputDispatcher 队列",
+            "内核驱动"
+          ],
+          "a": 1,
+          "w": "注入绕过了读取与加工两层。"
+        },
+        {
+          "q": "注入的事件在 getevent 中能看到吗？",
+          "o": [
+            "能看到",
+            "看不到",
+            "只能看到一半"
+          ],
+          "a": 1,
+          "w": "getevent 读的是 /dev/input 原始节点，注入不经过它。"
+        },
+        {
+          "q": "脚本连续注入 MOVE 最常见的错误是？",
+          "o": [
+            "坐标算错",
+            "eventTime 没有递增，被当成同一帧合并",
+            "颜色不对"
+          ],
+          "a": 1,
+          "w": "时间戳递增才能构成一个正常手势。"
+        }
+      ],
+      "task": "用 input swipe 完成一次列表滑动，然后写出等效的 MotionEvent.obtain 序列：明确 downTime、每个 MOVE 的 eventTime（递增）、action 序列（DOWN → MOVE×n → UP）、source 与 displayId。写完后回答一个问题：为什么这串代码在普通应用里跑起来没反应？答案是权限，而理解这一点，你就知道哪些测试方案可行、哪些必须系统侧配合。",
+      "recap": [
+        "注入绕过 EventHub 与 InputReader，直接进 Dispatcher，所以 getevent 看不到但 dumpsys 与应用能看到。",
+        "四个必填语义：downTime、eventTime（递增）、action、坐标；source 与 displayId 也影响行为。",
+        "需要 INJECT_EVENTS 权限；车机 VHAL 硬按键链路注入覆盖不到，要单独模拟属性上报。"
+      ]
+    },
+    {
+      "id": "s4-22",
+      "title": "实战：没有 system_server 时识别触摸",
+      "from": [
+        36
+      ],
+      "level": "实战",
+      "minutes": 18,
+      "hook": "派送中心还没开门，但收货口已经在出货：不依赖 InputManagerService，自己直接读 /dev/input 也能识别点击——代价是原本框架替你做的那些事，全得自己补。",
+      "scene": "车机要求「上电 1.5 秒内倒车影像必须可见可操作」，但那时 system_server 还没起来，整个输入框架都不存在。方案是在 native 层直接读触摸设备，先支持几个简单交互，等系统就绪后再交棒给 Framework。",
+      "analogy": "像在正式营业前先架一条临时通道：货物照样能进出（能识别触摸），但没有分拣系统、没有地址簿、没有投诉机制（没有窗口、没有坐标映射、没有 ANR），每一样都得你自己拎着。",
+      "goal": "理解不依赖 InputManagerService 的最小触摸识别方案与它的能力边界；能写出基于 slot/tracking id 的最小状态机；能列出必须先补齐的三个边界条件，避免踩进「工程机能跑、量产机不行」的坑。",
+      "terms": [
+        {
+          "k": "直接读设备",
+          "v": "open(/dev/input/eventX) 后用 epoll/poll 等待，绕过整个 Framework"
+        },
+        {
+          "k": "分帧",
+          "v": "按 SYN_REPORT 把一批 change 当成一次状态提交，自己实现"
+        },
+        {
+          "k": "slot 状态表",
+          "v": "自己维护每个 slot 的 tracking id 与坐标，才判得出按下与抬起"
+        },
+        {
+          "k": "SELinux 限制",
+          "v": "量产机上 open 设备节点可能直接被拒，这是最常见的落地障碍"
+        },
+        {
+          "k": "交棒",
+          "v": "系统就绪后要把设备让给 Framework，避免两个读者竞争同一设备"
+        }
+      ],
+      "points": [
+        "适用场景要说清楚，否则容易用错地方：开机动画阶段的紧急交互、恢复模式或最小系统、system_server 崩溃时的降级触控、早期倒车影像切换。它们的共同点是「框架还没就绪或已经不可用」，而不是「框架不好用」——框架正常时没有任何理由绕开它。",
+        "核心做法其实就是 InputReader 的缩小版：扫描 /dev/input 找到触摸设备、open 并注册到 epoll、循环读 input_event、按 SYN_REPORT 分帧、用 slot 与 TRACKING_ID 维护手指状态、再做一次简单的坐标映射。你写的每一行，都能在 InputReader 里找到对应的实现——这也是这一课最好的复习方式。",
+        "代价必须提前算清楚：Framework 替你做了坐标变换、多指管理、显示旋转、设备热插拔、防误触、权限与 SELinux 策略，这些你都要自己实现或明确不支持。尤其热插拔与旋转，工程机上往往不测，量产机上一定会遇到——这不是「以后再说」的问题，而是设计时就要决定「支持到什么程度」。",
+        "两个读者会打架，这是最容易忽略的坑：如果 native 进程和 Framework 同时读同一个 eventX，两边都会拿到事件（Linux 输入子系统允许多读者），但状态各自维护，结果可能是一边算出 DOWN 了、另一边还在等 UP。所以必须设计交棒：要么 Framework 侧禁用该设备，要么明确两者作用的阶段不重叠，绝不长期并存。",
+        "量产机的第一道墙是 SELinux：工程机上 root 之后 open 设备节点随便过，量产机上很可能直接被拒。所以方案评审时就要确认「这个进程的 SELinux 域有没有权限读 /dev/input」，而不是等集成后才发现跑不起来——这类问题在后期修改的代价极大，往往要动 sepolicy 与签名。"
+      ],
+      "steps": [
+        {
+          "t": "扫描 /dev/input 找设备",
+          "d": "遍历设备节点，用 EVIOCGNAME 与能力位图找出真正的触摸屏，而不是写死编号。"
+        },
+        {
+          "t": "open 并注册 epoll",
+          "d": "打开设备后把 fd 加入 epoll，等内核通知有数据可读，避免空转轮询。"
+        },
+        {
+          "t": "循环读并分帧",
+          "d": "读 input_event，累积到 SYN_REPORT 才提交一帧，这是判定状态的边界。"
+        },
+        {
+          "t": "维护 slot 状态表",
+          "d": "按 slot 记录 tracking id 与坐标，新 id 即按下、id 变 -1 即抬起。"
+        },
+        {
+          "t": "判定 DOWN/MOVE/UP",
+          "d": "按存活手指数量与状态变化推导动作，产出你自己的最小事件语义。"
+        },
+        {
+          "t": "做简单坐标映射",
+          "d": "按设备轴范围与屏幕分辨率线性换算，先支持单一方向，复杂的以后再说。"
+        },
+        {
+          "t": "触发降级 UI 或功能",
+          "d": "把识别结果交给你的临时界面，只支持必要交互，不要试图复刻完整手势体系。"
+        },
+        {
+          "t": "系统就绪后交棒",
+          "d": "让出设备或退出进程，避免与 Framework 同时读同一设备造成状态竞争。"
+        }
+      ],
+      "code": {
+        "title": "最小触摸识别：从 open 到状态机",
+        "body": "// ── 最小骨架（C++ 伪代码，省略错误处理）\nint fd = open(\"/dev/input/event2\", O_RDONLY | O_NONBLOCK);\nif (fd < 0) { /* 量产机上大概率是 SELinux 拒绝，先查 avc log */ }\n\nint ep = epoll_create1(0);\nepoll_event ev{}; ev.events = EPOLLIN; ev.data.fd = fd;\nepoll_ctl(ep, EPOLL_CTL_ADD, fd, &ev);\n\nstruct Slot { int trackingId = -1; int x = 0, y = 0; };\nSlot slots[10];\nint curSlot = 0;\n\nwhile (running) {\n    epoll_wait(ep, &ev, 1, -1);\n    input_event buf[64];\n    ssize_t n = read(fd, buf, sizeof(buf));\n    for (ssize_t i = 0; i < n / sizeof(input_event); i++) {\n        const input_event& e = buf[i];\n        if (e.type == EV_ABS) {\n            if (e.code == ABS_MT_SLOT)          curSlot = e.value;\n            else if (e.code == ABS_MT_TRACKING_ID) slots[curSlot].trackingId = e.value;\n            else if (e.code == ABS_MT_POSITION_X)  slots[curSlot].x = e.value;\n            else if (e.code == ABS_MT_POSITION_Y)  slots[curSlot].y = e.value;\n        } else if (e.type == EV_SYN && e.code == SYN_REPORT) {\n            // 一帧结束：此时才根据 slots 判定 DOWN / MOVE / UP\n            onFrame(slots);      // 你的业务回调\n        }\n    }\n}\n\n# ── 落地前的三个必查项\nadb shell ls -Z /dev/input/                      # SELinux 标签\nadb logcat -d | grep -iE \"avc.*denied.*input\"    # 有没有被拒记录\nadb shell getevent -lp /dev/input/event2         # 确认是不是 Type B（有 ABS_MT_SLOT）",
+        "note": "Type A 协议的设备没有 ABS_MT_SLOT，需要换一套解析方式（每帧重报所有点、用 SYN_MT_REPORT 分指）。先 getevent -lp 确认协议，再决定写哪套代码。"
+      },
+      "car": "车机对「上电后尽快显示倒车影像」有硬要求，部分方案确实会在 Framework 完全就绪前用 native 直读触摸／摄像头通道。理解这一课，你就能解释「为什么有些界面在系统没起来时也能响应」，也能在设计评审时指出风险：这套方案必须自带交棒机制，否则与 Framework 抢同一设备，后期一定出状态错乱。",
+      "pitfalls": [
+        "两个进程同时读同一 eventX，导致事件竞争与状态错乱。",
+        "忽略 SELinux：工程机上能跑，量产机上 open 直接被拒。",
+        "写死 eventX 编号，换设备或插拔后指向了别的设备。",
+        "以为「能识别点击」就等于「能支持手势」：多指、旋转、防误触都要自己补，工作量被严重低估。"
+      ],
+      "quiz": [
+        {
+          "q": "这个方案最大的能力缺口是？",
+          "o": [
+            "无法读内核事件",
+            "没有窗口分发、坐标映射与多指管理，全要自己实现",
+            "不能用 C++"
+          ],
+          "a": 1,
+          "w": "Framework 提供的语义层全都要自己补上。"
+        },
+        {
+          "q": "与 Framework 并存时最该注意什么？",
+          "o": [
+            "重复消费同一设备事件",
+            "提高帧率",
+            "改用 Java"
+          ],
+          "a": 0,
+          "w": "多读者会让两边状态各自演化，最终错乱。"
+        },
+        {
+          "q": "量产机上 open 设备节点失败的常见原因是？",
+          "o": [
+            "设备不支持触摸",
+            "SELinux 策略不允许该进程读取",
+            "文件系统只读"
+          ],
+          "a": 1,
+          "w": "工程机 root 后能过，量产机靠 sepolicy 决定。"
+        }
+      ],
+      "task": "写出降级触控的最小状态机（slot / tracking id → DOWN / MOVE / UP / 多指），并列出三项必须补齐的边界条件（建议从「热插拔」「屏幕旋转」「与 Framework 交棒」里挑）。写完后回答：如果这块屏在开机 1 秒后被 Framework 接管，你的状态机要怎么把手上的手指「安全交接」？这个人机交接问题，正是这类方案最容易漏掉的一环。",
+      "recap": [
+        "核心就是 InputReader 的缩小版：open + epoll + 按 SYN_REPORT 分帧 + slot 状态表。",
+        "代价是坐标映射、多指、旋转、热插拔、SELinux 全要自己补，没有窗口也没有 ANR。",
+        "两个读者会打架，必须设计交棒；量产机的第一道墙往往是 SELinux 而不是代码。"
+      ]
+    },
+    {
+      "id": "s4-23",
+      "title": "实战：后台监听触摸事件",
+      "from": [
+        37
+      ],
+      "level": "实战",
+      "minutes": 16,
+      "hook": "普通应用拿不到全局触摸——事件只发给目标窗口，后台窗口根本收不到。想在后台「看到所有触摸」，只有三条路：无障碍授权、系统签名、或者更底层的只读探头，每一条都有明确代价。",
+      "scene": "需求来了：「统计用户在车机上的触摸活跃度，用于判断乘客是否在操作」。有人提议做个透明窗口偷偷截获触摸——这条路不仅违规，而且从 Android 12 起系统会直接拦截遮挡式截获，做出来也上不了线。",
+      "analogy": "想在不打扰快递员的前提下抄下每一封信，只有三种办法：拿到邮局的正式授权（无障碍）、自己就是邮局的人（系统签名）、或者在传送带旁装一个只读探头（native 层）。任何「假装成收件人把信骗过来」的做法都是违规的。",
+      "goal": "能说清普通应用为什么拿不到全局触摸；能列出三条可行路径及各自的授权方式与能力边界；能为一个真实需求设计出合规、最小必要的采集方案。",
+      "terms": [
+        {
+          "k": "目标窗口投递",
+          "v": "输入事件只投给命中的窗口，后台窗口天然收不到，这是安全设计"
+        },
+        {
+          "k": "AccessibilityService",
+          "v": "无障碍服务，可观察部分交互，需用户显式授权，拿不到完整原始坐标流"
+        },
+        {
+          "k": "系统签名",
+          "v": "以系统进程身份注册全局监听，权限最高但需平台签名"
+        },
+        {
+          "k": "最小必要",
+          "v": "合规原则：只采业务真正需要的粒度，不上传原始轨迹"
+        },
+        {
+          "k": "同步路径禁忌",
+          "v": "监听逻辑绝不能放在分发同步路径上，否则拖慢所有输入"
+        }
+      ],
+      "points": [
+        "先理解「为什么拿不到」，否则会一直找 API：输入事件只投给目标窗口（DOWN 时建立的映射），后台窗口不在候选里，所以普通 App 即使申请了各种权限也收不到全局触摸。这是安全设计的一部分——如果任意应用都能监听全屏触摸，密码键盘就没有任何意义了。",
+        "路径一是无障碍服务，也是第三方应用唯一合规的途径：AccessibilityService 能观察部分交互事件（点击、滚动、窗口变化），需要用户在设置里显式授权。但要清楚它的能力边界——它拿不到完整的原始坐标流，也拿不到每一次 MOVE 的精确轨迹。如果你的需求是「精确轨迹分析」，这条路径做不到，别在设计阶段就误判。",
+        "路径二是系统签名／系统进程：以平台签名身份在 InputManager 侧注册全局监听，或在 native 层观察 Dispatcher 的事件流。权限最高、能力最完整，但需要厂商配合，且一旦做了就是长期维护负担——升级 Android 版本时要跟着改，因为这块内部接口几乎每个版本都在变。",
+        "路径三是最底层的只读探头：直接读 /dev/input（受 SELinux 严格限制）或在 inputflinger 里加观察点。它绕过所有权限模型，因此只可能出现在系统侧代码里，不可能由第三方应用实现。工程实践中它常用于产线诊断与自动化测试，而不是产品功能。",
+        "合规与性能两条红线必须同时守住：合规上按最小必要原则处理，明确告知用户，避免上传原始轨迹（原始轨迹能反推出输入内容，风险极高）；性能上绝不能把监听逻辑放在分发的同步路径上——那会让每一次触摸都等你处理完，整机手感立刻变差。正确做法是异步采样、只统计聚合指标（活跃度、区域热度），不落原始点。"
+      ],
+      "steps": [
+        {
+          "t": "明确监听粒度",
+          "d": "先确定要的是「有没有操作」「点了哪里」还是「完整轨迹」，粒度决定路径选择。"
+        },
+        {
+          "t": "选择授权路径",
+          "d": "第三方用无障碍，系统侧用系统签名，诊断场景才考虑 native 只读。"
+        },
+        {
+          "t": "确认权限与策略",
+          "d": "核对签名要求、SELinux 策略、以及目标 Android 版本的接口可用性。"
+        },
+        {
+          "t": "只提取必要信息",
+          "d": "在采集点就聚合成统计量，不落原始轨迹，降低隐私与存储风险。"
+        },
+        {
+          "t": "验证不阻塞分发",
+          "d": "用前后对比测输入延迟，确认监听逻辑不在同步路径上、不影响手感。"
+        }
+      ],
+      "code": {
+        "title": "三条路径的入口与合规检查点",
+        "body": "// ── 路径一：无障碍服务（第三方唯一合规途径）\npublic class TouchObserver extends AccessibilityService {\n    @Override public void onAccessibilityEvent(AccessibilityEvent e) {\n        // 能拿到：事件类型（点击/滚动/窗口变化）、来源包名、时间\n        // 拿不到：完整原始坐标流、每次 MOVE 的精确轨迹\n    }\n    @Override public void onInterrupt() { }\n}\n// 清单声明 + res/xml 配置，用户需在设置里手动开启\n\n// ── 路径二：系统签名 / 系统进程（需厂商配合）\n// 在系统侧注册全局输入监听，或在 native 层观察 Dispatcher 事件流\n// 注意：这块接口每个 Android 版本都可能变，升级时要跟着改\n\n# ── 路径三：native 只读探头（仅系统侧 / 诊断用）\n# 直接读设备节点，受 SELinux 限制\nadb shell ls -Z /dev/input/\nadb logcat -d | grep -iE \"avc.*denied.*input\"\n\n# ── 合规与性能自查\n# 1) 是否只采聚合指标（活跃度/区域热度），而非原始轨迹？\n# 2) 是否在采集点就完成聚合，不落盘、不上传原始点？\n# 3) 监听逻辑是否异步？用输入延迟对比验证：\nadb shell dumpsys input | grep -iE \"PendingEvent|waitQueue\"   # 开启监听前后对比\n\n# ── 反例：透明窗口截获（违规且会被系统拦截，不要做）\n# settings put system show_touches 只是显示层观察者，也不等于能拿到全局事件",
+        "note": "判断一个方案是否可行，只需问两个问题：它靠什么授权？它会不会进入分发的同步路径？前一个问题决定能不能上线，后一个决定上了线会不会把整机拖慢。"
+      },
+      "car": "车机上「乘客存在检测」「驾驶行为统计」这类需求，看似可以用触摸活跃度实现，但实际上更常见也更可靠的是座椅压力传感器与舱内摄像头——触摸只能说明「有人碰了屏幕」，说明不了「有人坐在座位上」。而把全局触摸监听做成常驻服务，会同时增加隐私风险与性能成本。所以方案评审时应当先问「这个指标真的需要触摸数据吗」，往往答案是不需要。",
+      "pitfalls": [
+        "用前台 Service + 透明窗口偷偷截获触摸，属于典型违规，且新版本系统会直接拦截。",
+        "监听逻辑放在分发的同步路径上，拖慢所有输入事件，手感明显变差。",
+        "以为无障碍服务能拿到完整坐标流，设计阶段就把方案建立在错误前提上。",
+        "采集原始轨迹并上传，隐私风险极高（轨迹可反推输入内容）。"
+      ],
+      "quiz": [
+        {
+          "q": "普通第三方 App 能后台接收全局触摸吗？",
+          "o": [
+            "能，注册广播即可",
+            "不能，输入只投给目标窗口",
+            "申请 INTERNET 权限就行"
+          ],
+          "a": 1,
+          "w": "需要无障碍或系统级授权，这是安全设计。"
+        },
+        {
+          "q": "全局监听实现中最应避免什么？",
+          "o": [
+            "最小化数据采集",
+            "在同步分发路径上做耗时处理",
+            "本地聚合处理"
+          ],
+          "a": 1,
+          "w": "会拖慢整条输入链路，影响所有应用的手感。"
+        },
+        {
+          "q": "无障碍服务的能力边界是？",
+          "o": [
+            "能拿到完整原始轨迹",
+            "能观察部分交互事件，但拿不到完整坐标流",
+            "能直接读 /dev/input"
+          ],
+          "a": 1,
+          "w": "这个边界必须在设计阶段就确认，否则方案不成立。"
+        }
+      ],
+      "task": "为车机「触摸活跃度统计」设计一个合规方案，写清四件事：① 数据来源（无障碍还是系统侧，为什么）；② 采集粒度（只采聚合指标，具体采哪几个）；③ 明确不采集什么（原始轨迹、输入内容、包名明细）；④ 如何验证不影响手感（用哪个指标、和什么对比）。写完后自查一句：这个方案能不能在隐私评审上通过？",
+      "recap": [
+        "普通应用拿不到全局触摸是安全设计；只有无障碍授权、系统签名、native 只读三条路。",
+        "无障碍拿不到完整坐标流，系统侧接口每版本都会变，native 只读仅限系统与诊断场景。",
+        "两条红线：最小必要（不采原始轨迹）与不进同步路径（不影响手感）。"
+      ]
+    },
+    {
+      "id": "s4-24",
+      "title": "ACTION_CANCEL 与 Input Cancel 产生场景（两讲合并）",
+      "from": [
+        38,
+        39
+      ],
+      "level": "进阶",
+      "minutes": 20,
+      "hook": "ACTION_CANCEL 不是「抬起」，而是「这封信别等了」。手势被别人接手，系统通知你清理状态——把它当 UP 处理，用户就会看到「手指还按着却触发了点击」。",
+      "scene": "地图正在被拖动，突然弹出空调浮窗，地图立刻收到 CANCEL。代码里没处理 CANCEL，只写了 UP 分支，于是拖动状态一直挂着——用户松手后地图还在跟着手指走，直到下一次点击才恢复。这类 bug 在车机上特别常见，因为浮窗与焦点切换太频繁。",
+      "analogy": "像正在打电话时对方说「先挂了吧，有别的事」：你要做的是放下电话、清理桌面（复位状态、停掉动画），而不是「这通电话已经谈完了，去执行结论」（触发业务动作）。CANCEL 是中断，不是完成。",
+      "goal": "能列举 CANCEL 在 View 层、窗口层、系统层三类来源；能写出「清理但不提交」的正确处理模板；能区分 ACTION_POINTER_UP 与 CANCEL 的适用场景。",
+      "terms": [
+        {
+          "k": "ACTION_CANCEL",
+          "v": "手势被中途收回的通知，语义是「别再等了」，不是正常结束"
+        },
+        {
+          "k": "onInterceptTouchEvent",
+          "v": "父容器在 DOWN 之后返回 true，会让已消费的子 View 收到 CANCEL"
+        },
+        {
+          "k": "pilferPointers",
+          "v": "系统手势夺走 pointer，原窗口收到 CANCEL"
+        },
+        {
+          "k": "ACTION_POINTER_UP",
+          "v": "多指中某一根抬起，事件流继续；与 CANCEL 的「整体中断」不同"
+        },
+        {
+          "k": "状态悬挂",
+          "v": "没处理 CANCEL 的后果：按压态、拖拽、长按计时器一直不结束"
+        }
+      ],
+      "points": [
+        "View 层最常见的来源是父容器拦截：DOWN 之后父 ViewGroup 的 onInterceptTouchEvent 返回 true，系统会把后续事件交给父容器，同时给已经消费的子 View 补一个 CANCEL。这不是异常，而是让子 View 有机会清理自己的按下态（清除高亮、取消拖拽、停掉长按计时器）。",
+        "窗口层的来源比想象中多：窗口被移除、失去焦点、被系统手势 pilferPointers 夺走 pointer、被设为 NOT_TOUCHABLE、被动态禁用触摸——这五种都会产生取消。它们的共同点是「事件流不再属于你」，所以处理方式完全一致：清理状态，停止一切等待中的业务。",
+        "系统层会在目标窗口消失或无响应时补发取消：比如拖拽过程中窗口被销毁、或者应用长时间没回执导致事件被重定向。多点场景下还要注意区分——ACTION_POINTER_UP 表示「某一根手指抬起，其余继续」，ACTION_CANCEL 表示「整批手势作废」，两者的后续事件流完全不同，混用会让多指逻辑彻底错乱。",
+        "处理模板的核心是「清理同 UP、提交只放 UP」：CANCEL 里要做与 UP 相同的资源清理（停止拖拽、复位高亮、取消长按与动画、释放 VelocityTracker），但绝不能提交业务动作（不触发点击、不提交表单、不发送请求）。这条规则一句话就能记住，却能挡掉绝大部分误触发事故。",
+        "车机上 CANCEL 的发生频率远高于手机：浮窗空调面板弹出、驾驶模式切换、屏幕旋转、双屏焦点切换，每一个都会让地图或列表收到 CANCEL。所以车机应用的自定义 View 必须默认写好 CANCEL 分支——在手机上「偶尔漏掉也无所谓」的代码，在车机上会变成高频可复现的 bug。"
+      ],
+      "steps": [
+        {
+          "t": "手势进行中已建立 target",
+          "d": "DOWN 已确认某个 View 消费事件，mFirstTouchTarget 指向它，事件流归属确定。"
+        },
+        {
+          "t": "外部原因介入",
+          "d": "父容器拦截、系统夺走 pointer、窗口失焦或被移除，事件流被中途收回。"
+        },
+        {
+          "t": "生成 ACTION_CANCEL",
+          "d": "ViewGroup 或 Dispatcher 构造取消事件，语义是「别等了」，不是「完成了」。"
+        },
+        {
+          "t": "目标 View 收到 CANCEL",
+          "d": "通常紧跟在 DOWN 或某个 MOVE 之后，具有明确的 action 值。"
+        },
+        {
+          "t": "清理按压态与追踪器",
+          "d": "复位高亮、停止拖拽与动画、取消长按、释放 VelocityTracker。"
+        },
+        {
+          "t": "不提交任何业务动作",
+          "d": "不触发点击、不提交表单；业务提交只能放在 ACTION_UP 里。"
+        },
+        {
+          "t": "后续事件不再给该目标",
+          "d": "CANCEL 之后，该 View 收不到这次手势的 MOVE/UP，直到下一次 DOWN。"
+        }
+      ],
+      "code": {
+        "title": "正确的处理模板与来源定位",
+        "body": "// ── 标准模板：清理放在 CANCEL 与 UP 共用分支，提交只放 UP\n@Override public boolean onTouchEvent(MotionEvent ev) {\n    int action = ev.getActionMasked();\n    switch (action) {\n        case MotionEvent.ACTION_DOWN:\n            mVelocityTracker = VelocityTracker.obtain();\n            mVelocityTracker.addMovement(ev);\n            setPressed(true);\n            mDragging = false;\n            return true;\n\n        case MotionEvent.ACTION_MOVE:\n            mVelocityTracker.addMovement(ev);\n            if (exceedSlop(ev)) mDragging = true;\n            if (mDragging) updateDrag(ev);\n            return true;\n\n        case MotionEvent.ACTION_UP:\n            mVelocityTracker.addMovement(ev);\n            if (!mDragging && isClickGesture(ev)) performClick();   // 只有 UP 才提交\n            cleanup();\n            return true;\n\n        case MotionEvent.ACTION_CANCEL:\n            // 关键：清理做全，提交绝不做\n            cancelOngoingAnimation();\n            cleanup();\n            return true;\n    }\n    return super.onTouchEvent(ev);\n}\n\nprivate void cleanup() {\n    setPressed(false);\n    mDragging = false;\n    if (mVelocityTracker != null) { mVelocityTracker.recycle(); mVelocityTracker = null; }\n}\n\n# ── 定位 CANCEL 是谁发出的\nrg -n \"ACTION_CANCEL\" frameworks/base/core/java/android/view/ViewGroup.java\nadb shell dumpsys input | grep -iE \"cancel|FocusedWindow|TouchedWindow\" | head -20",
+        "note": "一个自查办法：把项目里所有自定义 View 的 onTouchEvent 搜一遍，凡是只有 DOWN/MOVE/UP 三个分支的，全部是潜在的状态悬挂点。这种代码在手机上可能很久不发作，在车机上很快就会被浮窗和焦点切换触发。"
+      },
+      "car": "车机里浮窗空调面板突然弹出、驾驶模式切换、屏幕旋转、双屏焦点切换，都会让地图或列表收到 CANCEL。如果应用把它当 UP 处理，就会出现「手指还按着却触发了点击」的误操作——在行驶场景下，这类误触发可能直接导致误操作车辆功能，所以车机应用必须默认处理好 CANCEL，而不是等出问题再修。",
+      "pitfalls": [
+        "只处理 DOWN/MOVE/UP，完全不处理 CANCEL，导致按压态永久卡住。",
+        "在 CANCEL 里执行点击逻辑，产生误触发（尤其在车机上后果严重）。",
+        "把 ACTION_POINTER_UP 当成 CANCEL 处理，多指场景下整批手势被误作废。",
+        "CANCEL 里做了清理但忘了释放 VelocityTracker，长跑后内存缓慢增长。"
+      ],
+      "quiz": [
+        {
+          "q": "父容器在 DOWN 之后拦截，子 View 会收到？",
+          "o": [
+            "ACTION_UP",
+            "ACTION_CANCEL",
+            "ACTION_POINTER_UP"
+          ],
+          "a": 1,
+          "w": "已有 touch target 被夺走，系统补发 CANCEL 让它清理。"
+        },
+        {
+          "q": "收到 CANCEL 的正确处理是？",
+          "o": [
+            "当作点击提交业务",
+            "只清理状态，不提交任何业务动作",
+            "直接忽略"
+          ],
+          "a": 1,
+          "w": "CANCEL 表示手势被中断，不是正常完成。"
+        },
+        {
+          "q": "ACTION_POINTER_UP 与 ACTION_CANCEL 的区别是？",
+          "o": [
+            "没区别",
+            "前者是某根手指抬起、其余继续，后者是整批手势作废",
+            "前者只用于按键"
+          ],
+          "a": 1,
+          "w": "事件流的后续走向完全不同，混用会让多指逻辑错乱。"
+        }
+      ],
+      "task": "检查你项目里至少两个自定义 View 的 onTouchEvent，确认三件事：① 有没有 CANCEL 分支；② CANCEL 分支有没有做完整清理（按压态、动画、VelocityTracker）；③ 有没有在 CANCEL 里误提交业务。找出问题后按模板改完，再人为构造一次 CANCEL（比如拖动时弹出浮窗）验证按压态确实被清理干净。",
+      "recap": [
+        "CANCEL 的语义是「手势被收回」，不是「完成」；三类来源：父容器拦截、窗口状态变化、系统夺走或重定向。",
+        "处理模板：清理同 UP（状态、动画、追踪器），提交只放 UP（点击、表单、请求）。",
+        "车机上浮窗、模式切换、旋转都会频繁产生 CANCEL，自定义 View 必须默认写好这个分支。"
+      ]
+    }
+  ]
+}

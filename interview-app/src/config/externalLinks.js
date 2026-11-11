@@ -15,6 +15,13 @@ export const EXTERNAL_LINKS = [
     href: 'web3/index.html',
     set: 'knowledge',
   },
+  {
+    id: 'car-framework',
+    label: '汽车 Framework 课',
+    hint: '千里马课程顺序精讲 · 4 阶段 79 课 · 独立页面（本页打开，Ctrl/⌘ + 点击可新开标签）',
+    href: 'car-framework/index.html',
+    set: 'knowledge',
+  },
 ];
 
 export function externalLinksFor(setId) {

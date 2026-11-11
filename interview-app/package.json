@@ -12,7 +12,13 @@
     "split:check": "node scripts/split-data.cjs --check",
     "split:merge": "node scripts/split-data.cjs --merge",
     "check:data": "node scripts/check-data.cjs",
-    "java:build": "node scripts/java/build-course.cjs"
+    "java:build": "node scripts/java/build-course.cjs",
+    "car:build": "node scripts/car-framework/sync.cjs",
+    "car:check": "node scripts/car-framework/sync.cjs --check",
+    "car:verify": "node scripts/car-framework/verify.cjs",
+    "car:audit": "node scripts/car-framework/audit.cjs",
+    "car:measure": "node scripts/car-framework/measure-flow.cjs",
+    "car:shot": "node scripts/car-framework/shot.cjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="千里马 Android 汽车（车机）Framework 体系课：按网盘课程顺序整理，同名分集合并，含教学讲解、流程动画、车机场景、自测与动手任务。" />
+  <title>汽车 Framework 体系课 · 千里马课程顺序精讲</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- 内联图标：避免浏览器自动请求 /favicon.ico 产生 404，也保持 file:// 下零外部依赖 -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='21' font-size='11' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3ECF%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="layout">
+    <div class="scrim" id="scrim"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">CF</div>
+        <div class="brand-text">
+          <strong>汽车 Framework 体系课</strong>
+          <span>千里马课程顺序精讲 · 独立教程</span>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="搜索课程、术语、车机场景…" autocomplete="off" aria-label="搜索课程内容" />
+        <kbd>/</kbd>
+      </div>
+      <div class="search-results" id="searchResults" hidden></div>
+
+      <nav class="toc" id="toc" aria-label="课程目录"></nav>
+
+      <div class="side-foot">
+        <div class="progress-row">
+          <span>学习进度</span>
+          <span id="progressText">0 / 0</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="side-actions">
+          <button type="button" id="exportBtn">导出 JSON</button>
+          <button type="button" id="resetBtn">清空进度</button>
+        </div>
+        <a class="back-link" id="backLink" href="../#java">← 返回知识学习</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录">☰</button>
+        <div class="crumb" id="crumb"></div>
+        <div class="top-actions">
+          <a class="text-btn" href="#index">原目录 / 合并对照</a>
+          <button type="button" class="icon-btn" id="themeBtn" aria-label="切换深浅色" title="切换深浅色">◐</button>
+        </div>
+      </header>
+
+      <!-- 课程顺序：常驻在最上面，任何一课都能看到自己处在哪一阶段 -->
+      <div class="roadmap" id="roadmap" aria-label="课程顺序"></div>
+
+      <div class="content" id="content"></div>
+
+      <footer class="pager" id="pager"></footer>
+    </main>
+  </div>
+
+  <noscript>这门教程需要启用 JavaScript 才能显示目录与内容。</noscript>
+
+  <!-- 普通 script（非 module）：file:// 双击打开也能正常工作 -->
+  <script src="data/course-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

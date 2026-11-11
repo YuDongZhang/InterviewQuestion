@@ -1,0 +1,185 @@
+/**
+ * 汽车（车机）Android Framework 独立教程：数据同步与校验
+ *
+ * 真源：public/car-framework/data/stage1.json ~ stage4.json（按截图目录顺序）
+ * 产物：
+ *   public/car-framework/course.json          完整课程数据（可复用、可下载）
+ *   public/car-framework/data/course-data.js  window.FW_COURSE（普通 script，file:// 可用）
+ *
+ * 用法：
+ *   node scripts/car-framework/sync.cjs          校验 + 生成
+ *   node scripts/car-framework/sync.cjs --check  只校验，不写文件
+ *
+ * 追加新截图时：新增 stage5.json 并把文件名加入 STAGE_FILES，重新跑本脚本即可，
+ * 页面与目录会自动扩展，不需要改 HTML / app.js。
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '../..');
+const DATA_DIR = path.join(ROOT, 'public/car-framework/data');
+const OUT_DIR = path.join(ROOT, 'public/car-framework');
+const STAGE_FILES = ['stage1.json', 'stage2.json', 'stage3.json', 'stage4.json'];
+const CHECK_ONLY = process.argv.includes('--check');
+
+const errors = [];
+const missingTeach = [];
+const fail = (msg) => errors.push(msg);
+const readJson = (file) => {
+  const text = fs.readFileSync(file, 'utf8');
+  if (text.includes('\uFFFD')) fail(`${path.basename(file)} 含乱码字符 U+FFFD`);
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    fail(`${path.basename(file)} JSON 解析失败：${e.message}`);
+    return null;
+  }
+};
+
+const REQUIRED = ['id', 'title', 'from', 'level', 'minutes', 'analogy', 'goal', 'points', 'car', 'pitfalls', 'quiz', 'task'];
+// 教学闭环新增字段：先写进 stage*.json，缺的课会被 audit.cjs 记为待重写
+const TEACH_KEYS = ['hook', 'scene', 'steps', 'terms', 'recap'];
+const TYPOS = ['Parce l', 'AL OGD', 'binder 之外的驱动', 'U+FFFD'];
+
+const stages = STAGE_FILES.map((name, i) => {
+  const file = path.join(DATA_DIR, name);
+  if (!fs.existsSync(file)) {
+    fail(`缺少真源文件 ${name}`);
+    return null;
+  }
+  const stage = readJson(file);
+  if (!stage) return null;
+
+  if (stage.no !== i + 1) fail(`${name} 的 no 应为 ${i + 1}`);
+  if (!stage.title || !stage.subtitle || !stage.source || !stage.why) fail(`${name} 缺少阶段标题/来源/说明`);
+  if (!Array.isArray(stage.raw) || !stage.raw.length) fail(`${name} 缺少原目录清单 raw`);
+  if (!Array.isArray(stage.lessons) || !stage.lessons.length) fail(`${name} 缺少课程 lessons`);
+
+  const rawNos = new Set((stage.raw || []).map((r) => r.no));
+  if (rawNos.size !== (stage.raw || []).length) fail(`${name} 原目录编号重复`);
+  const covered = new Map();
+  const seenIds = new Set();
+
+  for (const lesson of stage.lessons || []) {
+    const tag = `${name} / ${lesson.id || '(无 id)'}`;
+
+    // 分步讲解：steps 是流程动画的真源（每步含「谁做了什么、为什么」），flow 由它派生
+    if (Array.isArray(lesson.steps) && lesson.steps.length) {
+      for (const [si, st] of lesson.steps.entries()) {
+        if (!st || typeof st.t !== 'string' || !st.t.trim()) fail(`${tag} steps 第 ${si + 1} 步缺标题 t`);
+        if (typeof st.d !== 'string' || st.d.trim().length < 8) fail(`${tag} steps 第 ${si + 1} 步讲解 d 过短`);
+      }
+      if (lesson.steps.length < 4) fail(`${tag} steps 少于 4 步`);
+      lesson.flow = lesson.steps.map((st) => st.t);
+    } else {
+      lesson.steps = (lesson.flow || []).map((t) => ({ t, d: '' }));
+    }
+
+    for (const key of REQUIRED) {
+      if (lesson[key] === undefined || lesson[key] === '') fail(`${tag} 缺字段 ${key}`);
+    }
+    if (seenIds.has(lesson.id)) fail(`${tag} 课程 id 重复`);
+    seenIds.add(lesson.id);
+
+    if (!Array.isArray(lesson.from) || !lesson.from.length) {
+      fail(`${tag} from 为空`);
+    } else {
+      for (const no of lesson.from) {
+        if (!rawNos.has(no)) fail(`${tag} from 含不存在的原编号 ${no}`);
+        if (covered.has(no)) fail(`${name} 原编号 ${no} 被 ${covered.get(no)} 与 ${lesson.id} 重复认领`);
+        covered.set(no, lesson.id);
+      }
+    }
+    if (!Array.isArray(lesson.points) || lesson.points.length < 3) fail(`${tag} 核心要点少于 3 条`);
+    if (!Array.isArray(lesson.flow) || lesson.flow.length < 4) fail(`${tag} 流程步骤少于 4 步`);
+
+    for (const k of TEACH_KEYS) {
+      if (lesson[k] === undefined || lesson[k] === '') missingTeach.push(`${lesson.id}.${k}`);
+    }
+    if (Array.isArray(lesson.terms)) {
+      for (const [ti, tm] of lesson.terms.entries()) {
+        if (!tm || !tm.k || !tm.v) fail(`${tag} terms 第 ${ti + 1} 项缺 k/v`);
+      }
+    }
+    if (Array.isArray(lesson.recap) && lesson.recap.length && lesson.recap.length !== 3) {
+      fail(`${tag} recap 应为 3 句`);
+    }
+
+    if (!Array.isArray(lesson.pitfalls) || lesson.pitfalls.length < 2) fail(`${tag} 常见误区少于 2 条`);
+    if (!Array.isArray(lesson.quiz) || lesson.quiz.length < 2) fail(`${tag} 自测题少于 2 题`);
+    for (const [qi, q] of (lesson.quiz || []).entries()) {
+      if (!q.q || !Array.isArray(q.o) || q.o.length !== 3) fail(`${tag} 第 ${qi + 1} 题选项不是 3 个`);
+      if (!Number.isInteger(q.a) || q.a < 0 || q.a > 2) fail(`${tag} 第 ${qi + 1} 题答案下标非法`);
+      if (!q.w) fail(`${tag} 第 ${qi + 1} 题缺解析`);
+    }
+    const text = JSON.stringify(lesson);
+    for (const typo of TYPOS) if (text.includes(typo)) fail(`${tag} 疑似错字「${typo}」`);
+  }
+
+  const missing = [...rawNos].filter((no) => !covered.has(no));
+  if (missing.length) fail(`${name} 有 ${missing.length} 讲没有被任何课程覆盖：${missing.join(', ')}`);
+
+  return stage;
+}).filter(Boolean);
+
+if (errors.length) {
+  console.error('校验未通过：');
+  for (const e of errors) console.error('  - ' + e);
+  process.exit(1);
+}
+
+const rawCount = stages.reduce((n, s) => n + s.raw.length, 0);
+const lessonCount = stages.reduce((n, s) => n + s.lessons.length, 0);
+const quizCount = stages.reduce((n, s) => n + s.lessons.reduce((m, l) => m + l.quiz.length, 0), 0);
+const mergedCount = stages.reduce((n, s) => n + s.lessons.filter((l) => l.from.length > 1).length, 0);
+
+const course = {
+  meta: {
+    title: '千里马 · 汽车（车机）Android Framework 体系课',
+    subtitle: '按网盘课程顺序整理 · 同名分集合并 · 每课讲透并落到车机场景',
+    headline: '从「会用 Android」到「能改车机系统」',
+    intro: '这几张截图是千里马 Android Framework 课程的前四个专题：入职培训与开发环境、Binder/IPC、开机动画与系统启动链、Input 输入子系统。车机 Android 就是 AOSP + 汽车扩展（CarService / Vehicle HAL），这些基础机制与手机完全同源；每一课都额外给出「车机视角」，把机制对应到真实座舱场景。',
+    note: '课程标题按截图目录抄录并按顺序编号；标题相同、分多讲的内容已合并为一课，并在每课标注「原第 X 讲」；原目录完整清单保留在「原目录与合并对照」页。少量截图字迹模糊的条目按 Android 术语语境做了规范化还原。',
+    sourceNote: '内容为依据课程目录重新编写的教学讲解，不是视频逐字稿；源码路径与机制以 AOSP 主干为参照，不同 Android 版本细节会有差异。',
+    stats: {
+      stages: stages.length,
+      rawSessions: rawCount,
+      lessons: lessonCount,
+      mergedLessons: mergedCount,
+      savedSessions: rawCount - lessonCount,
+      quizzes: quizCount,
+    },
+  },
+  order: stages.map((s) => ({ no: s.no, id: s.id, title: s.title, subtitle: s.subtitle, why: s.why })),
+  stages,
+};
+
+const jsonText = JSON.stringify(course, null, 2) + '\n';
+const jsText = '/* 由 scripts/car-framework/sync.cjs 从 stage*.json 生成，请勿直接编辑 */\n' +
+  'window.FW_COURSE = ' + JSON.stringify(course) + ';\n';
+
+if (!CHECK_ONLY) {
+  fs.writeFileSync(path.join(OUT_DIR, 'course.json'), jsonText, 'utf8');
+  fs.writeFileSync(path.join(DATA_DIR, 'course-data.js'), jsText, 'utf8');
+}
+
+console.log(`校验通过：${stages.length} 个阶段，原目录 ${rawCount} 讲 → 合并后 ${lessonCount} 课`);
+console.log(`  合并课 ${mergedCount} 个（减少 ${rawCount - lessonCount} 讲），自测题 ${quizCount} 道`);
+for (const s of stages) {
+  const merged = s.lessons.filter((l) => l.from.length > 1).length;
+  console.log(`  阶段 ${s.no} ${s.title}：${s.raw.length} 讲 → ${s.lessons.length} 课（合并 ${merged} 组）`);
+}
+if (CHECK_ONLY) console.log('  --check 模式：未写文件');
+else console.log('  已生成 course.json 与 data/course-data.js');
+
+const teachTotal = lessonCount * TEACH_KEYS.length;
+const teachMiss = missingTeach.length;
+console.log(`  讲课闭环字段：${teachTotal - teachMiss}/${teachTotal} 就绪（缺 ${teachMiss} 处）`);
+if (teachMiss) {
+  const byStage = {};
+  for (const m of missingTeach) {
+    const sid = m.split('.')[0].split('-')[0];
+    byStage[sid] = (byStage[sid] || 0) + 1;
+  }
+  console.log('  待重写分布：' + Object.entries(byStage).map(([k, v]) => `${k}:${v}`).join(' '));
+}

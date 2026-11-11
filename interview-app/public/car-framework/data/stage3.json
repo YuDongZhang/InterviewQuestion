@@ -1,0 +1,2232 @@
+{
+  "id": "s3",
+  "no": 3,
+  "title": "开机动画与系统启动链",
+  "subtitle": "Android 高级架构师系列 · 从 BootAnimation 一路走到 Launcher",
+  "source": "截图 3：我的网盘 / …Framework实战系列 / 2.Android高级架构师 系…（按文件名排序，共 27 个文件）",
+  "why": "这一段把「系统是怎么活起来的」讲透：谁先启动、服务按什么顺序生出来、桌面为什么最后才出现。车机对开机时间、开机画面、早显影像有硬指标，这一阶段就是这些需求的落点。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "学习Framework背景（免费入门课加群）"
+    },
+    {
+      "no": 2,
+      "title": "课程简介及学习思路"
+    },
+    {
+      "no": 3,
+      "title": "android开机动画深入开发专题简介"
+    },
+    {
+      "no": 4,
+      "title": "android开机动画BootAnimation启动源码分析"
+    },
+    {
+      "no": 5,
+      "title": "android开机动画BootAnimation结束流程分析"
+    },
+    {
+      "no": 6,
+      "title": "BootAnimation的opengl绘制源码分析"
+    },
+    {
+      "no": 7,
+      "title": "BootAnimation实战使用opengl绘制时间"
+    },
+    {
+      "no": 8,
+      "title": "BootAnimation源码分析zip包的运行原理"
+    },
+    {
+      "no": 9,
+      "title": "BootAnimation的实战制作不一样的zip包动画"
+    },
+    {
+      "no": 10,
+      "title": "android native层多线程实现之posix方案"
+    },
+    {
+      "no": 11,
+      "title": "android native层自带多线程类Threads-1"
+    },
+    {
+      "no": 12,
+      "title": "android native层自带多线程类Threads-2"
+    },
+    {
+      "no": 13,
+      "title": "android native层的堆栈辅助调试打印方法"
+    },
+    {
+      "no": 14,
+      "title": "android系统Zygote启动源码分析1"
+    },
+    {
+      "no": 15,
+      "title": "android系统Zygote启动源码分析2"
+    },
+    {
+      "no": 16,
+      "title": "Zygote fork新进程源码及实战开发"
+    },
+    {
+      "no": 17,
+      "title": "android系统SystemServer启动源码分析1"
+    },
+    {
+      "no": 18,
+      "title": "android系统SystemServer启动源码分析2"
+    },
+    {
+      "no": 19,
+      "title": "android系统SystemServer启动源码分析3"
+    },
+    {
+      "no": 20,
+      "title": "android系统SystemServer启动源码分析4"
+    },
+    {
+      "no": 21,
+      "title": "android系统SystemServer启动源码分析5"
+    },
+    {
+      "no": 22,
+      "title": "android系统HomeActivity进程启动源码分析1"
+    },
+    {
+      "no": 23,
+      "title": "android系统HomeActivity进程启动源码分析2"
+    },
+    {
+      "no": 24,
+      "title": "android系统HomeActivity进程启动源码分析3"
+    },
+    {
+      "no": 25,
+      "title": "AMS与Zygote通信及启动FallbackHome"
+    },
+    {
+      "no": 26,
+      "title": "AMS与Zygote通信及启动FallbackHome2"
+    },
+    {
+      "no": 27,
+      "title": "FallbackHome的结束到Launcher启动源码分析"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s3-01",
+      "title": "为什么学 Framework：从「会用」到「能改」",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 12,
+      "hook": "会用 Android 是知道 API 怎么调；能改 Framework 是知道那行 API 底下走了哪条路、卡住时该动哪一段。差别就一个词：可控。",
+      "scene": "同一个需求「开机动画时间太长，要求缩短到 8 秒」，两个人的反应完全不同。一个人去改 bootanimation.zip 的 fps 与帧数；另一个人先去查「是谁让 bootanimation 退出的」，发现真正卡住的是 SystemServer 启动。前者改了半天没效果，后者一次改对——区别不在聪明，在有没有一张完整的地图。",
+      "analogy": "写 App 像开车：知道油门刹车方向盘就够了。改 Framework 像修车：得知道发动机、变速箱、电路各在哪，出了问题能定位到具体部件。你可以不会造发动机，但必须知道打开引擎盖该看哪一块。",
+      "goal": "能说清「会写 App」与「能改系统」之间差的四项能力（定位、改动、验证、回退）；能判断一个需求该动 App 层还是系统层；遇到陌生问题时有一套固定的排查顺序，而不是碰运气。",
+      "terms": [
+        {
+          "k": "定位",
+          "v": "从现象找到对应的代码位置或服务，靠日志、trace、dumpsys，不靠猜"
+        },
+        {
+          "k": "验证",
+          "v": "用可复现的命令或指标证明改动生效，而不是「感觉好像好了」"
+        },
+        {
+          "k": "回退",
+          "v": "改动带开关或可刷回，出问题能立刻恢复——车规项目的硬要求"
+        },
+        {
+          "k": "影响面",
+          "v": "一处改动的波及范围：哪些进程、哪些车型、哪些 CTS 用例"
+        }
+      ],
+      "points": [
+        "能力差距一是定位：写 App 时你只在自己代码里找问题；改系统时问题常常在别人写的服务里。定位靠三样工具——日志（logcat/events）、状态快照（dumpsys）、时间轴（trace）。会这三样，陌生代码也能查。",
+        "能力差距二是改动：App 改错只崩自己，系统改错可能让整机起不来。所以系统改动必须知道「改的是哪个分区的哪个文件、编哪个模块、怎么让生效」——这正是第一阶段那几课的内容。",
+        "能力差距三是验证：系统行为往往没有现成 UI 反馈。你要自己设计证据：dumpsys 字段变了吗、trace 里那段缩短了吗、事件日志里时间点提前了吗。没有证据的改动等于没做。",
+        "能力差距四是回退：车机项目要求可回退（OTA 回滚、开关关闭）。所以写系统代码时习惯性加开关、加日志、留默认值，出问题能远程关掉，而不是只能刷机。",
+        "判断该改哪一层有个简单标准：需求只影响自己 App 的界面与逻辑 → App 层；影响所有 App 或系统行为（开机、窗口、输入、权限）→ 系统层；涉及硬件信号 → HAL 层。跨层需求要拆开分别落，不要在一个文件里硬塞。"
+      ],
+      "steps": [
+        {
+          "t": "把现象翻译成一句话",
+          "d": "「开机慢」→「从 init 起到 Launcher 首帧的时间」。描述得越具体，越容易定位。"
+        },
+        {
+          "t": "确定属于哪一段",
+          "d": "用开机时间轴把问题归到内核/init/Zygote/SystemServer/Launcher 某一段，别一上来就看代码。"
+        },
+        {
+          "t": "找证据",
+          "d": "抓 log、dumpsys、trace 中的对应区段，确认这段确实慢或确实错。"
+        },
+        {
+          "t": "定位到文件与函数",
+          "d": "用 rg 搜关键字、看调用栈、读关键函数，缩小到可以改的地方。"
+        },
+        {
+          "t": "改动 + 验证 + 留开关",
+          "d": "改完用同一套证据复测，并加开关保证能回退。"
+        }
+      ],
+      "code": {
+        "title": "把「开机慢」拆成可测量的几段",
+        "body": "# 1. 关键时间点：从事件日志里拿（不同版本字段略有差异）\nadb logcat -b events | grep -E \"boot_progress|am_proc_start|am_activity_launch_time\"\n# 关注 boot_progress_start / preload_start / system_server / enable_screen / pms_ready / ams_ready\n\n# 2. 各阶段的属性标记\nadb shell getprop | grep -E \"init.svc.(zygote|surfaceflinger|servicemanager|bootanim)\"\nadb shell getprop ro.boottime.init\n\n# 3. 开机动画是不是还在跑\nadb shell getprop init.svc.bootanim          # running 表示动画还没退出\nadb shell ps -A | grep bootanim\n\n# 4. 服务注册进度（服务越多说明启动越靠后）\nadb shell service list | wc -l\n\n# 5. 抓一段开机 trace（需要在开机早期就开始录，通常由测试脚本预先启动）\n# perfetto 或 atrace 的 sched + am + wm 泳道能看出各阶段的耗时占比",
+        "note": "先量化再动手：把总时长拆成 init、zygote、systemserver、launcher 四段，你会发现优化目标往往和你最初以为的不一样。"
+      },
+      "car": "车机上「改了没效果」特别常见，因为链路更长：App → Framework → CarService → VHAL → 整车网络。任何一层没生效都会表现为「界面没变」。所以车机项目里要学会逐层验证：先确认 App 收到的是新值，再确认 CarService 发出的是新值，最后确认 VHAL 上报的是新值。",
+      "pitfalls": [
+        "跳过定位直接改代码：改了三处「看起来相关」的地方，问题还在，却不知道哪处有效。",
+        "只用「感觉」验证：界面好像快了，其实只是缓存命中，换个场景又慢回去。",
+        "不考虑影响面：改了公共资源或系统服务，其他车型/应用跟着出问题。",
+        "不留回退：量产车上出问题只能返厂刷机，代价极高。"
+      ],
+      "quiz": [
+        {
+          "q": "下面哪一项最能体现「能改系统」而不是「会用系统」？",
+          "o": [
+            "熟练调用 startActivity",
+            "能根据 trace 判断卡在 WMS 还是 Binder 并改对应代码",
+            "会写 RecyclerView"
+          ],
+          "a": 1,
+          "w": "定位到具体层并改动，是改系统与写 App 的分界线。"
+        },
+        {
+          "q": "「开机慢」最不应该的第一步是？",
+          "o": [
+            "把开机时间拆成几段测量",
+            "直接去改 bootanimation.zip 的帧率",
+            "抓事件日志看各阶段时间点"
+          ],
+          "a": 1,
+          "w": "没定位就改，等于赌运气；开机慢的大头常在 SystemServer 或服务初始化。"
+        },
+        {
+          "q": "系统改动为什么要带开关？",
+          "o": [
+            "为了代码好看",
+            "出问题能远程关闭、降低刷机与返厂风险",
+            "因为编译要求"
+          ],
+          "a": 1,
+          "w": "车规项目要求可回退，开关是最低成本的回退手段。"
+        }
+      ],
+      "task": "找一台设备，把从开机到桌面出现的时间拆成四段（init、zygote、systemserver、launcher），每段用一条命令或一个日志时间点作为证据。把四段时间写在纸上，标出最长的一段——这就是你以后做开机优化的起点。",
+      "recap": [
+        "会用与能改的差别在四项能力：定位、改动、验证、回退。",
+        "定位先分段再动手，靠日志/快照/trace 三样工具，不靠猜。",
+        "系统改动必须自带证据与开关，否则等于给自己埋雷。"
+      ]
+    },
+    {
+      "id": "s3-02",
+      "title": "课程简介与学习思路",
+      "from": [
+        2
+      ],
+      "level": "入门",
+      "minutes": 12,
+      "hook": "读 Framework 源码最怕「从头读到尾」。正确姿势是：先抓一条主线（开机→服务→界面），再顺着这条线把路过的东西读懂。",
+      "scene": "很多人学 Framework 的方式是打开 Project 列表，从 Activity 开始读，读到 WindowManager 就迷路了，最后什么都没记住。而另一条更有效的路是：只跟住「开机到桌面」这一条线，途中遇到谁就顺手搞懂谁。10 个节点看完，你对系统已经有了整体感。",
+      "analogy": "读一座城市的地图，不要一个街区一个街区地背，而是先走一条主干道：从火车站出发，经过市政厅，到市中心广场。走通一趟，路边的邮局、医院、银行你自然就记住了位置。",
+      "goal": "能说出这套课程的四条主线（环境、IPC、启动链、Input）为什么按这个顺序；能自己定一条「主线」去读陌生代码；知道读源码时该看什么（入口、时序、数据结构），不必纠结每一行。",
+      "terms": [
+        {
+          "k": "主线",
+          "v": "一条能串起多个模块的调用路径，如「开机到桌面」「点击到画面」"
+        },
+        {
+          "k": "入口点",
+          "v": "主线的起点：init.rc、main() 或某个服务启动函数"
+        },
+        {
+          "k": "时序",
+          "v": "谁先谁后、谁等谁——读源码比读代码细节更重要的是搞清顺序"
+        },
+        {
+          "k": "旁支",
+          "v": "主线上遇到但暂时不需要深究的模块，先记名字，回头再看"
+        }
+      ],
+      "points": [
+        "四条主线的顺序不是课程编排，而是依赖关系：环境是工具（不能编译就改不了）、Binder 是所有跨进程的地基、启动链解释服务怎么起来、Input 解释用户操作怎么进来。跳着学，遇到依赖就得回头补。",
+        "读源码的三件套：入口（从哪进）、时序（谁先谁后）、数据（关键结构体长什么样）。三样对上，代码就看懂了；纠结每个 if 分支只会浪费时间。",
+        "「顺着主线读」的具体做法：先在 main 或启动函数里找到下一步调用，再往下跟；遇到不关心的分支先跳过并记名字；每读完一个模块，用一句话写下「它替谁做了什么」。",
+        "读不懂时不要硬啃：先查这个函数被谁调用（谁需要它），再看它调用了谁（它依赖什么）。上下游一清，作用自然明确。工具上 rg 搜调用、看 git log 了解演进，都比逐行读快。",
+        "学完的判断标准不是「记得多少类名」，而是「能不能回答现象题」：比如「为什么开机动画退出后还黑屏两秒」「为什么点击没反应」，能顺着主线给出排查方向，才算真的会了。"
+      ],
+      "steps": [
+        {
+          "t": "选一条主线",
+          "d": "建议从「开机到桌面」开始，它串起了 init、Zygote、SystemServer、WMS/AMS、Launcher。"
+        },
+        {
+          "t": "找到入口",
+          "d": "init.rc 里的 service 定义是这条路的第一站，之后每个进程的 main() 都是新入口。"
+        },
+        {
+          "t": "跟住主调用链",
+          "d": "只跟「正在启动下一个东西」的那行调用，其他分支记名字跳过。"
+        },
+        {
+          "t": "每站写一句话",
+          "d": "例如「Zygote 负责 fork 出 system_server」，写下来才算过站。"
+        },
+        {
+          "t": "回头补旁支",
+          "d": "走完整条线后再回头看你标记的旁支，这时它们的位置已经很清楚了。"
+        }
+      ],
+      "code": {
+        "title": "用命令辅助「顺主线读」",
+        "body": "# 1. 主线第一站：init 里定义的所有服务与触发条件\nrg -n \"^service |^on boot|^on init\" system/core/rootdir/init.rc | head -40\n\n# 2. 看某个进程的入口在哪个文件\nrg -n \"int main\\(\" frameworks/base/cmds/bootanimation/ frameworks/native/cmds/servicemanager/\nrg -n \"public static void main\" frameworks/base/core/java/com/android/internal/os/ZygoteInit.java\n\n# 3. 追调用链：谁调用了这个函数\nrg -n \"startSystemServer|forkSystemServer\" frameworks/base/core/java/com/android/internal/os/\n\n# 4. 看某段代码的演进（理解为什么这么写）\ngit -C frameworks/base log --oneline -5 -- core/java/com/android/internal/os/ZygoteInit.java\n\n# 5. 运行时对照：主线走到哪一步了\nadb shell getprop | grep -E \"init.svc.(zygote|surfaceflinger|servicemanager)\"\nadb shell ps -A | grep -E \"zygote|system_server|surfaceflinger\"",
+        "note": "rg 搜调用点时，搜函数名比搜文件名有用得多；配合 -A3 看上下文，能快速判断这条调用是不是主线上的。"
+      },
+      "car": "车机的主线比手机多两站：SystemServer 之后要启动 CarService（可能在独立进程），再由 CarService 初始化 VHAL 连接。所以看车机开机问题时，主线要在「SystemServer 启动完成」和「CarService 就绪」之间再补一段。",
+      "pitfalls": [
+        "从 Activity 开始读：它依赖 AMS/WMS/Binder，地基没打必然迷路。",
+        "逐行读每个分支：时间全花在用不到的逻辑上，主线反而没走通。",
+        "只记类名不记顺序：面试和排查都需要「谁先谁后」，顺序比名字重要。",
+        "不做笔记：走完主线不写一句话，一周后全忘。"
+      ],
+      "quiz": [
+        {
+          "q": "这套课程把 Binder 放在启动链之前，主要原因是？",
+          "o": [
+            "Binder 更简单",
+            "启动链里的服务启动、Activity 拉起都大量依赖 Binder 调用",
+            "视频顺序如此"
+          ],
+          "a": 1,
+          "w": "不懂 Binder 就看不懂 SystemServer 与 AMS 之间的协作，顺序是依赖决定的。"
+        },
+        {
+          "q": "读陌生源码时，最先该搞清的是？",
+          "o": [
+            "每一行代码的语法",
+            "入口在哪、谁先谁后、关键数据结构是什么",
+            "作者是谁"
+          ],
+          "a": 1,
+          "w": "入口、时序、数据结构三样对上，逻辑自然清楚；逐行读效率极低。"
+        },
+        {
+          "q": "遇到暂时看不懂的模块，正确做法是？",
+          "o": [
+            "停下来彻底搞懂再往下",
+            "记下名字先跳过，走完主线再回头",
+            "换一条主线"
+          ],
+          "a": 1,
+          "w": "先保证主线走通，旁支回头补才有位置感，否则容易卡死在一个点上。"
+        }
+      ],
+      "task": "选「开机到桌面」这条主线，从 init.rc 开始，每走过一个进程（init → servicemanager/surfaceflinger → zygote → system_server → launcher）就用一句话写下它「替谁做了什么」。写完这五句，你就有了自己的系统地图。",
+      "recap": [
+        "四条主线有依赖顺序：环境 → Binder → 启动链 → Input，跳着学会反复回头补。",
+        "读源码只看三样：入口、时序、关键数据结构，其余分支先记名字。",
+        "学会的标准是能回答现象题，而不是记住多少类名。"
+      ]
+    },
+    {
+      "id": "s3-03",
+      "title": "开机动画专题全景",
+      "from": [
+        3
+      ],
+      "level": "入门",
+      "minutes": 12,
+      "hook": "开机动画不是「一张图循环播放」那么简单：它是一个独立的 native 进程，跑在 SurfaceFlinger 之上，还要精确地在对的时间退出。",
+      "scene": "用户抱怨「开机动画卡在一个画面不动」或「动画播完了还黑屏两秒」。这两个现象背后是两套完全不同的机制：前者多半是 bootanimation.zip 读不出来或帧率算错，后者是动画退出与桌面窗口出现之间的空档。看全景图，你才知道该往哪查。",
+      "analogy": "开机动画像商场开业前的暖场表演：它由专门的表演队（bootanim 进程）负责，舞台灯光（SurfaceFlinger）由别人控制；表演要准时结束，因为剪彩（Launcher 显示）必须等场地清空。表演队提前撤或延后撤，都会让观众看到尴尬的空白。",
+      "goal": "能画出开机动画在启动链中的位置（init → SurfaceFlinger → bootanim → zygote → system_server → Launcher）；能说清 bootanimation.zip 的结构与 desc.txt 的作用；能根据「卡住」「黑屏」「闪现」三类现象判断问题出在哪一环。",
+      "terms": [
+        {
+          "k": "bootanim",
+          "v": "独立 native 进程，由 init 启动，专门负责开机动画"
+        },
+        {
+          "k": "bootanimation.zip",
+          "v": "动画资源包：desc.txt + 若干 part 目录，里面是逐帧图片"
+        },
+        {
+          "k": "desc.txt",
+          "v": "描述文件：分辨率、帧率，以及每个 part 的播放次数与暂停帧数"
+        },
+        {
+          "k": "service.bootanim.exit",
+          "v": "系统属性，置 1 时 bootanim 退出动画"
+        }
+      ],
+      "points": [
+        "位置：init 在启动早期拉起 SurfaceFlinger 与 bootanim，两者都跑起来后才有画面。此时 zygote 与 system_server 还在后面排队，所以动画是「在不显示桌面的时候先给用户一点反馈」。",
+        "bootanimation.zip 的结构很朴素：根目录 desc.txt 第一行是「宽 高 帧率」，后面每行是「p 次数 暂停帧数 目录名」。part0/part1 这些目录里按文件名排序放 png/jpg 帧，播放时按顺序轮播。",
+        "两个退出机制要分清：动画本身可以播完（part 全部轮完），但系统通常在「所有窗口就绪」时通过置 service.bootanim.exit 让它提前退出。所以「动画播完就黑屏」往往是系统还没准备好，而不是动画出错。",
+        "三类现象对应三个方向：卡在某一帧 → 资源包读取/解码问题（尺寸不符、文件损坏、desc 写错）；全程黑屏 → bootanim 没起来或 SurfaceFlinger 没就绪；动画结束后黑屏一段时间 → 退出太早或 Launcher 启动慢。",
+        "车机上还多一层：机型通常替换 bootanimation.zip 为品牌动画，且分辨率和屏幕数量不同。多屏车型要让动画只显示在仪表或中控某一块屏上，需要额外配置，否则会出现「两个屏都在播」或「播在错误的屏」。"
+      ],
+      "steps": [
+        {
+          "t": "init 拉起显示基础",
+          "d": "SurfaceFlinger 先启动，建立显示与合成能力；没有它，任何画面都上不去。"
+        },
+        {
+          "t": "init 拉起 bootanim",
+          "d": "按 .rc 里的定义启动 bootanim 进程，它打开自己的 surface 开始绘制。"
+        },
+        {
+          "t": "读取资源包",
+          "d": "bootanim 优先读 /system/media/bootanimation.zip，没有则回退到内置的 android logo 动画。"
+        },
+        {
+          "t": "按 desc.txt 播放",
+          "d": "解析宽高与帧率，循环播放各 part，用 OpenGL 把每帧纹理贴到 surface 上。"
+        },
+        {
+          "t": "等待退出信号",
+          "d": "每帧检查 service.bootanim.exit；置 1 时结束播放并释放 surface。"
+        },
+        {
+          "t": "交棒给桌面",
+          "d": "动画退出后，Launcher 的窗口成为可见内容；两者的衔接时间决定用户是否看到黑屏。"
+        }
+      ],
+      "code": {
+        "title": "现场勘察：动画在不在、资源包对不对",
+        "body": "# 1. 动画进程与它的启动状态\nadb shell ps -A | grep bootanim\nadb shell getprop init.svc.bootanim          # running / stopped\n\n# 2. 资源包在哪、多大\nadb shell ls -l /system/media/bootanimation.zip\nadb shell ls -l /product/media/bootanimation.zip 2>/dev/null\n\n# 3. 看包内结构（不用解压就能确认 desc.txt 与 part）\nadb shell unzip -l /system/media/bootanimation.zip | head -20\nadb shell unzip -p /system/media/bootanimation.zip desc.txt\n\n# 4. 退出信号\nadb shell getprop service.bootanim.exit\nadb shell setprop service.bootanim.exit 1   # 手动让动画退出（调试用）\n\n# 5. 相关日志\nadb logcat | grep -iE \"bootanim|BootAnimation\"\n\n# 6. .rc 里的定义\nrg -n \"service bootanim\" -A5 system/core/rootdir/init.rc",
+        "note": "desc.txt 第一行的帧率写错（比如 30 写成 3）会让动画看起来像卡住，其实只是极慢——先看这个文件再怀疑代码。"
+      },
+      "car": "车机项目几乎都会替换开机动画为品牌 logo，常见要求是「动画结束即显示倒车影像」或「动画与仪表同步」。这类需求要改的不只是 zip，还要处理退出时机与多屏显示，属于典型的「跨 SurfaceFlinger 与 Launcher 的衔接问题」。",
+      "pitfalls": [
+        "只改 zip 不看退出时机：动画提前被 exit，用户看到 logo 一闪而过。",
+        "desc.txt 分辨率与屏幕不符：画面被拉伸或被裁切，看起来「糊」或「缺一块」。",
+        "帧率写得过高/过低：过高导致解码跟不上而跳动，过低看起来像卡住。",
+        "多屏车型没指定屏幕：动画同时出现在多块屏上，或出现在不该出现的屏。"
+      ],
+      "quiz": [
+        {
+          "q": "bootanimation 是什么形态的组件？",
+          "o": [
+            "运行在 system_server 里的服务",
+            "独立的 native 进程，由 init 启动",
+            "Launcher 里的一个 Activity"
+          ],
+          "a": 1,
+          "w": "它是 init 拉起的 native 进程，直接用 OpenGL 往自己的 surface 上画。"
+        },
+        {
+          "q": "desc.txt 的第一行通常是什么？",
+          "o": [
+            "宽 高 帧率",
+            "part 的数量",
+            "版本号"
+          ],
+          "a": 0,
+          "w": "第一行是分辨率与帧率，之后每行描述一个 part 的播放次数与目录。"
+        },
+        {
+          "q": "「动画播完还黑屏两秒」最可能的原因是？",
+          "o": [
+            "zip 包损坏",
+            "动画退出与 Launcher 首帧之间有空档（系统侧还没准备好）",
+            "帧率太高"
+          ],
+          "a": 1,
+          "w": "这是衔接问题：动画已经退出，但桌面窗口还没上屏。"
+        }
+      ],
+      "task": "在设备上取出 bootanimation.zip，用 unzip -l 与 unzip -p desc.txt 看清它的结构：分辨率多少、几个 part、各播几次。然后把帧率改小一半重新打包推回去（userdebug），重启观察播放速度变化——亲手验证 desc.txt 的作用。",
+      "recap": [
+        "开机动画是 init 拉起的 native 进程，跑在 SurfaceFlinger 之上，与 zygote/system_server 并行启动。",
+        "资源包结构是 desc.txt + 若干 part 帧目录，分辨率与帧率写在第一行。",
+        "退出由 service.bootanim.exit 控制，退出与桌面首帧的衔接决定用户是否看到黑屏。"
+      ]
+    },
+    {
+      "id": "s3-04",
+      "title": "BootAnimation 启动源码",
+      "from": [
+        4
+      ],
+      "level": "源码",
+      "minutes": 22,
+      "hook": "BootAnimation 的启动只有三步：init 拉起进程 → main 里创建对象 → 线程 readyToRun 里决定「有没有动画可播」。",
+      "scene": "你要给车型换自己的开机动画，推了 zip 上去重启，结果还是那个默认的 Android 字样。你去翻代码，发现 readyToRun() 里有一段「zip 打开失败就用 mAndroidAnimation」的逻辑——原来不是没生效，是它压根没读到你的包。看懂这段判断，换动画这件事就不会再玄学。",
+      "analogy": "BootAnimation 像一个开场表演的负责人：上台前先检查「有没有准备好节目单（bootanimation.zip）」，没有就演一段默认节目（内置 Android 动画）。演出开始后，他每帧都要看一眼「总导演（系统）有没有喊停」。",
+      "goal": "能说出 BootAnimation 从 main 到 readyToRun 到 movie 的启动路径；能解释 zip 读取失败时为什么会回退到默认动画；能定位「我的动画没生效」时该查哪几处。",
+      "terms": [
+        {
+          "k": "readyToRun",
+          "v": "线程启动前的准备函数，返回 true 才进入 threadLoop，BootAnimation 在这里建 EGL 与读包"
+        },
+        {
+          "k": "movie()",
+          "v": "真正的播放循环：解析 desc、逐帧绘制、检查退出"
+        },
+        {
+          "k": "mAndroidAnimation",
+          "v": "标志位：为 true 表示用内置默认动画（没读到 zip）"
+        },
+        {
+          "k": "BootAnimation.zip 路径",
+          "v": "优先 /system/media，部分版本也会看 /product/media 或 /oem/media"
+        }
+      ],
+      "points": [
+        "入口在 frameworks/base/cmds/bootanimation/BootAnimation.cpp 的 main()：创建 BootAnimation 对象并 run()。它继承 android::Thread，所以 run 之后由线程机制调用 readyToRun 再进 threadLoop。",
+        "readyToRun 里做三件事：初始化 EGL 显示与 surface、尝试打开 bootanimation.zip、决定用 zip 还是内置动画。读不到 zip 时把 mAndroidAnimation 置 true，这就是「换了包还在放默认动画」的直接原因。",
+        "zip 路径有优先级：一般是 /system/media/bootanimation.zip；有些版本还会尝试 /product/media、/oem/media 或 data 下的覆盖包。换包不生效时，先确认你推的路径是不是它读的那个。",
+        "desc.txt 解析在 movie() 里：读第一行拿宽高与 fps，再逐行读 part（次数、暂停帧数、目录）。解析失败会走到回退逻辑——所以 desc.txt 格式错等于没换动画，这点比代码本身更容易踩。",
+        "线程模型要知道：BootAnimation 只有一个绘制线程，它自己管帧率（用 sleep 或 clock 控制），不依赖系统调度器。所以动画卡顿通常是解码/上传纹理慢，而不是「CPU 忙」。"
+      ],
+      "steps": [
+        {
+          "t": "init 启动进程",
+          "d": "init.rc 里 service bootanim 定义可执行文件与 class，早期 boot 阶段拉起。"
+        },
+        {
+          "t": "main 创建对象",
+          "d": "BootAnimation.cpp 的 main 里 new BootAnimation()，随后 run() 启动线程。"
+        },
+        {
+          "t": "readyToRun 准备资源",
+          "d": "初始化 EGL/Surface，打开 bootanimation.zip，读 desc.txt 建立动画结构。"
+        },
+        {
+          "t": "进入 movie 循环",
+          "d": "threadLoop 调用 movie()，按 desc 播放各 part，每帧等待 vsync 或 sleep 控制节奏。"
+        },
+        {
+          "t": "失败回退",
+          "d": "zip 或 desc 解析失败时置 mAndroidAnimation 并播放内置动画，表现为「没生效」。"
+        }
+      ],
+      "code": {
+        "title": "从源码到现场：五处关键位置",
+        "body": "# 1. 进程入口\nrg -n \"int main\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"class BootAnimation\" frameworks/base/cmds/bootanimation/BootAnimation.h\n\n# 2. 启动与准备\nrg -n \"readyToRun|threadLoop|movie\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head\n\n# 3. zip 路径与回退判断\nrg -n \"bootanimation.zip|mAndroidAnimation\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head\n\n# 4. desc.txt 解析\nrg -n \"desc.txt|part\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head -20\n\n# 5. init.rc 定义\nrg -n \"service bootanim\" -A6 system/core/rootdir/init.rc\n\n# 6. 现场验证：它读的是哪个包\nadb shell ls -l /system/media/bootanimation.zip /product/media/bootanimation.zip 2>/dev/null\nadb logcat | grep -iE \"BootAnimation|bootanim\"\nadb shell getprop init.svc.bootanim",
+        "note": "看源码前先确认三件事：包在哪、desc 能不能解析、日志里有没有回退提示。三件事都对，再去读代码。"
+      },
+      "car": "车机厂商通常会把动画包放在 /oem/media 或 /product/media，并在 .rc 或代码里改路径；有些方案还会用 CarService 控制「何时显示动画」。所以换动画前先问一句：这个车型的 bootanim 读的是哪个路径、由谁控制退出。",
+      "pitfalls": [
+        "只换包不改路径：车型读的是 /oem/media，你推到了 /system/media，当然没变化。",
+        "desc.txt 格式错：解析失败会静默回退到默认动画，日志只有一行提示。",
+        "权限与 SELinux：文件权限不对导致读不到，同样回退到默认动画。",
+        "以为动画卡顿是 CPU 问题：单线程绘制受解码与纹理上传影响，先看帧尺寸与数量。"
+      ],
+      "quiz": [
+        {
+          "q": "BootAnimation 读不到 bootanimation.zip 时会怎样？",
+          "o": [
+            "进程崩溃",
+            "回退到内置的默认动画（mAndroidAnimation）",
+            "黑屏但没有动画"
+          ],
+          "a": 1,
+          "w": "这是设计好的回退路径，表现为「换了包还是老动画」。"
+        },
+        {
+          "q": "BootAnimation 的播放循环在哪个函数里？",
+          "o": [
+            "main()",
+            "readyToRun()",
+            "movie()（threadLoop 调用）"
+          ],
+          "a": 2,
+          "w": "readyToRun 做准备工作，真正的逐帧播放与退出检查在 movie/threadLoop 里。"
+        },
+        {
+          "q": "换动画后重启仍然是默认 Android 字样，最先该查？",
+          "o": [
+            "CPU 频率",
+            "包的实际读取路径与 desc.txt 是否可解析",
+            "屏幕分辨率"
+          ],
+          "a": 1,
+          "w": "路径不对或 desc 解析失败都会回退到默认动画。"
+        }
+      ],
+      "task": "在源码里按顺序打开 main → readyToRun → movie 三个函数，各读关键几行，写下「它在这一步做了什么」。然后在设备上执行 adb shell unzip -p /system/media/bootanimation.zip desc.txt，确认包能被读到且 desc 合法——这两件事能覆盖大部分「动画不生效」的现场。",
+      "recap": [
+        "启动三步：init 拉起 → main 创建对象 → readyToRun 准备资源 → movie 循环播放。",
+        "读不到 zip 或 desc 解析失败会静默回退到内置动画，这是「没生效」的最常见原因。",
+        "路径优先级与权限都要确认，不同车型可能读 /oem/media 而不是 /system/media。"
+      ]
+    },
+    {
+      "id": "s3-05",
+      "title": "BootAnimation 结束流程",
+      "from": [
+        5
+      ],
+      "level": "源码",
+      "minutes": 18,
+      "hook": "开机动画的结束不是「播完了」，而是「系统说可以停了」——一条属性就是那个开关。",
+      "scene": "你改了动画，让它在播完后停住最后一帧。结果发现桌面出来后，那帧还盖在上面闪了一下才消失。或者反过来：动画在系统还没准备好时就退出了。这两种都是「结束时机」没处理好，而不是动画内容的问题。",
+      "analogy": "动画退出像演员谢幕：不是自己演完就走，而是等后台准备好（桌面能显示了），导演喊一声「撤」，你才退场。走早了观众看到空舞台，走晚了挡住下一个节目。",
+      "goal": "能说清 BootAnimation 是如何判断该退出的（service.bootanim.exit）；能解释「谁置这个属性、什么时候置」；能分析「动画结束后黑屏」与「动画挡住桌面」两类现象的成因。",
+      "terms": [
+        {
+          "k": "service.bootanim.exit",
+          "v": "系统属性，值为 1 时 bootanim 结束播放并退出"
+        },
+        {
+          "k": "checkExit",
+          "v": "BootAnimation 每帧调用的检查函数，读上面那个属性"
+        },
+        {
+          "k": "bootFinished",
+          "v": "SurfaceFlinger 侧「启动完成」的时机，会置退出属性并等动画线程结束"
+        },
+        {
+          "k": "衔接空档",
+          "v": "动画退出到桌面首帧之间的时间，用户表现为黑屏"
+        }
+      ],
+      "points": [
+        "退出由属性驱动：BootAnimation 每帧（或每隔若干帧）读 service.bootanim.exit，发现是 1 就结束循环、释放 surface、退出进程。所以「动画停了」永远是有人置了这个属性，而不是它自己播完了。",
+        "置属性的一方在 SurfaceFlinger：当系统认为「主要窗口已经准备好、可以显示桌面」时，会置 service.bootanim.exit=1，并等待动画线程退出，然后再让桌面内容上屏。这个顺序保证动画不会盖住桌面。",
+        "两种时间错位的成因不同：退出太早（属性被提前置 1）→ 桌面还没准备好，用户看到黑屏；退出太晚或桌面先上屏 → 动画盖住桌面、出现「闪一下」或「动画与桌面叠加」。",
+        "多屏车型要额外处理：若动画只在主屏显示，退出时其他屏的内容需要已经准备好，否则会出现「主屏进了桌面，副屏还是黑的」。这类问题要靠多 display 的窗口就绪判断，而不是调动画参数。",
+        "调试手段很直接：手动 adb shell setprop service.bootanim.exit 1 可以让动画立刻退出，用来验证「是不是退出时机问题」；再配合 logcat 里 bootanim 与 SurfaceFlinger 的时间点，就能定位空档在哪。"
+      ],
+      "steps": [
+        {
+          "t": "每帧检查退出属性",
+          "d": "BootAnimation 在循环里检查 service.bootanim.exit，为 1 则准备结束。"
+        },
+        {
+          "t": "清理绘制资源",
+          "d": "停止纹理上传、销毁 EGL surface 与 context，解除与 BufferQueue 的连接。"
+        },
+        {
+          "t": "进程退出",
+          "d": "线程结束、main 返回，进程退出；init 会把服务状态标为 stopped。"
+        },
+        {
+          "t": "系统侧确认已退出",
+          "d": "SurfaceFlinger 在完成启动流程时等待动画线程结束，避免两层内容竞争。"
+        },
+        {
+          "t": "桌面首帧上屏",
+          "d": "Launcher 窗口成为可见内容；这一步的时间决定了用户是否看到黑屏空档。"
+        }
+      ],
+      "code": {
+        "title": "定位退出时机的三条证据",
+        "body": "# 1. 退出属性当前值\nadb shell getprop service.bootanim.exit\n# 手动改它可以让动画立刻结束（调试用）\nadb shell setprop service.bootanim.exit 1\n\n# 2. 进程状态：running → stopped 的时间点\nalways_on=$(adb shell getprop init.svc.bootanim); echo $always_on\nadb shell ps -A | grep bootanim\n\n# 3. 时间线：动画退出与桌面首帧的先后\nadb logcat -b events | grep -E \"boot_progress|wm_on_create_called|am_activity_launch_time\"\nadb logcat | grep -iE \"BootAnimation|SurfaceFlinger.*boot\"\n\n# 4. 源码位置\nrg -n \"service.bootanim.exit|checkExit\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"bootanim.exit|bootFinished|BootAnimation\" frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp | head\n\n# 5. 判断是不是空档问题：记录两个时间戳\n# T1：bootanim 进程消失的时刻（ps 里看不到）\n# T2：Launcher 首个窗口可见（events 日志里的 launch 时间或 SurfaceFlinger 的合成记录）\n# T2 - T1 就是用户看到的黑屏时长",
+        "note": "别用「动画播完了」来判断结束——它几乎总是被系统提前叫停的，播完只是兜底。"
+      },
+      "car": "车机上常见需求是「动画结束立刻显示倒车影像」或「动画结束同步点亮仪表」。这要求把退出时机与业务就绪绑定，而不是固定时长。做法通常是在业务侧就绪后再置退出属性，把控制权从「时间」换成「状态」。",
+      "pitfalls": [
+        "用固定时长判断结束：系统启动时间随负载波动，固定时长必然出现黑屏或动画盖桌面。",
+        "提前置 exit 属性：桌面还没准备好，用户看到一段时间黑屏。",
+        "退出时不释放 surface：资源占用导致后续桌面首帧合成变慢。",
+        "多屏没做就绪判断：主屏进桌面、副屏还黑着。"
+      ],
+      "quiz": [
+        {
+          "q": "让开机动画退出的直接触发条件是？",
+          "o": [
+            "动画播完所有 part",
+            "service.bootanim.exit 被置为 1",
+            "用户点击屏幕"
+          ],
+          "a": 1,
+          "w": "动画每帧检查该属性，系统在合适时机置 1；播完只是兜底路径。"
+        },
+        {
+          "q": "「动画消失后黑屏约 2 秒」说明？",
+          "o": [
+            "动画资源损坏",
+            "动画退出与桌面首帧之间存在空档",
+            "帧率设置错误"
+          ],
+          "a": 1,
+          "w": "动画已经释放 surface，但桌面内容还没合成上屏。"
+        },
+        {
+          "q": "车机上想「倒车就绪后再结束动画」，正确做法是？",
+          "o": [
+            "把动画时长改成固定 5 秒",
+            "由业务侧就绪后置退出属性，用状态而不是时间控制",
+            "删掉开机动画"
+          ],
+          "a": 1,
+          "w": "固定时长无法适应启动波动，用状态驱动才稳定。"
+        }
+      ],
+      "task": "做一次量化：在设备上分别记录「bootanim 进程消失」与「Launcher 首帧出现」两个时间点（用 events 日志或脚本轮询 ps），算出空档时长。然后手动 setprop service.bootanim.exit 1 提前退出一次，再算一遍，对比两次的空档变化。",
+      "recap": [
+        "动画退出由 service.bootanim.exit 驱动，不是靠播完；系统在窗口就绪时置它。",
+        "退出太早 → 黑屏空档；退出太晚 → 动画盖住桌面闪一下。",
+        "多屏与车机场景要用「状态就绪」控制退出，而不是固定时长。"
+      ]
+    },
+    {
+      "id": "s3-06",
+      "title": "BootAnimation 的 OpenGL 绘制源码",
+      "from": [
+        6
+      ],
+      "level": "源码",
+      "minutes": 26,
+      "hook": "开机动画的每一帧其实就是一张纹理贴到一个矩形上；理解这四步（建 EGL、传纹理、画矩形、swap），你就能算清它为什么会在某些屏上卡。",
+      "scene": "你们车型用了 4K 屏，动画分辨率也跟着提到 3840×2160。结果开机动画卡成幻灯片，测试说「动画是不是没做优化」。你去量了一下：每帧要上传一张 4K 纹理，带宽直接吃满。这时候如果能算清「每帧上传多少字节」，就能直接给出方案（降分辨率或预先上传）。",
+      "analogy": "用 OpenGL 播动画像放幻灯机：先把幻灯片（图片）做成透明片（纹理）放进机器，再把它投到一个固定框（矩形）上，最后换下一张（swap）。放映速度取决于「做片子的速度」而不是「投出去的速度」。",
+      "goal": "能说出 BootAnimation 绘制一帧的完整步骤（EGL 初始化、纹理上传、绘制、swap）；能算出一帧的纹理内存与带宽，从而判断高分辨率动画为什么会卡；知道动画卡顿时该先优化哪里。",
+      "terms": [
+        {
+          "k": "EGL",
+          "v": "把 OpenGL 与本地窗口系统（这里是 Surface）连接起来的胶水层"
+        },
+        {
+          "k": "纹理（texture）",
+          "v": "上传到 GPU 的图片数据，尺寸通常是 2 的幂或至少对齐，越大越占带宽"
+        },
+        {
+          "k": "eglSwapBuffers",
+          "v": "把绘制结果提交给合成器，下一帧才能继续画"
+        },
+        {
+          "k": "帧率控制",
+          "v": "动画用 sleep 或时钟对齐控制节奏，不靠 GPU 上限"
+        }
+      ],
+      "points": [
+        "EGL 初始化在准备阶段完成：拿到 display、选择 config、创建 context 与 window surface（对应 BootAnimation 自己的 Surface）。这一步失败就会回退或黑屏，日志里通常有 EGL 相关错误。",
+        "每帧绘制四步：确定要显示的图片 → 上传/绑定纹理 → 设置顶点与纹理坐标 → glDrawArrays + eglSwapBuffers。真正耗时的是「上传纹理」：一张 4K RGBA 图约 33MB，每帧都传就是灾难。",
+        "所以高性能实现会做两件事：预先上传所有帧纹理（内存换速度），或降低分辨率/帧数。BootAnimation 的实现里也有缓存与复用的逻辑，读源码时留意纹理是「每次新建」还是「复用已有」。",
+        "帧率是「算」出来的：先算这一帧应该显示的时间点，再 sleep 到那个时间点，而不是画完就 sleep 固定毫秒。这样才能在解码快慢不均时保持平均帧率稳定。",
+        "卡顿的定位方法：用 atrace/perfetto 看 bootanim 线程的 GPU 与 memcpy 耗时；如果大量时间在纹理上传，就是分辨率问题；如果在 eglSwapBuffers，可能是合成器那边排队（多屏时尤其明显）。"
+      ],
+      "steps": [
+        {
+          "t": "建立 EGL 环境",
+          "d": "eglGetDisplay、eglInitialize、选择 config、eglCreateContext 与 eglCreateWindowSurface。"
+        },
+        {
+          "t": "准备纹理",
+          "d": "glGenTextures 建纹理对象，设置过滤与包裹方式；决定是否预上传全部帧。"
+        },
+        {
+          "t": "解码当前帧",
+          "d": "按 desc 顺序取出这一帧图片，解码成 RGBA 数据（这一阶段吃 CPU）。"
+        },
+        {
+          "t": "上传并绘制",
+          "d": "glTexImage2D 上传数据，设置顶点/纹理坐标，glDrawArrays 画一个矩形。"
+        },
+        {
+          "t": "提交并控速",
+          "d": "eglSwapBuffers 提交；按目标帧率 sleep 到下一个时间点。"
+        },
+        {
+          "t": "退出时清理",
+          "d": "销毁纹理、context、surface，避免资源泄漏影响后续桌面渲染。"
+        }
+      ],
+      "code": {
+        "title": "读源码 + 自己算一遍带宽",
+        "body": "# 1. 源码关键位置（frameworks/base/cmds/bootanimation/）\nrg -n \"eglGetDisplay|eglCreateWindowSurface|eglSwapBuffers\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"glGenTextures|glTexImage2D|glDrawArrays\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"sleep|nsecs_t|fps\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head\n\n# 2. 算一帧的纹理内存（RGBA 4 字节/像素）\n# 1920x1080 → 1920*1080*4 ≈ 8.29 MB\n# 3840x2160 → 3840*2160*4 ≈ 33.2 MB\npython3 -c \"print(round(1920*1080*4/1024/1024,2), 'MB'); print(round(3840*2160*4/1024/1024,2), 'MB')\"\n\n# 3. 算带宽：帧率 × 每帧大小\n# 30fps 4K 全帧上传 ≈ 996 MB/s，中低端 GPU 直接吃满\n\n# 4. 看当前动画包的分辨率与帧数\nadb shell unzip -p /system/media/bootanimation.zip desc.txt\nadb shell unzip -l /system/media/bootanimation.zip | tail -3   # 文件总大小\n\n# 5. 抓 bootanim 的耗时分布（需在开机早期开始抓）\narm=$(adb shell pidof bootanim)\n# perfetto 抓 sched + gfx，看 bootanim 线程在 gpu / memcpy 上的占比\nadb shell perfetto -o /data/misc/perfetto-traces/boot -t 10s sched freq gfx\n\n# 6. 观察日志里的 EGL 错误\nadb logcat | grep -iE \"EGL|GL_|bootanimation\"",
+        "note": "先算数再看代码：4K 30fps 全帧上传接近 1GB/s，这个量级不用查代码也知道该降分辨率或改预上传。"
+      },
+      "car": "车机座舱常见多屏共 GPU：中控 4K + 仪表 1080p + 副驾屏，开机时三个 surface 同时要资源。动画如果按 4K 全帧上传，会和仪表首帧抢带宽，表现为「动画卡 + 仪表亮得慢」。这类问题优化动画分辨率往往能同时改善两者。",
+      "pitfalls": [
+        "只盯着 CPU：卡顿其实在纹理上传（GPU 带宽），看 CPU 占用反而不高。",
+        "用 4K 逐帧 png：解码与上传都翻倍，中低端平台必然卡。",
+        "draw 完立刻 sleep 固定毫秒：帧率不稳，用户看到忽快忽慢。",
+        "退出不销毁纹理与 context：残留资源影响桌面首帧合成。"
+      ],
+      "quiz": [
+        {
+          "q": "开机动画每帧的主要开销通常在？",
+          "o": [
+            "glDrawArrays 调用",
+            "纹理上传（glTexImage2D）与图片解码",
+            "eglSwapBuffers"
+          ],
+          "a": 1,
+          "w": "绘制一个矩形本身很便宜，贵在把图片数据变成 GPU 纹理。"
+        },
+        {
+          "q": "4K（3840×2160）RGBA 单帧纹理约占多少内存？",
+          "o": [
+            "约 8MB",
+            "约 33MB",
+            "约 1MB"
+          ],
+          "a": 1,
+          "w": "3840*2160*4 字节 ≈ 33MB，30fps 全帧上传就是近 1GB/s。"
+        },
+        {
+          "q": "要稳定帧率，正确的控速方式是？",
+          "o": [
+            "每帧画完 sleep 固定毫秒",
+            "按目标帧率算出下一帧时间点，sleep 到该点",
+            "不控速，让 GPU 自己跑"
+          ],
+          "a": 1,
+          "w": "按绝对时间对齐才能吸收解码抖动，保持平均帧率稳定。"
+        }
+      ],
+      "task": "取出你设备上的 bootanimation.zip，用 desc.txt 读出分辨率与帧率，算出：每帧纹理内存、按帧率算的总带宽、全部帧预上传需要的显存。然后判断这个包在你们车型的平台上会不会卡，并给出两个可选优化方案（降分辨率 / 减少帧数 / 预上传）。",
+      "recap": [
+        "一帧绘制四步：解码 → 上传纹理 → 画矩形 → swap，最贵的是上传。",
+        "4K 单帧约 33MB，30fps 全帧上传接近 1GB/s，卡顿往往是带宽问题而非 CPU。",
+        "帧率按绝对时间对齐才稳定；退出时要销毁纹理与 context。"
+      ]
+    },
+    {
+      "id": "s3-07",
+      "title": "实战：用 OpenGL 绘制时间",
+      "from": [
+        7
+      ],
+      "level": "实战",
+      "minutes": 28,
+      "hook": "想在开机动画上叠一行字或一个进度圈，本质是：在原来的绘制循环里，多画一个矩形/三角形，把坐标算对、纹理准备好。",
+      "scene": "产品要求「开机动画右下角显示软件版本号，方便售后确认」。zip 里做图当然可以，但版本号每次编译都会变，做进图里意味着每次都要换包。正确做法是在 BootAnimation 的绘制循环里多画一层：把版本号渲染成一张小纹理，贴到右下角。",
+      "analogy": "GL 绘制像在透明胶片上叠图层：底层是动画帧，上层是你要加的字。每层都是一个矩形 + 一张纹理，唯一要算清的是「这个矩形在屏幕上的四个角分别对应哪些坐标」。",
+      "goal": "能在 BootAnimation 的绘制循环里插入自己的绘制代码并跑通；能正确把像素坐标换算成 NDC 坐标；能判断自己加的一层是「没画出来」「画错位置」还是「被上层盖住」。",
+      "terms": [
+        {
+          "k": "NDC",
+          "v": "归一化设备坐标：屏幕左上角 (-1,1)，右下角 (1,-1)，与像素坐标不同"
+        },
+        {
+          "k": "纹理坐标",
+          "v": "图片上取值的坐标（0,0 到 1,1），注意 y 轴方向常与像素坐标相反"
+        },
+        {
+          "k": "shader",
+          "v": "GPU 上跑的着色程序，最简单的是「顶点变换 + 纹理采样」两个"
+        },
+        {
+          "k": "surface 尺寸",
+          "v": "BootAnimation 自己的 Surface 宽高，坐标换算必须基于它而不是屏幕尺寸"
+        }
+      ],
+      "points": [
+        "坐标换算是第一个坑：GL 用 NDC（-1 到 1），而你的设计稿是像素。公式是 x_ndc = 2*x_px/width - 1，y_ndc = 1 - 2*y_px/height（注意 y 反向）。算错就表现为「画到屏幕外」或「上下颠倒」。",
+        "第二个坑是纹理方向：图片解码出来第一行在顶部，而 GL 纹理默认原点在左下，需要翻转纹理坐标（或用 UNPACK_FLIP_Y）。不加就会看到字幕是倒的。",
+        "第三个坑是时机：BootAnimation 每帧只 swap 一次，你的绘制必须插在 swap 之前、动画帧绘制之后，否则会被动画覆盖（或被下一帧清掉）。",
+        "文字不要试图用 GL 直接画：最省事的做法是预先用 Skia/Canvas 把文本渲染成一张 Bitmap，再当纹理上传。BootAnimation 里本来就有 Skia 依赖，可以复用。",
+        "调试手段：先把背景清成纯色、画一个大红三角验证「GL 通了」，再换成语义内容。分层调试能避免一次改太多、看不出哪步错。"
+      ],
+      "steps": [
+        {
+          "t": "确认绘制时机",
+          "d": "在 movie 循环里找到画动画帧与 eglSwapBuffers 之间，把自定义绘制插进去。"
+        },
+        {
+          "t": "准备一块纹理",
+          "d": "用 Canvas 画好文字/图形到 Bitmap，glGenTextures + glTexImage2D 上传，注意翻转 Y。"
+        },
+        {
+          "t": "算四个顶点坐标",
+          "d": "按像素位置换算 NDC，得到左下、右下、左上、右上四个点与对应纹理坐标。"
+        },
+        {
+          "t": "用最简单的 shader 画",
+          "d": "顶点着色器做坐标变换，片元着色器采样纹理，glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)。"
+        },
+        {
+          "t": "验证与清理",
+          "d": "截图或录屏确认位置正确；退出时释放 texture、buffer 与 program。"
+        }
+      ],
+      "code": {
+        "title": "插入一层自定义绘制（结构示意，可照着改）",
+        "body": "// 1. 像素坐标 → NDC（w/h 用 bootanim 自己的 surface 尺寸）\nstatic void rectToNdc(int px, int py, int pw, int ph, int w, int h, float out[8]) {\n    float l = 2.0f * px / w - 1.0f;\n    float r = 2.0f * (px + pw) / w - 1.0f;\n    float t = 1.0f - 2.0f * py / h;          // y 反向\n    float b = 1.0f - 2.0f * (py + ph) / h;\n    // 左下、右下、左上、右上\n    out[0]=l; out[1]=b;  out[2]=r; out[3]=b;\n    out[4]=l; out[5]=t;  out[6]=r; out[7]=t;\n}\n\n// 2. 画一层纹理（在动画帧绘制之后、eglSwapBuffers 之前调用）\nvoid drawOverlay(GLuint tex, int px, int py, int pw, int ph, int w, int h,\n                 GLuint prog, GLuint vbo, GLint aPos, GLint aTex, GLint uTex) {\n    float v[8]; rectToNdc(px, py, pw, ph, w, h, v);\n    const float texCoord[8] = { 0,1, 1,1, 0,0, 1,0 };   // 按需翻转，避免文字倒置\n    float buf[16];\n    for (int i = 0; i < 4; i++) {\n        buf[i*4+0] = v[i*2];   buf[i*4+1] = v[i*2+1];\n        buf[i*4+2] = texCoord[i*2]; buf[i*4+3] = texCoord[i*2+1];\n    }\n    glUseProgram(prog);\n    glActiveTexture(GL_TEXTURE0);\n    glBindTexture(GL_TEXTURE_2D, tex);\n    glUniform1i(uTex, 0);\n    glBindBuffer(GL_ARRAY_BUFFER, vbo);\n    glBufferData(GL_ARRAY_BUFFER, sizeof(buf), buf, GL_DYNAMIC_DRAW);\n    glEnableVertexAttribArray(aPos); glVertexAttribPointer(aPos, 2, GL_FLOAT, GL_FALSE, 16, (void*)0);\n    glEnableVertexAttribArray(aTex); glVertexAttribPointer(aTex, 2, GL_FLOAT, GL_FALSE, 16, (void*)8);\n    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);\n}\n\n// 3. shader（最简）\n// vertex:   attribute vec2 aPos; attribute vec2 aTex; varying vec2 vTex;\n//           void main(){ vTex = aTex; gl_Position = vec4(aPos, 0.0, 1.0); }\n// fragment: precision mediump float; varying vec2 vTex; uniform sampler2D uTex;\n//           void main(){ gl_FragColor = texture2D(uTex, vTex); }\n\n# 验证\nadb logcat | grep -iE \"bootanim|GL_\"\n# 用截图或录屏确认位置；改一次参数重启一次，别一次改多处",
+        "note": "如果画出来是全黑或看不见，先用 glClearColor 改成亮色 + 画一个大三角形确认 GL 链路通，再换回纹理——分层验证能省掉大量猜测。"
+      },
+      "car": "车机上这类需求很常见：动画上加车型 logo、进度条、售后版本号、法规提示。注意版本号应该在运行时从 Build 或系统属性读出来渲染，而不是写死在 zip 里，否则每次发版都要换动画包。",
+      "pitfalls": [
+        "坐标没换算直接喂像素值：GL 只认 -1~1，超出就什么都不显示。",
+        "纹理 Y 没翻转：文字上下颠倒，很多人以为是字体问题。",
+        "绘制插在 swap 之后：这一帧就被提交了，你的内容根本没进画面。",
+        "退出不释放资源：残留纹理与 program 会影响后续桌面渲染。"
+      ],
+      "quiz": [
+        {
+          "q": "像素坐标 (0,0)（左上角）对应的 NDC 是？",
+          "o": [
+            "(-1,-1)",
+            "(-1,1)",
+            "(0,0)"
+          ],
+          "a": 1,
+          "w": "NDC 的左上角是 (-1,1)，y 轴与像素坐标相反。"
+        },
+        {
+          "q": "自定义绘制应该插在什么位置？",
+          "o": [
+            "eglSwapBuffers 之后",
+            "绘制动画帧之后、eglSwapBuffers 之前",
+            "readyToRun 里一次即可"
+          ],
+          "a": 1,
+          "w": "swap 会提交整帧，插在后面等于没画；每帧都要在 swap 前画。"
+        },
+        {
+          "q": "文字在 GL 里怎么画最省事？",
+          "o": [
+            "用 GL 逐笔画线",
+            "先用 Canvas/Skia 渲染成 Bitmap，再作为纹理贴上去",
+            "用中文点阵字库直接 glDrawPixels"
+          ],
+          "a": 1,
+          "w": "GL 本身不画字，先用 2D 引擎渲染成图再当纹理是最通用的做法。"
+        }
+      ],
+      "task": "在 BootAnimation 的绘制循环里加一层：在屏幕右下角显示当前时间（每次绘制时用 Canvas 渲染成 Bitmap 再上传）。先只画一个红色矩形验证位置，再换成文字。最后用录屏确认它在动画播放全程都稳定显示，且退出后不残留。",
+      "recap": [
+        "GL 用 NDC 坐标（-1~1），y 轴与像素坐标相反，换算错就看不见。",
+        "纹理要处理 Y 翻转；文字先用 Canvas 渲染成 Bitmap 再上传最省事。",
+        "绘制必须插在 swap 之前，每帧都画；调试先用纯色三角形验证链路。"
+      ]
+    },
+    {
+      "id": "s3-08",
+      "title": "bootanimation.zip 运行原理",
+      "from": [
+        8
+      ],
+      "level": "源码",
+      "minutes": 18,
+      "hook": "bootanimation.zip 只有两个要求：desc.txt 格式对、帧图片按名字排序能读。可偏偏「打包方式不对」这一条，能让它静默回退到默认动画。",
+      "scene": "你按教程做好了 120 帧动画，打包、push、重启——还是默认的 Android 字样。你反复检查 desc.txt 都对，最后发现打包时用了普通压缩（deflate），而某些版本的 BootAnimation 只能读「存储（store）」方式的 zip。这种问题不看源码根本想不到。",
+      "analogy": "desc.txt 是一份放映单：第一行写银幕多大、每秒放几张；之后每行写「这段放几次、放完停多久、片子放在哪个文件夹」。放映员（BootAnimation）照着单子放，单子格式错一格，他就改用备用片。",
+      "goal": "能独立写出一份正确的 desc.txt 并按规范打包成 zip；能算出一段动画的时长；能判断「包没问题但没生效」是打包方式、路径还是帧命名的问题。",
+      "terms": [
+        {
+          "k": "desc.txt",
+          "v": "动画描述文件：第一行「宽 高 帧率」，之后每行一个 part"
+        },
+        {
+          "k": "part 行",
+          "v": "格式为「p 播放次数 暂停帧数 目录名」，次数 0 表示无限循环"
+        },
+        {
+          "k": "pause",
+          "v": "该 part 每轮播完后停留的帧数，停留时间 = pause / fps 秒"
+        },
+        {
+          "k": "store 打包",
+          "v": "zip -0，不压缩；部分版本 BootAnimation 只支持非压缩项"
+        }
+      ],
+      "points": [
+        "desc.txt 第一行三个数字：宽、高、帧率。宽高必须与帧图片尺寸一致，否则画面拉伸或被裁；帧率决定播放速度，写错就是「卡住」或「飞过」。",
+        "每个 part 行是「p 次数 暂停帧数 目录」。次数 0 = 无限循环（常用于 loading 段）；次数 1 = 播一次；暂停帧数让你在段与段之间定格，比如 10 帧 @30fps ≈ 0.33 秒。",
+        "帧图片按文件名排序播放，所以命名必须补零（0001.png、0002.png），否则 10.png 会排在 2.png 前面，动画顺序全乱。这一条踩过的人最多。",
+        "打包方式很关键：用 zip -0（store，不压缩）打包 desc.txt 与各 part 目录，且 zip 内不能多一层父目录。有些版本读到压缩项会直接失败并回退。",
+        "时长算法：总时长 ≈ Σ(该段帧数 × 播放次数) / fps + Σ(暂停帧数 × 次数) / fps。做「动画 8 秒内播完」这类需求时，先算再画，别画完再凑。"
+      ],
+      "steps": [
+        {
+          "t": "确定分辨率与帧率",
+          "d": "按屏幕选尺寸（车机中控常见 1920×1080 或 1280×720），帧率常用 24/30。"
+        },
+        {
+          "t": "按段组织帧",
+          "d": "part0 放开场，part1 放循环 loading（次数 0），part2 放收尾（次数 1）。"
+        },
+        {
+          "t": "写 desc.txt",
+          "d": "第一行「1920 1080 30」，之后每个 part 一行，注意次数与暂停帧数。"
+        },
+        {
+          "t": "补零命名帧",
+          "d": "0001.png 起，保证字典序等于播放序；格式统一，别混 png 与 jpg。"
+        },
+        {
+          "t": "store 方式打包",
+          "d": "在资源目录里 zip -0 -r bootanimation.zip desc.txt part0 part1 ...，确保没有外层目录。"
+        },
+        {
+          "t": "验证与计时",
+          "d": "push 到正确路径重启，看是否播放、时长是否符合预期。"
+        }
+      ],
+      "code": {
+        "title": "一份可直接用的 desc.txt 与打包脚本",
+        "body": "# desc.txt 示例（1920x1080 @30fps）\n1920 1080 30\np 1 0 part0     # 开场：播 1 次，不停留\np 0 0 part1     # 循环：无限循环（0 = 无限）\np 1 10 part2    # 收尾：播 1 次，最后停 10 帧（约 0.33s）\n\n# 目录结构\n# bootanimation/\n#   desc.txt\n#   part0/0001.png 0002.png ...\n#   part1/0001.png ...\n#   part2/0001.png ...\n\n# 打包（必须在 bootanimation 目录内，不能带外层目录）\ncd bootanimation\nzip -0 -r ../bootanimation.zip desc.txt part0 part1 part2\n\n# 检查打包结果：Compression method 应为 Stored\nunzip -v ../bootanimation.zip | head -10\n\n# 推包并验证（需 userdebug + 可写 system）\nadb root && adb remount\nadb push bootanimation.zip /system/media/bootanimation.zip\nadb shell chmod 644 /system/media/bootanimation.zip\nadb reboot\n\n# 时长核算：part0=60帧, part1=90帧, part2=30帧, 30fps\npython3 -c \"fps=30; print('时长约', round((60+90+30)/fps,2), '秒')\"",
+        "note": "zip 里多一层 bootanimation/ 目录是最常见的失败原因：它会在根目录找不到 desc.txt，直接回退默认动画。"
+      },
+      "car": "车机换动画时要注意屏幕分辨率差异：同一份 zip 装到不同分辨率的车型上会被拉伸。工程做法是按机型准备多份包，或用厂商定制的动画服务按屏幕选择。另外部分车型要求动画与仪表同步，打包时要把时长控制在规定秒数内。",
+      "pitfalls": [
+        "zip 里带了外层目录：根目录找不到 desc.txt，回退默认动画。",
+        "用默认压缩打包：某些版本只支持 store，读到压缩项就失败。",
+        "帧文件名没补零：字典序乱掉，动画顺序错乱。",
+        "宽高与帧尺寸不符：画面被拉伸，看起来「糊」。",
+        "次数写成 0 以为只播一次：0 表示无限循环，会导致动画永远不结束。"
+      ],
+      "quiz": [
+        {
+          "q": "desc.txt 里 p 0 0 part1 表示？",
+          "o": [
+            "播放 0 次（即不播）",
+            "无限循环",
+            "只播放一次"
+          ],
+          "a": 1,
+          "w": "次数为 0 表示无限循环，这是 loading 段的标准写法。"
+        },
+        {
+          "q": "帧图片命名必须补零的原因是？",
+          "o": [
+            "文件系统要求",
+            "播放顺序按文件名字典序，不补零会导致顺序错乱",
+            "为了减小体积"
+          ],
+          "a": 1,
+          "w": "10.png 会排在 2.png 前面，补零后顺序才正确。"
+        },
+        {
+          "q": "打包时最容易被忽略但会导致完全不生效的是？",
+          "o": [
+            "文件权限",
+            "zip 里多了一层父目录或使用了压缩方式",
+            "图片格式是 png"
+          ],
+          "a": 1,
+          "w": "根目录必须直接有 desc.txt，且部分版本要求 store 方式。"
+        }
+      ],
+      "task": "做一个 6 秒的动画包：开场 2 秒（播 1 次）、循环 loading 2 秒（无限循环）、收尾定格 0.5 秒。自己算好每段帧数，写 desc.txt，用 zip -0 打包并验证 unzip -v 显示 Stored。推到设备上重启，用秒表核对实际时长与你算的是否一致。",
+      "recap": [
+        "desc.txt = 分辨率与帧率 + 每段的「次数 暂停帧数 目录」，次数 0 是无限循环。",
+        "帧名必须补零，宽高必须与帧尺寸一致，否则顺序乱或被拉伸。",
+        "必须用 zip -0 打包且不能带外层目录，否则静默回退默认动画。"
+      ]
+    },
+    {
+      "id": "s3-09",
+      "title": "实战：制作不一样的 zip 包动画",
+      "from": [
+        9
+      ],
+      "level": "实战",
+      "minutes": 16,
+      "hook": "做动画包真正的难点不是画图，而是「在有限的分辨率、帧数、时长里，让人看出这是你们品牌」。",
+      "scene": "设计给了你一段 10 秒的动效视频，要求做成开机动画。直接抽 300 帧放进 zip，包体积 40MB、开机播放还卡。你需要在这三个约束里做取舍：时长必须压到 6 秒内、包体积控制在 8MB、低端平台上不卡。",
+      "analogy": "做开机动画包像把一部电影剪成预告片：素材再丰富，也要按「观众只有几秒」这个前提重新组织——留最抓眼的三段，其余删掉。",
+      "goal": "能从一段视频/设计稿做出可用的 bootanimation.zip；能根据帧率、分辨率、时长算出帧数与包体积并做取舍；能让动画在低端平台上不卡且时长符合要求。",
+      "terms": [
+        {
+          "k": "抽帧",
+          "v": "从视频按目标帧率导出图片序列，常用 ffmpeg"
+        },
+        {
+          "k": "体积控制",
+          "v": "包体积 ≈ 帧数 × 单帧大小；降低分辨率/改用 jpg/减少帧数是最有效手段"
+        },
+        {
+          "k": "循环段",
+          "v": "用次数 0 的 part 做 loading，让动画在等待系统时保持动感"
+        },
+        {
+          "k": "定格收尾",
+          "v": "最后用 pause 让 logo 停留几百毫秒，避免闪一下就消失"
+        }
+      ],
+      "points": [
+        "第一步是算账而不是画图：目标时长 6 秒、帧率 30 → 180 帧。若每帧 1080p PNG 约 300KB，总包就 54MB，显然不可接受。降到 720p 并改用 jpg（或减到 24fps），体积能压到 5MB 以内。",
+        "结构上建议三段式：part0 开场（品牌动效，播 1 次）→ part1 循环（loading，次数 0）→ part2 收尾（logo 定格，播 1 次 + pause）。这样系统启动慢时动画会一直循环，不会提前播完干等。",
+        "抽帧用 ffmpeg：ffmpeg -i in.mp4 -vf fps=24,scale=1280:720 out/%04d.jpg。注意输出格式的补零位数要与文件名一致，否则排序出错。",
+        "体积优化三板斧：降分辨率、改 jpg（质量 80 左右）、降帧率。三者对体积影响最大的是分辨率（面积相关）。不要用 png 存照片类内容，它压不动。",
+        "验证要三件事：时长对得上（秒表或日志）、播放流畅（低端机录屏看有没有跳跃）、退出正常（不残留、不挡桌面）。三件事都过才算可用。"
+      ],
+      "steps": [
+        {
+          "t": "确定三个约束",
+          "d": "目标时长（通常 4~8 秒）、目标分辨率（按车型屏幕）、平台性能（低端机降规格）。"
+        },
+        {
+          "t": "算帧数与体积",
+          "d": "帧数 = 时长 × 帧率；预估体积 = 帧数 × 单帧大小，超了就降规格。"
+        },
+        {
+          "t": "抽帧与清洗",
+          "d": "ffmpeg 按目标帧率抽帧、缩放；删掉不需要的帧，统一格式与命名。"
+        },
+        {
+          "t": "切段组织",
+          "d": "开场/循环/收尾分别放 part 目录，写出 desc.txt 的播放次数与暂停帧数。"
+        },
+        {
+          "t": "打包与推包",
+          "d": "zip -0 打包，检查 unzip -v 是 Stored，推到 /system/media 并重启验证。"
+        },
+        {
+          "t": "三项验收",
+          "d": "时长、流畅度、退出衔接逐一验证；不达标就回到算账那步调整规格。"
+        }
+      ],
+      "code": {
+        "title": "从视频到可用动画包的全过程",
+        "body": "# 1. 抽帧（720p / 24fps，输出补零到 4 位）\nffmpeg -i brand.mp4 -vf \"fps=24,scale=1280:720\" -q:v 3 part0/%04d.jpg\n\n# 2. 算体积与帧数\npython3 - <<'PY'\nimport os\nframes = len(os.listdir('part0'))\nsize = sum(os.path.getsize('part0/'+f) for f in os.listdir('part0'))\nprint('帧数', frames, '总大小', round(size/1024/1024, 1), 'MB')\nprint('播放时长', round(frames/24, 2), '秒')\nPY\n\n# 3. 写 desc.txt（三段落）\n# 1280 720 24\n# p 1 0 part0     开场一次\n# p 0 0 part1     无限循环 loading\n# p 1 12 part2    收尾，停 12 帧（0.5s）\n\n# 4. 打包（必须在动画根目录，store 方式）\nzip -0 -r ../bootanimation.zip desc.txt part0 part1 part2\nunzip -v ../bootanimation.zip | head -8      # 确认 Stored\n\n# 5. 推包验证\nadb root && adb remount\nadb push bootanimation.zip /system/media/bootanimation.zip\nadb shell chmod 644 /system/media/bootanimation.zip\nadb reboot\n\n# 6. 验收\nadb logcat | grep -iE \"bootanim|BootAnimation\"\n# 用录屏核对流畅度；用秒表核对总时长\nadb shell screenrecord --time-limit 15 /sdcard/boot.mp4",
+        "note": "jpg 质量别设太高（-q:v 3 已足够），否则体积接近 png；也不要低于 6，暗部渐变会出现明显色块。"
+      },
+      "car": "车机做品牌动画常被要求「一次录过、多车型复用」。可行的做法是：做一版 16:9 的主素材，再用不同分辨率导出多份包；或者把品牌元素做成循环段，让它在任何时长的等待里都不违和。多屏车型还要考虑只在主屏显示。",
+      "pitfalls": [
+        "不做体积预算直接抽帧：包几十 MB，开机解码慢，反而更卡。",
+        "用 png 存照片类素材：体积压不下来，还会拖慢解码。",
+        "循环段次数写错：写成 1 会让动画在系统没就绪时就播完干等。",
+        "收尾不留 pause：logo 闪一下就消失，观感很差。",
+        "只在高端机验证：低端平台可能跳帧，必须实测。"
+      ],
+      "quiz": [
+        {
+          "q": "压缩动画包体积最有效的手段通常是？",
+          "o": [
+            "改文件名",
+            "降低分辨率（面积相关）",
+            "增加帧率"
+          ],
+          "a": 1,
+          "w": "体积与像素面积近似成正比，降分辨率收益最大，其次是改 jpg、降帧率。"
+        },
+        {
+          "q": "等待系统启动期间，动画应该怎么组织？",
+          "o": [
+            "整段播一次就停",
+            "用次数 0 的循环段保持动感",
+            "播完立刻退出"
+          ],
+          "a": 1,
+          "w": "用无限循环段可以在任意等待时长里保持画面不静止。"
+        },
+        {
+          "q": "收尾段加 pause 的作用是？",
+          "o": [
+            "让动画更慢",
+            "让 logo 定格几百毫秒，避免一闪而过",
+            "减少体积"
+          ],
+          "a": 1,
+          "w": "pause 按帧数折算停留时间，常用于最后的品牌定格。"
+        }
+      ],
+      "task": "把一段 10 秒的设计动效做成符合约束的开机动画包：时长压到 6 秒内、分辨率 720p、包体积 8MB 以内。要求含开场、循环、收尾三段。做出来后实测：时长、体积、低端机流畅度，并把取舍过程写下来（降了哪些规格、为什么）。",
+      "recap": [
+        "先算账再动手：帧数 = 时长×帧率，体积 ≈ 帧数×单帧大小，超预算就降规格。",
+        "三段式结构最稳：开场一次、循环无限、收尾定格。",
+        "体积三板斧是降分辨率、改 jpg、降帧率；验收要看时长、流畅度、退出衔接。"
+      ]
+    },
+    {
+      "id": "s3-10",
+      "title": "Native 层多线程：POSIX 方案",
+      "from": [
+        10
+      ],
+      "level": "进阶",
+      "minutes": 16,
+      "hook": "native 层的线程就是 pthread：创建、加锁、等待，三件事全用标准 API。系统服务里那一堆线程池，本质都是它的封装。",
+      "scene": "你写了个 native 服务，用 pthread_create 起了 4 个线程处理请求。跑了一周，客户现场反馈「偶尔卡死不响应」。查下来是一个线程在持锁时崩溃了，其他线程全卡在 pthread_mutex_lock 上。这类问题在 native 层非常常见，因为锁不会自动释放。",
+      "analogy": "pthread 像租用共享工具：pthread_create 是登记领用，mutex 是工具房的门锁，condition 是「工具修好了叫我一声」。门锁你没还（unlock），别人就永远进不去——而且没人会提醒你忘还了。",
+      "goal": "能用 pthread 写一个规范的多线程 native 程序（创建、加锁、条件变量、退出、join）；能说出 native 多线程最容易出的三类问题（忘记解锁、忘记 join、栈太小溢出）；能读懂系统服务里的线程池代码。",
+      "terms": [
+        {
+          "k": "pthread_create",
+          "v": "创建线程，可指定栈大小与优先级；默认不 join 会留下资源"
+        },
+        {
+          "k": "pthread_mutex",
+          "v": "互斥锁，必须成对 lock/unlock，异常路径也要保证解锁"
+        },
+        {
+          "k": "pthread_cond",
+          "v": "条件变量，配合 mutex 实现「等某个条件成立再继续」"
+        },
+        {
+          "k": "join / detach",
+          "v": "join 等线程结束并回收资源；detach 让线程结束后自清理"
+        }
+      ],
+      "points": [
+        "创建线程用 pthread_create，第三个参数是入口函数（void* 返回 void*）。默认线程栈只有几 MB，递归深或大局部数组容易栈溢出——这类崩溃现场通常是 SIGSEGV 且栈回溯正好在函数第一行。",
+        "锁的三条纪律：先 lock 再访问共享数据、所有返回路径都要 unlock、不要持锁做耗时或阻塞操作。系统里「卡死不响应」的 native 问题，一半以上是持锁做了 IO 或等待另一个锁。",
+        "条件变量必须配合一个「条件」判断，且用 while 而不是 if：pthread_cond_wait 可能被虚假唤醒，用 if 会在条件不成立时继续往下跑，导致数据错乱。",
+        "线程退出方式有两种：入口函数 return（推荐）或 pthread_exit。绝不能用 pthread_cancel 去杀一个可能持锁的线程——锁不会释放，其他线程全卡住。",
+        "join 与 detach 必须二选一：join 会等线程结束并回收；detach 让线程自清理。两者都不做，线程结束后资源不回收，长期运行会耗尽。"
+      ],
+      "steps": [
+        {
+          "t": "定义线程入口",
+          "d": "函数签名固定为 void* fn(void* arg)，通过 arg 传上下文，避免用全局变量。"
+        },
+        {
+          "t": "创建线程",
+          "d": "pthread_create(&tid, &attr, fn, arg)；需要控制栈大小时先 pthread_attr_setstacksize。"
+        },
+        {
+          "t": "共享数据加锁",
+          "d": "所有读写共享结构的地方都用同一把 mutex，别用多把锁交叉（容易死锁）。"
+        },
+        {
+          "t": "等待条件",
+          "d": "用 while + pthread_cond_wait 等待状态变化，醒来后重新判断条件。"
+        },
+        {
+          "t": "通知退出并 join",
+          "d": "设置退出标志 + 唤醒条件变量，主线程 pthread_join 等它收尾。"
+        }
+      ],
+      "code": {
+        "title": "一个规范的生产者-消费者骨架",
+        "body": "#include <pthread.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nstruct ctx { pthread_mutex_t mu; pthread_cond_t cv; int stop; int count; };\n\nstatic void* worker(void* arg) {\n    struct ctx* c = (struct ctx*)arg;\n    pthread_mutex_lock(&c->mu);\n    while (!c->stop) {                      // 用 while 防虚假唤醒\n        if (c->count == 0) {\n            pthread_cond_wait(&c->cv, &c->mu);   // 等待时自动释放锁\n            continue;\n        }\n        c->count--;                          // 处理任务\n        printf(\"worker handles one, left=%d\\n\", c->count);\n    }\n    pthread_mutex_unlock(&c->mu);\n    return NULL;\n}\n\nint main() {\n    struct ctx c;\n    pthread_mutex_init(&c.mu, NULL);\n    pthread_cond_init(&c.cv, NULL);\n    c.stop = 0; c.count = 0;\n\n    pthread_t tid;\n    pthread_attr_t attr;\n    pthread_attr_init(&attr);\n    pthread_attr_setstacksize(&attr, 1024 * 1024);    // 需要时显式设栈大小\n    if (pthread_create(&tid, &attr, worker, &c) != 0) { perror(\"create\"); return 1; }\n\n    pthread_mutex_lock(&c.mu);\n    c.count = 5;\n    pthread_cond_signal(&c.cv);\n    pthread_mutex_unlock(&c.mu);\n\n    pthread_mutex_lock(&c.mu);\n    c.stop = 1;                                // 通知退出\n    pthread_cond_broadcast(&c.cv);\n    pthread_mutex_unlock(&c.mu);\n\n    pthread_join(tid, NULL);                   // 必须 join 或 detach\n    pthread_attr_destroy(&attr);\n    pthread_mutex_destroy(&c.mu);\n    pthread_cond_destroy(&c.cv);\n    return 0;\n}\n\n# 编译（Android 上还要在 Android.bp 里加 shared_libs: [\"liblog\"] 等）\n# gcc demo.c -o demo -lpthread\n\n# 观察线程（设备上）\nadb shell ps -T -p $(adb shell pidof your_service) | head",
+        "note": "Android 的 bionic 里 pthread 与 Linux 基本一致，但没有 pthread_cancel 的完整支持；别指望用它优雅终止线程。"
+      },
+      "car": "车机 native 服务（信号网关、摄像头代理）几乎都是「主线程跑 epoll + 若干工作线程」的结构。设计时要明确每个线程的职责与锁范围，否则容易出现「某个信号处理慢导致整批卡住」。系统里的 binder 线程池也是同样的模式。",
+      "pitfalls": [
+        "异常路径忘记 unlock：一次错误返回就让所有线程永久卡住。",
+        "持锁调用阻塞函数：IO、sleep、另一把锁都会放大死锁概率。",
+        "用 if 而不是 while 等待条件：虚假唤醒后继续执行，数据错乱且极难复现。",
+        "忘记 join / detach：线程资源不回收，长期运行耗尽。",
+        "用 pthread_cancel 杀持锁线程：锁不释放，其他人全卡死。"
+      ],
+      "quiz": [
+        {
+          "q": "pthread_cond_wait 为什么必须放在 while 循环里？",
+          "o": [
+            "为了性能",
+            "可能存在虚假唤醒，醒来后要重新检查条件",
+            "因为 API 要求"
+          ],
+          "a": 1,
+          "w": "虚假唤醒时条件可能仍不成立，用 if 会错误地继续执行。"
+        },
+        {
+          "q": "线程结束后不做 join 也不 detach 会怎样？",
+          "o": [
+            "没有任何影响",
+            "线程资源（栈、tid）不回收，长期运行会耗尽",
+            "进程立即退出"
+          ],
+          "a": 1,
+          "w": "必须 join 或 detach，否则留下僵尸线程消耗资源。"
+        },
+        {
+          "q": "「卡死不响应」且多个线程都停在 mutex_lock，最可能的原因是？",
+          "o": [
+            "某个线程持锁未释放（或持锁时崩溃）",
+            "CPU 太慢",
+            "线程数太多"
+          ],
+          "a": 0,
+          "w": "锁没有被释放，其他线程只能永远等待。"
+        }
+      ],
+      "task": "写一个 4 线程 + 一把锁的小程序，故意在某个分支直接 return 而不 unlock，然后用 gdb 或打印观察其他线程是否全卡住。修好后再跑一遍，体会「锁必须成对」这条纪律的分量。",
+      "recap": [
+        "native 线程就是 pthread：create 创建、mutex 保护共享数据、cond 等待、join 回收。",
+        "锁必须成对、别持锁做耗时操作；条件变量要用 while 防虚假唤醒。",
+        "不要用 pthread_cancel 杀持锁线程；忘 join/detach 会耗尽资源。"
+      ]
+    },
+    {
+      "id": "s3-11",
+      "title": "Android 自带多线程类 Threads（两讲合并）",
+      "from": [
+        11,
+        12
+      ],
+      "level": "进阶",
+      "minutes": 18,
+      "hook": "AOSP 里很少直接写 pthread，而是用 android::Thread：它把「线程生命周期 + 循环 + 优雅退出」打包成一个类，BootAnimation 自己就是这么写的。",
+      "scene": "你去看 BootAnimation 的实现，发现它没有 main 里的 pthread_create，而是继承 Thread、重写 readyToRun 与 threadLoop。你想照着写一个自己的服务，却不清楚 requestExit 与 join 的配合关系，结果程序退出时偶发卡住。",
+      "analogy": "pthread 像手动挡：离合、换挡、松手刹全靠自己。android::Thread 像自动挡：你只要回答三个问题——上车前检查什么（readyToRun）、开车时做什么（threadLoop）、什么时候停车（返回 false 或 requestExit）。",
+      "goal": "能用 android::Thread 写一个带主循环的 native 组件；能说清 readyToRun / threadLoop / requestExit / join 四者的关系；能解释为什么 AOSP 的线程都用这套封装，以及它在退出时容易出什么问题。",
+      "terms": [
+        {
+          "k": "android::Thread",
+          "v": "libutils 提供的线程基类，封装 pthread 与退出协议"
+        },
+        {
+          "k": "readyToRun",
+          "v": "线程启动前调用，返回 false 则不进入循环（常用于初始化失败）"
+        },
+        {
+          "k": "threadLoop",
+          "v": "循环体，返回 true 继续、false 退出；这是你写业务逻辑的地方"
+        },
+        {
+          "k": "requestExitAndWait",
+          "v": "请求退出并等待线程结束，比裸 requestExit 安全"
+        }
+      ],
+      "points": [
+        "四个函数的分工：run() 启动（内部创建 pthread 并回调你）、readyToRun() 做初始化并决定要不要跑、threadLoop() 是循环体、requestExit() 只置退出标志并不会立即停。理解这层关系，退出逻辑才不会写错。",
+        "退出协议是协作式的：threadLoop 每轮要检查 exitPending()，返回 false 才会真正结束。所以写循环时必须让它有机会返回——一个 while(true) 里不检查标志，requestExit 就永远等不到结束。",
+        "推荐用 requestExitAndWait() 而不是 requestExit()：前者会等线程真正结束，避免对象被销毁后线程还在访问成员（这是 native 层最经典的崩溃之一）。",
+        "Thread 内部已经处理好 pthread 的 join 与生命周期，所以不要在 Thread 对象上再手动 pthread_join。对象通常用 sp<> 持有，确保线程运行期间引用计数不归零。",
+        "BootAnimation 就是标准范例：它继承 Thread，在 readyToRun 里建 EGL 与读资源，在 threadLoop 里调用 movie() 播放，退出时由属性触发结束。你写自己的常驻服务可以照这个结构来。"
+      ],
+      "steps": [
+        {
+          "t": "继承并重写",
+          "d": "class MyThread : public android::Thread，重写 readyToRun 与 threadLoop。"
+        },
+        {
+          "t": "准备阶段",
+          "d": "readyToRun 里做初始化（打开设备、建 socket、初始化 EGL），失败返回 false。"
+        },
+        {
+          "t": "循环体",
+          "d": "threadLoop 里做一轮工作，检查 exitPending()，需要退出就 return false。"
+        },
+        {
+          "t": "启动",
+          "d": "sp<MyThread> t = new MyThread(); t->run(\"name\", PRIORITY_NORMAL, 0)。"
+        },
+        {
+          "t": "退出",
+          "d": "requestExitAndWait() 等它结束；之后再释放资源，避免线程访问已销毁对象。"
+        }
+      ],
+      "code": {
+        "title": "照着 BootAnimation 的结构写一个常驻线程",
+        "body": "#include <utils/Thread.h>\n#include <utils/Log.h>\n#include <utils/Mutex.h>\n#include <utils/Condition.h>\n\nusing namespace android;\n\nclass MyService : public Thread {\npublic:\n    MyService() : mStop(false) { }\n\n    status_t start() { return run(\"MyService\", PRIORITY_NORMAL, 0); }   // 0 = 默认栈大小\n\n    void stop() {\n        { AutoMutex _l(mLock); mStop = true; mCond.signal(); }\n        requestExitAndWait();          // 关键：等线程真正退出\n    }\n\nprotected:\n    bool readyToRun() override {\n        // 初始化：打开设备 / 建 socket / 初始化 EGL\n        // 失败就 return false，线程不会进入循环\n        return true;\n    }\n\n    bool threadLoop() override {\n        { AutoMutex _l(mLock);\n          while (!mStop && !exitPending()) mCond.waitRelative(mLock, seconds_to_nanoseconds(1)); }\n        if (exitPending()) return false;      // 必须有机会返回 false\n        doOneRound();\n        return true;                          // true 表示继续循环\n    }\n\nprivate:\n    void doOneRound() { /* 业务逻辑 */ }\n\n    Mutex mLock;\n    Condition mCond;\n    bool mStop;\n};\n\n// 使用\nsp<MyService> svc = new MyService();\nsvc->start();\n// ... 其他逻辑\nsvc->stop();\n\n# 参考实现：BootAnimation 就是这个结构\nrg -n \"class BootAnimation|readyToRun|threadLoop\" frameworks/base/cmds/bootanimation/BootAnimation.h frameworks/base/cmds/bootanimation/BootAnimation.cpp\n\n# 运行时看线程名\nadb shell ps -T -p $(adb shell pidof your_service) | grep -i myservice",
+        "note": "threadLoop 里不要长时间阻塞而不检查 exitPending，否则 stop 会卡住；用条件变量带超时等待是常见做法。"
+      },
+      "car": "车机的常驻 native 服务（车辆信号采集、看门狗、日志上报）都用这套结构。写这类服务时，退出路径要能在 1 秒内完成，否则系统关机时会被强杀，日志与状态都来不及落盘。",
+      "pitfalls": [
+        "在 while(true) 里不检查 exitPending：requestExit 永远等不到结束，退出卡死。",
+        "用 requestExit 而不等待：对象已销毁、线程还在跑，野指针崩溃。",
+        "readyToRun 里做耗时初始化：启动阶段被拖长，上层以为服务卡住。",
+        "手动再 pthread_join：Thread 内部已处理，重复操作会出问题。"
+      ],
+      "quiz": [
+        {
+          "q": "threadLoop() 返回 false 表示？",
+          "o": [
+            "本轮失败，下轮继续",
+            "线程结束循环并退出",
+            "线程暂停"
+          ],
+          "a": 1,
+          "w": "true 继续循环、false 退出，这是 android::Thread 的退出协议。"
+        },
+        {
+          "q": "为什么推荐 requestExitAndWait 而不是 requestExit？",
+          "o": [
+            "前者更快",
+            "前者会等线程真正结束，避免对象销毁后线程仍在访问成员",
+            "前者能杀线程"
+          ],
+          "a": 1,
+          "w": "requestExit 只置标志，不等结束；不等就析构会导致野指针崩溃。"
+        },
+        {
+          "q": "readyToRun 返回 false 的效果是？",
+          "o": [
+            "进程退出",
+            "线程不进入 threadLoop（初始化失败的干净退出）",
+            "重新初始化"
+          ],
+          "a": 1,
+          "w": "它是初始化门禁，返回 false 相当于放弃启动，不会跑循环。"
+        }
+      ],
+      "task": "用 android::Thread 写一个每秒打印一次的常驻线程，实现 start 与 stop。然后做两个实验：① 在 threadLoop 里写 while(true) 不检查 exitPending，观察 stop 是否卡住；② 改回带检查的写法，用 ps -T 观察线程是否存在、退出是否干净。",
+      "recap": [
+        "android::Thread 四件套：run 启动、readyToRun 初始化、threadLoop 循环、requestExit 退出。",
+        "退出是协作式的：threadLoop 必须有机会返回 false，否则 stop 会等不到。",
+        "用 requestExitAndWait 并配合 sp<> 持有，避免线程访问已销毁对象。"
+      ]
+    },
+    {
+      "id": "s3-12",
+      "title": "Native 层堆栈辅助调试打印",
+      "from": [
+        13
+      ],
+      "level": "实战",
+      "minutes": 14,
+      "hook": "native 崩溃最难的不是修，是「不知道谁调的」。CallStack 能在崩溃前先把调用链打出来，比事后猜 tombstone 高效得多。",
+      "scene": "车机上偶发一次 native crash，tombstone 里只有一串十六进制地址，符号表还因为版本不匹配对不上。如果当初在关键路径上加了 CallStack 打印，logcat 里就会直接有一份「谁调了谁」的清单，定位时间能从两天缩到十分钟。",
+      "analogy": "CallStack 像在关键路口装摄像头：事情发生时，你手里已经有当时的现场照片；而 tombstone 像事后勘查，证据可能已经残缺（符号被裁、版本对不上）。",
+      "goal": "能在 native 代码里主动打印调用栈；能读懂 tombstone 里的关键信息（信号、fault addr、backtrace）；能用 ndk-stack 或 addr2line 把地址还原成函数名。",
+      "terms": [
+        {
+          "k": "CallStack",
+          "v": "libutils 提供的调用栈工具，可直接 log 出当前栈"
+        },
+        {
+          "k": "tombstone",
+          "v": "native crash 时 debuggerd 生成的现场文件，含寄存器与回溯"
+        },
+        {
+          "k": "ndk-stack",
+          "v": "把 tombstone 里的地址批量还原成函数名的工具"
+        },
+        {
+          "k": "符号表",
+          "v": "调试信息；发布版被 strip 后地址无法还原，必须用带符号的 out 目录"
+        }
+      ],
+      "points": [
+        "主动打印用 CallStack：在可疑路径（比如「服务突然断开」「状态异常」）插一段 CallStack stack(\"tag\"); stack.update(); stack.log(\"TAG\"); 就能在 logcat 里看到完整调用链，不用等崩溃。",
+        "tombstone 看四样：信号类型（SIGSEGV/SIGABRT）、fault addr、backtrace 第一行（出错函数）、以及附近的其他线程栈（判断是否死锁）。前两样决定了是空指针、越界还是主动 abort。",
+        "地址还原靠符号表：ndk-stack -sym out/target/product/<device>/symbols -dump tombstone.txt 能批量还原。用发布版镜像（被 strip）去还原一定失败，必须用同一版本的带符号产物。",
+        "没有 ndk-stack 时可用 addr2line：addr2line -f -C -e libfoo.so 0x1234。注意算偏移（地址减去库加载基址），否则对不上。",
+        "native 崩溃排查顺序：先看信号类型 → 再看是否为空指针/越界（fault addr 是否接近 0 或极大）→ 再看调用栈里有没有你熟悉的模块 → 最后看是否多线程竞争（多个线程栈里有同一把锁）。"
+      ],
+      "steps": [
+        {
+          "t": "在可疑路径插 CallStack",
+          "d": "在异常分支、状态切换、服务断连处打印一次，成本很低但信息量很大。"
+        },
+        {
+          "t": "崩溃后取 tombstone",
+          "d": "设备上在 /data/tombstones/，或用 adb bugreport 一起打包。"
+        },
+        {
+          "t": "看信号与地址",
+          "d": "SIGSEGV + 地址接近 0 → 空指针；地址极大 → 越界或野指针；SIGABRT → 断言或主动 abort。"
+        },
+        {
+          "t": "还原符号",
+          "d": "ndk-stack 用同版本 symbols 目录还原，得到函数名与行号。"
+        },
+        {
+          "t": "定位与验证",
+          "d": "结合代码与调用栈定位，修复后用同样的操作路径复测。"
+        }
+      ],
+      "code": {
+        "title": "三步取证：主动栈、tombstone、符号还原",
+        "body": "// 1. 主动打印调用栈（libutils）\n#include <utils/CallStack.h>\nvoid suspiciousPath() {\n    android::CallStack stack(\"suspect\");   // 参数是打印的标签\n    stack.update();\n    stack.log(\"MyService\");                // 输出到 logcat，TAG=MyService\n}\n\n// 2. 取 tombstone（设备上）\n// adb shell ls -l /data/tombstones/\n// adb shell cat /data/tombstones/tombstone_00\n// 关注：signal 11 (SIGSEGV)、fault addr、backtrace 前几帧\n\n# 3. 符号还原（用同版本的带符号产物）\nndk-stack -sym out/target/product/<device>/symbols -dump tombstone_00.txt\n\n# 4. 单条地址还原\naddr2line -f -C -e out/target/product/<device>/symbols/system/lib64/libfoo.so 0x1a2b3c\n\n# 5. 用 debuggerd 主动抓 native 栈（进程还活着时）\nadb shell debuggerd -b <pid>            # 只抓 backtrace，不生成 tombstone\n\n# 6. 相关日志\nadb logcat -b crash\nadb logcat | grep -iE \"DEBUG|tombstone|SIGSEGV\"",
+        "note": "CallStack 的符号解析依赖 unstripped 的库；在 user 版本上你可能只能看到地址，所以调试阶段要用 userdebug + 带符号产物。"
+      },
+      "car": "车机 native 服务的崩溃往往伴随「整车功能异常」，日志很难复现。所以这类服务上线前建议在关键路径（HAL 回调、socket 断连、属性写入失败）加 CallStack 打印，出问题时直接把调用链带走，比让售后去复现现实得多。",
+      "pitfalls": [
+        "用发布版镜像的符号还原：被 strip 后地址对不上，白忙。",
+        "只看 backtrace 不看信号与 fault addr：空指针和越界修法完全不同。",
+        "CallStack 插得太频繁：每次都要回溯，影响性能，只放在关键路径。",
+        "忽略其他线程栈：多线程死锁时，真正的原因常常在另一个线程里。"
+      ],
+      "quiz": [
+        {
+          "q": "想在 native 代码里主动打印当前调用链，应该用？",
+          "o": [
+            "printf",
+            "android::CallStack（libutils）",
+            "backtrace_symbols 一定更好"
+          ],
+          "a": 1,
+          "w": "CallStack 封装了回溯与符号解析，log 出来直接可读。"
+        },
+        {
+          "q": "tombstone 里 fault addr 接近 0，通常说明？",
+          "o": [
+            "空指针访问",
+            "栈溢出",
+            "多线程竞争"
+          ],
+          "a": 0,
+          "w": "访问接近 0 的地址是典型的空指针解引用或小偏移访问。"
+        },
+        {
+          "q": "ndk-stack 还原失败最常见的原因是？",
+          "o": [
+            "tombstone 格式错",
+            "使用的符号表与崩溃版本不一致（或被 strip）",
+            "设备没联网"
+          ],
+          "a": 1,
+          "w": "符号必须与崩溃时的二进制严格对应，否则地址无法映射。"
+        }
+      ],
+      "task": "在一个 native 程序里故意制造空指针崩溃，取回 tombstone，用 ndk-stack 还原出函数名与行号。然后在同一处加一段 CallStack 打印再跑一次，对比两种方式拿到的信息量与耗时——你以后就会知道什么时候该主动埋点。",
+      "recap": [
+        "callstack 主动埋点能在异常发生时直接给出调用链，比事后猜 tombstone 高效。",
+        "tombstone 先看信号与 fault addr，再看 backtrace，最后看其他线程是否死锁。",
+        "地址还原必须用同版本的带符号产物；发布版被 strip 就对不上。"
+      ]
+    },
+    {
+      "id": "s3-13",
+      "title": "Zygote 启动源码（两讲合并）",
+      "from": [
+        14,
+        15
+      ],
+      "level": "源码",
+      "minutes": 20,
+      "hook": "Android 里几乎所有 Java 进程都是 Zygote 的「克隆体」。Zygote 开机只干两件事：把 framework 的类和资源预先塞进内存，然后躺在那儿等你来复制它。",
+      "scene": "车机冷启动要 18 秒，用户抱怨「挂倒挡影像出来太慢」。你打开 bootchart，发现从内核启动到 Launcher 首帧之间，有一大段 4 秒多的空白，标着 zygote 的 preload。这段空白就是本课要讲的东西——它能不能砍、砍了会有什么代价。",
+      "analogy": "Zygote 像印刷厂的母版。开机时先花时间把所有版面做在一块母版上（预加载类和资源），之后每来一个应用，就用这块母版压一张——省掉重新排版的时间。母版越厚，压一张越快，但做母版越慢，这就是开机时间和应用启动速度之间的取舍。",
+      "goal": "能按顺序说出从 init 到 runSelectLoop 的完整启动链；能解释 Zygote 为什么用 LocalSocket 而不是 Binder；能在开机日志里定位时间到底花在预加载还是 fork。",
+      "terms": [
+        {
+          "k": "app_process",
+          "v": "一个壳程序，本体在 frameworks/base/cmds/app_process/app_main.cpp，负责拉起 Java 世界"
+        },
+        {
+          "k": "ZygoteInit",
+          "v": "Zygote 的 Java 入口，做三件事：建 socket、预加载、等待 fork 请求"
+        },
+        {
+          "k": "preloadClasses",
+          "v": "按 preloaded-classes 清单把上万个类提前加载进堆，子进程可直接共享"
+        },
+        {
+          "k": "ANDROID_SOCKET_zygote",
+          "v": "init 通过环境变量传给 zygote 的 socket 名，AMS 就靠它发 fork 请求"
+        },
+        {
+          "k": "COW（写时复制）",
+          "v": "fork 后父子进程共享物理内存，只有写的时候才真正复制一页"
+        }
+      ],
+      "points": [
+        "启动链的第一段在 init：init 解析 init.zygote64_32.rc，看到 service zygote /system/bin/app_process64 -Xzygote /system/bin --zygote --start-system-server，于是把进程拉起来，同时把它要用的 socket 通过环境变量 ANDROID_SOCKET_zygote 递进去。这里有个容易被忽略的点：64 位和 32 位是两个独立 service（zygote 与 zygote_secondary），各有各的 socket。",
+        "app_process 只是壳，真正的参数解析在 app_main.cpp：它识别 --zygote 和 --start-system-server，然后调 AndroidRuntime::start(className, className, args)，加载 libandroid_runtime、起 ART 虚拟机、再反射调用 com.android.internal.os.ZygoteInit.main。所以「Zygote 是一个 Java 程序」这句话是对的，只是它被一个 C++ 壳举起来。",
+        "ZygoteInit.main 的顺序是固定的，背下来比查源码快：registerZygoteSocket（拿 socket）→ preloadClasses + preloadResources（预加载）→ gc（回收预加载产生的垃圾）→ 若带 --start-system-server 就 forkSystemServer → runSelectLoop（等请求）。注意 gc 这一步不是可有可无的，预加载会在堆里留下大量临时对象，不回收就白白多占几 MB，而这个堆还是所有子进程的共享底座。",
+        "为什么是 LocalSocket 而不是 Binder，这是面试高频点，答案是 fork 安全：fork 只复制「调用 fork 的那个线程」，其他线程手里的锁在子进程里会保持「已加锁」状态，却永远没有线程去解锁。Binder 的线程池本身就是多线程，一旦在 fork 时被复制进来就是死锁；而 select 循环是单线程、可控的，复制过去最干净。同理，Zygote 里严禁起任何线程池、异步任务、HandlerThread——这是纪律，不是建议。",
+        "预加载的收益全在 COW 上：类和资源在母版进程里已经是实体，fork 出来的子进程只复制页表、指向同一份物理内存，只有真正修改时才复制那一页。所以 Zygote 越胖，同样一批应用占的总内存越省，但开机越慢、母版维护成本越高。车机项目常见的裁剪（去掉多余语言、多余主题）就是在调这个平衡点，代价是漏掉的资源会在应用首启时补加载，表现为「开机快了、点应用卡」。"
+      ],
+      "steps": [
+        {
+          "t": "init 读 rc 文件",
+          "d": "init 解析 init.zygote64_32.rc，知道要起 64 位主 zygote 与 32 位副 zygote，并把 socket 名写进环境变量。"
+        },
+        {
+          "t": "起 app_process64",
+          "d": "实际命令是 /system/bin/app_process64 -Xzygote /system/bin --zygote --start-system-server，后面两个参数决定了它的身份。"
+        },
+        {
+          "t": "app_main 解析参数",
+          "d": "壳程序在 app_main.cpp 里识别 --zygote 与 --start-system-server，决定是普通 Java 程序还是 Zygote 模式。"
+        },
+        {
+          "t": "进入 ZygoteInit",
+          "d": "AndroidRuntime::start 加载 libandroid_runtime、创建 ART 虚拟机，再反射调用 ZygoteInit.main，从此进入 Java 世界。"
+        },
+        {
+          "t": "registerZygoteSocket",
+          "d": "取名为 ANDROID_SOCKET_zygote 的 LocalSocket 监听，这是后续所有 fork 请求的唯一入口。"
+        },
+        {
+          "t": "预加载类与资源",
+          "d": "preloadClasses 按清单把上万个类装进堆，preloadResources 把 framework 资源读进内存，随后立刻 gc 清掉临时垃圾。"
+        },
+        {
+          "t": "fork 出 system_server",
+          "d": "带 --start-system-server 参数时，Zygote 马上 fork 出第一个克隆体 system_server，系统服务全在里面。"
+        },
+        {
+          "t": "runSelectLoop 待命",
+          "d": "主循环阻塞在 select 上，之后每来一个连接就 fork 一个应用进程，Zygote 自身几乎不再干活。"
+        }
+      ],
+      "code": {
+        "title": "确认 zygote 活着、看预加载耗时、验 socket",
+        "body": "# 1) zygote 进程与服务状态（应看到 zygote 与 zygote64 两个 PID）\nadb shell ps -A | grep -E \"zygote|zygote64\"\nadb shell getprop init.svc.zygote\n\n# 2) 预加载耗时（这一段直接决定开机时间）\nadb logcat -b all | grep -iE \"Zygote.*preload|Preload\" | head -20\n\n# 3) 确认走的是 socket 不是 binder\ngetprop ro.zygote                      # 输出如 zygote64_32\nls -l /dev/socket/zygote /dev/socket/zygote_secondary\n\n# 4) 看它 fork 了哪些进程（PPID 指向 zygote 的都算）\nadb shell ps -A -o PID,PPID,NAME | grep -E \"zygote|system_server\"\nadb shell ps -A -o PPID,NAME | awk '$1==1234'   # 1234 换成 zygote 的 PID\n\n# 5) 预加载清单本身（ROM 里就是这张表决定体积）\nadb shell ls -l /system/etc/preloaded-classes\nadb shell wc -l /system/etc/preloaded-classes",
+        "note": "preload 时间主要来自 dex 解析与资源解码。userdebug 版本上可以用 atrace 抓 zygote 段的耗时，比只看总开机时间准得多。"
+      },
+      "car": "车机对开机时间敏感，常见动作是裁剪预加载资源。动手前先量化：用 logcat 抓 preloadClasses 与 preloadResources 各自的耗时，只砍后者里明确没用到的（多余语言、平板主题）。砍完必须做两件事——测开机时间，以及测「冷启动十个常用车机应用」的首启耗时，否则很容易掉进「开机快了但点开就卡」的坑里。",
+      "pitfalls": [
+        "以为 Zygote 用 Binder 接收 fork 请求：它用 LocalSocket，这是 fork 安全性的硬要求。",
+        "以为 Zygote 只 fork 应用进程：system_server 也是它 fork 的，而且是第一个。",
+        "盲目裁剪预加载资源，结果应用首启变慢，还查不出原因（资源被延迟加载了）。",
+        "把 64 位和 32 位 zygote 当成一个：它们各自独立监听，32 位应用走的是 zygote_secondary。"
+      ],
+      "quiz": [
+        {
+          "q": "ZygoteInit.main 里，fork system_server 发生在哪一步之后？",
+          "o": [
+            "registerZygoteSocket 之前",
+            "预加载类与资源之后",
+            "runSelectLoop 之后"
+          ],
+          "a": 1,
+          "w": "必须先把类和资源装进母版，克隆体才能共享，所以预加载在前、fork 在后。"
+        },
+        {
+          "q": "Zygote 用 LocalSocket 而非 Binder，核心原因是？",
+          "o": [
+            "socket 性能更高",
+            "fork 只复制调用线程，Binder 线程池会带来锁状态不一致",
+            "Binder 不支持大文件传输"
+          ],
+          "a": 1,
+          "w": "fork 安全是第一位的：多线程进程 fork 后，其他线程持有的锁永远没人解锁。"
+        },
+        {
+          "q": "预加载越多，通常会出现什么变化？",
+          "o": [
+            "开机更快、内存更费",
+            "开机更慢、应用启动更快且总内存更省",
+            "同时更快也更省"
+          ],
+          "a": 1,
+          "w": "母版做得厚，压一张就快，但做母版本身要花时间，这是一对取舍。"
+        }
+      ],
+      "task": "在你的设备上抓一次完整 zygote 日志：用 logcat 找到 preloadClasses 与 preloadResources 各自的起止时间，算出预加载占开机的比例。然后试着把一个明确没用到的资源类别从预加载里踢掉（改 preloaded-classes 或用厂商开关），复测开机时间与一个应用的冷启动时间，把两个数字都记下来——这就是你以后回答「能不能砍预加载」的底气。",
+      "recap": [
+        "启动链：init 读 rc → app_process 壳 → app_main 解析参数 → ZygoteInit.main → 建 socket → 预加载 → fork system_server → runSelectLoop。",
+        "用 LocalSocket 不用 Binder，是因为 fork 只复制调用线程，多线程会把锁状态复制成死的。",
+        "预加载靠 COW 让子进程共享内存，母版越厚应用越快但开机越慢，裁剪必须两头都测。"
+      ]
+    },
+    {
+      "id": "s3-14",
+      "title": "Zygote fork 新进程源码与实战",
+      "from": [
+        16
+      ],
+      "level": "源码",
+      "minutes": 22,
+      "hook": "点一下应用图标到界面出现，中间最重要的一件事是「复制一个进程」——AMS 隔着 socket 说一句「给我 fork 一个 uid=10123 的进程」，Zygote 就 fork 出了你的应用。",
+      "scene": "用户反馈「桌面点高德，转圈两秒才出来」。你查日志发现进程 300ms 就起来了，但界面 2 秒才显示。这中间的 1.7 秒既不在 fork 里、也不在 attach 里，而在 Application.onCreate 里连 CarService 等信号——只有把 fork 之后的每一段都切开看，才找得到它。",
+      "analogy": "fork 就像复印一份已经写好的合同模板：模板本身（framework 的类与资源）不用重写，复印很快；但复印完还得填上「甲方是谁」（uid、包名、入口类），再拿去盖章备案（attach 到 AMS）。填表和盖章的时间，往往比复印本身长得多。",
+      "goal": "能说清 AMS → socket → processOneCommand → forkAndSpecialize → handleChildProc → ActivityThread.main → attach 的完整链路；能判断一个进程「起来了」和「能交互了」之间还差什么；能自己用日志把一个应用的启动拆成几段计时。",
+      "terms": [
+        {
+          "k": "ZygoteServer",
+          "v": "Zygote 侧的 socket 服务端，runSelectLoop 就是它的大循环"
+        },
+        {
+          "k": "processOneCommand",
+          "v": "解析 AMS 发来的参数：uid、gid、目标类、nice name、targetSdk 等"
+        },
+        {
+          "k": "forkAndSpecialize",
+          "v": "native 层真正执行 fork，并在子进程里切换身份（uid/SELinux/信号）"
+        },
+        {
+          "k": "handleChildProc",
+          "v": "子进程侧收尾：关掉继承来的 socket，再反射调用目标类的 main"
+        },
+        {
+          "k": "ActivityThread.attach",
+          "v": "通过 Binder 向 AMS 报备「我来了」，换回一个 ApplicationThread 代理"
+        }
+      ],
+      "points": [
+        "请求从 AMS 发出：ActivityManagerService.startProcessLocked 决定要起进程后，通过 ZygoteProcess 连上 zygote 的 socket，把参数按约定格式写过去。注意这一步是「同步等待」的——AMS 会等 zygote 回一个 pid 才继续，所以 zygote 卡住会直接表现为「点应用没反应」，而不是「应用启动慢」。",
+        "Zygote 侧的处理链很短：runSelectLoop 里 select 到可读 → accept 得到 ZygoteConnection → processOneCommand 解析参数（uid/gid、groups、targetSdk、nice name、剩余参数即目标类名）→ Zygote.forkAndSpecialize。参数解析出任何问题都会回一个错误码，AMS 那边就会打印「Failed to start process」。",
+        "fork 真正发生在 native：forkAndSpecializeCommon 里调 fork()，然后在子进程分支里依次做 setsid（脱离父会话）、设置 uid/gid 与附加组、设置 SELinux 上下文、重置信号处理、设置进程名。这一段决定了应用的「身份」——为什么应用读不到别人的文件、为什么权限按 uid 隔离，答案都在这里。",
+        "子进程回到 Java 层的入口是 handleChildProc：先关掉从父进程继承来的 socket（不关的话，zygote 那边永远等不到 EOF，会造成连接泄漏），再调 ZygoteInit.invokeStaticMain 用反射执行目标类的 main。应用的目标类是 android.app.ActivityThread，system_server 的是 com.android.server.SystemServer，两者走的是同一套 fork 机制。",
+        "ActivityThread.main 到可交互还差好几步：Looper.prepareMainLooper → new ActivityThread → attach(true) 通过 Binder 告诉 AMS「我来了，给我一个 ApplicationThread 代理」→ AMS 回传后触发 bindApplication（这时才跑 Application.onCreate）→ 再等 AMS 发 launchActivity → 走完 measure/layout 才有首帧。所以「进程已 attach」不等于「应用可交互」，排查启动慢必须逐段打点。"
+      ],
+      "steps": [
+        {
+          "t": "AMS 发 fork 请求",
+          "d": "startProcessLocked 判断需要新进程后，通过 ZygoteProcess 连 zygote 的 socket，同步写参数并等 pid。"
+        },
+        {
+          "t": "runSelectLoop 收到连接",
+          "d": "select 返回可读，accept 出 ZygoteConnection，交给 processOneCommand 处理。"
+        },
+        {
+          "t": "processOneCommand 解析参数",
+          "d": "读出 uid/gid、附加组、targetSdk、nice name 与目标类名，任何一项异常都会回错误码。"
+        },
+        {
+          "t": "forkAndSpecializeCommon 调 fork",
+          "d": "native 层真正复制进程，此后父子分道扬镳，子进程开始给自己换身份。"
+        },
+        {
+          "t": "子进程切身份",
+          "d": "setsid 脱离会话、设置 uid/gid 与附加组、打上 SELinux 上下文、重置信号处理、改进程名。"
+        },
+        {
+          "t": "handleChildProc 关 socket",
+          "d": "关闭继承来的 zygote socket，避免父进程等不到 EOF 而泄漏连接。"
+        },
+        {
+          "t": "invokeStaticMain 反射入口",
+          "d": "用反射调用目标类的 main：应用是 ActivityThread，system_server 是 SystemServer。"
+        },
+        {
+          "t": "ActivityThread.main",
+          "d": "prepareMainLooper 建主线程 Looper，new ActivityThread，然后调 attach(true) 向 AMS 报备。"
+        },
+        {
+          "t": "attach 与 Looper.loop",
+          "d": "attach 通过 Binder 换回 ApplicationThread 代理，随后 Looper.loop 进入消息循环，进程开始接活。"
+        }
+      ],
+      "code": {
+        "title": "验证「父进程是 zygote」并把启动拆成几段",
+        "body": "# 1) 看某应用的父进程是不是 zygote（PPID 应等于 zygote 的 PID）\nadb shell ps -A -o PID,PPID,NAME | grep -E \"zygote|com.example\"\n\n# 2) AMS 记录的进程信息（含启动方式、adj、启动时间）\nadb shell dumpsys activity processes | grep -A8 \"com.example\"\n\n# 3) 进程启动事件（最准的「进程起来」时间点）\nadb logcat -b events | grep -iE \"am_proc_start|am_proc_bound\" | tail -10\n\n# 4) 抓 fork 前后轨迹（zygote + am 两个 tag 足够定位）\nadb shell atrace -t 3 -b 8000 zygote am\n\n# 5) 把启动拆段：进程起 → bindApplication → 首帧\nadb logcat -b events | grep -E \"am_proc_start|am_application_onCreate|wm_on_create_called|sf_stop\"\n\n# 6) 应用自己打点（Application 里）\n# Log.i(\"Startup\", \"onCreate begin \" + SystemClock.uptimeMillis());\n# Log.i(\"Startup\", \"onCreate end   \" + SystemClock.uptimeMillis());",
+        "note": "atrace 的 zygote tag 只覆盖 zygote 自身逻辑；应用侧的耗时要用 atrace 的 am/wm 或应用内埋点，两者不要混着看，否则会把「等待 AMS」算成「zygote 慢」。"
+      },
+      "car": "车机上「应用启动慢」有一大类根因在 fork 之后：进程 300ms 就 attach 了，但 Application.onCreate 里同步连 CarService、等车辆属性回调、等 GPS 首次定位，用户感知的启动时间就变成了两三秒。分层计时（进程起 → bindApplication → onCreate 结束 → 首帧）是唯一能说清责任方的方法，也才能在跨团队对齐时指出该谁改。",
+      "pitfalls": [
+        "以为 fork 会复制父进程的所有线程：只复制调用 fork 的那一个，这正是 Zygote 必须单线程的原因。",
+        "在 Zygote 初始化阶段随手起个线程做预热，埋下 fork 后锁状态不一致的死锁。",
+        "把「进程已 attach」当成「应用已可交互」，中间还差 bindApplication、onCreate 与首帧渲染。",
+        "在子进程里忘了关继承的 socket，导致 zygote 的连接数只增不减。"
+      ],
+      "quiz": [
+        {
+          "q": "AMS 请求 fork 新进程时，是同步还是异步等待 zygote 返回？",
+          "o": [
+            "异步，不等",
+            "同步，zygote 卡住会表现为点应用无反应",
+            "由 Zygote 决定"
+          ],
+          "a": 1,
+          "w": "AMS 要拿到 pid 才能继续，所以 zygote 阻塞会直接卡住应用启动流程。"
+        },
+        {
+          "q": "子进程在 handleChildProc 里为什么要先关 socket？",
+          "o": [
+            "节省内存",
+            "避免父进程等不到 EOF 造成连接泄漏",
+            "SELinux 要求"
+          ],
+          "a": 1,
+          "w": "fd 被继承后父子共享同一个连接，子进程不关，父进程就永远看不到对端关闭。"
+        },
+        {
+          "q": "进程 attach 完成，说明应用已经到了哪一步？",
+          "o": [
+            "已经可以交互",
+            "刚向 AMS 报到，还没跑 onCreate",
+            "已经画出首帧"
+          ],
+          "a": 1,
+          "w": "attach 只是登记，bindApplication 与 Activity 启动都还在后面。"
+        }
+      ],
+      "task": "挑一个你熟悉的车机应用，用 logcat -b events 抓一次冷启动，把这四个时间点标出来：am_proc_start（进程起来）、am_application_onCreate（Application 创建）、wm_on_create_called（Activity onCreate）、以及首帧事件。算出每段耗时，判断慢在 fork、在 Application、还是在 Activity 与渲染。做一次，你对「启动优化」的理解就会从口号变成数字。",
+      "recap": [
+        "链路：AMS → socket → processOneCommand → forkAndSpecialize → 切身份 → handleChildProc → invokeStaticMain → ActivityThread.main → attach → loop。",
+        "fork 只复制调用线程，所以 Zygote 必须单线程；子进程要切 uid/SELinux 才能获得自己的权限边界。",
+        "进程起来 ≠ 应用可交互，中间还有 bindApplication、onCreate 与首帧，排查启动慢必须分段计时。"
+      ]
+    },
+    {
+      "id": "s3-15",
+      "title": "SystemServer 启动源码（五讲合并精讲）",
+      "from": [
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "level": "源码",
+      "minutes": 26,
+      "hook": "system_server 是 Android 的「中央厨房」：AMS、PMS、WMS、输入、电源、车控全在这里起锅。它起不来，整机就停在开机动画；它中途倒下，整机就重启。",
+      "scene": "车机偶发「开机停在车标 20 秒然后重启」。抓日志发现 system_server 在 startOtherServices 阶段抛了异常直接退出，zygote 按策略把它重新拉起来，于是又走一遍开机——用户看到的就是「无限重启蒙版」。要治它，得先知道它到底按什么顺序起哪三段服务。",
+      "analogy": "system_server 的启动像开一家餐厅的早班准备：Bootstrap 是水电煤（AMS、PMS、Power，缺一样后面全停），Core 是基础设备（电池统计、UsageStats、WebView），Other 是各个档口（窗口、输入、车控）。哪一档没准备好，客人（Home）就不能进店。",
+      "goal": "能背出 SystemServer.run 的固定顺序；能把一个具体服务准确归到 Bootstrap / Core / Other 三段里；能通过日志判断开机卡在哪一段；理解 systemReady 为什么是「能进桌面」的分水岭。",
+      "terms": [
+        {
+          "k": "SystemServer",
+          "v": "frameworks/base/services/java/com/android/server/SystemServer.java，main 只有一句 new SystemServer().run()"
+        },
+        {
+          "k": "startBootstrapServices",
+          "v": "最底层服务段：AMS、PowerManagerService、PackageManagerService 等，依赖强、必须最早"
+        },
+        {
+          "k": "startCoreServices",
+          "v": "通用能力段：Battery、UsageStats、WebViewUpdate、BugreportManager 等"
+        },
+        {
+          "k": "startOtherServices",
+          "v": "上层业务段：WMS、InputManagerService、以及车机的 CarServiceHelperService"
+        },
+        {
+          "k": "systemReady",
+          "v": "所有服务就绪后逐个回调的广播式通知，AMS 收到后才去启动 Home"
+        }
+      ],
+      "points": [
+        "入口极简，顺序却极严：SystemServer.main 里只有一句 new SystemServer().run()，run() 里的动作是固定的——Looper.prepareMainLooper → System.loadLibrary(\"android_servers\") → createSystemContext（内部调 ActivityThread.systemMain 造出系统侧 ActivityThread）→ startBootstrapServices → startCoreServices → startOtherServices → Looper.loop。这个顺序不是随意排的，是靠依赖关系硬排出来的。",
+        "为什么必须分三段而不是一把梭：Bootstrap 段里的服务互相依赖极强，比如 PMS 要用到 AMS 的权限检查、AMS 又要读 PMS 的包信息，所以它们必须在同一段里按精确顺序起，且必须在任何业务服务之前。Core 段是可以「有它更好」的通用能力。Other 段则是建立在前面两者之上的业务，段与段之间有明确的前置条件。同段内基本是串行执行的，谁先谁后写死在代码里——所谓「并行启动服务」在主线里并不存在。",
+        "systemReady 是真正的分水岭：所有服务 startService 完成、进入 Phase 阶段后，SystemServer 会逐个调用各服务的 systemReady()。AMS 的 systemReady 里才会去启动 Home（桌面/Launcher）。所以「服务没起来」和「系统进不了桌面」经常是同一条因果链上的两件事——排查「卡在开机动画」时，第一件事就是看日志停在哪个服务的哪个阶段。",
+        "车机的特殊点：CarServiceHelperService 在 startOtherServices 阶段加入，负责绑定 car_service（车控主体在独立的 car_service 进程里）。它起得比 Home 早，因此车机很多「开机早期就崩」的问题都出在这里——比如车控进程还没就绪就调车辆属性、或者 SELinux 策略拦了绑定。这类问题在手机上根本不会出现，是车机特有的排查方向。",
+        "system_server 崩了会怎样：zygote 会把它重新 fork 起来（因为它是 zygote 的子进程），但这个「重启」是软恢复——zygote 重启意味着整个 Java 世界重建，表现为黑屏、闪一下开机动画、然后回到锁屏。关键动作是取 /data/tombstones 与 logcat -b crash，不要把它当成偶发抖动；每一次重启都必然有一份崩溃栈。"
+      ],
+      "steps": [
+        {
+          "t": "Zygote fork 出 system_server",
+          "d": "带 --start-system-server 参数时，Zygote 预加载完成后立刻 fork 出这第一个克隆体。"
+        },
+        {
+          "t": "SystemServer.main → run",
+          "d": "入口只有一句 new SystemServer().run()，所有启动逻辑都收在 run 里，方便一眼看清顺序。"
+        },
+        {
+          "t": "Looper.prepareMainLooper",
+          "d": "先建立 system_server 主线程的消息循环，因为后面大量服务初始化要靠 Handler 投递。"
+        },
+        {
+          "t": "加载 libandroid_servers",
+          "d": "加载 native 库，为后续服务里的 JNI 调用（如 Sensor、Input、电源）铺路。"
+        },
+        {
+          "t": "createSystemContext",
+          "d": "调 ActivityThread.systemMain 造出系统侧上下文，后面所有服务的 Context 都源于它。"
+        },
+        {
+          "t": "startBootstrapServices",
+          "d": "起 AMS、PowerManagerService、PackageManagerService 等最底层服务，彼此依赖强、顺序固定。"
+        },
+        {
+          "t": "startCoreServices",
+          "d": "起 Battery、UsageStats、WebViewUpdate 等通用能力，依赖 Bootstrap 但被 Other 依赖。"
+        },
+        {
+          "t": "startOtherServices",
+          "d": "起 WMS、InputManagerService、以及车机的 CarServiceHelperService 等上层业务服务。"
+        },
+        {
+          "t": "systemReady 回调",
+          "d": "逐个通知服务「系统就绪」，AMS 的 systemReady 里才会去启动 Home，这是能进桌面的分水岭。"
+        },
+        {
+          "t": "Looper.loop 进入常态",
+          "d": "主线程进入消息循环，之后 system_server 只处理消息与 Binder 调用，不再有启动逻辑。"
+        }
+      ],
+      "code": {
+        "title": "看清四段启动、判断卡在哪一段",
+        "body": "/* frameworks/base/services/java/com/android/server/SystemServer.java（结构示意） */\npublic static void main(String[] args) {\n    new SystemServer().run();\n}\n\nprivate void run() {\n    Looper.prepareMainLooper();\n    System.loadLibrary(\"android_servers\");\n    createSystemContext();                            /* ActivityThread.systemMain() */\n    startBootstrapServices(mSystemServiceManager);     /* AMS / PMS / Power */\n    startCoreServices(mSystemServiceManager);          /* Battery / UsageStats ... */\n    startOtherServices(mSystemServiceManager);         /* WMS / IMS / CarServiceHelper */\n    Looper.loop();\n}\n\n# 1) system_server 是否活着、PID 有没有变化（变了就是崩过并重启）\nadb shell ps -A | grep system_server\n\n# 2) 看每个服务的启动轨迹，直接定位卡在哪一段\nadb logcat -b system -d | grep -iE \"SystemServer|Starting service|StartServices\" | head -40\n\n# 3) 只看耗时与阶段（userdebug 上更有用）\nadb logcat -b all -d | grep -iE \"SystemServerTiming|startBootstrap|startCore|startOther\"\n\n# 4) 系统是否已完成启动\nadb shell getprop sys.boot_completed        # 1 表示已完成\nadb shell getprop dev.bootcomplete\n\n# 5) 崩过就一定有 tombstone\nadb shell ls -lt /data/tombstones/ | head\nadb logcat -b crash -d | tail -50",
+        "note": "「Starting service」这类日志在 -b system 里最全；如果只抓 -b main，经常漏掉真正报错的那一条。判断卡点优先看最后一条成功的 Starting 日志，它后面那个服务就是嫌疑对象。"
+      },
+      "car": "车机项目经常需要「把某个服务提前或延后」。动手前先确认它在三段里的位置：把服务从 Other 挪到 Core 会改变 systemReady 顺序，牵动的可能是整条开机链路。改完必须重测开机全流程（冷启动、休眠唤醒、倒车影像优先级），不能只验证「功能可用」——顺序变了，时序问题往往要跑几次才现形。",
+      "pitfalls": [
+        "以为服务是并行启动的：同段内基本串行，顺序写死在代码里。",
+        "在 startBootstrapServices 阶段做耗时初始化（读文件、连服务），直接把开机时间拉长。",
+        "把 system_server 重启当偶发：每次重启都有 tombstone，不看就是放弃线索。",
+        "忽略 CarServiceHelperService 的位置：它在 Other 段但早于 Home，车机早期崩溃常源于它。"
+      ],
+      "quiz": [
+        {
+          "q": "ActivityManagerService 在哪一段被启动？",
+          "o": [
+            "startBootstrapServices",
+            "startCoreServices",
+            "startOtherServices"
+          ],
+          "a": 0,
+          "w": "AMS 是最底层依赖，几乎所有其他服务都要用它，必须在 Bootstrap 段。"
+        },
+        {
+          "q": "systemReady 之后紧接着发生什么？",
+          "o": [
+            "Looper.loop 立刻结束",
+            "AMS 启动 Home",
+            "Zygote 重启"
+          ],
+          "a": 1,
+          "w": "服务全部就绪并收到 systemReady 回调后，才会拉起桌面。"
+        },
+        {
+          "q": "system_server 崩溃后，最典型的现象是？",
+          "o": [
+            "设备直接关机",
+            "被 zygote 重启、PID 变化并留下 tombstone",
+            "没有任何影响"
+          ],
+          "a": 1,
+          "w": "zygote 会重新 fork 它，这是软恢复；真正的线索在 tombstone 与 crash 日志里。"
+        }
+      ],
+      "task": "抓一次完整开机日志（adb logcat -b all -d > boot.log 也可以，最好配合 userdebug 版本），用 grep 标出 startBootstrapServices、startCoreServices、startOtherServices 三段的起止时刻，算出各段耗时占比。再往下钻一层：找出 startOtherServices 里耗时最长的三个服务，判断它们能不能延后。这份数据是回答「开机能不能再快两秒」的唯一依据。",
+      "recap": [
+        "run() 的顺序：prepareMainLooper → loadLibrary → createSystemContext → Bootstrap → Core → Other → loop，顺序由依赖关系决定。",
+        "Bootstrap 是水电煤（AMS/PMS/Power），Core 是通用能力，Other 是业务（WMS/IMS/车控），同段内串行。",
+        "systemReady 后才启动 Home；system_server 崩溃会被 zygote 重启，但每次都有 tombstone。"
+      ]
+    },
+    {
+      "id": "s3-16",
+      "title": "HomeActivity 进程启动源码（三讲合并）",
+      "from": [
+        22,
+        23,
+        24
+      ],
+      "level": "源码",
+      "minutes": 24,
+      "hook": "桌面不是开机流程的「最后一步」，而是 AMS 在系统就绪后主动去「点」出来的一个普通应用——它和微信、高德走的是同一套启动机制，只是它的 intent 叫 CATEGORY_HOME。",
+      "scene": "车机冷启动后屏幕黑着，但按一下音量键能听到「嘀」的反馈。售后说是屏的问题，你连上 adb 敲了一条 dumpsys，发现前台一直挂着一个叫 FallbackHome 的东西——真实 Launcher 从来没接过班。这不是显示问题，是 Home 链路断了。",
+      "analogy": "Home 的启动像新店铺开业：房东（AMS）把钥匙给你了，但商场（用户解锁）还没开门，你只能先挂一块「即将营业」的牌子。FallbackHome 就是那块牌子——它不是桌面，只是让屏幕上有东西，别让顾客以为店关了。",
+      "goal": "能说清 Home 是被谁、在什么时机拉起的；能解释 FallbackHome 为什么存在、什么时候该退出；遇到「黑屏但按键有反馈」能三步定位到 Home 链路。",
+      "terms": [
+        {
+          "k": "CATEGORY_HOME",
+          "v": "标识「这是一个桌面」的 intent category，系统靠它找默认 Home"
+        },
+        {
+          "k": "FallbackHome",
+          "v": "frameworks/base/packages/FallbackHome 里的空壳 Home，只负责在解锁前顶住画面"
+        },
+        {
+          "k": "directBootAware",
+          "v": "清单里标记组件可在「用户未解锁」的 Direct Boot 阶段运行"
+        },
+        {
+          "k": "resolve-activity",
+          "v": "命令行解析某个 intent 会命中哪个组件，查默认 Home 最快的手段"
+        },
+        {
+          "k": "mResumedActivity",
+          "v": "dumpsys 里当前处于 resumed 状态的 Activity，判断「谁在前台」的权威字段"
+        }
+      ],
+      "points": [
+        "谁拉起 Home：不是 init，也不是 Zygote 主动，而是 AMS。SystemServer 跑完所有服务的 systemReady 之后，AMS 的 systemReady 里才会去解析 CATEGORY_HOME 这个 intent，把命中的组件当成默认 Home 启动。所以「Launcher 起不来」的第一嫌疑人是 AMS 的启动时机与解析结果，而不是桌面应用本身。这也是为什么查 init.rc 一定找不到答案。",
+        "多个 Home 时谁赢：系统里有多个声明了 CATEGORY_HOME 的应用时，按优先级规则选——有用户显式设置的默认值就用它，否则比较优先级（priority 高的胜），再相同则按包名字典序。FallbackHome 的优先级被特意设计成低于真实 Launcher，所以一旦 Launcher 可用，它就该让位。这就解释了车机上「开机先闪一下设置页」的现象：那一闪就是 FallbackHome。",
+        "FallbackHome 存在的理由：设备重启后用户还没解锁，此时凭据加密（CE）存储不可访问，绝大多数应用（包括普通 Launcher）根本起不来。为了不黑屏，系统放一个 directBootAware 的空壳 Home 顶上，解锁后它自己 finish() 让位。它是「过渡用的脚手架」，不是故障页面——删掉它，未解锁阶段就会真的黑屏。",
+        "车机上的敏感点：很多车机没有锁屏、或者自动解锁，FallbackHome 与 Launcher 的切换窗口被压得很短。窗口越短，时序问题越容易暴露：切换失败表现为「黑屏但有触摸声」「一直停在开机 logo」「闪一下设置页后回到黑屏」。这类问题必须看切换那一刻的日志，而不是看最终状态。",
+        "三步定位法（顺序别换）：第一步 cmd package resolve-activity --brief -c android.intent.category.HOME，没输出就说明根本没有默认 Home，必然黑屏；第二步 dumpsys activity activities 看 mResumedActivity，如果一直是 FallbackHome，说明真实 Launcher 没接班；第三步才去查 Launcher 的 directBootAware 配置与解锁广播接收。跳过前两步直接查 SurfaceFlinger，是最常见的白忙。"
+      ],
+      "steps": [
+        {
+          "t": "SystemServer systemReady",
+          "d": "所有系统服务完成启动并回调 systemReady，AMS 在这个回调里开始准备启动桌面。"
+        },
+        {
+          "t": "AMS 解析 CATEGORY_HOME",
+          "d": "AMS 通过 PackageManager 解析 CATEGORY_HOME intent，得到默认 Home 组件名。"
+        },
+        {
+          "t": "拉起 FallbackHome 顶住画面",
+          "d": "若用户尚未解锁，被选中的是 directBootAware 的 FallbackHome，它先让屏幕有内容。"
+        },
+        {
+          "t": "等待用户解锁",
+          "d": "Direct Boot 阶段凭据加密存储不可访问，普通 Launcher 无法运行，只能等。"
+        },
+        {
+          "t": "FallbackHome 收广播并 finish",
+          "d": "收到 ACTION_USER_UNLOCKED 等广播后，FallbackHome 调用 finish() 主动让位。"
+        },
+        {
+          "t": "启动真实 Launcher",
+          "d": "系统重新解析 HOME，此时普通 Launcher 已可运行，由 ActivityStarter 拉起。"
+        },
+        {
+          "t": "Launcher 首帧上屏",
+          "d": "Launcher 完成 onCreate 到首帧渲染，屏幕上第一次出现真正的桌面。"
+        },
+        {
+          "t": "系统进入可用状态",
+          "d": "Home 稳定显示，开机动画退出，sys.boot_completed 置 1，用户可正常操作。"
+        }
+      ],
+      "code": {
+        "title": "查默认 Home、查当前前台是谁",
+        "body": "# 1) 谁是默认 Home（没有输出 = 没配 Launcher，必然黑屏）\nadb shell cmd package resolve-activity --brief -c android.intent.category.HOME\n\n# 2) 列出所有声明了 HOME 的应用（看有没有多个、优先级如何）\nadb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME\n\n# 3) 当前前台是不是 FallbackHome（关键看 mResumedActivity）\nadb shell dumpsys activity activities | grep -iE \"mResumedActivity|FallbackHome|Launcher\"\n\n# 4) 系统与用户解锁状态（两个都要看）\nadb shell getprop sys.boot_completed\nadb shell dumpsys user | grep -iE \"Unlocked|State\" | head\n\n# 5) Home 启动相关日志（抓切换那一刻最有用）\nadb logcat -b system -d | grep -iE \"FallbackHome|CATEGORY_HOME|startHome\" | tail -30\nadb logcat -b events -d | grep -iE \"am_create_activity.*HOME|am_resume_activity\" | tail -20",
+        "note": "车机黑屏第一件事跑第 1 条。系统没配 Home 时不会有任何报错，只会安静地永远停在 FallbackHome——这是最容易被误判成「显示问题」的坑。"
+      },
+      "car": "车机上「冷启动后黑屏、但按键有反馈」几乎都是 Home 链路问题：FallbackHome 起来了，真实 Launcher 却没接过班。判据很明确——dumpsys 里 resumed 一直是 FallbackHome。此时去查 Launcher 的 intent-filter、directBootAware 配置、以及解锁广播有没有收到，而不是查 SurfaceFlinger。把这条判据写进排查手册，能省掉一整轮无效的显示方向排查。",
+      "pitfalls": [
+        "以为 Launcher 是 init 拉起的，去 init.rc 里翻半天，白费功夫。",
+        "只查 Launcher 有没有安装，不查它是不是默认 Home：装了但没被选中一样黑屏。",
+        "忽略 Direct Boot：Launcher 没标 directBootAware 时，解锁前根本起不来。",
+        "把 FallbackHome 当成异常页面删掉，结果未解锁阶段真的黑屏，问题更严重。"
+      ],
+      "quiz": [
+        {
+          "q": "默认 Home 是谁拉起的？",
+          "o": [
+            "init",
+            "AMS 在 systemReady 之后按 CATEGORY_HOME 解析并启动",
+            "Zygote"
+          ],
+          "a": 1,
+          "w": "这是 AMS 的职责，解析结果来自 PackageManager，和 init 无关。"
+        },
+        {
+          "q": "FallbackHome 存在的意义是？",
+          "o": [
+            "给用户提供设置入口",
+            "在真实 Launcher 就绪前顶住画面，避免黑屏",
+            "加速开机"
+          ],
+          "a": 1,
+          "w": "它是未解锁阶段唯一的 directBootAware Home，纯粹的过渡脚手架。"
+        },
+        {
+          "q": "车机黑屏但按键有反馈，最该先查什么？",
+          "o": [
+            "SurfaceFlinger 合成情况",
+            "默认 Home 解析结果、以及 resumed 是否还是 FallbackHome",
+            "屏幕背光"
+          ],
+          "a": 1,
+          "w": "这是 Home 未接班的典型表现，先确认「谁该在前台、谁真的在前台」。"
+        }
+      ],
+      "task": "在设备上把三件事做一遍：① 用 resolve-activity 确认默认 Home 是哪个包；② 从 dumpsys 里找出上一次 resumed 从 FallbackHome 切到 Launcher 的时刻；③ 人为用 pm disable 禁用这个 Launcher 再冷启动一次，观察现象并解释为什么是 FallbackHome 顶上、以及此时按下 HOME 键会发生什么。做完你会对「桌面」这两个字有完全不同的理解。",
+      "recap": [
+        "Home 是 AMS 在 systemReady 之后按 CATEGORY_HOME 解析并启动的普通应用，init 与 Zygote 都不参与决策。",
+        "FallbackHome 是解锁前顶画面的 directBootAware 空壳，解锁后自己 finish 让位，删了反而黑屏。",
+        "黑屏三步定位：查默认 Home → 查 mResumedActivity → 查 Launcher 的 directBootAware 与解锁广播。"
+      ]
+    },
+    {
+      "id": "s3-17",
+      "title": "AMS 与 Zygote 通信、启动 FallbackHome（两讲合并）",
+      "from": [
+        25,
+        26
+      ],
+      "level": "源码",
+      "minutes": 20,
+      "hook": "AMS 从不自己 fork 进程——它只是把「uid、gid、要跑哪个类」写成一串文本，发到 Zygote 的 socket 上，然后等一个 pid 回来。整个 Android 的进程创建，就是这条文本协议的反复执行。",
+      "scene": "设备刚重启，用户还没解锁，屏幕却已经出现了桌面——只是点了没反应。你想搞清楚：凭什么别的应用都起不来，偏偏这个东西能显示？答案藏在 Direct Boot 的存储分区设计里，也藏在 AMS 那串 socket 参数里。",
+      "analogy": "Direct Boot 像一栋楼有两个区域：大厅（设备加密 DE 存储）一通电就能用，保险库（凭据加密 CE 存储）必须等主人刷脸才开。FallbackHome 就住在大厅，所以它能先出来接待；真实 Launcher 的数据在保险库里，主人没来它连门都进不去。",
+      "goal": "能解释 Direct Boot 为什么需要 FallbackHome、它凭什么能运行；能说清 AMS → Zygote 的参数协议与 pid 回写流程；能区分「AMS 管状态」和「Zygote 干体力活」的职责边界。",
+      "terms": [
+        {
+          "k": "Direct Boot",
+          "v": "设备已启动但用户未解锁的阶段，只能访问设备加密（DE）存储"
+        },
+        {
+          "k": "CE / DE 存储",
+          "v": "CE 是凭据加密（解锁后可访问），DE 是设备加密（开机即可访问）"
+        },
+        {
+          "k": "Process.start",
+          "v": "AMS 侧发起进程创建的入口，最终组装参数写进 zygote socket"
+        },
+        {
+          "k": "ProcessRecord",
+          "v": "AMS 里代表一个进程的记录，保存 pid、uid、adj、组件列表等状态"
+        },
+        {
+          "k": "openZygoteSocketIfNeeded",
+          "v": "AMS 连接主/副 zygote socket 的方法，按 abi 选择 64 位还是 32 位"
+        }
+      ],
+      "points": [
+        "Direct Boot 的存储分区是这一切的根因：Android 7 起把存储分成 DE（Device Encrypted，开机即可读）与 CE（Credential Encrypted，解锁后才可读）。用户没解锁时，应用的数据目录还是锁着的，所以普通应用无法运行——不是权限问题，是数据根本读不到。只有清单里标了 directBootAware 的组件被允许在这个阶段启动。",
+        "FallbackHome 就是专门为这个阶段造的：它在 frameworks/base/packages/FallbackHome，是一个极简 Activity，清单里同时声明 CATEGORY_HOME 与 directBootAware=true，优先级被设计成「低于真实 Launcher」。它几乎不做业务，只做两件事：显示一个占位画面、注册解锁广播，收到就 finish。这样设计的好处是：即使它出了任何问题，也不会影响真正的桌面逻辑。",
+        "AMS 与 Zygote 的通信是文本协议，不是 Binder：AMS 侧的 Process.start 把参数（uid、gid、附加组、targetSdk、nice name、目标类名、以及一堆 -- 开头的运行时参数）拼成一个字符串数组，通过 openZygoteSocketIfNeeded 选主/副 socket 写进去，然后阻塞读一个 pid 回来。Zygote 侧 processOneCommand 解析这串参数、fork、再把 pid 写回。整条链是同步的，所以 zygote 一卡，AMS 这边就跟着卡。",
+        "pid 回写后进入「管状态」阶段：AMS 拿到 pid 后创建/填充 ProcessRecord，把它挂到对应的 uid 与 adj 分组里，之后的调度（adj 调整、LMK 杀谁、绑定关系）全在 AMS 侧完成，Zygote 完全不参与。这就是职责边界：Zygote 只负责「生」，AMS 负责「养」。理解这条边界，就不会去 Zygote 里找「为什么我的进程被杀」。",
+        "为什么不用 Binder 发这条命令（承接 s3-13）：fork 只复制调用线程，如果走 Binder，AMS 的调用会落在 Binder 线程池的某个线程上，fork 出来的子进程会继承一堆「已加锁但无人解锁」的锁。用 socket + 单线程 select 循环，fork 时刻的进程状态最干净可控。这不是性能选择，是正确性要求。"
+      ],
+      "steps": [
+        {
+          "t": "AMS.systemReady 发现用户未解锁",
+          "d": "systemReady 回调里 AMS 准备启动 Home，同时读到当前用户处于未解锁状态。"
+        },
+        {
+          "t": "解析 HOME 命中 FallbackHome",
+          "d": "因为 CE 存储不可用，只有 directBootAware 的 FallbackHome 满足条件，成为被选中的 Home。"
+        },
+        {
+          "t": "组参数并写 socket",
+          "d": "Process.start 把 uid、gid、targetSdk、进程名、目标类名等拼成参数数组，写进主或副 zygote socket。"
+        },
+        {
+          "t": "Zygote fork 并回写 pid",
+          "d": "Zygote 的 processOneCommand 解析参数、fork 出进程，再把子进程 pid 写回这个 socket。"
+        },
+        {
+          "t": "AMS 记录 ProcessRecord",
+          "d": "AMS 用拿到的 pid 建立 ProcessRecord，接管后续的 adj 调度、绑定与回收。"
+        },
+        {
+          "t": "FallbackHome 显示占位界面",
+          "d": "FallbackHome 起来后只显示一个极简界面，并注册 ACTION_USER_UNLOCKED 等广播。"
+        },
+        {
+          "t": "解锁后 finish 让位",
+          "d": "用户解锁后收到广播，FallbackHome 调用 finish()，交给系统重新解析出真实 Launcher。"
+        }
+      ],
+      "code": {
+        "title": "看清 Direct Boot 状态与 AMS→Zygote 的参数",
+        "body": "# 1) 当前是否还在 Direct Boot 阶段（1 = 未解锁）\nadb shell dumpsys user | grep -iE \"Unlocked|State|RUNNING\"\nadb shell cmd lock_settings get-disabled    # 顺带看锁屏设置\n\n# 2) FallbackHome 的清单声明（在 ROM 源码里看，抓 category 与 directBootAware）\n# frameworks/base/packages/FallbackHome/AndroidManifest.xml\n#   <activity android:name=\".FallbackHome\"\n#             android:directBootAware=\"true\"\n#             android:priority=\"-1000\">\n#     <intent-filter>\n#       <action android:name=\"android.intent.action.MAIN\" />\n#       <category android:name=\"android.intent.category.HOME\" />\n#     </intent-filter>\n#   </activity>\n\n# 3) 看 AMS 怎么发命令给 zygote（userdebug 上打开 AMS 的详细日志）\nadb shell setprop log.tag.ActivityManagerService VERBOSE\nadb shell setprop log.tag.ProcessList VERBOSE\nadb logcat -b system -d | grep -iE \"Start proc|zygote|ProcessRecord\" | tail -30\n\n# 4) 看进程与 uid 的对应（确认「谁是 Zygote 生的、谁在管」）\nadb shell ps -A -o USER,PID,PPID,NAME | grep -iE \"fallback|zygote\"\n\n# 5) 手动在 Direct Boot 阶段跑一次（验证 directBootAware 判定）\nadb shell am start --user 0 -n com.android.fallbackhome/.FallbackHome",
+        "note": "第 3 步的日志开关只在 userdebug/eng 上有效。看「Start proc」这类日志时，重点不是 pid，而是后面那串参数里目标类名与 uid——它直接对应 zygote 收到的文本协议。"
+      },
+      "car": "车机通常没有锁屏或设置为自动解锁，很多项目会「简化」这套逻辑来抢开机时间。但简化不等于删掉：把 FallbackHome 去掉，或者让它永不 finish，都会在解锁异常时表现为黑屏。稳妥做法是保留脚手架，但把它的 finish 时机与车机自己的启动门控（比如车控服务就绪）对齐，这样既快又不会卡死在中间态。",
+      "pitfalls": [
+        "把 FallbackHome 当异常页面去删，导致未解锁阶段直接黑屏，问题比原来更重。",
+        "以为 AMS 直接 fork 进程：实际由 Zygote 代劳，AMS 只发命令、管状态。",
+        "以为 Direct Boot 是权限问题：本质是 CE 存储还没解密，数据读不到。",
+        "在 Zygote 里找「进程为什么被杀」：那属于 AMS 的 adj 与 LMK，边界要分清。"
+      ],
+      "quiz": [
+        {
+          "q": "FallbackHome 能在未解锁阶段运行，根本原因是？",
+          "o": [
+            "它有系统签名",
+            "它标记了 directBootAware，只依赖 DE 存储",
+            "它被 AMS 特殊放行"
+          ],
+          "a": 1,
+          "w": "Direct Boot 阶段只有不依赖 CE 存储的组件才能启动，directBootAware 就是这个声明。"
+        },
+        {
+          "q": "AMS 启动进程时与 Zygote 的通信方式是？",
+          "o": [
+            "Binder",
+            "LocalSocket + 文本参数列表 + 回写 pid",
+            "Intent 广播"
+          ],
+          "a": 1,
+          "w": "Process.start 最终把参数写进 zygote socket，并同步读回 pid。"
+        },
+        {
+          "q": "进程被系统杀死，这个决策发生在哪里？",
+          "o": [
+            "Zygote",
+            "AMS（adj 与 LMK）",
+            "init"
+          ],
+          "a": 1,
+          "w": "Zygote 只负责生，养与杀都在 AMS 侧的 ProcessRecord 与 adj 体系里。"
+        }
+      ],
+      "task": "打开 AMS 的 VERBOSE 日志，冷启动一个应用，把「Start proc」那条日志完整抄下来，逐个字段解释它是什么（uid、gid、targetSdk、进程名、目标类名）。然后对照 zygote 侧日志找到同一次 fork，确认「一次启动 = 一次 socket 文本往返」。这条链路看懂一次，以后所有「进程起不来」的问题你都知道该看哪一行。",
+      "recap": [
+        "Direct Boot 阶段只有 DE 存储可用，所以只有 directBootAware 的组件能跑，FallbackHome 就是这个阶段唯一合法的 Home。",
+        "AMS 通过 LocalSocket 把参数文本发给 Zygote，Zygote fork 后回写 pid，AMS 再用 pid 建 ProcessRecord 接管调度。",
+        "职责边界：Zygote 负责生，AMS 负责养与杀；不用 Binder 是 fork 安全性的硬要求。"
+      ]
+    },
+    {
+      "id": "s3-18",
+      "title": "FallbackHome 结束到 Launcher 启动",
+      "from": [
+        27
+      ],
+      "level": "源码",
+      "minutes": 18,
+      "hook": "开机时间线上有两个极易混淆的时刻：屏幕亮起，和桌面能用。它们之间隔着一次 Home 切换——FallbackHome 退场、真实 Launcher 上台，这一小段常常是车机 KPI 里最说不清的部分。",
+      "scene": "项目 KPI 要求「开机 20 秒内可见桌面」。你的版本 18 秒就亮了，验收却判不合格——因为验收测的是「能点开应用」，而你的 Launcher 在亮屏后还停了 2 秒才接管。指标定义不同，优化方向完全不同。",
+      "analogy": "这一幕像舞台换景：FallbackHome 是暖场的临时演员，真主角（Launcher）还在后台化妆（等解锁、加载数据）。换景必须等主角就位才能撤暖场，撤早了黑场，撤晚了观众等太久。",
+      "goal": "能按顺序说出「解锁 → 广播 → finish → 重新解析 HOME → Launcher 首帧 → 动画退出 → boot_completed」这条链；能用 boot_progress 事件把各阶段对上号；能区分「画面出现」与「桌面可用」两个 KPI。",
+      "terms": [
+        {
+          "k": "UserController",
+          "v": "SystemServer 里负责用户启动/解锁流程的组件，会发出解锁相关广播"
+        },
+        {
+          "k": "ACTION_USER_UNLOCKED",
+          "v": "用户解锁完成的广播，FallbackHome 收到它就该让位"
+        },
+        {
+          "k": "ActivityStarter",
+          "v": "AMS 里真正执行「启动某个 Activity」的组件，负责校验与调度"
+        },
+        {
+          "k": "boot_progress_*",
+          "v": "logcat -b events 里的开机里程碑事件，是量开机时间的标尺"
+        },
+        {
+          "k": "bootFinished",
+          "v": "SurfaceFlinger 侧的收尾信号，通知 bootanim 退出（呼应开机动画那课）"
+        }
+      ],
+      "points": [
+        "解锁是这条链的发令枪：SystemServer 里的 UserController 完成 userUnlocked 流程后，发出 ACTION_USER_UNLOCKED 等广播。FallbackHome 的广播接收器收到后调用 finish()。注意「解锁」不只是点亮屏幕——它是 CE 存储被解密的时刻，之后普通应用才第一次能读自己的数据目录。",
+        "finish 之后发生的是「重新解析」而不是「直接启动 Launcher」：FallbackHome 退出后，系统重新解析 HOME intent。这一次 Launcher 已经满足条件（它依赖 CE 存储，现在可用了），于是被选中，由 ActivityStarter 执行启动。理解这一点很重要——Launcher 不是被 FallbackHome「交给」的，而是系统重新算了一遍谁该当 Home。",
+        "首帧才是真接管：Launcher 启动后要走完 onCreate → onStart → onResume → measure/layout/draw，屏幕上第一次出现桌面内容，才算真的接班。在此之前屏幕可能短暂空白、也可能还残留 FallbackHome 的画面。所有「闪一下」「黑一下」都发生在这一段，所以排查这类现象要把日志聚焦在 finish 与首帧之间，而不是整条开机链。",
+        "开机动画的退出就发生在这一带：SurfaceFlinger 收到「系统就绪 + 首个窗口可显示」的信号后调用 bootFinished，通知 bootanim 退出（这条线在开机动画那课已经讲过）。所以「动画退出」和「桌面可用」是两个相近但不同的事件，中间可能还夹着几百毫秒。",
+        "两个 KPI 必须分开定义：boot_progress_enable_screen 表示「屏幕可见」——用户看到画面了；真正的「桌面可用」要用 Launcher 首帧或首次可交互来量。车机验收常说「20 秒可见桌面」，一定要落到具体事件名上，否则优化方向会跑偏：一个在动画与显示链路上，一个在 Home 启动与数据加载上。"
+      ],
+      "steps": [
+        {
+          "t": "用户解锁或系统判定可解锁",
+          "d": "无锁屏的车机常在此自动完成，CE 存储被解密，普通应用第一次可读数据。"
+        },
+        {
+          "t": "UserController 发解锁广播",
+          "d": "SystemServer 侧的 UserController 完成流程后发出 ACTION_USER_UNLOCKED 等广播。"
+        },
+        {
+          "t": "FallbackHome 收广播并 finish",
+          "d": "它的广播接收器只做一件事：调用 finish()，把 Home 的位置空出来。"
+        },
+        {
+          "t": "系统重新解析 HOME",
+          "d": "这次 Launcher 已满足条件（CE 可用），在多个 HOME 中按优先级胜出。"
+        },
+        {
+          "t": "ActivityStarter 启动 Launcher",
+          "d": "AMS 通过 ActivityStarter 执行启动，走标准的进程创建与 Activity 启动流程。"
+        },
+        {
+          "t": "Launcher 首帧上屏",
+          "d": "走完 onCreate 到 draw，屏幕第一次出现真正的桌面内容，这才算接管。"
+        },
+        {
+          "t": "SurfaceFlinger bootFinished",
+          "d": "系统就绪且首个窗口可显示，通知 bootanim 退出，开机动画结束。"
+        },
+        {
+          "t": "sys.boot_completed=1",
+          "d": "开机完成标志置位，此后系统进入常态，各类开机统计也以此为界。"
+        }
+      ],
+      "code": {
+        "title": "把开机时间线按事件名对齐",
+        "body": "# 1) 抓全部开机里程碑事件（这是量开机时间的标准做法）\nadb logcat -b events -d | grep -E \"boot_progress\" \n# 典型顺序：start → system_run → preload_start → preload_end\n#   → enable_screen → activity_manager_ready → ams_ready\n#   → home_ready / (各版本略有差异)\n\n# 2) Home 切换那一刻（最关键的一小段）\nadb logcat -b events -d | grep -iE \"am_finish_activity.*FallbackHome|am_create_activity.*HOME|am_resume_activity\" | tail -20\n\n# 3) 开机动画退出信号\nadb logcat -b all -d | grep -iE \"bootanim|bootFinished|SurfaceFlinger.*boot\" | tail -10\n\n# 4) 完成标志与当前前台\nadb shell getprop sys.boot_completed\nadb shell dumpsys activity activities | grep -iE \"mResumedActivity\"\n\n# 5) 量化「桌面可用」：从解锁到 Launcher 首帧（Perfetto 里更好看）\n# 用 trace 抓 am + wm + surfaceflinger 三个 tag，看 Launcher 首个 buffer\nadb shell atrace -t 20 -b 16000 am wm view surfaceflinger",
+        "note": "不同 Android 版本的 boot_progress 事件集不完全一样，先 grep 一遍看你的设备实际输出了哪些，再按实际名字对齐时间线，不要照抄别人的列表。"
+      },
+      "car": "把这条链和车机 KPI 对照着看：boot_progress_start → enable_screen（可见画面）→ Launcher 首帧（桌面可用），每一段的责任方完全不同——第一段看内核与 init，第二段看 SystemServer 与显示链路，第三段看 Home 启动与 Launcher 自己的数据加载。车机上 Launcher 常要等车辆信号、用户配置、地图离线数据，这段最容易超时。优化必须分段落刀，否则改了半天不知道收益进了哪一段。",
+      "pitfalls": [
+        "把「画面出现」和「桌面可用」当成同一个时间点，导致优化收益被误判。",
+        "只看 sys.boot_completed，忽略中间 FallbackHome 造成的短暂停留。",
+        "以为 Launcher 是被 FallbackHome 直接拉起的：实际是系统重新解析了 HOME。",
+        "照抄别的项目的 boot_progress 事件列表，版本不同事件名也不同，时间线会错位。"
+      ],
+      "quiz": [
+        {
+          "q": "解锁后 FallbackHome 会做什么？",
+          "o": [
+            "常驻显示",
+            "finish 自己，让系统重新解析 HOME",
+            "重启系统"
+          ],
+          "a": 1,
+          "w": "它只是过渡占位，收到解锁广播即退出，Launcher 由系统重新解析选出。"
+        },
+        {
+          "q": "衡量「桌面可用」更贴近哪个事件？",
+          "o": [
+            "boot_progress_enable_screen",
+            "Launcher 首帧显示 / 首次可交互",
+            "kernel 启动完成"
+          ],
+          "a": 1,
+          "w": "画面可见早于桌面真正可用，两者之间隔着一次 Home 切换。"
+        },
+        {
+          "q": "开机动画的退出由什么触发？",
+          "o": [
+            "Launcher 自己调用",
+            "SurfaceFlinger 的 bootFinished 通知 bootanim",
+            "sys.boot_completed 置 1"
+          ],
+          "a": 1,
+          "w": "系统就绪且首个窗口可显示时，SurfaceFlinger 通知开机动画进程退出。"
+        }
+      ],
+      "task": "把从 s3-01 到本课的所有阶段画成一条带事件名的时间线，横向对齐你设备上真实抓到的时间戳，然后标出两处：① 可见画面到桌面可用之间的间隔是多少毫秒；② 车机上最该优化的两段是哪两段、各自归谁负责。这张图就是你以后跟项目经理谈「开机慢」时的唯一凭据。",
+      "recap": [
+        "解锁 → UserController 发广播 → FallbackHome finish → 系统重新解析 HOME → ActivityStarter 拉起 Launcher → 首帧才算接管。",
+        "Launcher 不是被 FallbackHome 交班的，而是系统重新算了一遍「谁该当 Home」，这是理解黑屏问题的关键。",
+        "可见画面（enable_screen）与桌面可用（Launcher 首帧）是两个 KPI，责任方不同，必须分开量。"
+      ]
+    }
+  ]
+}
