@@ -1,0 +1,2021 @@
+{
+  "id": "s11",
+  "no": 11,
+  "title": "Car Launcher 车载桌面深度定制",
+  "subtitle": "AAOS 体系 / CarLauncher 源码逐层拆解 / TaskView 嵌活任务 / 卡片机制 / 编译换装",
+  "source": "本机资料：E:\\BaiduNetdiskDownload\\00.资料\\3-6章 Car Launcher（含 Derry老师创作-Car Launcher VIP Record.md.pdf、Launcher源码合集/Launcher_AS版.zip、Launcher-sublime-eclipse-版本.zip、录制时的草稿.txt 与手绘图）",
+  "why": "车载桌面是用户开机后看到的第一屏，也是车厂最能体现差异化的地方——同一套 AOSP，换一个 Launcher 就是完全不同的产品。这一专题从「为什么学系统源码」讲起，把 CarLauncher 的编译脚本、清单、布局、TaskView 嵌入、卡片反射机制、应用列表、最近任务逐层拆开，最后落到「怎么改成你想要的样子」并编译验证。学完你不只是读懂一个 Launcher，而是掌握「系统级应用」这一类东西的通用改法：它会用 Shell 的 TaskOrganizer、会反射加载模块、会用 priv-app 权限，这些手法在 Settings、SystemUI、车控面板里反复出现。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "安卓的未来在哪里：为什么要学系统源码"
+    },
+    {
+      "no": 2,
+      "title": "Android 与 AAOS：车载系统到底改了什么"
+    },
+    {
+      "no": 3,
+      "title": "车载 Launcher 在系统里的位置与启动链"
+    },
+    {
+      "no": 4,
+      "title": "AOSP12 车载环境与模拟器搭建"
+    },
+    {
+      "no": 5,
+      "title": "Launcher 源码怎么读：AS 导入与多工具配合"
+    },
+    {
+      "no": 6,
+      "title": "Android.bp 精讲：overrides 与 privileged"
+    },
+    {
+      "no": 7,
+      "title": "AndroidManifest 精讲：HOME、distractionOptimized 与系统权限"
+    },
+    {
+      "no": 8,
+      "title": "首页布局与卡片：地图、音频、天气三块拼起来"
+    },
+    {
+      "no": 9,
+      "title": "TaskView：在一块屏里嵌一个活的任务"
+    },
+    {
+      "no": 10,
+      "title": "TaskViewManager 与 ShellTaskOrganizer"
+    },
+    {
+      "no": 11,
+      "title": "HomeCardModule：反射加载卡片的机制"
+    },
+    {
+      "no": 12,
+      "title": "AppGridActivity：全部应用列表怎么排"
+    },
+    {
+      "no": 13,
+      "title": "AppLauncherUtils：应用清单怎么筛出来"
+    },
+    {
+      "no": 14,
+      "title": "RecentApps：最近任务那一行"
+    },
+    {
+      "no": 15,
+      "title": "定制实战：改背景、加卡片、换布局"
+    },
+    {
+      "no": 16,
+      "title": "单独编译、全量整合、起模拟器验证"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s11-01",
+      "title": "安卓的未来在哪里：为什么要学系统源码",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 25,
+      "hook": "应用层的内卷是「人太多、活太少」；系统层的内卷是「活很多、人太少」——你站在哪一边，决定你未来五年的价格。",
+      "scene": "你写了三年业务代码，会搭界面、会调接口、会接第三方 SDK。投简历时发现：同一个岗位几百人投，面试官问的是「你懂不懂 Binder 驱动」「会不会改 WMS」。你想往上走，但不知道往哪走。",
+      "analogy": "应用开发像在商场里租铺面——门槛低、竞争者多、租金年年涨。系统开发像在给商场做水电与结构改造——要考证、要懂图纸、能做的人少，但整栋楼离了你不行。车机、物联网、各种定制 Android 设备，本质都是「要改造这栋楼」的活。",
+      "goal": "学完你能清楚说出：为什么系统层岗位的供需关系和业务开发不一样；车机行业为什么特别依赖 Framework 功底；以及一条可执行的学习路径（先 Framework 源码、再车载业务），避免在「学什么」上继续摇摆。",
+      "terms": [
+        {
+          "k": "业务开发",
+          "v": "写界面、调接口、拼业务逻辑。技术栈变化快、可替代性强，竞争主要在「谁更熟某个框架」。"
+        },
+        {
+          "k": "系统开发（Framework）",
+          "v": "改 AMS/WMS/PMS、写系统服务、定制 Launcher/Settings、做 HAL 与驱动对接。门槛在「读懂百万行代码并安全地改」。"
+        },
+        {
+          "k": "定制 Android",
+          "v": "厂商在 AOSP 基础上改成自己的系统。手机 UI、车机、电视、POS 机、自助设备都属于这一类。"
+        },
+        {
+          "k": "AAOS",
+          "v": "Android Automotive OS，Google 在 Android 上加 CarService 与 Vehicle HAL 形成的车载系统底座。国内车厂多半基于它二次定制。"
+        },
+        {
+          "k": "可迁移能力",
+          "v": "换行业还能用的能力。Binder、Window、Input、SurfaceFlinger 这些机制，在车机、IoT、TV 上完全同源。"
+        }
+      ],
+      "points": [
+        "供给侧的差别是结构性的。线下培训机构这些年几乎不再培养 Android 系统层的人（课程成本高、设备要求高、老师少），而业务开发的培训班年年大批输出。结果是：应用岗位几十人抢一个名额，系统岗位常年招不到能改 WMS 的人。这不是「谁更努力」的问题，是市场的供需结构。",
+        "需求侧的增长来自「定制 Android 设备」的爆发。车机、智能座舱、电视、会议平板、自助机、机器人，全都在 AOSP 上改。每一个这样的产品都需要人去做：开机动画、Launcher、多屏、SystemUI、系统服务、HAL 对接。这些活没法外包给纯应用开发者，因为要动 framework 和 native。",
+        "车机是这个方向里最典型的落点。它对实时性、多屏、外设、稳定性的要求比手机高得多，所以框架层的定制深度也更大：双屏异显、多窗口、驾驶限制（Driver Distraction）、车辆信号、OTA 回滚，全是 Framework 层的活。这也是为什么车机岗位的面试会问 SurfaceFlinger 和 Binder 驱动。",
+        "学习路径必须是「先源码、再业务」。跳过 Framework 直接学车机，你会变成「只会调 CarService API 的应用开发」，遇到「为什么这个窗口不显示」「为什么触摸没响应」就完全无从下手。反过来，有了 Framework 功底，车机业务只是多了一层 API 与行业规范，两三周就能上手。",
+        "判断自己是否真的「有系统功底」，有个很实在的标准：给你一个现象（比如「倒车时画面闪一下黑」），你能列出三层以上的可能原因，并说出每层该用什么工具去验证。做不到，说明还停在「背结论」的阶段——这也是这个教程每一课都要给「排查路径」而不是只给结论的原因。"
+      ],
+      "steps": [
+        {
+          "t": "先确认方向",
+          "d": "问自己是想「更快出活」还是「更难被替代」。前者继续深耕业务框架，后者必须下沉到系统层。两条路都能走通，但别混着走。"
+        },
+        {
+          "t": "补系统机制的地基",
+          "d": "按 Binder → 启动链 → Input → WMS → 显示（SurfaceFlinger/VSYNC/HWC）的顺序过一遍。这五块是所有定制 Android 的共同底座。"
+        },
+        {
+          "t": "动手编一次系统",
+          "d": "自己编出一个能跑的镜像，改一行 Launcher 的代码，push 进去看到效果。不亲手走通这条链，「系统功底」永远只是纸面概念。"
+        },
+        {
+          "t": "再进车机业务",
+          "d": "在会改系统的基础上，学 AAOS 的 CarService、Vehicle HAL、多屏与驾驶限制规范。这时你会发现它们只是「底座上的应用层」。"
+        },
+        {
+          "t": "用项目固化能力",
+          "d": "找一个具体需求（换 Launcher 布局、加一个系统服务、修一个闪黑），完整做完并写下排查过程。项目经历比「看过源码」有说服力得多。"
+        }
+      ],
+      "code": {
+        "title": "用一条命令检验自己的系统功底",
+        "body": "# 给你一个现象：车机挂倒挡，倒车影像出来时屏幕闪一下黑。\n# 请不看资料，写出你能想到的排查层次与工具。\n\n# 参考的分层思路（能写到第 3 层以上才算入门）：\n# 1) 应用/HMI 层：倒车 Activity 的启动时机、窗口背景是否透明\n#    → 工具：adb logcat、am start -W 看启动耗时\n# 2) Window 层：窗口添加顺序、起始窗口（StartingWindow）、转场动画\n#    → 工具：dumpsys window、SurfaceFlinger 的 layers 列表\n# 3) 合成层：这一帧是否真的被合成、有没有空帧\n#    → 工具：dumpsys SurfaceFlinger、Perfetto 的合成轨迹\n# 4) 硬件层：HWC 的 present 时序、屏幕的背光时序\n#    → 工具：HWC dump、内核日志、示波器（真·硬件问题）\n# 5) 信号层：倒车信号从 CAN 到 Android 的传递延迟\n#    → 工具：Vehicle HAL 日志、CarService 的属性订阅日志\n\n# 只会说「可能是 SurfaceFlinger 的问题」，说明还没形成分层排查能力。",
+        "note": "这条命令不是真的命令，而是一道自测题。能列出五层并且每层说得出工具，你就已经具备系统层的基本思维。"
+      },
+      "car": "车机行业有个残酷但真实的特点：出问题必须在现场解决。手机 App 崩了可以发版，车机上一旦量产，用户开到 4S 店，你不可能让他「升级一下应用」。所以车厂更愿意为「能定位到根因的人」付高薪，而不是「能快速堆功能的人」。这就是 Framework 功底在车机上的溢价来源。",
+      "pitfalls": [
+        "把「看过源码分析文章」当成「有系统功底」。不动手改、不自己抓 trace，读一百篇分析也只是记住结论。",
+        "一上来就啃 Binder 驱动源码。没有进程、内存、IPC 的基础，直接读驱动会彻底劝退。顺序应该是先会用、再看框架层、最后看驱动。",
+        "只学车机业务 API，不学底层机制。换个项目（比如从座舱转到仪表）就完全不会了，因为业务 API 不一样但机制一样。",
+        "指望「学完就能涨薪」。能力要落到项目上才有价格，学完必须找一个真实需求做完整闭环。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么系统层岗位的竞争比应用层小？",
+          "o": [
+            "薪资更低没人愿意做",
+            "培养成本高、供给少，而定制 Android 设备的需求在增长",
+            "系统层不需要写代码"
+          ],
+          "a": 1,
+          "w": "供需结构决定：培训机构几乎不产出这类人，但车机、IoT、TV 等定制设备都需要，于是长期供不应求。"
+        },
+        {
+          "q": "学习路径更合理的是？",
+          "o": [
+            "先学车机业务 API，再补 Framework",
+            "先打 Framework 机制地基（Binder/启动/Input/WMS/显示），再进车载业务",
+            "直接读 Binder 驱动源码"
+          ],
+          "a": 1,
+          "w": "机制是共同底座，业务是上层应用。跳过底座学业务，只能在 API 层打转。"
+        },
+        {
+          "q": "检验「有没有系统功底」最实在的标准是？",
+          "o": [
+            "能否背出 AMS 的方法名",
+            "给一个现象能否列出多层原因并说出每层的验证工具",
+            "是否读过全部 AOSP 源码"
+          ],
+          "a": 1,
+          "w": "功底体现在「能不能定位问题」，而不是「记住了多少结论」。分层排查能力才是可迁移的核心。"
+        }
+      ],
+      "task": "拿你手上遇到过一个 bug（任何 bug），用本课的「分层」方法重写一遍它的排查过程：现象是什么、你当时查了哪几层、每层用什么工具、最后根因在哪层。写完你会发现自己在哪一层是空白的——那就是下一步该补的地方。",
+      "recap": [
+        "应用层内卷是供需失衡，系统层稀缺是培养成本高，两者是结构性差别。",
+        "定制 Android（车机、IoT、TV）都建立在同一套 Framework 机制上，可迁移性强。",
+        "正确路径是先打机制地基再进业务，检验标准是「能否分层定位问题」。"
+      ]
+    },
+    {
+      "id": "s11-02",
+      "title": "Android 与 AAOS：车载系统到底改了什么",
+      "from": [
+        2
+      ],
+      "level": "入门",
+      "minutes": 30,
+      "hook": "AAOS 不是另一个操作系统，它就是在 Android 上多装了两样东西：一个管车的服务（CarService）和一套和车说话的接口（Vehicle HAL）。",
+      "scene": "面试官问你「AAOS 和 Android 有什么区别」，你答「AAOS 是车机版 Android」。对方追问「那它多了什么、少了什么」，你答不上来。其实答案很具体：多了 CarService 与 Vehicle HAL，少了手机上的那些 Google 服务，还多了一批驾驶限制规范。",
+      "analogy": "Android 是一套毛坯房，AAOS 是「已经装好了水电煤和物业系统」的精装房：墙上多了控制面板（CarService），地下多了管线（Vehicle HAL），还贴了一张「哪些房间开车时不能进」的规定（Driver Distraction）。房子还是那栋房子，但你不能再按毛坯房的思路去改。",
+      "goal": "学完你能用一句话说清 AAOS 与 Android 的关系，能列出 AAOS 增加的三类内容（CarService、Vehicle HAL、驾驶限制），能说清国内车厂为什么大多在 AAOS 上二次定制而不是直接用，以及「国内定制版」和「Google 版 AAOS」的差别在哪。",
+      "terms": [
+        {
+          "k": "AAOS",
+          "v": "Android Automotive OS。Google 官方的车载系统方案，本质是 AOSP + CarService + Vehicle HAL + 车载专属应用（如 Car Launcher、Car Settings）。"
+        },
+        {
+          "k": "CarService",
+          "v": "车载专属系统服务（跑在独立进程 com.android.car），管车辆属性、驾驶状态、乘客、投影、音频分区等。它是应用与车之间的中间人。"
+        },
+        {
+          "k": "Vehicle HAL",
+          "v": "定义「车有哪些属性、怎么读写」的硬件抽象层（VHAL）。属性用 int/float/String 加 propertyId 表达，如车速、档位、车门状态。"
+        },
+        {
+          "k": "Driver Distraction",
+          "v": "驾驶分心限制。行车中禁止某些交互（限制 UI 复杂度、禁止输入长文本），由 CarUxRestrictionsManager 下发，应用必须响应。"
+        },
+        {
+          "k": "CarLauncher",
+          "v": "AAOS 自带的桌面（com.android.car.carlauncher），用卡片式布局替代手机的图标网格，是这一专题的主角。"
+        }
+      ],
+      "points": [
+        "AAOS 与 Android 的关系是「增量」而不是「分支」。它没有替换 Activity、Window、Binder 这些底层机制，只是在上面加了一层车载语义：车有哪些状态（VHAL 属性）、谁能看这些状态（CarService 权限）、开车时能做什么（驾驶限制）。理解这一点，你就知道为什么学 Framework 对车机同样有效。",
+        "CarService 是一个独立的系统进程（com.android.car），不是跑在 system_server 里的。这一点常被误解。它通过 Binder 与 system_server、与应用通信，自己又通过 VHAL 与底层通信。之所以独立成进程，是为了「车的状态」与「系统的状态」解耦——车机重启中控屏时，车控逻辑不该跟着挂。",
+        "VHAL 的设计是「属性模型」，不是「接口模型」。它不提供「开车门()」这种方法，而是提供「把 DOOR_POSITION 这个属性写成 OPEN」这种操作。好处是极度灵活（新增功能不用改接口），坏处是语义弱（谁都能写任意属性，要靠权限和订阅机制约束）。这是车载开发最容易踩坑的地方：属性是全局共享的状态，不是私有变量。",
+        "国内车厂几乎都不直接用 Google 版 AAOS，原因有三：Google 服务在国内不可用（GMS 缺失）、国内法规与用户习惯不同（导航、语音、应用生态）、以及最重要的——车厂要把车控、UI、生态都做成自己的。所以他们基于 AOSP + 部分 AAOS 代码（CarService、CarLauncher）做二次定制，形成「国内的定制版」。",
+        "定制版与官方版最大的差别在「CarService 的改造深度」与「Launcher 的形态」。官方 CarLauncher 是卡片式（地图 + 媒体 + 天气），而国内车厂普遍改成「底部 Dock + 大卡片 + 负一屏」的形态，因为国内用户习惯了手机式的交互。这也解释了为什么这一专题要花那么多篇幅讲 Launcher——它是差异化的主战场。"
+      ],
+      "steps": [
+        {
+          "t": "先分清三层",
+          "d": "把车机系统分成：Android 底座（Activity/Window/Binder）、AAOS 车载层（CarService/VHAL/驾驶限制）、车厂应用层（Launcher/车控/导航/语音）。后面所有学习都往这三层里归类。"
+        },
+        {
+          "t": "找到 CarService 进程",
+          "d": "在设备上执行 ps -A | grep car，能看到 com.android.car 这个进程。确认它不是 system_server，理解「车的状态」是独立于「系统状态」的。"
+        },
+        {
+          "t": "看一眼 VHAL 属性",
+          "d": "在设备上执行 adb shell dumpsys car_service --services，或看 VehicleProperty 定义，感受「属性模型」：每个功能都是一组 get/set/subscribe。"
+        },
+        {
+          "t": "确认驾驶限制存在",
+          "d": "搜索 CarUxRestrictionsManager，看应用是怎么拿限制状态并调整 UI 的。这是车载应用与手机应用最本质的差别之一。"
+        },
+        {
+          "t": "判断你手上是哪种系统",
+          "d": "看有没有 GMS、CarLauncher 是官方样式还是定制的、CarService 有没有被改。三者结合就能判断这是「接近原生的 AAOS」还是「深度定制版」。"
+        }
+      ],
+      "code": {
+        "title": "三条命令看清一台车机跑了什么",
+        "body": "# ── 1. 车载服务进程是否独立存在 ──\nadb shell ps -A | grep -E \"com.android.car|system_server\"\n# 典型输出里会有两行：\n#   system  1234  1  ...  system_server\n#   system  2345  1  ...  com.android.car        <- 独立的车载服务进程\n\n# ── 2. 看车载服务暴露了哪些子服务 ──\nadb shell dumpsys car_service --services\n# 会列出 CarPropertyService、CarUxRestrictions、CarAudio、CarPackageManager 等\n\n# ── 3. 看驾驶限制当前是什么状态 ──\nadb shell dumpsys car_service | grep -i -A5 \"UxRestrictions\"\n# 行车中应该能看到 restricts 相关字段被置位（禁止长文本输入、限制 UI 等）",
+        "note": "不同厂商的 dumpsys 参数不完全一样，dumpsys car_service --help 先看一眼。有些定制版把 CarService 拆成了多个进程，grep com.android.car 会看到多行。"
+      },
+      "car": "判断一家车厂的技术路线，看三点就够了：CarService 是否被大改（说明车控是自研还是买方案）、Launcher 是官方卡片还是自研形态（说明 UI 自主权）、有没有 GMS（说明市场定位）。这三点在公司内部往往对应三个不同的团队，也对应三种不同的招聘要求。",
+      "pitfalls": [
+        "以为 AAOS 是独立分支，需要单独学一套。它只是 AOSP 上的增量，底层机制完全一样。",
+        "以为 CarService 跑在 system_server 里。它是独立进程，理解了这点才能解释「为什么车控在系统重启时还活着」。",
+        "把 VHAL 属性当成普通变量随手写。属性是全局状态，误写会直接影响车辆行为（比如误置档位）。",
+        "忽略驾驶限制。做的应用在实验室一切正常，上路测试被法规打回。"
+      ],
+      "quiz": [
+        {
+          "q": "AAOS 相比 Android 主要增加了什么？",
+          "o": [
+            "新的内核与驱动模型",
+            "CarService、Vehicle HAL 与驾驶限制规范",
+            "全新的应用框架"
+          ],
+          "a": 1,
+          "w": "AAOS 是 AOSP 上的增量：加车载服务、加车辆属性抽象层、加驾驶分心限制，底层机制不变。"
+        },
+        {
+          "q": "CarService 运行在哪个进程？",
+          "o": [
+            "system_server",
+            "独立的 com.android.car 进程",
+            "每个应用进程内各一份"
+          ],
+          "a": 1,
+          "w": "它被设计为独立进程，与 system_server 解耦，这样系统侧重启不会影响车控逻辑。"
+        },
+        {
+          "q": "VHAL 采用「属性模型」的直接后果是？",
+          "o": [
+            "接口固定无法扩展",
+            "新增功能不用改接口，但语义弱、要靠权限与订阅约束",
+            "只能传字符串"
+          ],
+          "a": 1,
+          "w": "属性用 id + 值表达，扩展容易；但任何有权限的调用方都能写，必须靠权限控制与订阅机制防误用。"
+        }
+      ],
+      "task": "找一台车机或车载模拟器，执行本课的三条命令，把输出抄下来：确认 CarService 是不是独立进程、它暴露了哪些子服务、驾驶限制当前是什么状态。然后打开设置里随便改一项车辆相关配置，再 dump 一次，看哪个属性变了——这会让你对「属性模型」有直观感受。",
+      "recap": [
+        "AAOS = AOSP + CarService + Vehicle HAL + 驾驶限制，是在 Android 上的增量而非分支。",
+        "CarService 是独立进程，VHAL 是属性模型（id + 值 + 订阅），不是方法调用模型。",
+        "国内车厂基于 AOSP + 部分 AAOS 代码深度定制，Launcher 与 CarService 是差异化主战场。"
+      ]
+    },
+    {
+      "id": "s11-03",
+      "title": "车载 Launcher 在系统里的位置与启动链",
+      "from": [
+        3
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "Launcher 不是「一个应用」，它是系统里唯一响应 HOME 的那个应用——谁抢到 HOME，谁就是桌面。",
+      "scene": "你把自己的 Launcher 编进了系统，开机后还是原来的桌面。你查了包名、查了安装路径都对，最后发现系统里有两个应用都声明了 HOME，而系统选了另一个。桌面之争，本质是 HOME intent 的优先级之争。",
+      "analogy": "HOME 是「家门钥匙」，系统启动完就要找一个人来开门。所有声明了 HOME 的应用都递了钥匙，但系统只认一把（默认那把）。你要换桌面，不是「装一个新应用」，而是「让系统认你的钥匙」。",
+      "goal": "学完你能完整说出从开机到 Launcher 显示的那条链（Zygote → system_server → AMS → FallbackHome → 真正的 Launcher），能解释为什么会有 FallbackHome 这个「临时桌面」，能说清 direct boot 与 unlock 之后的两次 HOME 解析，能自己动手把默认桌面换成自己的。",
+      "terms": [
+        {
+          "k": "CATEGORY_HOME",
+          "v": "Intent 类别，标记「这个 Activity 可以当桌面」。系统在启动完成、按 Home 键时都会解析带这个类别的 intent。"
+        },
+        {
+          "k": "FallbackHome",
+          "v": "系统自带的一个极简桌面，只在 direct boot（设备已启动但用户还没解锁）阶段顶替。它存在的意义是「用户没解锁时不能加载第三方应用，但总得有东西显示」。"
+        },
+        {
+          "k": "direct boot",
+          "v": "设备启动到「可以直接开机但用户数据仍加密」的状态。此时只能运行 directBootAware 的组件。"
+        },
+        {
+          "k": "resolveHomeActivity",
+          "v": "AMS/PMS 解析默认桌面的过程：按优先级、是否有 preferred activity 决定谁响应 HOME。"
+        },
+        {
+          "k": "overrides",
+          "v": "Android.bp 里的字段，声明本模块要覆盖掉哪些同名/同功能的模块（如 Launcher2、Launcher3）。"
+        }
+      ],
+      "points": [
+        "启动链的完整顺序是：init → Zygote → system_server → AMS 启动 → 用户解锁前先起 FallbackHome（direct boot 阶段）→ 用户解锁后 AMS 重新解析 HOME → 启动真正的 Launcher。理解这条链的价值在于：当你看到「开机先出现一个简陋桌面再切换」，你就知道那不是 bug，是 FallbackHome 在过渡。",
+        "FallbackHome 为什么必须存在？因为设备加密。Android 7 之后默认文件级加密（FLE），用户没解锁时读不到 /data 里大部分内容，第三方 Launcher 起不来。但屏幕不能一直黑着，所以系统放了一个只依赖系统分区的极简桌面顶着，等解锁后再切走。这也是为什么 directBootAware 这个属性很重要。",
+        "换默认桌面的正确做法有三种：① 在 Android.bp 里用 overrides 声明覆盖 Launcher3（AOSP 官方做法，最干净）；② 改 Settings 里的 preferred activity（只在开发调试方便，恢复出厂失效）；③ 在 product 的 makefile 里控制只编入你的 Launcher。第三种最容易出问题——如果系统里一个 HOME 都没有，开机会卡在「没有可用桌面」。",
+        "「两个应用都声明 HOME」时谁赢，取决于 preferred activity 与优先级。PMS 会记录用户选择过的默认桌面；如果没有记录，则按优先级与包名排序。这就是为什么有时候「装了新桌面但没生效」——旧桌面已经被记为 preferred，需要清除数据或改设置才会重新解析。",
+        "车机上还有一个额外约束：桌面必须声明 distractionOptimized=true（驾驶优化）。没有这个标记的应用在行车中可能被 CarUxRestrictions 限制或直接挡住。所以车机 Launcher 的 Manifest 里一定能看到这个 meta-data，这是它与手机 Launcher 最直观的差别之一。"
+      ],
+      "steps": [
+        {
+          "t": "确认系统里有几个 HOME",
+          "d": "adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME，看有几个应用响应。多于一个就存在竞争。"
+        },
+        {
+          "t": "确认当前是哪个",
+          "d": "开机后 adb shell dumpsys activity activities | grep -i home 或直接看前台包名，确认当前桌面是不是你期望的那个。"
+        },
+        {
+          "t": "用 overrides 换掉旧桌面",
+          "d": "在你的 Launcher 的 Android.bp 里加 overrides: ['Launcher2','Launcher3','Launcher3QuickStep']，确保编译时旧桌面不被装进镜像。"
+        },
+        {
+          "t": "确认 product 只编入你的",
+          "d": "检查 device.mk / product.mk 里的 PRODUCT_PACKAGES，移除旧的 Launcher，加入你的；同时确认没有其它模块通过 PRODUCT_PACKAGES 间接引入。"
+        },
+        {
+          "t": "处理 FallbackHome 的过渡",
+          "d": "如果你的 Launcher 需要 direct boot 支持，声明 directBootAware；否则接受「开机先看到 FallbackHome 再切换」的现象，并确认切换过程中不闪黑。"
+        },
+        {
+          "t": "验证冷启动链路",
+          "d": "整包刷机后冷启动，用 logcat 抓 ActivityTaskManager 的 HOME 解析日志，确认最终拉起的是你的 Launcher，且没有「无桌面」的空窗。"
+        }
+      ],
+      "code": {
+        "title": "查清「谁在当桌面」并换成自己的",
+        "body": "# ── 1. 系统里有几个应用能当桌面 ──\nadb shell cmd package query-activities \\\n    -a android.intent.action.MAIN \\\n    -c android.intent.category.HOME\n\n# ── 2. 当前前台是哪个桌面 ──\nadb shell dumpsys activity activities | grep -i -m3 \"mResumedActivity\\|home\"\n\n# ── 3. 用 overrides 让旧桌面不被编入（Android.bp）──\n# android_app {\n#     name: \"CarLauncher\",\n#     overrides: [\n#         \"Launcher2\",\n#         \"Launcher3\",\n#         \"Launcher3QuickStep\",\n#     ],\n#     privileged: true,\n#     certificate: \"platform\",\n# }\n\n# ── 4. 冷启动抓 HOME 解析日志 ──\nadb logcat -c && adb reboot\nadb logcat | grep -iE \"ActivityTaskManager.*(home|START u0)\" | head -40\n\n# ── 5. 临时改默认桌面（调试用，恢复出厂会失效）──\n# adb shell cmd package set-home-activity com.your.pkg/.YourLauncherActivity",
+        "note": "set-home-activity 只是改了 PMS 里的 preferred 记录，适合调试；正式替换必须靠 overrides + PRODUCT_PACKAGES，否则恢复出厂后又变回旧桌面。"
+      },
+      "car": "车机上 Launcher 的启动时机还被另一件事约束：倒车影像。很多车型要求挂倒挡后 2 秒内出图，此时 Launcher 可能还没完全就绪。所以车厂的 Launcher 往往要在启动早期就完成「首帧可见」，并且不能与倒车影像抢资源。这也是为什么车机 Launcher 的启动优化比手机更激进——手机慢一点用户能忍，车机慢一点用户已经挂完倒挡了。",
+      "pitfalls": [
+        "只装新 Launcher 不 overrides 旧桌面。系统里两个 HOME，谁赢看 preferred，结果是「有时新有时旧」。",
+        "把系统里所有 HOME 都删掉。开机会卡在「没有可用桌面」，严重时进不了系统。",
+        "以为开机先出现的简陋桌面是 bug。那是 FallbackHome 在 direct boot 阶段过渡，正常现象。",
+        "忘了 distractionOptimized。行车中桌面可能被限制，表现为「开车时桌面变灰或不可交互」。"
+      ],
+      "quiz": [
+        {
+          "q": "开机时先出现一个极简桌面、随后切换到正式桌面，原因是？",
+          "o": [
+            "系统 bug",
+            "direct boot 阶段的 FallbackHome 在过渡",
+            "两个 Launcher 竞争失败"
+          ],
+          "a": 1,
+          "w": "用户未解锁时读不到 /data，第三方 Launcher 起不来，系统用 FallbackHome 顶着，解锁后再切到真正的桌面。"
+        },
+        {
+          "q": "正式替换系统桌面最干净的做法是？",
+          "o": [
+            "用 set-home-activity 改偏好",
+            "Android.bp 里 overrides 旧 Launcher 并从 PRODUCT_PACKAGES 中替换",
+            "把旧 Launcher 的 APK 删掉"
+          ],
+          "a": 1,
+          "w": "overrides 保证编译期就不产出旧桌面，PRODUCT_PACKAGES 保证镜像里只有你的。改偏好会在恢复出厂后失效。"
+        },
+        {
+          "q": "系统里一个响应 HOME 的应用都没有，会发生什么？",
+          "o": [
+            "自动进入设置",
+            "开机后没有可用桌面，严重时卡住",
+            "自动启动最近任务"
+          ],
+          "a": 1,
+          "w": "系统必须有一个 HOME 才能完成启动流程。缺失会导致「无桌面」状态，用户无法操作。"
+        }
+      ],
+      "task": "在一台车载模拟器上查出所有响应 HOME 的应用，记录当前生效的是哪个；然后用 overrides 的方式把默认桌面换成你自己编的一个空壳 Launcher（只有一个 Activity + HOME intent-filter），整包刷入后确认冷启动拉起的是你的。最后把系统里其它 HOME 全部去掉（只在模拟器上做），亲眼看一下「没有桌面」是什么样。",
+      "recap": [
+        "Launcher 的本质是「唯二响应 HOME 的应用」，启动链是 AMS 解析 HOME，中间由 FallbackHome 过渡。",
+        "正式替换要用 overrides + PRODUCT_PACKAGES，改 preferred activity 只是调试手段。",
+        "车机 Launcher 必须 distractionOptimized，并且要和倒车影像抢启动时机。"
+      ]
+    },
+    {
+      "id": "s11-04",
+      "title": "AOSP12 车载环境与模拟器搭建",
+      "from": [
+        4
+      ],
+      "level": "入门",
+      "minutes": 30,
+      "hook": "跑车机不用真车，一个能起 CarLauncher、能改 /system 的模拟器就够你把 80% 的活干完。",
+      "scene": "你想改 CarLauncher，但手上只有一台普通手机，没有车机开发板。你担心「没有硬件就学不了车机」。其实 AOSP 自带的 sdk_car_x86_64 目标就能编出一个跑在 PC 上的车载系统，界面和真车机几乎一样。",
+      "analogy": "模拟器是车机的「驾驶模拟舱」：方向盘、仪表、油门都是假的，但操作逻辑和信息反馈是真的。你可以在这里练到很熟，再上真车——区别只在于真车会颠、会断网、会有硬件时序问题。",
+      "goal": "学完你能独立编出并启动一个车载模拟器，能让 /system 可写以便随时改文件，能用 Android Studio 编 APK 装进去，知道模拟器与真机的三个关键差别（性能、外设、时序），从而判断哪些问题必须在真机上验。",
+      "terms": [
+        {
+          "k": "sdk_car_x86_64-userdebug",
+          "v": "面向车载模拟器的 lunch 目标。编出的镜像能在 PC 上跑，且带 SDK 组件方便装 AS 编的 APK。"
+        },
+        {
+          "k": "emulator -writable-system",
+          "v": "启动模拟器时让 /system 可写（配合 adb remount）。不加这个参数，remount 会失败。"
+        },
+        {
+          "k": "adb remount",
+          "v": "把 /system 重新挂载为可写。前提是已 adb root 且已 disable-verity 并重启过一次。"
+        },
+        {
+          "k": "CarLauncher 包名",
+          "v": "com.android.car.carlauncher。装 APK、看日志、force-stop 都用它定位。"
+        },
+        {
+          "k": "模拟器与真机差异",
+          "v": "模拟器没有真实 GPU 驱动、没有车辆总线、时序不真实。性能问题、外设问题、硬件同步问题必须在真机验。"
+        }
+      ],
+      "points": [
+        "环境搭建的关键不是「装什么软件」，而是「选对 lunch 目标 + 记得 -writable-system」。前者决定你能不能在 PC 上跑起来，后者决定你能不能改系统文件。很多人装好了发现 remount 一直失败，就是启动时没加参数。",
+        "模拟器的性能与真机差一个量级，这会影响你对「卡不卡」的判断。模拟器上流畅的动画，在低配车机上可能掉帧；模拟器上不卡的启动，真机上可能要三秒。所以「性能优化」类工作必须回到真机或至少同芯片的开发板上做。",
+        "模拟器没有车辆总线。CarService 会用一个「fake VHAL」提供默认属性值，你可以手动改这些值来模拟车速、档位、车门。这是学 CarService 的好工具（不用真车就能测驾驶限制），但也意味着「属性变化引发的时序问题」在模拟器上永远复现不了。",
+        "Android Studio 与 AOSP 的配合方式有两种：一是用 AS 编 APK 直接 adb install 进模拟器（快，适合应用层改动）；二是把源码导入 AS 阅读、改了之后回 AOSP 编译（适合 framework 改动）。两种方式要分清，混着用会浪费大量时间。",
+        "模拟器的另一个价值是「可以随便折腾」。你可以在上面删掉 Launcher 看会怎样、可以把 /system 改坏、可以强杀 system_server。这些在真车机上不敢做的实验，在模拟器上随便做——这是学习效率最高的地方。"
+      ],
+      "steps": [
+        {
+          "t": "确认源码与 lunch 目标",
+          "d": "源码同步完成后，source build/envsetup.sh，lunch sdk_car_x86_64-userdebug。确认 TARGET_PRODUCT 输出正确。"
+        },
+        {
+          "t": "编译镜像",
+          "d": "make -j<核数>。第一次全量编译很久，建议放夜里跑；后续增量会快很多。"
+        },
+        {
+          "t": "带可写系统启动",
+          "d": "emulator -writable-system &。第一次启动较慢，等桌面完全出来后在做操作。"
+        },
+        {
+          "t": "打开可写权限",
+          "d": "adb root、adb disable-verity、adb reboot、adb root、adb remount，五步顺序不能乱，否则 remount 会失败。"
+        },
+        {
+          "t": "装一个 AS 编的 APK",
+          "d": "用 Android Studio 编一个 hello world，adb install 进模拟器，确认能启动、能与 CarService 交互。"
+        },
+        {
+          "t": "验证改动生效",
+          "d": "改一行 CarLauncher 里的日志，mm 编出来，adb push 进 /system/priv-app/CarLauncher/，force-stop 后重启应用，看日志是否变化。"
+        }
+      ],
+      "code": {
+        "title": "从零起一个可改系统的车载模拟器",
+        "body": "# ── 1. 选目标 ──\nsource build/envsetup.sh\nlunch sdk_car_x86_64-userdebug\necho $TARGET_PRODUCT          # 确认是 sdk_car_x86_64\n\n# ── 2. 编译 ──\nmake -j16                     # 第一次很久，耐心等\n\n# ── 3. 起模拟器（关键：-writable-system）──\nemulator -writable-system &\n\n# ── 4. 打开 /system 可写（五步顺序不能乱）──\nadb root\nadb disable-verity\nadb reboot                   # 这一步必须重启，让 verity 关闭生效\nadb root\nadb remount\n# 验证：mount | grep system 应该看到 rw\n\n# ── 5. 装 Android Studio 编的 APK ──\nadb install -r app-debug.apk\n\n# ── 6. 改一行 CarLauncher 并让它生效 ──\ncd packages/apps/Car/Launcher\nmm\nadb push $OUT/system/priv-app/CarLauncher/CarLauncher.apk \\\n         /system/priv-app/CarLauncher/CarLauncher.apk\nadb shell am force-stop com.android.car.carlauncher\n# 按 Home 键或 adb shell am start -n com.android.car.carlauncher/.CarLauncher\n\n# ── 7. 抓 Launcher 日志 ──\nadb logcat -s CarLauncher:* ActivityTaskManager:* | head -50",
+        "note": "$OUT 在 lunch 之后才有值，指向 out/target/product/<product>。如果提示 $OUT 为空，说明当前 shell 没有 source 过 envsetup 或没 lunch。"
+      },
+      "car": "模拟器能覆盖的：Launcher 逻辑、卡片布局、TaskView 行为、启动链日志。模拟器不能覆盖的：真实 GPU 合成的性能、多屏异显的时序、车辆总线的延迟、倒车影像的实时性。判断标准很简单——凡是「和硬件时序、真实性能、外设」相关的，一律上真机或开发板。",
+      "pitfalls": [
+        "启动时忘了 -writable-system，之后 remount 永远失败，还以为是权限问题。",
+        "disable-verity 之后没重启就 remount。verity 还没真正关闭，remount 一定失败。",
+        "在模拟器上做性能优化结论。模拟器的 GPU 是软件模拟（或宿主机 GPU），帧率与真机无关。",
+        "改了 framework 却只用 adb install 装 APK。framework 改动必须整包编译刷入，装 APK 是没用的。"
+      ],
+      "quiz": [
+        {
+          "q": "emulator 启动时漏了 -writable-system，会有什么后果？",
+          "o": [
+            "模拟器起不来",
+            "之后 adb remount 无法把 /system 挂成可写",
+            "无法安装 APK"
+          ],
+          "a": 1,
+          "w": "该参数决定 /system 是否允许被重新挂载为可写。漏了它，后续 remount 一定失败。"
+        },
+        {
+          "q": "下面哪类问题必须在真机上验证？",
+          "o": [
+            "Launcher 卡片布局",
+            "GPU 合成性能与倒车影像时序",
+            "卡片点击跳转逻辑"
+          ],
+          "a": 1,
+          "w": "模拟器没有真实 GPU 驱动与车辆总线，性能与时序类问题在模拟器上不可信。"
+        },
+        {
+          "q": "改了 framework 代码后，正确的验证方式是？",
+          "o": [
+            "adb install 一个新 APK",
+            "整包编译并刷入（或 push 对应产物后重启框架）",
+            "重启模拟器即可"
+          ],
+          "a": 1,
+          "w": "framework 在 system 分区里，装 APK 不会更新它。必须整包编刷，或 push 产物后重启 system_server。"
+        }
+      ],
+      "task": "从零起一个车载模拟器，把七步全部走通，包括：改一行 CarLauncher 的日志、mm 编出 APK、push 进 /system、force-stop 后重启应用、在 logcat 里看到新日志。走完之后把每一步的耗时记下来，你会对「一轮迭代的真实成本」有概念。",
+      "recap": [
+        "车载模拟器用 sdk_car_x86_64-userdebug 目标，启动必须加 -writable-system 才能改 /system。",
+        "remount 五步：root、disable-verity、reboot、root、remount，顺序不能乱。",
+        "模拟器适合逻辑与布局，性能、时序、外设类问题必须上真机。"
+      ]
+    },
+    {
+      "id": "s11-05",
+      "title": "Launcher 源码怎么读：AS 导入与多工具配合",
+      "from": [
+        5
+      ],
+      "level": "入门",
+      "minutes": 30,
+      "hook": "读 AOSP 不是「打开一个工程按跳转」，而是「用对的工具做对的事」——AS 看逻辑、Sublime 搜全局、命令行编验证。",
+      "scene": "你用 Android Studio 直接 Open 了源码根目录，结果它开始疯狂建索引，风扇狂转半小时，跳转还是不准。你换了台机器重试，还是一样。于是你放弃 AS，改成纯 grep 读代码，效率低到崩溃。",
+      "analogy": "AOSP 像一座百万册的图书馆。AS 是一个很强的「单本书阅读器」，但你让它一次索引整座图书馆，它当然会趴下。正确做法是：用索引工具（cscope/ctags 或 idegen 生成的工程文件）建目录，用 AS 读你关心的那几本，用 grep 做跨书检索。",
+      "goal": "学完你知道三种读 AOSP 的方式（idegen 生成 AS 工程、只导入单个模块、纯 grep/cscope），各自的适用场景与代价；能配出一套「阅读在 AS、搜索用命令行、编译在终端」的工作流，不再被索引拖死。",
+      "terms": [
+        {
+          "k": "idegen",
+          "v": "AOSP 自带的工具（development/tools/idegen），为整个源码树生成 IntelliJ/AS 工程文件（android.ipr / android.iml），可以控制只包含哪些模块。"
+        },
+        {
+          "k": "android.ipr",
+          "v": "idegen 生成的工程文件。用它打开 AS，索引范围可控，跳转才准。直接 Open 源码根目录是错的。"
+        },
+        {
+          "k": "cscope / ctags",
+          "v": "命令行的代码索引工具，能在百万行代码里做「定义跳转」「引用查找」，重量级远低于 IDE。"
+        },
+        {
+          "k": "mm / mmm",
+          "v": "终端里的单模块编译命令。阅读与编译分离是关键：AS 只读不编，编译靠命令行。"
+        },
+        {
+          "k": "符号不准",
+          "v": "AS 里跳转到错误位置、红的报错但不影响编译。根因是它把同一份源码当成了多个 source root（比如 out 里的副本）。"
+        }
+      ],
+      "points": [
+        "千万不要「Open 源码根目录」。AS 会把整个树（含 out、prebuilts、第三方库）都当源码索引，索引体量爆炸，而且大量重复符号（同名类在多个模块里），跳转必然混乱。正确姿势是用 idegen 生成 ipr，或用「New Project from Existing Sources」只选你要读的那几个模块目录。",
+        "阅读与编译必须分离。AS 里的红色波浪线在 AOSP 里几乎不可信——因为它不理解 Soong 的编译配置、不理解 platform_apis、找不到生成的 R 与 AIDL 类。所以正确心态是：AS 只用来「看结构、跳定义」，能不能编过以终端 mm 为准。",
+        "跨模块搜索靠命令行比靠 IDE 快。find + grep（或 rg）在 AOSP 里非常高效，尤其是搜「某个字符串在哪被用」「某个属性在哪读」。配合 cscope 还能做定义跳转。这不是退步，是适应代码规模的必然选择。",
+        "读代码要有明确目标，不要「从 main 开始读」。有效的方式是「从一个现象出发」：比如「桌面上的地图卡是谁加的」，就从 CarLauncher 的 onCreate 追到 setUpTaskView；比如「这个图标怎么来的」，就追到 AppGridAdapter。带着问题读，比顺序读快十倍。",
+        "团队协作的常见做法是「AS 里读、Sublime 里改、命令行里编」。因为 AS 打开大文件慢、保存会触发索引；Sublime 打开快、能直接编辑；改完回终端 mm。资料里也提到这个组合（Sublime / Eclipse ADT / AS 各有用处）。工具没有优劣，只看是否顺手。"
+      ],
+      "steps": [
+        {
+          "t": "先生成工程文件",
+          "d": "在源码根目录执行 development/tools/idegen/idegen.sh，生成 android.ipr。如果只想读 Launcher，可以编辑 idegen 的排除规则，把无关目录排掉。"
+        },
+        {
+          "t": "用 ipr 打开 AS",
+          "d": "AS 里 File → Open 选 android.ipr（不是根目录）。首次索引仍然慢，但范围可控，之后跳转准确。"
+        },
+        {
+          "t": "只读需要的模块",
+          "d": "在 Project 视图里折叠无关目录，只展开 packages/apps/Car/Launcher 与 frameworks/base 的相关子目录，减少干扰。"
+        },
+        {
+          "t": "配好命令行搜索",
+          "d": "在终端用 rg 或 grep -rn 做跨模块搜索；需要定义跳转时装 cscope 建索引。把这些命令存成 alias，用起来才顺手。"
+        },
+        {
+          "t": "编译回终端",
+          "d": "改完代码 cd 到模块目录 mm，或 mmm 指定路径。不要在 AS 里点 Run——它不知道 Soong 的存在。"
+        },
+        {
+          "t": "验证改动",
+          "d": "编出来的产物 push 到设备或起模拟器看效果。阅读、修改、编译、验证四步闭环，才算真的读懂。"
+        }
+      ],
+      "code": {
+        "title": "三种读代码方式的实际命令",
+        "body": "# ══ 方式 1：idegen 生成 AS 工程（推荐整体阅读）══\ncd <aosp 根目录>\ndevelopment/tools/idegen/idegen.sh\n# 生成 android.ipr / android.iml\n# 然后用 AS 打开 android.ipr（不要打开根目录！）\n\n# ══ 方式 2：只读单个模块（最快，适合精读一个应用）══\n# AS → New → Project from Existing Sources → 选这个目录：\n#   packages/apps/Car/Launcher\n# 注意：这种方式读得到代码，但跳不进 framework 内部\n\n# ══ 方式 3：命令行检索（跨模块搜索最快）══\n# 搜字符串出现在哪些文件\nrg -n \"config_homeCardModuleClasses\" packages/apps/Car frameworks/base\n\n# 搜类定义\nrg -n \"class CarLauncher\" --type java\n\n# 搜谁调用了某个方法\nrg -n \"setUpTaskView\\\\(\" packages/apps/Car\n\n# 需要定义跳转时用 cscope\n# cscope -R -b -q          # 建索引（在关心的子目录下执行，别在根目录）\n# cscope -d                # 打开交互界面\n\n# ══ 编译永远在终端 ══\ncd packages/apps/Car/Launcher && mm",
+        "note": "在源码根目录直接 cscope -R 会建出巨大的索引，几十分钟起步。正确做法是 cd 到 packages/apps/Car 这样的子目录再建。"
+      },
+      "car": "车机项目的代码量往往比原生 AOSP 更大（车厂自己的应用、中间件、HAL 适配层）。“能不能在陌生代码里快速定位”是入职前三个月的核心能力。老手和新手的差距通常不在阅读速度，而在「知道该去哪个目录找」——这个直觉只能靠带着问题反复追代码练出来。",
+      "pitfalls": [
+        "用 AS 直接 Open 源码根目录。索引爆炸、跳转错乱、风扇狂转，这是新手第一天就会踩的坑。",
+        "相信 AS 里的红色报错。AOSP 的编译配置它读不懂，红波浪线不代表编不过。",
+        "在 AS 里点 Run 想跑应用。它不知道 Soong 怎么编，必然失败。",
+        "从 main 函数开始顺序读 Launcher。读到一半就迷路，应该从一个具体现象倒推。"
+      ],
+      "quiz": [
+        {
+          "q": "读 AOSP 时用 AS 的正确方式是？",
+          "o": [
+            "直接 Open 源码根目录",
+            "用 idegen 生成 android.ipr 后打开，或只导入单个模块",
+            "把源码拷到新工程里"
+          ],
+          "a": 1,
+          "w": "直接开根目录会索引整棵树导致跳转错乱。用 ipr 或只导入目标模块，范围可控。"
+        },
+        {
+          "q": "AS 里显示红报错但终端 mm 能编过，说明什么？",
+          "o": [
+            "代码有隐藏 bug",
+            "AS 不理解 Soong 的编译配置，红波浪线不可信",
+            "终端缓存了旧产物"
+          ],
+          "a": 1,
+          "w": "AS 不解析 Android.bp 的依赖与生成规则，找不到 AIDL/R 生成类，报红是常态。以终端编译结果为准。"
+        },
+        {
+          "q": "读一个陌生模块，效率最高的起手式是？",
+          "o": [
+            "从 Application 类顺序读到最后一个文件",
+            "从一个具体现象（如「地图卡谁来加」）倒推调用链",
+            "先把所有文件都打开一遍"
+          ],
+          "a": 1,
+          "w": "带问题的阅读有明确终点，顺序阅读容易迷路。现象 → 入口 → 关键方法，是最有效的路径。"
+        }
+      ],
+      "task": "用 idegen 生成一次 ipr 并用 AS 打开，然后在终端用 rg 搜 config_homeCardModuleClasses，看它出现在哪几个文件里。两条路对照：AS 看结构、rg 看全貌。把这套组合练成习惯，以后读任何陌生模块都能十分钟内找到入口。",
+      "recap": [
+        "读 AOSP 用 idegen 的 ipr 或只导入单模块，绝不要直接开根目录。",
+        "AS 只负责看结构与跳转，编译永远回终端 mm，红波浪线不可信。",
+        "带具体问题倒推调用链，比顺序阅读快十倍；跨模块搜索用 rg/cscope。"
+      ]
+    },
+    {
+      "id": "s11-06",
+      "title": "Android.bp 精讲：overrides 与 privileged",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "CarLauncher 能被系统认可，不是因为它叫 Launcher，而是因为 bp 里那七行配置：平台签名、priv-app、覆盖旧桌面、特权白名单。",
+      "scene": "你把自己写的 Launcher 编进系统，开机后它确实起来了，但一调用 CarService 就抛 SecurityException；或者它根本起不来，因为系统里还装着 Launcher3，两个抢 HOME。你去改 Java 代码，怎么改都没用——问题在 bp 里。",
+      "analogy": "Android.bp 是这个应用的「身份证 + 门禁卡 + 户籍注销证明」：certificate 是身份证（平台签名），privileged 是门禁卡（能进 priv-app），overrides 是户籍注销（把旧的同功能应用顶掉），required 是担保人（特权权限白名单）。少了任何一样，它在系统里的身份就不完整。",
+      "goal": "学完你能逐行读懂 CarLauncher 的 Android.bp，能说清 android_library 与 android_app 为什么要拆成两个模块，能解释 platform_apis、privileged、certificate、overrides、required 各自解决什么问题，能照着模板把自己的 Launcher 配成一个合格的系统桌面。",
+      "terms": [
+        {
+          "k": "android_library",
+          "v": "编译成静态库（jar + 资源），不含 APK 打包。CarLauncher-core 就是它，承载全部代码与资源。"
+        },
+        {
+          "k": "android_app",
+          "v": "编译成 APK。它通过 static_libs 引用上面的 library，自己不写 srcs/resource_dirs。"
+        },
+        {
+          "k": "platform_apis: true",
+          "v": "允许使用系统隐藏 API（hide API）。没有它，代码里引用 CarService 的内部类会编不过。"
+        },
+        {
+          "k": "privileged: true",
+          "v": "把 APK 装到 /system/priv-app，从而可以申请 signature|privileged 级权限。"
+        },
+        {
+          "k": "required",
+          "v": "声明「必须有某个模块一起装」，如 allowed_privapp_com.android.car.carlauncher（特权权限白名单文件）。"
+        }
+      ],
+      "points": [
+        "为什么拆成 android_library + android_app 两个模块？因为这样可以把「代码与资源」和「打包成 APK」分开：library 可以被其它模块（比如测试、变体）复用，app 只负责最终打包与签名。这不是 CarLauncher 独有的写法，AOSP 里大型应用普遍这么做。理解这一点，你改代码时就知道该改哪个块。",
+        "platform_apis 与 certificate: platform 是两回事，必须都配。前者是「编译期允许你用 hide API」，后者是「运行期你的签名与系统一致，才拿得到 signature 级权限」。只配一个的典型症状：能编过但一调用就 SecurityException（缺签名），或者编译就报找不到符号（缺 platform_apis）。",
+        "privileged: true 决定 APK 装在 /system/priv-app 还是 /system/app。priv-app 才能申请 signature|privileged 权限（CarLauncher 需要的 MANAGE_ACTIVITY_TASKS、INTERNAL_SYSTEM_WINDOW 都是这类）。但光 privileged 还不够，还需要 required 指向那个 privapp-permissions 白名单 XML，否则权限仍会被拒。",
+        "overrides 的作用是「把同功能的老模块顶掉」。CarLauncher 覆盖 Launcher2、Launcher3、Launcher3QuickStep，保证镜像里只有它一个桌面。这比「装两个然后改 preferred」干净得多，也是 AOSP 官方推荐做法。反过来说，如果你 fork 了一个 Launcher 却忘了改 overrides 里的名字，两个都会进系统，桌面就开始随机切换。",
+        "optimize 与 dex_preopt 关掉是车机场景的常见选择。开启优化会做 AOT 编译、生成 odex，好处是启动快，坏处是「改一行要重新 odex、调试时堆栈被优化过」。车机开发期普遍关掉，量产前再按性能测试结果决定是否打开——这是一个「开发效率 vs 启动性能」的取舍，不是对错问题。"
+      ],
+      "steps": [
+        {
+          "t": "先写 library 块",
+          "d": "android_library { name: 'Xxx-core', platform_apis: true, srcs: ['src/**/*.java'], resource_dirs: ['res'], static_libs: [...], libs: ['android.car'], manifest: 'AndroidManifest.xml' }。"
+        },
+        {
+          "t": "再写 app 块",
+          "d": "android_app { name: 'Xxx', static_libs: ['Xxx-core'], libs: ['android.car'], certificate: 'platform', privileged: true, overrides: [...], resource_dirs: [] }。注意 resource_dirs 留空，资源在 library 里。"
+        },
+        {
+          "t": "配特权白名单",
+          "d": "required: ['allowed_privapp_com.xxx'] 指向那个 XML；同时在 product 里确保这个 XML 被编进去，否则权限申请会被 PMS 拒绝。"
+        },
+        {
+          "t": "决定是否关优化",
+          "d": "开发阶段 optimize.enabled = false、dex_preopt.enabled = false，方便调试；量产前用性能数据决定是否打开。"
+        },
+        {
+          "t": "编一次看落位",
+          "d": "mm 之后检查 out/.../system/priv-app/Xxx/Xxx.apk 是否存在，并且 /system/app 下没有同功能的旧 APK。"
+        },
+        {
+          "t": "上机验证身份",
+          "d": "起系统后执行 dumpsys package com.xxx 看 privileged 标志与 grantedPermissions，确认该有的权限都拿到了。"
+        }
+      ],
+      "code": {
+        "title": "CarLauncher 的 Android.bp 逐行拆解（可作模板）",
+        "body": "// ══ 第一块：代码与资源（静态库）══\nandroid_library {\n  name: \"CarLauncher-core\",\n  platform_apis: true,              // 允许用 hide API（CarService 内部类）\n  srcs: [\"src/**/*.java\"],          // 全部 Java 源码\n  resource_dirs: [\"res\"],           // 资源在这里\n\n  static_libs: [                    // 静态依赖（会被打进 APK）\n      \"androidx-constraintlayout_constraintlayout-solver\",\n      \"androidx-constraintlayout_constraintlayout\",\n      \"androidx.lifecycle_lifecycle-extensions\",\n      \"car-media-common\",\n      \"car-telephony-common\",\n      \"car-ui-lib\",\n      \"WindowManager-Shell\",        // TaskView / ShellTaskOrganizer 在这里\n  ],\n\n  libs: [\"android.car\"],            // 动态依赖（运行时由系统提供）\n  manifest: \"AndroidManifest.xml\",\n}\n\n// ══ 第二块：打包成 APK ══\nandroid_app {\n  name: \"CarLauncher\",              // 对外交付的模块名，PRODUCT_PACKAGES 里写它\n  resource_dirs: [],                // 空！资源已经在 library 里\n  platform_apis: true,\n\n  required: [\"allowed_privapp_com.android.car.carlauncher\"],  // 特权权限白名单\n  certificate: \"platform\",         // 平台签名：拿 signature 级权限的前提\n  privileged: true,                // 装到 /system/priv-app\n\n  overrides: [                      // 顶掉旧的桌面，保证系统里只有一个 HOME\n      \"Launcher2\",\n      \"Launcher3\",\n      \"Launcher3QuickStep\",\n  ],\n\n  static_libs: [\"CarLauncher-core\"],\n  libs: [\"android.car\"],\n\n  optimize: { enabled: false },     // 开发期关优化，便于调试\n  dex_preopt: { enabled: false },\n\n  product_variables: { pdk: { enabled: false } },\n}\n\n// ══ 三个配置的分工，记这三句就够 ══\n// platform_apis  -> 编译期：能不能用 hide API\n// certificate    -> 运行期：签名是否与系统一致（能不能拿 signature 权限）\n// privileged     -> 安装位置：priv-app 才有 privileged 权限的申请资格\n// overrides      -> 模块层面：把同功能旧模块顶掉，避免抢 HOME",
+        "note": "static_libs 与 libs 的区别是「打不打进 APK」：前者会被合进 APK，后者运行时期望系统里已有（如 android.car）。清单里能看到 android.car 同时出现在两处，就是这种混合依赖的典型写法。"
+      },
+      "car": "车厂换 Launcher 时最常出问题的地方就是这份 bp：overrides 忘了改（两个桌面抢 HOME）、privileged 忘了开（拿不到 MANAGE_ACTIVITY_TASKS，TaskView 起不来）、required 的白名单没编进 product（权限被 PMS 拒）。这三处都不报错，只表现为「功能莫名不可用」，是车机集成阶段最耗时的一类问题。",
+      "pitfalls": [
+        "fork 了 Launcher 但 overrides 里还是原来的模块名。结果两个桌面都进系统，HOME 随机。",
+        "开了 privileged 却没配 required 的白名单 XML。权限申请被拒，功能静默失败。",
+        "只配 certificate: platform 没配 platform_apis。编译时找不到 hide API 的符号，或者反过来能编过但运行时报 SecurityException。",
+        "在 android_app 里又写 srcs 与 resource_dirs。与 library 重复编译，报资源冲突或类重复。"
+      ],
+      "quiz": [
+        {
+          "q": "android_library 与 android_app 拆成两个模块的主要目的是？",
+          "o": [
+            "减少代码量",
+            "把「代码与资源」和「打包签名」解耦，便于复用与多变体",
+            "绕过编译检查"
+          ],
+          "a": 1,
+          "w": "library 承载代码资源可被复用，app 只负责打包、签名、安装位置等交付属性。"
+        },
+        {
+          "q": "应用能装进 priv-app 并申请 privileged 权限，需要哪几项配合？",
+          "o": [
+            "只需要 privileged: true",
+            "privileged: true + certificate: platform + required 指向权限白名单",
+            "只需要 certificate: platform"
+          ],
+          "a": 1,
+          "w": "装进 priv-app 只是位置；还要平台签名保证身份，以及白名单 XML 让 PMS 批准具体权限。"
+        },
+        {
+          "q": "overrides 字段的作用是？",
+          "o": [
+            "覆盖方法实现",
+            "让同功能的旧模块不被编入，避免重复与冲突",
+            "覆盖系统设置"
+          ],
+          "a": 1,
+          "w": "它声明本模块顶替哪些模块。换 Launcher 时必须改，否则两个桌面同时存在会抢 HOME。"
+        }
+      ],
+      "task": "把 CarLauncher 的 bp 抄到你自己的 Launcher 工程里，逐项改：模块名、overrides 指向你要替换的桌面、required 指向你自己的白名单 XML。编出来之后用 dumpsys package 检查三件事：安装路径是不是 priv-app、签名是不是 platform、申请的权限是否都被 granted。三项都过，才算身份配齐。",
+      "recap": [
+        "CarLauncher 拆成 library + app 两块：前者载代码资源，后者负责打包签名与交付属性。",
+        "platform_apis 管编译期、certificate 管运行期签名、privileged 管安装位置，三者缺一不可。",
+        "overrides 顶掉旧桌面、required 指向权限白名单，这两项漏了会静默失败。"
+      ]
+    },
+    {
+      "id": "s11-07",
+      "title": "AndroidManifest 精讲：HOME、distractionOptimized 与系统权限",
+      "from": [
+        7
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "桌面应用和普通应用最大的区别，不在代码里，而在清单文件的那几十行：一个 HOME 类别、一个驾驶优化标记、十几个系统权限。",
+      "scene": "你把 Launcher 的代码都搬过来了，功能也写好了，可 TaskView 起不来、应用列表拿不到、投影状态读不到。你一行行查代码，最后发现问题全在 Manifest：少声明了一个权限、少写了一个 meta-data。",
+      "analogy": "Manifest 是应用的「报关单」：你带了什么能力（权限）、你是什么身份（HOME / 桌面）、你有没有特殊资质（distractionOptimized）。系统只按这张单子放行，代码写得再好，单子上没报的，一律不给。",
+      "goal": "学完你能逐段读懂 CarLauncher 的 Manifest：为什么 Activity 要 singleTask + clearTaskOnLaunch + stateNotNeeded、为什么必须有 distractionOptimized、那十几个系统权限分别支撑哪个功能、InCallService 为什么要在桌面应用里注册。你能照着给自己的 Launcher 写一份正确的清单。",
+      "terms": [
+        {
+          "k": "android.intent.category.HOME",
+          "v": "声明「我能当桌面」。系统启动完成与按 Home 键时都按这个类别解析。"
+        },
+        {
+          "k": "distractionOptimized",
+          "v": "meta-data 标记，值为 true 表示该界面按驾驶分心规范优化过。车机会据此决定行车中是否允许显示。"
+        },
+        {
+          "k": "launchMode=singleTask",
+          "v": "同一时刻只有一个实例，且独占一个任务栈。桌面必须这样，否则按 Home 会不断创建新实例。"
+        },
+        {
+          "k": "stateNotNeeded",
+          "v": "告诉系统「我不需要保存/恢复状态」，可以不要 savedInstanceState。桌面重启后应该直接重建界面，而不是恢复旧状态。"
+        },
+        {
+          "k": "ACTIVITY_EMBEDDING",
+          "v": "允许把别的应用的活动嵌进自己的界面（TaskView 的基础）。没有它，地图卡里嵌不进地图。"
+        }
+      ],
+      "points": [
+        "三个 Activity 属性是桌面的「生存配置」。singleTask 保证只有一个实例（按多少次 Home 都是同一个）；clearTaskOnLaunch 保证从桌面点进去再回来时任务栈干净；stateNotNeeded 表示桌面不依赖保存的状态，被杀后能直接重建。这三个配错，典型症状是「按 Home 反复创建桌面」「返回栈里堆了一堆桌面实例」。",
+        "resumeWhilePausing 这个属性很少见，但对桌面很关键。它允许 Activity 在「正在暂停」的过程中就被恢复，避免用户在桌面与其它应用之间快速切换时出现「桌面闪一下白」或者恢复变慢。车机上用户频繁在桌面与应用间切换，这个属性直接影响观感。",
+        "distractionOptimized=true 不是一个可选装饰，而是车机应用能否在行车中显示的前提。CarUxRestrictionsManager 会读取这个标记，未标记的界面在行车中可能被遮挡或拒绝显示。车机 Launcher 必须标，而且每个要显示的 Activity 都要标（CarLauncher 与 AppGridActivity 都标了）。",
+        "那十几个权限不是凑数，每一个都对应具体功能：ACCESS_CAR_PROJECTION_STATUS 读投影状态（手机投屏到车机）；ACTIVITY_EMBEDDING + INJECT_EVENTS 支撑 TaskView 嵌地图并向它注入触摸；MANAGE_ACTIVITY_TASKS / REORDER_TASKS / REMOVE_TASKS 用于最近任务的排序与移除；INTERNAL_SYSTEM_WINDOW 用于创建系统级窗口；MEDIA_CONTENT_CONTROL + PACKAGE_USAGE_STATS 用于媒体卡拿当前播放会话。少一个，对应卡片就废。",
+        "InCallService 注册在桌面应用里，看起来很奇怪——为什么电话 UI 在 Launcher？注释解释了：桌面只提供「电话状态」给音频卡显示（谁在通话、通话时长），真正的通话界面由 Dialer 负责。这是一种职责拆分：桌面需要知道电话状态来做卡片，但不需要做通话界面。理解这种拆分，你能看懂很多车机应用的模块边界设计。"
+      ],
+      "steps": [
+        {
+          "t": "配桌面的 intent-filter",
+          "d": "给主 Activity 加 MAIN + HOME + DEFAULT 三个条件，并设 exported=true（系统要能拉起它），否则开机找不到桌面。"
+        },
+        {
+          "t": "配三个生存属性",
+          "d": "launchMode=singleTask、clearTaskOnLaunch=true、stateNotNeeded=true，再加 resumeWhilePausing=true。这四条决定桌面在频繁切换下的行为。"
+        },
+        {
+          "t": "打驾驶优化标记",
+          "d": "给每个会显示的 Activity 加 meta-data distractionOptimized=true。漏标会导致行车中界面被限制，实验室测不出来。"
+        },
+        {
+          "t": "按功能申请权限",
+          "d": "对照要做的卡片列权限：TaskView 要 ACTIVITY_EMBEDDING 与 INJECT_EVENTS；最近任务要 MANAGE_ACTIVITY_TASKS/REORDER_TASKS/REMOVE_TASKS；媒体卡要 MEDIA_CONTENT_CONTROL 与 PACKAGE_USAGE_STATS。"
+        },
+        {
+          "t": "处理电话服务",
+          "d": "如果要显示通话状态，注册 InCallServiceImpl 并声明 BIND_INCALL_SERVICE 权限与 CONTROL_INCALL_EXPERIENCE，meta-data 里声明不显示通话 UI（由 Dialer 负责）。"
+        },
+        {
+          "t": "上机验证权限真的给了",
+          "d": "dumpsys package com.xxx | grep -A20 grantedPermissions，确认列出的权限都在；有缺失就回查 bp 的 privileged/required 与 SELinux。"
+        }
+      ],
+      "code": {
+        "title": "CarLauncher 的 Manifest 关键片段（可直接作为模板）",
+        "body": "<!-- ══ 桌面必须具备的权限（按卡片功能裁剪）══ -->\n<uses-permission android:name=\"android.car.permission.ACCESS_CAR_PROJECTION_STATUS\"/>\n<uses-permission android:name=\"android.permission.ACTIVITY_EMBEDDING\"/>      <!-- TaskView 嵌地图 -->\n<uses-permission android:name=\"android.permission.INJECT_EVENTS\"/>            <!-- 向嵌入的任务注入触摸 -->\n<uses-permission android:name=\"android.permission.INTERNAL_SYSTEM_WINDOW\"/>\n<uses-permission android:name=\"android.permission.MANAGE_ACTIVITY_TASKS\"/>    <!-- 最近任务 -->\n<uses-permission android:name=\"android.permission.REORDER_TASKS\"/>\n<uses-permission android:name=\"android.permission.REMOVE_TASKS\"/>\n<uses-permission android:name=\"android.permission.MEDIA_CONTENT_CONTROL\"/>     <!-- 媒体卡 -->\n<uses-permission android:name=\"android.permission.PACKAGE_USAGE_STATS\"/>\n<uses-permission android:name=\"android.permission.QUERY_ALL_PACKAGES\"/>        <!-- 全部应用列表 -->\n<uses-permission android:name=\"android.permission.CONTROL_INCALL_EXPERIENCE\"/> <!-- 通话状态 -->\n\n<application ...>\n    <!-- ══ 桌面主界面 ══ -->\n    <activity\n        android:name=\".CarLauncher\"\n        android:launchMode=\"singleTask\"          <!-- 只允许一个实例 -->\n        android:clearTaskOnLaunch=\"true\"         <!-- 从桌面进入时清空任务栈 -->\n        android:stateNotNeeded=\"true\"            <!-- 不依赖保存的状态 -->\n        android:resumeWhilePausing=\"true\"        <!-- 快速切回不闪白 -->\n        android:exported=\"true\"\n        android:configChanges=\"uiMode|mcc|mnc\">\n        <!-- 驾驶优化标记：没有它，行车中可能被限制 -->\n        <meta-data android:name=\"distractionOptimized\" android:value=\"true\"/>\n        <intent-filter>\n            <action android:name=\"android.intent.action.MAIN\"/>\n            <category android:name=\"android.intent.category.HOME\"/>\n            <category android:name=\"android.intent.category.DEFAULT\"/>\n        </intent-filter>\n    </activity>\n\n    <!-- ══ 全部应用页（也要标驾驶优化）══ -->\n    <activity\n        android:name=\".AppGridActivity\"\n        android:launchMode=\"singleInstance\"\n        android:exported=\"true\">\n        <meta-data android:name=\"distractionOptimized\" android:value=\"true\"/>\n        <intent-filter>\n            <action android:name=\"com.android.car.carlauncher.ACTION_APP_GRID\"/>\n            <category android:name=\"android.intent.category.DEFAULT\"/>\n        </intent-filter>\n    </activity>\n\n    <!-- ══ 电话状态（只取状态，不做通话 UI）══ -->\n    <service android:name=\".homescreen.audio.telecom.InCallServiceImpl\"\n        android:permission=\"android.permission.BIND_INCALL_SERVICE\"\n        android:exported=\"true\">\n        <meta-data android:name=\"android.telecom.IN_CALL_SERVICE_UI\" android:value=\"false\"/>\n        <intent-filter>\n            <action android:name=\"android.telecom.InCallService\"/>\n        </intent-filter>\n    </service>\n</application>",
+        "note": "distractionOptimized 要加在每个会显示的 Activity 上，不只是主界面。AppGridActivity 漏标的话，行车中打开应用列表会被限制。"
+      },
+      "car": "车机上「实验室能跑、上车被限制」的问题，八成与 distractionOptimized 或驾驶限制有关。法规对行车中可交互的内容有硬要求（比如不允许显示长文本、不允许列表滚动超过一定长度），CarUxRestrictionsManager 会据此下发限制。做车机 UI 时最省事的做法是：从第一天就给所有 Activity 打标记，并按限制级别设计布局。",
+      "pitfalls": [
+        "只给主界面打 distractionOptimized，忘了其它 Activity。行车中打开那个页面就被限制。",
+        "launchMode 用 standard。按 Home 反复创建桌面实例，内存里堆一堆，返回栈混乱。",
+        "权限按「先不加，报错再加」的方式堆。车机上很多权限缺失是静默失败（功能空白），不会报错，很难查。",
+        "以为 InCallService 是用来做通话界面的。桌面的这个服务只取状态，UI 由 Dialer 负责。"
+      ],
+      "quiz": [
+        {
+          "q": "桌面的 launchMode 应该配成什么？为什么？",
+          "o": [
+            "standard，方便多开",
+            "singleTask，保证整个系统只有一个桌面实例",
+            "singleInstance，与其他应用隔离"
+          ],
+          "a": 1,
+          "w": "桌面必须唯一。singleTask 保证按多少次 Home 都是同一个实例，不会重复创建。"
+        },
+        {
+          "q": "TaskView 要在桌面里嵌一个地图应用，需要哪个关键权限？",
+          "o": [
+            "INTERNET",
+            "ACTIVITY_EMBEDDING（配合 INJECT_EVENTS 处理触摸）",
+            "SYSTEM_ALERT_WINDOW"
+          ],
+          "a": 1,
+          "w": "ACTIVITY_EMBEDDING 允许把别的应用活动嵌进自己的界面；INJECT_EVENTS 用于把触摸事件注入给嵌入的任务。"
+        },
+        {
+          "q": "distractionOptimized 标记缺失会导致什么？",
+          "o": [
+            "应用无法安装",
+            "行车中界面可能被限制或遮挡",
+            "编译失败"
+          ],
+          "a": 1,
+          "w": "CarUxRestrictionsManager 依据该标记判断是否允许显示。未标记的界面在行车中会被限制，实验室难以复现。"
+        }
+      ],
+      "task": "拿你自己的 Launcher 工程，把 Manifest 按本课模板补齐：HOME 三条件、四个生存属性、每个 Activity 的 distractionOptimized、按卡片功能列的权限、InCallService。编出来上机后执行 dumpsys package 检查 grantedPermissions，把「申请了但没给」的权限单独列出来——那些就是需要回头查 bp 与 SELinux 的地方。",
+      "recap": [
+        "桌面的身份靠 Manifest：HOME 类别 + singleTask/clearTaskOnLaunch/stateNotNeeded/resumeWhilePausing。",
+        "每个会显示的 Activity 都要 distractionOptimized，否则行车中被限制。",
+        "权限要按功能提前配齐，车机上缺权限常常是静默失败；InCallService 只取通话状态不做 UI。"
+      ]
+    },
+    {
+      "id": "s11-08",
+      "title": "首页布局与卡片：地图、音频、天气三块拼起来",
+      "from": [
+        8
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "CarLauncher 的首页不是「一堆图标」，而是三块各司其职的卡片：一块放活的地图，一块放媒体，一块放建议。",
+      "scene": "你打开 CarLauncher 的 car_launcher.xml，以为会看到复杂的布局，结果只有几个 FrameLayout 和 id。真正的界面是在代码里动态填进去的——因为每块卡片都是独立的模块，编译期不知道对方长什么样。",
+      "analogy": "首页像一面「插槽墙」：墙上留了三个标准插槽（maps_card、top_card、bottom_card），每个插槽的尺寸和位置是固定的，但插进去的模块可以是不同的东西。换一块卡片不用改墙，只要换插进去的模块。",
+      "goal": "学完你能说清 car_launcher.xml 的插槽结构，能解释为什么卡片要用 Fragment + Module 的方式动态替换而不是直接写在 XML 里，能说清 maps_card 与 top_card/bottom_card 的处理方式为什么不同（一个用 TaskView，两个用 Fragment），能自己加一块新卡片。",
+      "terms": [
+        {
+          "k": "maps_card",
+          "v": "地图卡的容器（FrameLayout）。它不用 Fragment，而是塞一个 TaskView 进去，因为地图是一个「活的任务」而不是一段布局。"
+        },
+        {
+          "k": "top_card / bottom_card",
+          "v": "上下两块卡片槽。由 HomeCardModule 通过 FragmentTransaction 动态替换成具体卡片（如 AssistiveCard、AudioCard）。"
+        },
+        {
+          "k": "car_launcher_multiwindow",
+          "v": "多窗口 / PIP 模式下用的另一套布局。该模式下不显示地图卡，因为分屏 CTS 测试与 ActivityView 不兼容。"
+        },
+        {
+          "k": "HomeCardModule",
+          "v": "卡片模块接口，提供 getCardResId()（插到哪个槽）与 getCardView()（插什么 Fragment）。"
+        },
+        {
+          "k": "FragmentTransaction.replace",
+          "v": "把容器里的内容替换成指定 Fragment。CarLauncher 在 initializeCards 里对每个模块执行一次。"
+        }
+      ],
+      "points": [
+        "为什么地图用 TaskView 而其它卡片用 Fragment？因为地图是「另一个应用的真实任务」，它有自己的进程、生命周期、渲染；而天气/媒体卡只是「显示数据的一段布局」。前者必须嵌入一个活的任务（TaskView），后者用 Fragment 就够了。理解这个区别，你就懂了「嵌应用」与「写界面」的边界。",
+        "initializeCards 里那段反射 + FragmentTransaction 的代码，是 CarLauncher 扩展性的核心。它从 config_homeCardModuleClasses 这个字符串数组里读出类名，反射创建 HomeCardModule，再问它「你要插哪个槽、插什么 Fragment」。所以换卡片不需要改 CarLauncher 的代码，只需要改 config.xml 或加一个 overlay——这是 AOSP 应用常见的「配置驱动 UI」手法。",
+        "多窗口模式换布局不是偷懒，而是被迫。注释写得很清楚：分屏的 CTS 测试与「启动器默认活动里的 ActivityView」不兼容。也就是说，分屏状态下如果还嵌着 TaskView，CTS 会挂。所以 CarLauncher 在 isInMultiWindowMode() 时切到 car_launcher_multiwindow，把地图卡去掉。这个细节说明：车机上的布局要同时满足「产品需求」与「兼容性测试」。",
+        "布局的尺寸策略值得单独看。首页通常用权重（weight）分配上下卡片高度，而不是固定 dp——因为车机屏幕从 1280x720 到 1920x720 再到超宽屏都有，固定 dp 在不同屏上不是留白就是溢出。用权重 + 约束布局才能适配多分辨率。这也是车机 UI 与手机 UI 最大的工程差异之一。",
+        "改布局前先想清「这块区域归谁」。maps_card 归 TaskView（地图应用），top/bottom 归卡片模块。如果你把媒体卡直接写进 XML，它就绕过了 HomeCardModule 机制，以后想换就换不掉。保持「插槽 + 模块」的结构，是让 Launcher 长期可维护的关键。"
+      ],
+      "steps": [
+        {
+          "t": "看布局骨架",
+          "d": "打开 res/layout/car_launcher.xml，找出 maps_card、top_card、bottom_card 三个容器，确认它们的层级与权重分配方式。"
+        },
+        {
+          "t": "看多窗口变体",
+          "d": "对比 car_launcher_multiwindow.xml，确认它去掉了 maps_card，理解「分屏时不嵌任务」这个约束。"
+        },
+        {
+          "t": "看卡片配置",
+          "d": "打开 res/values/config.xml，找到 config_homeCardModuleClasses，看它列了哪两个模块（AssistiveCard、AudioCard），对应哪个槽。"
+        },
+        {
+          "t": "追初始化代码",
+          "d": "在 CarLauncher.onCreate 里找到 initializeCards()，看它如何反射创建模块并执行 FragmentTransaction.replace。"
+        },
+        {
+          "t": "动手加一块卡片",
+          "d": "写一个新的 HomeCardModule 实现（返回 bottom_card 与新 Fragment），把类名加进 config_homeCardModuleClasses，编出来看效果。"
+        },
+        {
+          "t": "验证多分辨率",
+          "d": "用不同分辨率（1280x720、1920x720）的模拟器各起一次，确认布局不溢出、不留大片空白。"
+        }
+      ],
+      "code": {
+        "title": "布局骨架与卡片初始化",
+        "body": "<!-- ══ res/layout/car_launcher.xml（简化后的结构）══ -->\n<LinearLayout android:orientation=\"vertical\">\n    <!-- 上：地图卡，塞 TaskView 进来（不是 Fragment） -->\n    <FrameLayout\n        android:id=\"@+id/maps_card\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"0dp\"\n        android:layout_weight=\"3\" />\n\n    <!-- 中：上方卡片槽，由 HomeCardModule 填 -->\n    <FrameLayout\n        android:id=\"@+id/top_card\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"0dp\"\n        android:layout_weight=\"1\" />\n\n    <!-- 下：下方卡片槽 -->\n    <FrameLayout\n        android:id=\"@+id/bottom_card\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"0dp\"\n        android:layout_weight=\"1\" />\n</LinearLayout>\n\n<!-- ══ res/values/config.xml：卡片清单 ══ -->\n<string-array name=\"config_homeCardModuleClasses\" translatable=\"false\">\n    <item>com.android.car.carlauncher.homescreen.assistive.AssistiveCard</item>\n    <item>com.android.car.carlauncher.homescreen.audio.AudioCard</item>\n</string-array>\n\n// ══ CarLauncher.java：反射加载卡片 ══\nprivate void initializeCards() {\n    if (mHomeCardModules == null) {\n        mHomeCardModules = new ArraySet<>();\n        for (String providerClassName : getResources().getStringArray(\n                R.array.config_homeCardModuleClasses)) {\n            try {\n                HomeCardModule cardModule = (HomeCardModule) Class.forName(providerClassName).newInstance();\n                cardModule.setViewModelProvider(new ViewModelProvider(this));\n                mHomeCardModules.add(cardModule);\n            } catch (Exception e) {\n                Log.w(TAG, \"无法创建 HomeCardProvider 类 \" + providerClassName, e);\n            }\n        }\n    }\n    FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();\n    for (HomeCardModule cardModule : mHomeCardModules) {\n        // 问模块：插哪个槽（getCardResId）、插什么（getCardView）\n        transaction.replace(cardModule.getCardResId(), cardModule.getCardView());\n    }\n    transaction.commitNow();\n}",
+        "note": "地图卡不走这套机制，它在 onCreate 里单独用 setUpTaskView(mapsCard) 塞 TaskView。所以「地图换应用」是换 TaskView 里的 Intent，「卡片换内容」是换 config 里的类名，两条路互不干扰。"
+      },
+      "car": "车机首页的产品形态千差万别：有的把地图做成全屏背景、卡片浮在上面；有的把地图缩成小窗、左侧放应用 Dock；有的做负一屏。但底层结构几乎都是「插槽 + 模块」——因为车厂要能按车型裁剪（低配没有导航就把地图槽去掉）。掌握这套结构，你换任何一家的 Launcher 都能快速看懂它的组织方式。",
+      "pitfalls": [
+        "把卡片直接写进 XML，绕过 HomeCardModule。以后想按车型裁剪或换卡片，就得改代码重编，失去配置驱动的意义。",
+        "分屏/多窗口时还嵌着 TaskView。CTS 会挂，且分屏下 TaskView 的尺寸与焦点行为都很怪。",
+        "卡片高度用固定 dp。换分辨率就溢出或留白，车机上屏幕尺寸差异比手机大得多。",
+        "以为地图卡也是 Fragment。它是 TaskView，生命周期与宿主完全不同，不能按 Fragment 的方式去操作。"
+      ],
+      "quiz": [
+        {
+          "q": "地图卡为什么用 TaskView 而不是 Fragment？",
+          "o": [
+            "TaskView 性能更好",
+            "地图是另一个应用的真实任务，需要嵌一个活的任务而不是一段布局",
+            "Fragment 不支持地图 SDK"
+          ],
+          "a": 1,
+          "w": "TaskView 用来托管另一个应用的任务（有独立进程与生命周期），Fragment 只是宿主应用内的一段界面。"
+        },
+        {
+          "q": "换一块首页卡片，最小改动是什么？",
+          "o": [
+            "改 CarLauncher.java",
+            "改 config_homeCardModuleClasses 里的类名（或加一个实现类）",
+            "重新写一套布局"
+          ],
+          "a": 1,
+          "w": "卡片是配置驱动的：config 数组决定加载哪些模块、插到哪个槽，不需要改主代码。"
+        },
+        {
+          "q": "多窗口模式下 CarLauncher 换成另一套布局，主要原因是？",
+          "o": [
+            "多窗口下地图不可用",
+            "分屏 CTS 测试与 ActivityView 不兼容",
+            "多窗口下性能不足"
+          ],
+          "a": 1,
+          "w": "官方注释明确指出兼容性问题，所以分屏时去掉了嵌任务的地图卡。"
+        }
+      ],
+      "task": "读一遍 car_launcher.xml 与 car_launcher_multiwindow.xml，把两套布局的差异列成表（哪块在、哪块不在、权重怎么分）。然后写一个新的 HomeCardModule（比如显示当前时间），加进 config 数组插到 bottom_card，编出来看它是否覆盖掉原来的音频卡——亲手验证「配置驱动」这件事。",
+      "recap": [
+        "首页是三个插槽：maps_card 塞 TaskView（活任务），top/bottom 塞 Fragment（卡片模块）。",
+        "卡片由 config_homeCardModuleClasses 反射加载，换卡片不用改主代码。",
+        "多窗口下要换布局去掉地图卡（CTS 兼容性），尺寸用权重适配多分辨率。"
+      ]
+    },
+    {
+      "id": "s11-09",
+      "title": "TaskView：在一块屏里嵌一个活的任务",
+      "from": [
+        9
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "桌面上的地图卡不是一张图片，也不是一个 View，而是「另一个 App 的整个 Activity 被搬进了你的界面里」——TaskView 就是这扇窗户。",
+      "scene": "产品要在桌面放一张导航卡。第一反应是「集成地图 SDK」，结果发现车机预装的是高德/百度车机版，人家不给你源码；退一步想放「最近任务」，那更没 SDK 可言。两条路都堵死之后，只剩下一条：把别人家的 App 原封不动嵌进桌面的一块矩形里。",
+      "analogy": "TaskView 像商场里的品牌专柜。外墙（你的桌面）由你装修，柜台里的营业员和货（另一个 App）是别人家的，你只负责给一块地、一个门牌号。顾客（手指）点进去，摸到的是真柜台，不是海报。这就是它和「截屏贴图」的根本区别。",
+      "goal": "学完你知道 TaskView 是什么、跟 SurfaceView / TextureView 的本质区别在哪；能说清「往 TaskView 里启动一个 App」的完整调用（PendingIntent + setTaskAlwaysOnTop）；能解释 PRIVATE_FLAG_TRUSTED_OVERLAY 与 FLAG_NOT_TOUCH_MODAL 为什么一个字都不能少。",
+      "terms": [
+        {
+          "k": "TaskView",
+          "v": "com.android.wm.shell.TaskView。窗口系统提供的控件，能在宿主窗口里承载「另一个任务的 Activity」（嵌入式任务 / embedded task）。里面的 App 是活的，能点、能刷新、能播视频。"
+        },
+        {
+          "k": "TaskViewFactory",
+          "v": "创建 TaskView 的工厂，来自 TaskViewFactoryController.asTaskViewFactory()。必须通过它创建，因为内部要持有 ShellTaskOrganizer 的引用，不能 new。"
+        },
+        {
+          "k": "嵌入式任务",
+          "v": "被 TaskView 承载的 Activity 运行在独立任务里，有自己的进程与生命周期，只是「显示容器」是你的 View。所以它崩了不会带走桌面，桌面崩了它也会跟着消失。"
+        },
+        {
+          "k": "setTaskAlwaysOnTop",
+          "v": "ActivityOptions 上的开关。让目标任务在宿主任务之上启动，TaskView 才能认领并显示。少了这一句，App 会全屏盖住桌面。"
+        },
+        {
+          "k": "PRIVATE_FLAG_TRUSTED_OVERLAY",
+          "v": "私有窗口标志，声明「我这个窗口是可信覆盖层」。系统才允许触摸穿透到下面的任务，也不会判定你遮挡了安全窗口。"
+        },
+        {
+          "k": "FLAG_NOT_TOUCH_MODAL",
+          "v": "窗口之外的触摸事件交给身后窗口处理，而不是被自己吞掉。地图卡能点，靠的就是它。"
+        }
+      ],
+      "points": [
+        "TaskView 不是「把别人的界面截图贴上来」，是真把那个 Activity 的任务搬进了一个子窗口。所以里面的 App 完全活着：能响应点击、能自己刷新、能播放导航语音。这也是它和「截一张地图当背景」的本质区别——用户能真的在里面规划路线。",
+        "它必须由 TaskViewFactory 创建，不能 new。因为 TaskView 内部需要一个 ShellTaskOrganizer 来接收系统的任务变化回调（任务出现、尺寸变化、任务消失）。这个 Organizer 在 TaskViewManager.initWmShell() 里向系统注册过，一个进程只注一份，所有 TaskView 共用。",
+        "往里面塞内容不是 startActivity，而是 TaskView.startActivity(PendingIntent, ...)。为什么要 PendingIntent？因为真正的启动动作发生在 system_server（由它建任务、决定任务栈），跨进程发起启动必须通过 PendingIntent 授权，普通 Intent 递不过去。",
+        "options.setTaskAlwaysOnTop(true) 一个字都不能省。目标 Activity 必须在宿主任务之上启动，TaskView 才能「认领」它并把它画到自己的 Surface 上。少了这一句，你看到的是目标 App 全屏覆盖桌面，看起来像桌面崩了。",
+        "宿主窗口要做两件事触摸才通：addPrivateFlags(PRIVATE_FLAG_TRUSTED_OVERLAY) 声明可信覆盖，addFlags(FLAG_NOT_TOUCH_MODAL) 让触摸穿透。否则你点地图卡，事件被桌面窗口自己吃掉，地图毫无反应——这是最常见的「嵌进去了但点不动」。",
+        "TaskView 用完必须 release()。它占着一块 Surface 和一个任务监听，Activity 销毁不释放就泄漏任务，下次进桌面会出现「看不见但确实在跑」的幽灵任务，还会持续吃内存。"
+      ],
+      "steps": [
+        {
+          "t": "先留一块容器",
+          "d": "在布局里给地图卡留一个 ViewGroup（CarLauncher 里是 R.id.maps_card）。它就是 TaskView 未来的父容器，它的尺寸就是嵌入窗口的尺寸，写死也行、约束布局算也行。"
+        },
+        {
+          "t": "建 TaskViewManager",
+          "d": "new TaskViewManager(this, new HandlerExecutor(getMainThreadHandler()))，把宿主 Activity 与主线程 Executor 交进去，内部完成 Shell 侧的全部注册工作。"
+        },
+        {
+          "t": "异步创建 TaskView",
+          "d": "调 createTaskView(taskView -> {...}) 在回调里拿实例。回调里先 setListener 挂监听，再 parent.addView(taskView) 把它塞进容器。创建是异步的，不要以为下一行就能用。"
+        },
+        {
+          "t": "等 onInitialized 再动手",
+          "d": "TaskView 就绪的标志是 Listener.onInitialized()。CarLauncher 用 mTaskViewReady 记这个状态，没就绪就调 startActivity 会被静默忽略，表现为「代码执行了但界面是黑的」。"
+        },
+        {
+          "t": "用 PendingIntent 启动目标",
+          "d": "mTaskView.startActivity(PendingIntent.getActivity(this, 0, getMapsIntent(), FLAG_IMMUTABLE), null, options, null)，options 里务必 setTaskAlwaysOnTop(true)。"
+        },
+        {
+          "t": "监听任务消失自愈",
+          "d": "onTaskRemovalStarted 里把 mTaskViewTaskId 置回 INVALID_TASK_ID。onResume 时若发现是无效 id 就重新拉起——这就是「地图 App 崩了，桌面能自己恢复」的实现。"
+        },
+        {
+          "t": "销毁时释放",
+          "d": "onDestroy 里 mTaskView.release() 再置 null。释放的是 Surface 与任务监听，不释放会残留任务。注意要判 mTaskViewReady，没就绪的 TaskView 不能 release。"
+        }
+      ],
+      "code": {
+        "title": "CarLauncher 里的两段关键代码（真实源码精讲）",
+        "body": "// ══ 建立 TaskView，并把它塞进 maps_card 容器 ══\nprivate void setUpTaskView(ViewGroup parent) {\n    mTaskViewManager = new TaskViewManager(this,\n            new HandlerExecutor(getMainThreadHandler()));\n    // 异步创建：回调回来才算拿到实例\n    mTaskViewManager.createTaskView(taskView -> {\n        taskView.setListener(getMainExecutor(), mTaskViewListener);\n        parent.addView(taskView);   // 把「窗户」装到墙上\n        mTaskView = taskView;\n    });\n}\n\n// ══ 往窗户里启动地图 ══\nprivate void startMapsInTaskView() {\n    if (mTaskView == null || !mTaskViewReady) return;      // 没就绪直接放弃\n    if (isInMultiWindowMode() || isInPictureInPictureMode()) return;\n    if (getDisplay().getState() != Display.STATE_ON) return; // 熄屏不启动\n\n    ActivityOptions options = ActivityOptions.makeCustomAnimation(this, 0, 0);\n    // 关键：让目标任务在宿主任务之上启动，TaskView 才能认领\n    options.setTaskAlwaysOnTop(true);\n\n    mTaskView.startActivity(\n            PendingIntent.getActivity(this, 0, getMapsIntent(),\n                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT),\n            /* fillInIntent= */ null,\n            options,\n            /* launchBounds= */ null);\n}\n\n// ══ 宿主窗口的两个标志（写在 onCreate 里）══\ngetWindow().addPrivateFlags(PRIVATE_FLAG_TRUSTED_OVERLAY); // 可信覆盖，允许穿透\ngetWindow().addFlags(FLAG_NOT_TOUCH_MODAL);                // 窗外触摸交给身后窗口\n\n// ══ 监听器：任务生命周期与就绪状态 ══\nprivate final TaskView.Listener mTaskViewListener = new TaskView.Listener() {\n    @Override public void onInitialized() {              // 就绪\n        mTaskViewReady = true;\n        startMapsInTaskView();\n    }\n    @Override public void onReleased() { mTaskViewReady = false; }\n    @Override public void onTaskCreated(int taskId, ComponentName name) {\n        mTaskViewTaskId = taskId;                        // 记住任务 id\n    }\n    @Override public void onTaskRemovalStarted(int taskId) {\n        mTaskViewTaskId = INVALID_TASK_ID;               // 任务没了，下次 onResume 重新拉\n    }\n};",
+        "note": "这段代码有个容易被忽略的细节：onResume 里的重新启动条件是 mFocused && mTaskViewTaskId == INVALID_TASK_ID。为什么需要 mFocused？因为桌面退到后台时不该去拉地图，那会白占一个前台进程。为什么需要判 INVALID_TASK_ID？因为地图 App 可能在桌面在后台时崩溃，回到前台必须能自愈。两个条件缺一个，线上就会出「地图卡常年黑屏，重启车机才好」的疑难 bug。"
+      },
+      "car": "车机上 TaskView 是「卡片式桌面」的技术底座。那些「桌面三分之一是导航」的形态，本质都是嵌入任务。为什么车厂偏爱它：导航是第三方 App，车厂既改不了它源码，又要它在桌面里活着、能交互——只有嵌入任务这条路。反过来，如果用 SurfaceView + 远程截图，导航就失去了实时路况刷新和语音，一上车就被用户骂。这也解释了为什么它依赖 WindowManager-Shell：需要系统级的任务组织能力，普通 App 用不了这套 hide API。",
+      "pitfalls": [
+        "直接 new TaskView(context)。它没有公开构造，必须走 TaskViewFactory，否则拿不到 Shell 侧的组织者，运行必崩。",
+        "忘了 setTaskAlwaysOnTop(true)。App 全屏启动盖住桌面，现象像「桌面挂了」，实际只是少了一行代码。",
+        "用 Activity.startActivity 代替 TaskView.startActivity(PendingIntent...)。前者启动到你自己的窗口，永远进不了 TaskView。",
+        "Activity 销毁不调 release()。任务泄漏，占内存，还可能出现「看不见但确实在跑」的幽灵任务抢焦点。",
+        "只判 mTaskView != null 就去 startActivity。必须同时判 mTaskViewReady，未就绪时调用被静默丢弃。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么往 TaskView 里启动 App 必须用 PendingIntent？",
+          "o": [
+            "因为 PendingIntent 性能更好",
+            "因为真正的启动发生在 system_server，跨进程发起启动需要 PendingIntent 授权",
+            "因为 TaskView 的 API 签名写错了"
+          ],
+          "a": 1,
+          "w": "任务由 system_server 的 ActivityTaskManagerService 创建，应用进程只能递一个「授权凭证」过去，这个凭证就是 PendingIntent。普通 Intent 无法跨进程发起启动。"
+        },
+        {
+          "q": "地图卡嵌进桌面了，但点击没反应，最可能是？",
+          "o": [
+            "TaskView 版本太旧",
+            "宿主窗口少了 PRIVATE_FLAG_TRUSTED_OVERLAY / FLAG_NOT_TOUCH_MODAL，触摸被桌面自己吞了",
+            "地图 App 没装好"
+          ],
+          "a": 1,
+          "w": "宿主是覆盖在任务之上的窗口，不加这两个标志，触摸事件会先被宿主窗口消费，透不到下面的嵌入任务，表现为「看得见点不动」。"
+        },
+        {
+          "q": "TaskView 与 SurfaceView 做「嵌入界面」的本质区别是？",
+          "o": [
+            "TaskView 里跑的是另一个 App 的真任务，有进程与生命周期；SurfaceView 只能画自己进程的 Surface",
+            "TaskView 只能在系统 App 里用，SurfaceView 谁都能用",
+            "两者只是性能差异"
+          ],
+          "a": 0,
+          "w": "TaskView 承载的是独立任务（另一个进程的 Activity），SurfaceView 只是本进程的一块绘制 Surface。前者能嵌别人的 App，后者只能画自己。"
+        }
+      ],
+      "task": "把这条链自己走一遍：在 maps_card 里创建 TaskView，但往里面启动一个自己的 Demo Activity（不要用地图），观察 logcat 里 TaskOrganizer 的注册与任务创建日志；然后在 Demo 里放一个按钮，点击后打日志，确认点击真的进了嵌入任务而不是被桌面吃掉。最后把 release() 注释掉，反复进出桌面十次，用 dumpsys activity activities | grep -c 看到底漏了多少个野任务。",
+      "recap": [
+        "TaskView 是把另一个 App 的活任务嵌进你的界面，不是截图；必须由 TaskViewFactory 创建，不能用 new。",
+        "启动目标 App 用 TaskView.startActivity 配 PendingIntent，且必须 setTaskAlwaysOnTop(true)，否则全屏盖住桌面。",
+        "触摸要通靠 PRIVATE_FLAG_TRUSTED_OVERLAY + FLAG_NOT_TOUCH_MODAL；用完要 release()，还要在 onResume 里做崩溃自愈。"
+      ]
+    },
+    {
+      "id": "s11-10",
+      "title": "TaskViewManager 与 ShellTaskOrganizer",
+      "from": [
+        10
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "TaskView 之所以能「嵌一个活任务」，是因为有人在系统里替它办了一张「任务管理员」的证——那张证就是 ShellTaskOrganizer。",
+      "scene": "你抄了 CarLauncher 的 TaskView 代码放进自己的工程，编译过了，一跑就黑屏，日志里一堆 WindowManager-Shell 找不到类、没有权限。你开始怀疑这段代码是不是只有系统 App 能用。答案是：它的确只有系统 App 能用，而原因就藏在 TaskViewManager 这 90 行代码里。",
+      "analogy": "ShellTaskOrganizer 像「物业公司的授权代表」。普通住户（普通 App）不能自己动小区的总水表（任务栈），必须由物业代表（Organizer）统一去跟市政（system_server 里的 ActivityTaskManagerService）打交道。代表要先在市政登记过（registerOrganizer），才有资格谈。",
+      "goal": "能读懂 initWmShell() 的六个步骤与它们的顺序依赖；说清 ShellTaskOrganizer / FullscreenTaskListener / StartingWindowController / TaskViewFactoryController 各自负责什么；能解释 cleanUpExistingTaskViewTasks 为什么按 WINDOWING_MODE_MULTI_WINDOW 找「野任务」。",
+      "terms": [
+        {
+          "k": "ShellTaskOrganizer",
+          "v": "WindowManager-Shell 里的任务组织者。通过 registerOrganizer() 向 system_server 注册，之后系统会把「任务出现/消失/变化」的回调主动发给它。"
+        },
+        {
+          "k": "TransactionPool",
+          "v": "SurfaceControl.Transaction 的对象池。窗口变化频率很高，每次 new Transaction 会造成 GC 抖动、掉帧，所以要池化复用。"
+        },
+        {
+          "k": "FullscreenTaskListener",
+          "v": "全屏任务监听器。任务出现时创建 leash（Surface 容器）、设置窗口尺寸与裁剪。注册时用 TASK_LISTENER_TYPE_FULLSCREEN 声明只关心全屏类型。"
+        },
+        {
+          "k": "StartingWindowController",
+          "v": "启动窗口（闪屏/启动画面）控制器。TaskView 里的 App 冷启动也有启动窗口，不管它就会出现卡片区域闪一下就空白的现象。"
+        },
+        {
+          "k": "TaskViewFactoryController",
+          "v": "真正负责创建 TaskView 的控制器。asTaskViewFactory() 把能力暴露成 TaskViewFactory 给应用层调用。"
+        },
+        {
+          "k": "leash",
+          "v": "一个 SurfaceControl 容器，任务的 Surface 挂在它下面。窗口动画、缩放、圆角裁剪都作用在 leash 上，而不是直接改任务本身的 Surface。"
+        }
+      ],
+      "points": [
+        "initWmShell() 六步的顺序不能乱：建 Organizer → 建事务池 → 挂全屏监听 → 装启动窗口控制器 → registerOrganizer 报到 → 拿工厂。事务池要先于监听器（监听器依赖它），报到最后做（报到之前创建的任何东西都收不到任务回调）。",
+        "registerOrganizer() 有返回值：List<TaskAppearedInfo>，代表「此刻系统上已经存在的所有任务」。这不是给你看的日志，是给你做清扫用的——你必须在一堆已有任务里认出属于自己的那些野任务。",
+        "cleanUpExistingTaskViewTasks 判断条件是 windowingMode == WINDOWING_MODE_MULTI_WINDOW。因为 TaskView 承载的任务就是以多窗口模式创建的，这是它和普通全屏任务唯一的身份区别。上一次进程死掉留下的野任务，靠这条规则扫地出门，否则会越积越多。",
+        "StartingWindowController 这部分新手最爱删，删了会出现「进桌面时地图区域先白一下再出内容」。因为 App 冷启动到首帧之间有几百毫秒，那段时间必须有启动窗口顶着，否则用户看到的是黑块。",
+        "这一整套类都在 com.android.wm.shell 包里，属于 platform_apis 的 hide API。所以 Android.bp 必须写 platform_apis: true、libs: [\"android.car\"]、static_libs 里带 WindowManager-Shell。普通第三方 App 用的是另一套 API 面（androidx.window 的 activity embedding），能力弱得多，不能直接搬这段代码。"
+      ],
+      "steps": [
+        {
+          "t": "建 Organizer",
+          "d": "new ShellTaskOrganizer(mExecutor, mContext)，把主线程 Executor 与 UiContext 交进去。之后所有任务回调都跑在这个 Executor 上，也就是主线程——所以回调里可以直接改 View。"
+        },
+        {
+          "t": "建事务池",
+          "d": "new TransactionPool()。注意同一个池子要同时给 FullscreenTaskListener 和 StartingWindowController 用，不要各自 new 一个，否则复用失效。"
+        },
+        {
+          "t": "挂全屏监听器",
+          "d": "new FullscreenTaskListener(new SyncTransactionQueue(pool, executor))，再 taskOrganizer.addListenerForType(listener, TASK_LISTENER_TYPE_FULLSCREEN)。只关心全屏类型，其它类型（分屏、画中画）交给系统默认处理。"
+        },
+        {
+          "t": "装启动窗口控制器",
+          "d": "new StartingWindowController(context, executor, new PhoneStartingWindowTypeAlgorithm(), pool)，交给 taskOrganizer.initStartingWindow()。手机与车机的启动窗口策略不同，这里用 Phone 版是 AOSP 的默认选择。"
+        },
+        {
+          "t": "注册并清扫野任务",
+          "d": "registerOrganizer() 拿到已在任务列表，遍历，windowingMode == MULTI_WINDOW 的调 ActivityTaskManager.removeTask(taskId) 干掉。这是防内存泄漏的关键一步。"
+        },
+        {
+          "t": "拿到工厂对象",
+          "d": "new TaskViewFactoryController(taskOrganizer, executor).asTaskViewFactory() 返回 TaskViewFactory，把它存成成员，后续 createTaskView 都走它。"
+        }
+      ],
+      "code": {
+        "title": "initWmShell 全文（每一步都标注了为什么）",
+        "body": "private TaskViewFactory initWmShell() {\n    // ① 任务组织者：所有任务回调的入口\n    ShellTaskOrganizer taskOrganizer = new ShellTaskOrganizer(mExecutor, mContext);\n\n    // ② 事务池：窗口变化复用 Transaction，避免 GC 抖动\n    TransactionPool transactionPool = new TransactionPool();\n\n    // ③ 全屏任务监听器：任务出现时建 leash、定尺寸\n    FullscreenTaskListener fullscreenTaskListener =\n            new FullscreenTaskListener(new SyncTransactionQueue(transactionPool, mExecutor));\n    taskOrganizer.addListenerForType(fullscreenTaskListener, TASK_LISTENER_TYPE_FULLSCREEN);\n\n    // ④ 启动窗口：App 冷启动时那层闪屏，不装会白一下\n    StartingWindowController startingController =\n            new StartingWindowController(mContext, mExecutor,\n                    new PhoneStartingWindowTypeAlgorithm(), transactionPool);\n    taskOrganizer.initStartingWindow(startingController);\n\n    // ⑤ 向 system_server 报到，并顺手清扫上次留下的野任务\n    List<TaskAppearedInfo> taskAppearedInfos = taskOrganizer.registerOrganizer();\n    cleanUpExistingTaskViewTasks(taskAppearedInfos);\n\n    // ⑥ 暴露成工厂：应用层只看到 create() 一个方法\n    return new TaskViewFactoryController(taskOrganizer, mExecutor).asTaskViewFactory();\n}\n\n// ══ 清扫：只杀「多窗口模式」的任务，因为那是 TaskView 创造的 ══\nprivate static void cleanUpExistingTaskViewTasks(List<TaskAppearedInfo> taskAppearedInfos) {\n    ActivityTaskManager atm = ActivityTaskManager.getInstance();\n    for (TaskAppearedInfo taskAppearedInfo : taskAppearedInfos) {\n        TaskInfo taskInfo = taskAppearedInfo.getTaskInfo();\n        // 只有 TaskView 任务具有 WINDOWING_MODE_MULTI_WINDOW\n        if (taskInfo.getWindowingMode() == WINDOWING_MODE_MULTI_WINDOW) {\n            atm.removeTask(taskInfo.taskId);\n        }\n    }\n}",
+        "note": "观察第 ⑤ 步：registerOrganizer 返回的是「注册这一刻系统里已经存在的任务快照」，不是事件流。所以清扫只能做一次，之后新出现的任务靠 FullscreenTaskListener 的回调处理。这个「快照 + 事件」的组合是理解所有 Organizer 类 API 的通用思路，WindowManager 里到处是这种设计。"
+      },
+      "car": "这段看着只是系统内部管线，实际决定了车机桌面的长期稳定性。车机是「永不关机」设备：用户下车只是熄屏，进程要活好几天。TaskView 承载的地图任务如果每次前台切换都泄漏一个，跑一天就有几十个野任务堆在 AMS 里，表现为「越用越卡、桌面越开越慢」，最后只能重启车机。所以车厂在桌面里一定做「启动时清扫 + 销毁时释放」双保险。面试问「你做过桌面稳定性优化吗」，把 cleanUpExistingTaskViewTasks 讲出来就很有分量——这是真正读过源码才知道的细节。",
+      "pitfalls": [
+        "先 createTaskView 后 registerOrganizer。顺序反了，TaskView 收不到任何任务回调，界面永远黑屏。",
+        "忘了 addListenerForType。Organizer 注册成功了，但任务出现时没人建 leash，同样是一片黑。",
+        "清扫时只看 taskId 不看 windowingMode。可能把用户正在用的真实任务误杀，属于严重事故。",
+        "每次窗口变化都 new 一个 TransactionPool。池化失效，高频动画下 GC 抖动、掉帧。",
+        "在普通第三方 App 里引这套类。没有 platform_apis 与系统签名，编译可能过、运行必被 SecurityException 拦住。"
+      ],
+      "quiz": [
+        {
+          "q": "registerOrganizer() 返回的 List<TaskAppearedInfo> 是什么？",
+          "o": [
+            "注册失败的错误列表",
+            "注册这一刻系统里已存在任务的快照，用于清扫野任务",
+            "未来可能出现的任务预测"
+          ],
+          "a": 1,
+          "w": "它是「此刻已存在的任务」快照。清扫只能做一次；之后新出现的任务通过 FullscreenTaskListener 的回调处理，这是「快照 + 事件」的经典组合。"
+        },
+        {
+          "q": "清扫野任务时为什么以 WINDOWING_MODE_MULTI_WINDOW 为条件？",
+          "o": [
+            "因为多窗口任务比较占内存",
+            "因为 TaskView 承载的任务就是以多窗口模式创建的，这是它唯一可识别的身份特征",
+            "因为 AOSP 写错了"
+          ],
+          "a": 1,
+          "w": "TaskView 创建的任务窗口模式就是 MULTI_WINDOW，所以它能和普通全屏任务区分开。用别的条件（如包名）会误杀或漏杀。"
+        },
+        {
+          "q": "为什么 initWmShell 里必须先建 TransactionPool 再建 FullscreenTaskListener？",
+          "o": [
+            "因为 Java 语法要求",
+            "因为 FullscreenTaskListener 的构造参数需要 SyncTransactionQueue，而它依赖这个 pool",
+            "两者没有依赖，只是习惯"
+          ],
+          "a": 1,
+          "w": "SyncTransactionQueue(transactionPool, mExecutor) 需要 pool 实例，所以 pool 必须先存在。同理 registerOrganizer 必须最后做，否则前面的组件都没挂上。"
+        }
+      ],
+      "task": "打开源码 packages/apps/Car/Launcher 里的 TaskViewManager.java，逐行对着上面六步读一遍。然后在模拟器上连续进出桌面 20 次，每次都用 adb shell dumpsys activity activities | grep -c MULTI_WINDOW 记一下数量。如果数字一直增长，说明你的 release() 或清扫逻辑有问题——这个实测比读十遍代码都有说服力。",
+      "recap": [
+        "TaskViewManager 的核心是 initWmShell 六步：Organizer、事务池、全屏监听、启动窗口、注册报到、导出工厂，顺序不能乱。",
+        "registerOrganizer 返回已存在任务的快照，配合 windowingMode == MULTI_WINDOW 清扫野任务是防泄漏关键。",
+        "这套类属于 platform_apis 的 hide API，只有系统签名 + WindowManager-Shell 依赖才能用，普通 App 搬不动。"
+      ]
+    },
+    {
+      "id": "s11-11",
+      "title": "HomeCardModule：反射加载卡片的机制",
+      "from": [
+        11
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "首页的「天气」「音乐」两张卡不是硬编码的 Fragment，而是从一份 XML 类名数组里读出来、反射 newInstance 出来的——想加一张卡，改一行 XML 就够。",
+      "scene": "产品说首页要再加一张「充电」卡。你在 CarLauncher 里翻来翻去找不到任何和「天气」并列的硬编码，最后在 res/values/config.xml 里看到一串类名字符串，才恍然大悟：这是个插件式设计，宿主根本不认识具体卡片。",
+      "analogy": "HomeCardModule 像「插座 + 电器」。桌面只提供一排统一规格的插座（R.id.top_card / R.id.bottom_card），每张卡是一个自带插头的电器。要换电器，拔了插新的，墙不用动、线不用改。",
+      "goal": "能完整讲出「config 数组 → 反射实例 → 注入 ViewModelProvider → FragmentTransaction.replace」这条路；说清 HomeCardModule 四个方法各解决什么问题；能自己加一张自定义卡片而完全不改 CarLauncher 的代码。",
+      "terms": [
+        {
+          "k": "HomeCardModule",
+          "v": "卡片模块接口。约定四个方法：setViewModelProvider（注入数据作用域）、getCardResId（给出占位容器 id）、getCardPresenter（给出逻辑层）、getCardView（给出 Fragment）。"
+        },
+        {
+          "k": "config_homeCardModuleClasses",
+          "v": "res/values/config.xml 里的 string-array，存卡片的全限定类名。默认只有 AssistiveCard（天气）和 AudioCard（音乐）两项。"
+        },
+        {
+          "k": "Class.forName(...).newInstance()",
+          "v": "反射创建实例。类名写错时只会打 warning 不会崩，桌面照常起来、只是少一张卡——这个容错是插件化设计的关键。"
+        },
+        {
+          "k": "setViewModelProvider",
+          "v": "把宿主的 ViewModelProvider（owner 是 Activity）注入卡片。卡片里的 Model 才能跨屏幕旋转、多窗口切换存活下来。"
+        },
+        {
+          "k": "getCardResId",
+          "v": "卡片要占的容器 id，对应布局里预留的 View（top_card / bottom_card）。它决定了这张卡出现在哪一格。"
+        },
+        {
+          "k": "Presenters / View 两层",
+          "v": "HomeCardInterface.Presenter 管数据与逻辑，View（HomeCardFragment 子类）只负责把 CardContent 画出来。MVP 分层，便于单元测试。"
+        }
+      ],
+      "points": [
+        "反射 + 配置数组是这个设计的全部精髓。CarLauncher 完全不知道有哪些卡，它只做四件事：读数组、反射建实例、调 getCardResId 找位置、把 getCardView 返回的 Fragment replace 进去。加卡片 = 数组里加一行类名 + 布局里留一个 id，宿主代码零改动。",
+        "容错是有意为之，不是偷懒。try 里 catch 了 IllegalAccessException / InstantiationException / ClassNotFoundException，只 log warning。因为卡片是可选功能：某张卡反射失败，桌面必须还能起来。这与「首页崩了整个车机白屏」是两条完全不同的命。",
+        "setViewModelProvider 必须在 replace 之前调。因为卡片的 Presenter 在 onViewCreated 里就会去拿 ViewModel，注入晚了立刻 NPE。而且 ViewModelProvider 的 owner 传的是 Activity（不是 Fragment），这样配置变化重建时 Model 里的数据还在。",
+        "getCardView() 返回的是 Fragment，不是 View，所以走 FragmentTransaction.replace(containerId, fragment)。用 commitNow() 而不是 commit()，因为紧接着可能要读卡片尺寸做布局，异步提交会读到 0 或者抛空指针。",
+        "onConfigurationChanged 里会再调一次 initializeCards()。横竖屏切换、进出多窗口时布局 id 可能换了一套，必须重新 replace。注意 mHomeCardModules 用 null 判断做了缓存，第二次进来不会重复反射——这个 if 不能删。"
+      ],
+      "steps": [
+        {
+          "t": "布局里留孔位",
+          "d": "在 car_launcher.xml 里放两个容器，id 分别是 top_card 与 bottom_card。这就是「插座」，卡片只能插到这两个位置，别的位置插不进。"
+        },
+        {
+          "t": "配置类名",
+          "d": "config.xml 的 config_homeCardModuleClasses 数组里写全限定类名，一行一张卡。顺序决定 replace 的顺序，但位置由 getCardResId 决定，两者不要混淆。"
+        },
+        {
+          "t": "反射实例化",
+          "d": "getResources().getStringArray 拿到数组，对每个名字 Class.forName(name).newInstance()，强转成 HomeCardModule。异常全部捕获，失败跳过继续下一个。"
+        },
+        {
+          "t": "注入 ViewModel 作用域",
+          "d": "cardModule.setViewModelProvider(new ViewModelProvider(this))，this 是 Activity。这一步必须在 replace 之前，否则卡片拿不到数据。"
+        },
+        {
+          "t": "收集到集合",
+          "d": "放进 ArraySet（去重、保插入顺序），供后续遍历。用 Set 而不是 List，是因为反射可能重复（overlay 叠加配置时会出现两次）。"
+        },
+        {
+          "t": "逐个 replace 并提交",
+          "d": "getSupportFragmentManager().beginTransaction()，对每个 module 调 replace(module.getCardResId(), module.getCardView())，最后 commitNow() 同步提交。"
+        },
+        {
+          "t": "配置变化重建",
+          "d": "onConfigurationChanged 里再调 initializeCards()，让卡片跟着新布局重新落位。因为有缓存，这里不会重新反射，只是重新 replace。"
+        }
+      ],
+      "code": {
+        "title": "initializeCards 全文 + 配置数组",
+        "body": "// ══ res/values/config.xml：插件清单 ══\n<string-array name=\"config_homeCardModuleClasses\" translatable=\"false\">\n    <item>com.android.car.carlauncher.homescreen.assistive.AssistiveCard</item>\n    <item>com.android.car.carlauncher.homescreen.audio.AudioCard</item>\n</string-array>\n\n// ══ CarLauncher.initializeCards：反射 + 落位 ══\nprivate void initializeCards() {\n    if (mHomeCardModules == null) {            // ← 缓存，别删\n        mHomeCardModules = new ArraySet<>();\n        for (String providerClassName : getResources().getStringArray(\n                R.array.config_homeCardModuleClasses)) {\n            try {\n                HomeCardModule cardModule =\n                        (HomeCardModule) Class.forName(providerClassName).newInstance();\n                // 必须在 replace 之前注入，否则 Presenter 取不到 Model\n                cardModule.setViewModelProvider(new ViewModelProvider(this));\n                mHomeCardModules.add(cardModule);\n            } catch (IllegalAccessException | InstantiationException\n                    | ClassNotFoundException e) {\n                // 容错：坏一张卡，桌面照常起来\n                Log.w(TAG, \"无法创建HomeCardProvider类 \" + providerClassName, e);\n            }\n        }\n    }\n\n    FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();\n    for (HomeCardModule cardModule : mHomeCardModules) {\n        // getCardResId → 插到哪个孔；getCardView → 插什么电器\n        transaction.replace(cardModule.getCardResId(), cardModule.getCardView());\n    }\n    transaction.commitNow();   // 同步提交，紧接要读尺寸\n}\n\n// ══ HomeCardModule 接口约定 ══\npublic interface HomeCardModule {\n    void setViewModelProvider(ViewModelProvider provider);\n    @IdRes int getCardResId();\n    HomeCardInterface.Presenter getCardPresenter();\n    Fragment getCardView();\n}",
+        "note": "把 HomeCardFragment 一起看会更透：它把 content 分三种类型（DESCRIPTIVE_TEXT / DESCRIPTIVE_TEXT_WITH_CONTROLS / TEXT_BLOCK），每种对应一套 ViewStub 延迟 inflate 的布局。也就是说「加卡片」其实有两层自由：一层是加一张全新的卡（实现 Module），一层是改卡片里显示什么（返回不同的 CardContent）。前者改配置，后者只改 Presenter 的返回值。"
+      },
+      "car": "插件式卡片是车厂「车型配置化」的刚需。同一个桌面 APK，低配车型只有音乐卡，高配车型有音乐 + 天气 + 充电 + 座椅按摩，靠的就是「按车型换一份 config.xml」。如果卡片硬编码在 CarLauncher 里，每加一个配置就要发一版系统 OTA，这在车厂流程里几乎不可能。更彻底的做法是把配置放进 RRO overlay：不同车型项目各挂一份 overlay APK，桌面 APK 一行都不用改。这也是为什么面试里问「你怎么理解可配置化桌面」，答反射 + overlay 就到位了。",
+      "pitfalls": [
+        "类名写错只打 warning 不崩，容易「以为加了其实没加」。改完一定先看 logcat 有没有「无法创建HomeCardProvider类」。",
+        "setViewModelProvider 放到 replace 之后调。卡片 onViewCreated 里取不到 Model，直接 NPE 崩溃。",
+        "用 commit() 而非 commitNow()。紧接着读卡片尺寸会拿到 0，布局算错。",
+        "每次 onConfigurationChanged 都重新反射。mHomeCardModules 的 null 判断就是为此，删了会变慢。",
+        "getCardResId 返回的 id 在布局里不存在 → replace 抛 IllegalArgumentException，整个桌面崩。加卡片前先确认容器 id 存在。"
+      ],
+      "quiz": [
+        {
+          "q": "CarLauncher 怎么知道要加载哪几张卡片？",
+          "o": [
+            "在代码里 import 之后直接 new",
+            "从 config.xml 的 string-array 读全限定类名，再反射实例化",
+            "由 PackageManager 扫描所有 Fragment 自动发现"
+          ],
+          "a": 1,
+          "w": "config_homeCardModuleClasses 存类名字符串，运行时反射创建。宿主不认识任何具体卡片类，只认识 HomeCardModule 这个接口。"
+        },
+        {
+          "q": "setViewModelProvider 为什么必须在 replace 之前调用？",
+          "o": [
+            "因为 Fragment 一旦 add 就不能再改",
+            "因为卡片 Presenter 在 onViewCreated 里就会去拿 ViewModel，注入晚了会 NPE",
+            "因为 API 设计如此，没有原因"
+          ],
+          "a": 1,
+          "w": "replace 会触发 Fragment 生命周期，onViewCreated 里 Presenter 就要用 Model。所以 provider 必须先注入好。"
+        },
+        {
+          "q": "这里用 commitNow() 而不是 commit() 的原因是？",
+          "o": [
+            "commitNow 性能更好",
+            "紧接着要读卡片尺寸/做布局，异步提交会读到空值",
+            "commit 在新版本被废弃了"
+          ],
+          "a": 1,
+          "w": "commitNow 同步执行事务，保证 commit 返回时 Fragment 已挂上、View 已创建，后续读尺寸才不会拿到 0。"
+        }
+      ],
+      "task": "自己加一张卡片：① 在 car_launcher.xml 里新增一个 id 为 charge_card 的容器（或复用 top_card / bottom_card）；② 新建 ChargeCard 实现 HomeCardModule，getCardResId 返回这个 id，getCardView 返回一个只显示「充电中 80%」的 Fragment；③ 把类名加进 config_homeCardModuleClasses；④ 编译 push 看效果。然后故意把类名写错一个字母，确认桌面还能正常起来——这是验证容错设计的最好方式。",
+      "recap": [
+        "卡片是配置驱动的：config.xml 存类名 → 反射 newInstance → 注入 ViewModelProvider → FragmentTransaction.replace。",
+        "反射包了 try-catch 只打 warning 是刻意容错，坏一张卡不能拖垮整个桌面；ViewModelProvider 必须在 replace 前注入。",
+        "加卡片的正确姿势是改配置 + 实现接口，宿主代码零改动；车型差异可以用 RRO overlay 换 config，连 APK 都不用重编。"
+      ]
+    },
+    {
+      "id": "s11-12",
+      "title": "AppGridActivity：全部应用列表怎么排",
+      "from": [
+        12
+      ],
+      "level": "进阶",
+      "minutes": 40,
+      "hook": "首页往下滑是「所有应用」，那一屏不是静态列表——它会根据「车在不在开」自动把不安全的 App 标灰、锁死。",
+      "scene": "你在开车，副驾让你点开设置。你发现设置、日历这些应用显示成灰色，点了弹提示「行驶中不可用」；停车挂 P 挡之后，一切又都恢复正常。这个「魔法」就写在 AppGridActivity 里，而且只有几十行。",
+      "analogy": "应用列表像餐厅的菜单。菜单本身不变，但服务员会根据「现在是不是用餐时间」把某些菜盖上盖子（DO 限制）。菜单的编排（RecyclerView + 列数）和「哪些菜能上」（DO 判断）是两套独立逻辑，千万别混在一起写。",
+      "goal": "能读懂 onCreate 的初始化顺序与它们之间的依赖；说清 Mode 三个取值分别对应什么场景；能完整解释 DO 限制（分心优化）是怎么从 CarUxRestrictionsManager 一路传到每个 item 上的。",
+      "terms": [
+        {
+          "k": "Mode",
+          "v": "枚举三个值：ALL_APPS（全部应用）、MEDIA_ONLY（只有媒体源）、MEDIA_POPUP（媒体弹窗，选完即关）。由 Intent extra com.android.car.carlauncher.mode 传入。"
+        },
+        {
+          "k": "CarUxRestrictionsManager",
+          "v": "车载 UX 限制服务。getCurrentCarUxRestrictions().isRequiresDistractionOptimization() 告诉你「现在是否要求应用做分心优化」，本质就是「车在不在动」。"
+        },
+        {
+          "k": "CarPackageManager",
+          "v": "提供 isActivityDistractionOptimized(pkg, activity)，判断某个 Activity 是否已在 Manifest 里声明 distractionOptimized=\"true\"。"
+        },
+        {
+          "k": "CarMediaManager",
+          "v": "车辆媒体源管理。选中一个媒体服务时调 setMediaSource(component, MEDIA_SOURCE_MODE_BROWSE)，全车的媒体播放就切到这个源。"
+        },
+        {
+          "k": "SpanSizeLookup",
+          "v": "GridLayoutManager 的跨列规则。普通 App 占 1 列，「最近使用」那一行返回 mColumnNumber 占满整行。"
+        },
+        {
+          "k": "InsetsChangedListener",
+          "v": "car-ui-lib 的回调。系统栏/导航栏占位变化时通知，避免列表被状态栏或空调栏遮住。"
+        }
+      ],
+      "points": [
+        "onCreate 的顺序是有硬依赖的，抄错一行就 NPE。mCar = Car.createCar(this, listener) 要早（后面依赖 Car 服务）；setContentView 之后才有 RecyclerView 可以 requireViewById；而 mGridAdapter 必须在新 Car 服务回调之前创建，否则 onServiceConnected 里调 setIsDistractionOptimizationRequired 直接空指针。这就是为什么 new AppGridAdapter 写在 setContentView 之后、mCar.connect() 之前。",
+        "所有车相关服务都在 ServiceConnection.onServiceConnected 里取，不是 onCreate。getCarManager(CAR_UX_RESTRICTION_SERVICE / PACKAGE_SERVICE / CAR_MEDIA_SERVICE) 三个齐了才 updateAppsLists()。因为列表要不要过滤媒体源、要不要标 DO，全取决于这三个服务。",
+        "DO 限制的传递是「三段式」，理解这个链条比背代码有用：CarUxRestrictionsManager 告诉 Adapter 一个 boolean → Adapter 存成 mIsDistractionOptimizationRequired → 绑 item 时逐个传给 AppItemViewHolder。Adapter 不自己去问系统，它只接收状态。这样 UI 层没有系统依赖，单元测试才好写。",
+        "「最近使用」那一行是靠 SpanSizeLookup 实现的，不是两个 RecyclerView 拼起来。getSpanSizeLookup 里判 position == 0 且最近列表非空 → 返回 mColumnNumber 占满整行；否则返回 1。配合 getItemViewType 返回 RECENT_APPS_TYPE，让它在 onCreateViewHolder 走另一个布局文件。",
+        "列表刷新有三个触发点，少一个就出 bug：onResume（回到列表时刷「最近使用」）、包安装/卸载广播（装完立刻可见）、DO 状态变化（行驶中自动变灰）。三个里最容易被忘的是第一个，因为它的注释写得很不起眼。"
+      ],
+      "steps": [
+        {
+          "t": "解析 Mode",
+          "d": "parseMode(getIntent()) 读 com.android.car.carlauncher.mode，null 默认 ALL_APPS。非法值直接抛 IllegalArgumentException——因为这个 Activity 是 exported，任何应用都能拉起它，必须严格校验。"
+        },
+        {
+          "t": "建 Car 连接对象",
+          "d": "mCar = Car.createCar(this, mCarConnectionListener)。注意这一步只是创建连接对象，还没真正连上，onServiceConnected 不会立刻回调。"
+        },
+        {
+          "t": "铺界面与 Toolbar",
+          "d": "setContentView(R.layout.app_grid_activity)，取 CarUi.requireToolbar 设 NavButtonMode.CLOSE 与 State.SUBPAGE，让左上角是关闭而不是返回。"
+        },
+        {
+          "t": "配网格与 Adapter",
+          "d": "new AppGridAdapter(this)；GridLayoutManager(this, mColumnNumber)；setSpanSizeLookup 转发到 adapter.getSpanSizeLookup；最后 setAdapter。顺序上 Adapter 必须先于 connect()。"
+        },
+        {
+          "t": "onStart 注册并连接",
+          "d": "注册包变化广播（ADDED / CHANGED / REPLACED / REMOVED 四个 action，且 addDataScheme(\"package\")），然后 mCar.connect() 发起真实连接。"
+        },
+        {
+          "t": "服务就绪后取数",
+          "d": "onServiceConnected 里拿三个 Car 服务，先设 DO 初值、再注册监听、最后 updateAppsLists()。顺序错了会出现「第一屏没有 DO 标记」。"
+        },
+        {
+          "t": "onResume 再刷一次",
+          "d": "每次回到列表都 updateAppsLists()。因为「最近使用」的数据随时在变，用户从应用里退回来必须看到刚用过的排第一。"
+        },
+        {
+          "t": "onStop 收尾",
+          "d": "反注册广播、mCarUxRestrictionsManager.unregisterListener()、mCar.disconnect()。不做这些，Activity 退到后台还挂着监听，属于隐形的资源泄漏。"
+        }
+      ],
+      "code": {
+        "title": "ServiceConnection 与 onCreate 的真实顺序",
+        "body": "// ══ onCreate：注意每一步的先后依赖 ══\nprotected void onCreate(Bundle savedInstanceState) {\n    super.onCreate(savedInstanceState);\n    mColumnNumber = getResources().getInteger(R.integer.car_app_selector_column_number);\n    mPackageManager = getPackageManager();\n    mUsageStatsManager = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);\n    mCar = Car.createCar(this, mCarConnectionListener);   // ① 先建连接对象\n    mHiddenApps.addAll(Arrays.asList(\n            getResources().getStringArray(R.array.hidden_apps)));\n\n    setContentView(R.layout.app_grid_activity);           // ② 铺界面\n    updateMode();                                         // ③ 按 Mode 设标题\n\n    ToolbarController toolbar = CarUi.requireToolbar(this);\n    toolbar.setNavButtonMode(Toolbar.NavButtonMode.CLOSE);\n    toolbar.setState(Toolbar.State.SUBPAGE);              //   子页面，返回键回桌面\n\n    mGridAdapter = new AppGridAdapter(this);              // ④ 必须早于 connect()\n    RecyclerView gridView = requireViewById(R.id.apps_grid);\n    GridLayoutManager lm = new GridLayoutManager(this, mColumnNumber);\n    lm.setSpanSizeLookup(new SpanSizeLookup() {\n        @Override public int getSpanSize(int position) {\n            return mGridAdapter.getSpanSizeLookup(position);  // 最近使用占满整行\n        }\n    });\n    gridView.setLayoutManager(lm);\n    gridView.setAdapter(mGridAdapter);\n}\n\n// ══ 车服务就绪：DO 状态 + 三个服务 ══\nprivate ServiceConnection mCarConnectionListener = new ServiceConnection() {\n    @Override public void onServiceConnected(ComponentName name, IBinder service) {\n        try {\n            mCarUxRestrictionsManager = (CarUxRestrictionsManager) mCar.getCarManager(\n                    Car.CAR_UX_RESTRICTION_SERVICE);\n            // ① 设当前 DO 状态\n            mGridAdapter.setIsDistractionOptimizationRequired(\n                    mCarUxRestrictionsManager.getCurrentCarUxRestrictions()\n                            .isRequiresDistractionOptimization());\n            // ② 监听变化：车一动，列表立刻变灰\n            mCarUxRestrictionsManager.registerListener(restrictionInfo ->\n                    mGridAdapter.setIsDistractionOptimizationRequired(\n                            restrictionInfo.isRequiresDistractionOptimization()));\n\n            mCarPackageManager = (CarPackageManager) mCar.getCarManager(Car.PACKAGE_SERVICE);\n            mCarMediaManager  = (CarMediaManager)  mCar.getCarManager(Car.CAR_MEDIA_SERVICE);\n            updateAppsLists();                            // ③ 三个服务齐了才取数\n        } catch (CarNotConnectedException e) {\n            Log.e(TAG, \"Car not connected in CarConnectionListener\", e);\n        }\n    }\n    @Override public void onServiceDisconnected(ComponentName name) {\n        mCarUxRestrictionsManager = null;\n        mCarPackageManager = null;\n    }\n};",
+        "note": "源码里 onStop() 的第一行调用的是 super.onPause() 而不是 super.onStop()——这是 AOSP 自己的小瑕疵，会导致 onPause 在某些路径被跳过一次。读源码时要能识别这类「官方代码也有 bug」的情况，不要无脑照抄。面试里能指出这一点，说明你真的逐行读过，不是抄的博客。"
+      },
+      "car": "AppGridActivity 是「驾驶安全合规」最直观的落地点。法规要求行驶中不能操作复杂界面，落地手段就是这个 DO 机制：Manifest 里声明 android:distractionOptimized=\"true\" 的应用才允许在行驶中全屏使用。车厂通常两套策略并行：自家应用全部声明 DO 并把界面做扁（大按钮、少层级、限制列表项数），第三方应用没声明就一律锁死。你以后在车机上看到的「行驶中不可用」灰条，背后就是这个 boolean 在起作用。也正因如此，这个类不能随便改——改错了是安全问题，不是体验问题。",
+      "pitfalls": [
+        "先 mCar.connect() 后 new AppGridAdapter。onServiceConnected 回调里 mGridAdapter 还是 null，直接 NPE。",
+        "忘了 addDataScheme(\"package\")。包变化广播的 data 是 package:xxx，不带 scheme 匹配不上，装完应用列表不刷新。",
+        "只在 onServiceConnected 取一次 DO 值，不 registerListener。车开起来列表不变灰，属于安全合规缺陷。",
+        "Toolbar 不设 SUBPAGE 状态。返回键行为异常，用户一按就退出桌面。",
+        "省略 onResume 里的 updateAppsLists()。用户从某个应用退回来，「最近使用」还是旧顺序。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么 mGridAdapter 必须在 mCar.connect() 之前创建？",
+          "o": [
+            "因为 RecyclerView 要求这样",
+            "因为 onServiceConnected 回调里会调 adapter 的方法，晚了就 NPE",
+            "为了性能"
+          ],
+          "a": 1,
+          "w": "onServiceConnected 里第一件事就是 mGridAdapter.setIsDistractionOptimizationRequired(...)。如果那时 adapter 还没建，直接空指针崩溃。"
+        },
+        {
+          "q": "「最近使用」那一行占满整行，是靠什么实现的？",
+          "o": [
+            "套了两个 RecyclerView",
+            "SpanSizeLookup 对 position 0 返回 mColumnNumber，配合 getItemViewType 换布局",
+            "用 HorizontalScrollView 包一层"
+          ],
+          "a": 1,
+          "w": "只是一个 GridLayoutManager 内的跨列规则：position 0 且最近列表非空时 span size 返回全列数，同时 ViewType 返回 RECENT_APPS_TYPE 走另一个 item 布局。"
+        },
+        {
+          "q": "行驶中应用变灰，这个判断的源头在哪？",
+          "o": [
+            "Adapter 自己去问系统",
+            "CarUxRestrictionsManager 的 isRequiresDistractionOptimization，经 Adapter 传到 item",
+            "CarPackageManager 直接改 View 颜色"
+          ],
+          "a": 1,
+          "w": "源头是 CarUxRestrictionsManager（车动不动）。Adapter 只接收这个 boolean 再逐 item 下发，CarPackageManager 负责的是「这个 App 有没有做 DO 声明」，是另一件事。"
+        }
+      ],
+      "task": "起模拟器打开全部应用列表，用 adb shell cmd car_ux_restrictions 相关的调试命令（或直接改模拟器的驾驶状态）把车从「停车」切到「行驶」，观察列表实时变灰。然后改小 res 里的 car_app_selector_column_number，从 4 列改成 3 列，重新编译看「最近使用」那一行是否仍然占满整行——这一步能验证你真的理解了 SpanSizeLookup。",
+      "recap": [
+        "AppGridActivity 的初始化有严格顺序：建 Car 连接 → setContentView → 建 Adapter → setAdapter → connect，错一步就 NPE。",
+        "DO（分心优化）状态从 CarUxRestrictionsManager 出发，经 Adapter 的 boolean 下发到每个 item，行驶中自动锁住不安全应用。",
+        "「最近使用」靠 SpanSizeLookup + ViewType 实现占满整行，列表刷新有 onResume / 包广播 / DO 变化三个触发点。"
+      ]
+    },
+    {
+      "id": "s11-13",
+      "title": "AppLauncherUtils：应用清单怎么筛出来",
+      "from": [
+        13
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "桌面上能看到哪些应用，不是问 PackageManager「装了啥」这么简单——它筛的是「能启动的 Activity」加「能播的媒体服务」，两套来源合并成一张清单。",
+      "scene": "你把酷狗装到车机上，打开全部应用列表，发现里面有一条「酷狗音乐」、还有一条「酷狗音乐（媒体）」，名字一模一样、图标一模一样，点第一个打开了 App，点第二个什么都没发生只是列表关了。你懵了：这不是重复项吗？",
+      "analogy": "AppLauncherUtils 像一个「招聘筛选官」。它面前有两摞简历：一摞是「有 Activity 可以自己开门迎客的」（可启动应用），一摞是「只有服务、需要别人帮他开门的」（媒体服务）。它按规则筛完合并成一张录用名单——所以同一个人可能以两种身份各投了一份。",
+      "goal": "能说出 getLauncherApps 的八个入参与各自作用；能讲清「可启动应用」和「媒体服务」两套来源的区别与合并逻辑；能解释点什么媒体服务会「什么都不发生」（它选的是全车媒体源，不是打开 App）；知道为什么启动要带 setLaunchDisplayId。",
+      "terms": [
+        {
+          "k": "LauncherApps",
+          "v": "系统服务。getActivityList(null, Process.myUserHandle()) 返回当前用户下所有「带 LAUNCHER 入口」的 Activity，比 queryIntentActivities 更准（它按用户隔离、支持多用户/工作资料）。"
+        },
+        {
+          "k": "MediaBrowserService",
+          "v": "媒体浏览服务。App 要实现 android.media.browse.MediaBrowserService 才能被车机的媒体中心接管。queryIntentServices(SERVICE_INTERFACE) 就是找它。"
+        },
+        {
+          "k": "AppMetaData",
+          "v": "列表项的模型：名称、ComponentName、图标、是否 DO、点击回调、长按/设置回调。列表只认这个类，不认 Activity 或 Service 本身。"
+        },
+        {
+          "k": "setLaunchDisplayId",
+          "v": "ActivityOptions 上的方法，指定目标 Activity 启动到哪块屏。车机多屏时必须带着，否则应用会跑到默认主屏去。"
+        },
+        {
+          "k": "CAR_INTENT_ACTION_MEDIA_TEMPLATE",
+          "v": "车载媒体模板的 action。带上 CAR_EXTRA_MEDIA_COMPONENT 就能打开「媒体中心并播放指定源」的界面，而不是打开那个 App 自己。"
+        },
+        {
+          "k": "MEDIA_SOURCE_MODE_BROWSE",
+          "v": "CarMediaManager 的媒体源选择模式。setMediaSource(component, BROWSE) 等于告诉全车「以后媒体播放都用这个源」，然后自己 finish 掉。"
+        }
+      ],
+      "points": [
+        "筛选来源是两套、不是一套。可用应用来自 LauncherApps.getActivityList（有桌面入口的 Activity），媒体源来自 queryIntentServices(MediaBrowserService)。很多车机应用两者都有，所以列表里会出现两条同名项——这不是 bug，是两个不同身份。",
+        "每个条目最终都被包装成 AppMetaData，列表只认它。包装时做三件事：拿名称（getLabel / loadLabel）、拿图标（getBadgedIcon / loadIcon）、拿 DO 状态。列表层因此完全不需要知道数据来自 Activity 还是 Service，这是解耦的关键。",
+        "DO 状态的取法两边不一样。Activity 走 carPackageManager.isActivityDistractionOptimized(pkg, activityName) 实时问系统；媒体服务则直接写死 isDistractionOptimized = true。因为媒体服务本身不做界面，界面是模板渲染的，天然安全。",
+        "点媒体服务的两个回调分工明确：短按走 selectMediaSourceAndFinish（切全车媒体源，然后自己关闭），长按/设置走 getLaunchIntentForPackage（打开 App 本体）。openMediaCenter 为 true 时，短按改成跳媒体中心模板界面。这就是你在车上点「酷狗（媒体）」只看到列表关闭的原因。",
+        "启动一定要带 options.setLaunchDisplayId(context.getDisplayId())。车机可能有多块屏（中控 + 副驾 + 仪表），不指定 displayId 时应用会被 launch 到默认屏，用户点了半天「怎么没反应」——其实开在另一块屏上了。这一行是车机 Launcher 和手机 Launcher 最容易忽略的差异。"
+      ],
+      "steps": [
+        {
+          "t": "先做空值防御",
+          "d": "launcherApps / carPackageManager / packageManager / carMediaManager 任一为 null 就直接返回 EMPTY_APPS_INFO。因为 Car 服务可能还没连上，这里不防御后面必崩。"
+        },
+        {
+          "t": "取两摞原始数据",
+          "d": "queryIntentServices(new Intent(MediaBrowserService.SERVICE_INTERFACE), GET_RESOLVED_FILTER) 拿媒体服务；launcherApps.getActivityList(null, Process.myUserHandle()) 拿可启动 Activity。"
+        },
+        {
+          "t": "按位掩码决定处理哪类",
+          "d": "appTypes 是位掩码：APP_TYPE_LAUNCHABLES = 1、APP_TYPE_MEDIA_SERVICES = 2。用 appTypes & APP_TYPE_XXX 判断，这样 ALL_APPS（1+2=3）一次就能处理两类。"
+        },
+        {
+          "t": "过一遍准入规则",
+          "d": "shouldAddToLaunchables 里先看 appsToHide 是否含包名（黑名单），再看媒体服务是否在 customMediaComponents 里且同时要显示启动器活动（避免同一个 App 出两条）。"
+        },
+        {
+          "t": "包装成 AppMetaData",
+          "d": "填名称、ComponentName、图标、DO 状态，再把两个点击回调塞进去（launch 与 launchSettings）。媒体服务的 launch 回调是「切媒体源」，Activity 的 launch 回调是 startActivity。"
+        },
+        {
+          "t": "合并返回",
+          "d": "包成 LauncherAppsInfo（含 mLaunchables 与 mMediaServices 两张表）。后者专门用来回答「这个 ComponentName 是不是媒体服务」，最近任务那一行要用。"
+        }
+      ],
+      "code": {
+        "title": "getLauncherApps 主干 + 两个启动回调的差异",
+        "body": "static LauncherAppsInfo getLauncherApps(\n        Set<String> appsToHide,            // 黑名单：完全不显示\n        Set<String> customMediaComponents, // 已被自家 App 入口代表的媒体源\n        @AppTypes int appTypes,            // 位掩码：1=应用 2=媒体源\n        boolean openMediaCenter,\n        LauncherApps launcherApps,\n        CarPackageManager carPackageManager,\n        PackageManager packageManager,\n        CarMediaManager carMediaManager) {\n\n    // ① 空值防御：Car 没连上时直接给空清单\n    if (launcherApps == null || carPackageManager == null\n            || packageManager == null || carMediaManager == null) {\n        return EMPTY_APPS_INFO;\n    }\n\n    // ② 两摞来源\n    List<ResolveInfo> mediaServices = packageManager.queryIntentServices(\n            new Intent(MediaBrowserService.SERVICE_INTERFACE),\n            PackageManager.GET_RESOLVED_FILTER);\n    List<LauncherActivityInfo> availableActivities =\n            launcherApps.getActivityList(null, Process.myUserHandle());\n\n    // ③ 媒体服务：DO 直接 true（界面由模板渲染，天然安全）\n    if ((appTypes & APP_TYPE_MEDIA_SERVICES) != 0) {\n        for (ResolveInfo info : mediaServices) {\n            ComponentName cn = new ComponentName(\n                    info.serviceInfo.packageName, info.serviceInfo.name);\n            mediaServicesMap.put(cn, info);\n            if (shouldAddToLaunchables(cn, appsToHide, customMediaComponents,\n                    appTypes, APP_TYPE_MEDIA_SERVICES)) {\n                Intent intent = new Intent(Car.CAR_INTENT_ACTION_MEDIA_TEMPLATE);\n                intent.putExtra(Car.CAR_EXTRA_MEDIA_COMPONENT, cn.flattenToString());\n                AppMetaData meta = new AppMetaData(\n                        info.serviceInfo.loadLabel(packageManager), cn,\n                        info.serviceInfo.loadIcon(packageManager),\n                        /* isDistractionOptimized= */ true,\n                        // 短按：切全车媒体源 或 跳媒体模板\n                        context -> {\n                            if (openMediaCenter) launchApp(context, intent);\n                            else selectMediaSourceAndFinish(context, cn, carMediaManager);\n                        },\n                        // 长按/设置：打开 App 本体\n                        context -> {\n                            Intent pkgIntent = packageManager.getLaunchIntentForPackage(\n                                    info.serviceInfo.packageName);\n                            launchApp(context, pkgIntent != null ? pkgIntent : intent);\n                        });\n                launchablesMap.put(cn, meta);\n            }\n        }\n    }\n\n    // ④ 可启动应用：DO 状态要实时问系统\n    if ((appTypes & APP_TYPE_LAUNCHABLES) != 0) {\n        for (LauncherActivityInfo info : availableActivities) {\n            ComponentName cn = info.getComponentName();\n            if (!shouldAddToLaunchables(cn, appsToHide, customMediaComponents,\n                    appTypes, APP_TYPE_LAUNCHABLES)) continue;\n\n            boolean isDO = isActivityDistractionOptimized(carPackageManager,\n                    cn.getPackageName(), info.getName());\n            Intent intent = new Intent(Intent.ACTION_MAIN)\n                    .setComponent(cn)\n                    .addCategory(Intent.CATEGORY_LAUNCHER)\n                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n\n            launchablesMap.put(cn, new AppMetaData(info.getLabel(), cn,\n                    info.getBadgedIcon(0), isDO,\n                    context -> AppLauncherUtils.launchApp(context, intent),\n                    /* launchSettingsIntent= */ null));\n        }\n    }\n    return new LauncherAppsInfo(launchablesMap, mediaServicesMap);\n}\n\n// ⑤ 启动的关键一行：指定屏幕\nstatic void launchApp(Context context, Intent intent) {\n    ActivityOptions options = ActivityOptions.makeBasic();\n    options.setLaunchDisplayId(context.getDisplayId()); // 车机多屏必须带\n    context.startActivity(intent, options.toBundle());\n}",
+        "note": "注意 shouldAddToLaunchables 里媒体服务那条特殊规则：如果这个媒体源在 customMediaComponents 里，而当前又要显示可启动应用，就把它排除掉。原因很实在——一个音乐 App 既有桌面图标又有媒体服务，两条都显示会让用户看到两个「酷狗」，非常困惑。车厂的做法是只留 App 入口，媒体服务靠 App 内部播放来激活。"
+      },
+      "car": "这个类体现了车机 Launcher 和手机 Launcher 最大的结构性差异：手机桌面只管「启动 App」，车机桌面还要管「选择媒体源」。因为车机的媒体播放是全局的（一个 CarMediaManager 管全车），不是每个 App 自己播放自己。所以媒体 App 必须以「源」的身份注册进来，桌面要能枚举、能切换。你以后做车机项目，只要涉及「多音区」「后排娱乐屏独立音源」这类需求，都绕不开这里的 MEDIA_SOURCE_MODE 逻辑。",
+      "pitfalls": [
+        "用 queryIntentActivities 代替 launcherApps.getActivityList。前者不按用户隔离，多用户/工作资料下会串数据。",
+        "忘了 shouldAddToLaunchables 里的黑名单判断。hidden_apps 里配的应用照样出现在列表，车型配置失效。",
+        "启动不带 setLaunchDisplayId。多屏车型上应用跑到别的屏去了，用户以为「点击没反应」。",
+        "把媒体服务的 DO 也写成实时查询。它没有 Activity，查出来永远是 false，会被误锁。",
+        "getLaunchIntentForPackage 返回 null 时不做兜底。某些只有服务的 App 没有启动入口，直接 startActivity 抛异常。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么同一个音乐 App 会在列表里出现两条同名的项？",
+          "o": [
+            "系统 bug",
+            "一条来自它的 Launcher Activity，一条来自它的 MediaBrowserService，是两个不同身份",
+            "因为它被安装了两遍"
+          ],
+          "a": 1,
+          "w": "来源有两套：可启动的 Activity 与可接管的媒体服务。两者都会被包装成 AppMetaData，所以看起来重复，实际是两个 ComponentName。"
+        },
+        {
+          "q": "点「某音乐（媒体）」那一项，为什么列表会直接关闭、App 没打开？",
+          "o": [
+            "App 崩了",
+            "走的是 selectMediaSourceAndFinish：切全车媒体源后自己 finish",
+            "权限不足"
+          ],
+          "a": 1,
+          "w": "媒体源的短按回调是「设为全车媒体源」，不是「打开 App」。设完就 finish，用户看到的效果就是列表关闭。要打开 App 得走长按/设置那个回调。"
+        },
+        {
+          "q": "launchApp 里 setLaunchDisplayId(context.getDisplayId()) 的作用是？",
+          "o": [
+            "让应用全屏",
+            "指定目标 Activity 启动到当前这块屏，避免在多屏车型上跑到别的屏",
+            "设置应用优先级"
+          ],
+          "a": 1,
+          "w": "车机可能有多块屏，不指定就会被 launch 到默认屏。用户在主屏点了没反应，其实应用在副驾屏上。"
+        }
+      ],
+      "task": "在模拟器上装一个带 MediaBrowserService 的音乐 Demo（资料里的 BluetoothLeGatt 那种思路，加一个空的 MediaBrowserService 声明即可）。然后打开全部应用列表，数一下它出现了几次，分别点短按和长按，观察行为差异。最后把 config.xml 里的 custom_media_packages 加上它的包名，重编译，确认重复项消失——这一步能把 shouldAddToLaunchables 的规则彻底搞懂。",
+      "recap": [
+        "应用清单来自两套来源：LauncherApps 的可启动 Activity + queryIntentServices 的媒体服务，都包装成 AppMetaData。",
+        "媒体服务的 DO 固定为 true、短按是切全车媒体源并关闭、长按才打开 App；Activity 的 DO 要实时问 CarPackageManager。",
+        "车机启动必须 setLaunchDisplayId，否则多屏车型上应用会跑到别的屏，表现为「点了没反应」。"
+      ]
+    },
+    {
+      "id": "s11-14",
+      "title": "RecentApps：最近任务那一行",
+      "from": [
+        14
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "全部应用列表最上面那一行「最近使用」，数据不是从任务栈来的，而是从系统埋了一年的使用统计里挖出来的。",
+      "scene": "你从设置里退回来，发现全部应用列表最上面第一个正是设置。你以为是「最近任务」那种实时任务栈，翻源码才发现：它查的是 UsageStats（使用统计），时间窗口是整整一年。这解释了很多怪异现象——比如刚装的应用第一次不会出现在这里。",
+      "analogy": "它像手机输入法的「常用词」。输入法不看你「此刻打了什么」，而是统计你这一年打过最多、最近的词，把高频的排前面。所以刚装的新词不会立刻上榜，用久了才上来。",
+      "goal": "能读懂 getMostRecentApps 的三层过滤逻辑；说清 UsageStats 与「任务栈」的区别以及由此带来的行为差异；理解为什么这一行要用 SpanSizeLookup 占满整行、以及空位补 View 的写法。",
+      "terms": [
+        {
+          "k": "UsageStatsManager",
+          "v": "使用情况统计服务。queryUsageStats(INTERVAL_YEARLY, now - YEAR_IN_MILLIS, now) 返回这一年每个包的使用记录，含最后使用时间与前台停留时长。"
+        },
+        {
+          "k": "LastTimeUsedComparator",
+          "v": "按 getLastTimeUsed() 降序排的比较器。排完第一个就是「最近用过的」，所以取前 mColumnNumber 个就够铺满一行。"
+        },
+        {
+          "k": "getTotalTimeInForeground",
+          "v": "该包在前台的总时长。等于 0 说明它只在后台跑过（比如推送服务），不该出现在「最近使用」里，直接跳过。"
+        },
+        {
+          "k": "RECENT_APPS_TYPE",
+          "v": "Adapter 里的 ViewType = 1，代表「最近使用行」。配合 getItemViewType 让 position 0 走 recent_apps_row.xml 布局。"
+        },
+        {
+          "k": "跨满整行",
+          "v": "getSpanSizeLookup(position) 在 position 0 且最近列表非空时返回 mColumnNumber，让这一行占满网格所有列。"
+        },
+        {
+          "k": "weightSum 补位",
+          "v": "RecentAppsRowViewHolder 用 LinearLayout + weightSum 均分列宽。应用不够一整行时，塞空 View 占位，保证后面的图标不会拉宽变形。"
+        }
+      ],
+      "points": [
+        "数据源是 UsageStats，不是任务栈。所以「最近使用」反映的是「你这一年用过什么」，跟你刚才按没按返回键没关系。这带来两个真实行为：刚装的应用第一次不会出现（还没用够），一年前用过、之后没碰的应用会消失（超出窗口）。",
+        "三层过滤缺一不可。第一层跳过自己（packageName.equals(getPackageName())，桌面自己不该出现在最近使用里）；第二层跳过后台应用（getTotalTimeInForeground() == 0）；第三层跳过不可从桌面启动的（getLaunchIntentForPackage 为 null 或不含 CATEGORY_LAUNCHER）。媒体服务免检第二、三层，因为它们本来就没有前台界面。",
+        "去重靠 apps.contains(app)。原因是同一个包可能跨年出现在两条 UsageStats 里（比如 2017/12/31 23:59 和 2018/01/01 00:00），不去重会看到同一个图标出现两次。",
+        "这一行是「跨列」而不是「另一个 RecyclerView」。getSpanSizeLookup 对 position 0 返回 mColumnNumber 占满整行，getItemViewType 返回 RECENT_APPS_TYPE 让它走另一个布局，getItemId 对 position 0 返回固定 RECENT_APPS_ID 保证稳定 id。三处配合才是一个完整的跨列伪装。",
+        "空位必须补 View。假设列数是 4，最近只有 2 个应用，剩下 2 格要 new View(mContext) 塞进去占 weight 1。不补的话，那 2 个图标会被 LinearLayout 按 weight 拉宽，看起来像「图标突然变大」，非常明显。"
+      ],
+      "steps": [
+        {
+          "t": "查一年的统计",
+          "d": "mUsageStatsManager.queryUsageStats(INTERVAL_YEARLY, System.currentTimeMillis() - DateUtils.YEAR_IN_MILLIS, System.currentTimeMillis())。窗口就是一年，别改小，改小了老用户的最爱会集体消失。"
+        },
+        {
+          "t": "按最后使用时间排序",
+          "d": "stats.sort(new LastTimeUsedComparator())，内部用 getLastTimeUsed() 降序。排完从头遍历，第一个就是最近的。"
+        },
+        {
+          "t": "算出要取几个",
+          "d": "itemCount = Math.min(mColumnNumber, statsSize)——最多取一行的量，取多了也没地方放。"
+        },
+        {
+          "t": "逐个过三层过滤",
+          "d": "跳过自己 → 判断是不是媒体服务（是就免检）→ 前台时长是否为 0 → 有没有桌面入口。四道判断，任何一道不过就 continue 到下一个候选。"
+        },
+        {
+          "t": "去重后收进列表",
+          "d": "appsInfo.getAppMetaData(componentName) 拿模型，非 null 且 apps 里还没有才 add。itemsAdded 达到 itemCount 就停。"
+        },
+        {
+          "t": "交给 Adapter 跨列显示",
+          "d": "setMostRecentApps(list) 触发 notifyDataSetChanged。position 0 自动变成跨整行的 RECENT_APPS_TYPE，后面才是普通应用。"
+        },
+        {
+          "t": "ViewHolder 里均分并补位",
+          "d": "setWeightSum(mColumnNumber)，每个子 View 的 width=0、weight=1；不足一整行的用空 View 补齐。这样无论 1 个还是 4 个，宽度都一致。"
+        }
+      ],
+      "code": {
+        "title": "getMostRecentApps：三层过滤 + 去重",
+        "body": "private List<AppMetaData> getMostRecentApps(LauncherAppsInfo appsInfo) {\n    ArrayList<AppMetaData> apps = new ArrayList<>();\n    if (appsInfo.isEmpty()) return apps;\n\n    // ① 查最近一年的使用统计（不是任务栈！）\n    List<UsageStats> stats = mUsageStatsManager.queryUsageStats(\n            UsageStatsManager.INTERVAL_YEARLY,\n            System.currentTimeMillis() - DateUtils.YEAR_IN_MILLIS,\n            System.currentTimeMillis());\n    if (stats == null || stats.size() == 0) return apps;\n\n    // ② 按「最后使用时间」降序\n    stats.sort(new LastTimeUsedComparator());\n\n    int currentIndex = 0, itemsAdded = 0;\n    int statsSize = stats.size();\n    int itemCount = Math.min(mColumnNumber, statsSize);   // 最多铺满一行\n\n    while (itemsAdded < itemCount && currentIndex < statsSize) {\n        UsageStats usageStats = stats.get(currentIndex);\n        String packageName = usageStats.mPackageName;\n        currentIndex++;\n\n        // 过滤一：桌面自己不上榜\n        if (packageName.equals(getPackageName())) continue;\n\n        ComponentName componentName =\n                AppLauncherUtils.getMediaSource(mPackageManager, packageName);\n\n        // 媒体服务免检后面两条（它本来就没界面）\n        if (!appsInfo.isMediaService(componentName)) {\n            // 过滤二：只在后台跑过的不算「用过」\n            if (usageStats.getTotalTimeInForeground() == 0) continue;\n            // 过滤三：没有桌面入口的拉不起来\n            Intent intent = getPackageManager().getLaunchIntentForPackage(packageName);\n            if (intent == null || !intent.hasCategory(Intent.CATEGORY_LAUNCHER)) continue;\n        }\n\n        AppMetaData app = appsInfo.getAppMetaData(componentName);\n        // 过滤四：跨年重复记录去重\n        if (app != null && !apps.contains(app)) {\n            apps.add(app);\n            itemsAdded++;\n        }\n    }\n    return apps;\n}\n\n// ══ ViewHolder：均分 + 空位补齐 ══\npublic void bind(List<AppMetaData> apps, boolean isDistractionOptimizationRequired) {\n    mRecentAppsRow.removeAllViews();\n    mRecentAppsRow.setWeightSum(mColumnNumber);       // 以列数为权重总和\n    if (apps == null) return;\n\n    int size = Math.min(mColumnNumber, apps.size());\n    for (int i = 0; i < size; i++) {\n        View view = LayoutInflater.from(mContext)\n                .inflate(R.layout.app_item, mRecentAppsRow, false);\n        new AppItemViewHolder(view, mContext)\n                .bind(apps.get(i), isDistractionOptimizationRequired);\n        LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) view.getLayoutParams();\n        p.width = 0; p.height = WRAP_CONTENT; p.weight = 1; p.bottomMargin = 0;\n        mRecentAppsRow.addView(view);\n    }\n    // 不足一整行 → 塞空 View，否则图标会被拉宽\n    for (int i = size; i < mColumnNumber; i++) {\n        mRecentAppsRow.addView(new View(mContext),\n                new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));\n    }\n}",
+        "note": "源码里有一条 TODO(b/136222320) 值得注意：UsageStats 是按包统计的，但一个包可能有多个媒体服务，所以这里拿不到「哪个服务被用过」，只能取包里第一个媒体源。这是已知限制，AOSP 自己也没解决。读源码时看到 TODO 不要跳过——它往往标出了这类设计的真实边界，面试里说出来就是加分项。"
+      },
+      "car": "「最近使用」在车机上比手机上更重要：车机屏幕小、操作时间短、驾驶中要减少层级。把用户最常用的导航、音乐放到第一行，等于少点两下，直接关系到驾驶安全。也正因为如此，车厂常常不满足于 UsageStats 的「一年统计」，而是自己做「按时间段学习」：通勤时段推导航 + 播客，周末推充电 + 亲子内容。这就是从「静态最近使用」升级到「场景化推荐」的路径，起点就是这一行代码。",
+      "pitfalls": [
+        "把数据源当成「最近任务」。它查的是 UsageStats，跟任务栈无关，所以行为完全不同（新装应用不出现、老应用会过期消失）。",
+        "忘了过滤「只在后台跑过」的应用。推送类服务会占满第一行，用户看到一堆从不打开的图标。",
+        "忘了去重。跨年时同一个应用会出现两次，是那种「一眼就看出没测试」的 bug。",
+        "不足一行时不补空 View。图标被 weight 拉宽，视觉上明显异常。",
+        "recent_apps_row 的 setWeightSum 不设。weight 均分会失效，最后一格可能出现半个图标。"
+      ],
+      "quiz": [
+        {
+          "q": "「最近使用」的数据来自哪里？",
+          "o": [
+            "ActivityTaskManager 的任务栈",
+            "UsageStatsManager 的一年使用统计",
+            "桌面自己记录的一个 SharedPreferences 列表"
+          ],
+          "a": 1,
+          "w": "它查的是 queryUsageStats(INTERVAL_YEARLY, ...)，即使用统计，不是任务栈。所以刚装的 App 不会马上出现。"
+        },
+        {
+          "q": "为什么 getTotalTimeInForeground() == 0 的应用要跳过？",
+          "o": [
+            "因为它会崩溃",
+            "因为它只在后台运行过，不算用户「用过」，放第一行会误导",
+            "因为它的图标加载不出来"
+          ],
+          "a": 1,
+          "w": "前台时长为 0 表示用户从没把它打开到前台，这类多半是后台推送服务，放进「最近使用」毫无意义。"
+        },
+        {
+          "q": "最近只有 2 个应用但列数是 4，不补空 View 会怎样？",
+          "o": [
+            "编译报错",
+            "两个图标被 weight 拉宽，视觉上明显变形",
+            "后面的普通应用不会显示"
+          ],
+          "a": 1,
+          "w": "LinearLayout 按 weight 均分剩余空间，不补空位时 2 个图标各占一半宽度，看起来「突然变大了」。"
+        }
+      ],
+      "task": "在模拟器上做三个实验：① 装一个只有后台服务的应用（无 Launcher 入口），确认它不出现在最近使用；② 把 car_app_selector_column_number 从 4 改成 6，看最近使用那一行是否跟着变成 6 列（验证它是读配置而不是写死的）；③ 只留 1 个最近应用，把补空 View 那段注释掉，截图对比——你会亲眼看到图标被拉宽。三个实验做完，这个类就再也不会忘。",
+      "recap": [
+        "最近使用来自 UsageStats 的一年统计并降序排，不是任务栈；新装应用不会立刻出现，老应用会过期消失。",
+        "四层过滤：跳过自己、跳过纯后台、跳过无桌面入口（媒体服务免检后两条）、去重防跨年重复。",
+        "跨整行靠 SpanSizeLookup + ViewType + 稳定 itemId 三处配合；ViewHolder 用 weightSum 均分并补空 View 防变形。"
+      ]
+    },
+    {
+      "id": "s11-15",
+      "title": "定制实战：改背景、加卡片、换布局",
+      "from": [
+        15
+      ],
+      "level": "实战",
+      "minutes": 40,
+      "hook": "定制车机桌面，90% 的需求都能收成三件事：改颜色尺寸、加一张卡、调布局分块。真正难的不是改，是知道「改在哪里才不会影响别的车型」。",
+      "scene": "入职第一周，导师丢给你三个需求：把首页背景改成品牌蓝、加一张「充电状态」卡、把三块区域从「左右上 + 底部地图」改成「左窄右宽 + 底部地图」。你打开源码发现布局、颜色、卡片配置散在四个目录里，改了一处另一处样式就崩了。",
+      "analogy": "定制车机桌面像装修连锁酒店。你不能只装这一间房就完事——品牌方要求「所有门店风格统一，但每家的房型可以不同」。所以正确的做法是：公共风格放进「总部的设计手册」（资源 + overlayable），房型差异放进「这家店的施工图」（layout 变体）。改错地方，下次总部换手册，你这家店的墙就裂了。",
+      "goal": "能读出 car_launcher.xml 的三块约束关系并安全改布局；能说清「改颜色尺寸」为什么优先改 dimen/color 而不是改 layout；能识别 overlayable.xml 的作用（哪些资源允许被 RRO 覆盖），从而判断「我这个改动会不会影响别的车型」。",
+      "terms": [
+        {
+          "k": "car_launcher.xml",
+          "v": "首页布局。ConstraintLayout 三块：top_card（天气）、bottom_card（音乐）左右并列占上半部分，maps_card（CardView 包住 TaskView）占下半部分。"
+        },
+        {
+          "k": "car_launcher_multiwindow.xml",
+          "v": "多窗口/画中画模式下用的布局，不显示地图面板。因为分屏时把导航嵌进来会和系统的分屏逻辑冲突。"
+        },
+        {
+          "k": "overlayable.xml",
+          "v": "声明「这个 APK 里哪些资源允许被 RRO overlay 覆盖」，并规定策略（system|product|signature）。不在名单里的资源，overlay 改不动。"
+        },
+        {
+          "k": "RRO",
+          "v": "Runtime Resource Overlay。不修改原 APK，运行时用另一个 APK 里的同名资源替换。车厂按车型做差异化的标准手段。"
+        },
+        {
+          "k": "dimen / color 资源",
+          "v": "values/dimens.xml 与 colors.xml 里的尺寸与颜色定义。改视觉优先改这里，而不是把 layout 里的值写死——前者能被 overlay 覆盖，后者不能。"
+        },
+        {
+          "k": "ViewStub 延迟加载",
+          "v": "card_fragment.xml 里用 ViewStub 预置三种卡片内容布局，第一次用到才 inflate。省内存，也让一张卡能显示三种形态。"
+        }
+      ],
+      "points": [
+        "改布局前先看懂三块的约束关系。top_card 与 bottom_card 左右并列（top 的右边接 bottom 的左边），两者底部都接 maps_card 顶部，maps_card 铺满底部并到底。想改「左窄右宽」，给 top_card 一个固定宽度或 app:layout_constraintWidth_percent 就行，不要动约束链本身。",
+        "改视觉优先改 dimens/colors，不要在 layout 里写死。因为 dimens/colors 也在 overlayable.xml 名单里，能被 RRO 覆盖；layout 里写死 #00f 就只有重编 APK 才能改。这条规矩在车厂是硬性的：所有车型差异必须可 overlay。",
+        "加一张卡只有三步，但顺序别错：① 布局里确认容器 id（现有 top_card / bottom_card，或新增一个）；② 写一个类实现 HomeCardModule 并返回该 id 与 Fragment；③ 把类名加进 config_homeCardModuleClasses。三步之外 CarLauncher 一行都不用改——这就是插件化设计的回报。",
+        "改布局要考虑多窗口那一份。car_launcher.xml 是常态布局，car_launcher_multiwindow.xml 是分屏/画中画布局（不含地图）。只改前者，用户一分屏就会看到「风格突变」。AOSP 里那个 if (isInMultiWindowMode() || isInPictureInPictureMode()) 就是切换点。",
+        "overlayable.xml 是判断「这个改动会不会影响别的车型」的唯一依据。资源在里面 = 可以做车型差异化；不在里面 = 改了就是全局改。真实项目里加资源忘记加进 overlayable，是导致「A 车型改了 B 车型也跟着变」的经典事故。"
+      ],
+      "steps": [
+        {
+          "t": "先找色值与尺寸",
+          "d": "打开 values/colors.xml 与 dimens.xml，看需求要的那个颜色/间距是不是已经有条目（如 main_screen_widget_margin、launcher_card_corner_radius）。有就改值，不要新增。"
+        },
+        {
+          "t": "确认资源可被覆盖",
+          "d": "查 overlayable.xml 里有没有这个资源名。没有就补一行（type 要对：color/dimen/array/id）。这一步决定后续车型差异化能不能做。"
+        },
+        {
+          "t": "改 layout 的约束",
+          "d": "需要改分块比例就动约束：给 top_card 加 layout_constraintWidth_percent=\"0.35\" 之类。避免直接写死 dp 宽度，否则换屏幕尺寸就裂。"
+        },
+        {
+          "t": "同步改多窗口布局",
+          "d": "同样把 car_launcher_multiwindow.xml 改一遍风格（颜色尺寸会自然跟着资源走，但结构不同要单独调）。"
+        },
+        {
+          "t": "加新卡片",
+          "d": "实现 HomeCardModule 子类 → getCardResId 返回容器 id，getCardView 返回 Fragment → 类名写进 config_homeCardModuleClasses → 需要的话补 overlayable 条目。"
+        },
+        {
+          "t": "编译验证两种模式",
+          "d": "单编 CarLauncher push 后，先看常态布局，再手动进分屏/画中画看多窗口布局。两份都要对，才算改完。"
+        }
+      ],
+      "code": {
+        "title": "三块布局的真实结构与 overlayable 的用法",
+        "body": "<!-- ══ car_launcher.xml：三块区域的约束关系 ══ -->\n<androidx.constraintlayout.widget.ConstraintLayout\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"#00f\">          <!-- ← 想改背景，别写死在这里 -->\n\n    <!-- 左上：天气卡 -->\n    <com.android.car.ui.FocusArea\n        android:id=\"@+id/top_card\"\n        android:layout_width=\"0dp\" android:layout_height=\"0dp\"\n        android:layout_marginRight=\"@dimen/main_screen_widget_margin\"\n        app:layout_constraintLeft_toLeftOf=\"parent\"\n        app:layout_constraintTop_toTopOf=\"parent\"\n        app:layout_constraintRight_toLeftOf=\"@+id/bottom_card\"\n        app:layout_constraintBottom_toTopOf=\"@+id/maps_card\"/>\n\n    <!-- 右上：音乐卡 -->\n    <com.android.car.ui.FocusArea\n        android:id=\"@+id/bottom_card\"\n        android:layout_width=\"0dp\" android:layout_height=\"0dp\"\n        app:layout_constraintLeft_toRightOf=\"@+id/top_card\"\n        app:layout_constraintTop_toTopOf=\"parent\"\n        app:layout_constraintRight_toRightOf=\"parent\"\n        app:layout_constraintBottom_toTopOf=\"@+id/maps_card\"/>\n\n    <!-- 下方：地图（里面装 TaskView） -->\n    <androidx.cardview.widget.CardView\n        android:id=\"@+id/maps_card\"\n        style=\"@style/CardViewStyle\"\n        android:layout_width=\"0dp\" android:layout_height=\"0dp\"\n        android:layout_marginTop=\"@dimen/main_screen_widget_margin\"\n        app:layout_constraintLeft_toLeftOf=\"parent\"\n        app:layout_constraintTop_toBottomOf=\"@+id/bottom_card\"\n        app:layout_constraintBottom_toBottomOf=\"parent\"\n        app:layout_constraintRight_toRightOf=\"parent\"/>\n</androidx.constraintlayout.widget.ConstraintLayout>\n\n<!-- ══ 正确做法：把背景色抽成资源，并在 overlayable 里登记 ══ -->\n<!-- values/colors.xml -->\n<color name=\"launcher_bg\">#0A2A5E</color>\n\n<!-- 布局里引用资源，而不是写死色值 -->\n<!-- android:background=\"@color/launcher_bg\" -->\n\n<!-- ══ values/overlayable.xml：授权某些资源可被车型 overlay 覆盖 ══ -->\n<overlayable name=\"CarLauncher\">\n  <policy type=\"system|product|signature\">\n    <item type=\"array\" name=\"config_homeCardModuleClasses\"/>  <!-- 车型卡片清单 -->\n    <item type=\"array\" name=\"hidden_apps\"/>                    <!-- 车型隐藏应用 -->\n    <item type=\"dimen\" name=\"main_screen_widget_margin\"/>       <!-- 车型间距 -->\n    <item type=\"integer\" name=\"car_app_selector_column_number\"/><!-- 车型列数 -->\n  </policy>\n</overlayable>",
+        "note": "资料里的源码把 android:background 直接写死成 #00f（蓝色），是为了录制时一眼看出「我改的就是这里」。生产代码千万别这么写：写死色值既不能 overlay，也会在深色/浅色主题切换时失效。这就是「教学代码」和「生产代码」的区别，读别人代码时要能分辨哪些是演示用的临时改动。"
+      },
+      "car": "车厂的定制流程通常是这样的：平台团队维护一份 CarLauncher 主干，各车型项目只写一个很小的 overlay APK，里面就几行资源（背景色、列数、显示哪些卡、隐藏哪些应用）。OTA 时主干升级，overlay 不受影响。这套流程能成立的前提就是 overlayable.xml 登记齐全。所以你在车厂写代码，第一周就会被告知：新增任何可能因车型而异的资源，必须同时加进 overlayable，否则这个需求做不了差异化。",
+      "pitfalls": [
+        "在 layout 里写死颜色/尺寸。改一次要重编 APK，也无法做车型 overlay，是返工率最高的做法。",
+        "只改 car_launcher.xml 忘了 car_launcher_multiwindow.xml。一进分屏风格就突变。",
+        "新增资源没加进 overlayable.xml。后续车型差异化改不动，只能回头重构。",
+        "改约束时把 layout_constraintRight_toLeftOf 之类的关系链打断，出现「卡片重叠」或「某块消失」。",
+        "加卡片时 getCardResId 返回一个布局里不存在的 id。replace 抛 IllegalArgumentException，桌面直接崩，且是启动即崩。"
+      ],
+      "quiz": [
+        {
+          "q": "要把首页背景改成品牌色，最正确的做法是？",
+          "o": [
+            "在 car_launcher.xml 里改 android:background=\"#0A2A5E\"",
+            "抽成 colors.xml 里的 color 资源，并在 overlayable.xml 里登记，布局引用资源",
+            "在 CarLauncher.java 里 setBackgroundColor"
+          ],
+          "a": 1,
+          "w": "抽成资源才能被 RRO overlay 覆盖，实现车型差异化；写死色值或代码里设色都等于把定制能力锁死。"
+        },
+        {
+          "q": "overlayable.xml 的作用是？",
+          "o": [
+            "列出 APK 的所有资源清单，供编译期检查",
+            "声明哪些资源允许被 RRO overlay 覆盖，以及覆盖策略（system|product|signature）",
+            "定义资源的默认值"
+          ],
+          "a": 1,
+          "w": "它是 RRO 的授权名单：不在名单里的资源，overlay APK 改不动。所以新增资源要同步登记，否则做不了车型差异化。"
+        },
+        {
+          "q": "为什么改布局要同时看 car_launcher_multiwindow.xml？",
+          "o": [
+            "因为它更省内存",
+            "因为多窗口/画中画模式下用的是另一份布局（不含地图），只改一份会风格突变",
+            "因为它是 car_launcher.xml 的备份"
+          ],
+          "a": 1,
+          "w": "isInMultiWindowMode() || isInPictureInPictureMode() 时 setContentView 用的是 multiwindow 那份。两份都改才完整。"
+        }
+      ],
+      "task": "做一次完整的定制：① 把首页背景改成自己定义的品牌色（走 colors.xml + overlayable）；② 把 top_card : bottom_card 的宽度从 1:1 改成 3:7（用 constraintWidth_percent）；③ 加一张「充电卡」，显示「充电中 · 82% · 剩余 45 分钟」；④ 把 car_launcher_multiwindow.xml 也统一一下配色；⑤ 单编 push，分别在常态和分屏两种模式下截图确认。做完拍照存档，这就是你简历里「车机桌面定制」的实证。",
+      "recap": [
+        "三块布局靠约束链组织（上两块左右并列、下块地图），改比例动 constraintWidth_percent，别写死 dp。",
+        "视觉定制一律走 colors/dimens 资源并在 overlayable.xml 登记，才能做车型 RRO 差异化；写死色值等于放弃定制能力。",
+        "加卡片三步：容器 id → 实现 HomeCardModule → 加进 config 数组；改布局要同时覆盖多窗口那份。"
+      ]
+    },
+    {
+      "id": "s11-16",
+      "title": "单独编译、全量整合、起模拟器验证",
+      "from": [
+        16
+      ],
+      "level": "实战",
+      "minutes": 40,
+      "hook": "改完 Launcher 到看见效果，中间隔着一整套编译链路：单独编模块、整合进系统、烧进模拟器。少走一步，你看到的都是旧画面。",
+      "scene": "你把背景改成蓝色，执行 mm 编出 APK，adb install 装上去，打开桌面——还是原来的样子。你以为是代码没生效，反复改、反复装，半小时过去。真相是：CarLauncher 是 priv-app 里的系统应用，用 adb install 覆盖的那份被系统的旧版本顶掉了。",
+      "analogy": "单独编译像「只换一根水管」，全量整合像「把新水管接到整栋楼的水路上」，起模拟器像「开水测试」。只换水管不接管，水龙头里流出来的还是老水。",
+      "goal": "能读懂 CarLauncher 的 Android.bp（library + app 两段、overrides、privileged、certificate）；能走通「mm 单编 → m 整合 → 起模拟器」的完整链路；知道为什么要用 sdk_car_x86_64-userdebug、以及首次编译为什么那么久（磁盘/内存/交换空间的真实门槛）。",
+      "terms": [
+        {
+          "k": "android_library / android_app",
+          "v": "Soong 的两种模块。CarLauncher-core 是 library（编出 jar + 资源），CarLauncher 是 app（编出 APK 并装进 system）。app 通过 static_libs 引用 library。"
+        },
+        {
+          "k": "overrides",
+          "v": "声明「我取代谁」。CarLauncher 里写了 Launcher2 / Launcher3 / Launcher3QuickStep，意味着系统里这些桌面会被移除，HOME 键只拉起 CarLauncher。"
+        },
+        {
+          "k": "privileged: true",
+          "v": "让 APK 装进 /system/priv-app 而不是 /system/app。只有 priv-app 里的应用才能拿到 signature|privileged 级权限（如绑定 Car 服务）。"
+        },
+        {
+          "k": "certificate: \"platform\"",
+          "v": "用平台证书签名。这是能调用 hide API（TaskView、ActivityTaskManager 等）的前提，也是和 system_server 同签名的前提。"
+        },
+        {
+          "k": "mm / mmm / m",
+          "v": "mm 编当前目录模块；mmm 编指定路径模块；m 全量编（或 m CarLauncher 只编某模块但走完整依赖图）。改完代码先用 mm 快速验证编译，最后用 m 整合。"
+        },
+        {
+          "k": "sdk_car_x86_64-userdebug",
+          "v": "车载模拟器目标。x86_64 是模拟器 CPU 架构，userdebug 带 root 与调试能力。资料里的 aosp_car_x86_64 会缺 userdata-qemu.img，所以推荐 sdk_car。"
+        }
+      ],
+      "points": [
+        "Android.bp 分两段是关键设计。android_library（CarLauncher-core）承载所有 java 与 res，android_app（CarLauncher）只做打包与安装属性。这样拆分的好处：CarLauncher-core 可以被别的模块当静态库复用（比如某个车厂的定制桌面沿用同一套卡片代码），而 app 段只关心「我装到哪、我取代谁」。",
+        "overrides 是「抢 HOME 键」的正式手段。Launcher2 / Launcher3 / Launcher3QuickStep 是 AOSP 自带的三代桌面，不 overrides 的话系统里会有多个 HOME 候选，用户按 HOME 可能起的是 Launcher3。写了 overrides，编译系统会把这几个从镜像里剔除，只留 CarLauncher。",
+        "privileged: true + certificate: \"platform\" 两个缺一不可。前者决定装到 priv-app（能拿特权权限），后者决定用平台签名（能调 hide API）。这也是为什么你不能用 AS 直接 Run 到车机上调试——签名对不上，TaskView 那套类直接拒绝服务。",
+        "单独编译只能验证「能编过」，看不到效果。因为改的是系统应用，必须整合进 system.img 并用模拟器启动。想快速看效果有两条路：① m 整合后重开模拟器（最可靠）；② 用 adb root + adb remount 后把 APK push 到 /system/priv-app/CarLauncher/ 再重启（快，但容易忘同步）。",
+        "编译门槛是真实存在的：官方要求 16G 以上内存 + 至少 400G 磁盘，实际首次全量编译在笔记本 VM 上要几小时到十几个小时（资料里直说「三天三夜」）。缓解手段是加交换空间（Linux swap，资料里借了 20G）。这不是玄学，是 cc1plus 编译大量 C++ 时的内存峰值决定的——内存不够会被 OOM Killer 直接杀掉，报错看起来像「随机失败」。"
+      ],
+      "steps": [
+        {
+          "t": "初始化编译环境",
+          "d": "source build/envsetup.sh 让 mm/mmm/lunch 这些命令可用。每开一个新终端都要 source 一次，忘了会提示 command not found。"
+        },
+        {
+          "t": "选对 lunch 目标",
+          "d": "lunch sdk_car_x86_64-userdebug。别用 aosp_car_x86_64，资料里实测会因为缺 userdata-qemu.img 起不来；也别用 eng，性能差很多。"
+        },
+        {
+          "t": "单编模块快速验证",
+          "d": "cd packages/apps/Car/Launcher 后 mm，或任意目录 mmm packages/apps/Car/Launcher。这一步只验证语法与资源，几分钟出结果，改代码阶段用这个循环最快。"
+        },
+        {
+          "t": "全量整合进镜像",
+          "d": "m（或 make -j 加核数）。改系统应用必须走这一步，产物会进 out/target/product/<target>/system/priv-app/CarLauncher/。首次很慢，之后增量只要几十分钟。"
+        },
+        {
+          "t": "起模拟器看效果",
+          "d": "emulator（或 emulator -wipe-data 彻底重来）。模拟器会读 out 目录里的镜像，所以不必手动刷机。第一次启动通常要几分钟。"
+        },
+        {
+          "t": "用日志确认真的生效",
+          "d": "adb logcat | grep -E \"Derry|CarLauncher|AppGridActivity\" 看有没有你加的日志；adb shell dumpsys activity activities | grep -i carlauncher 确认前台是哪个组件。"
+        },
+        {
+          "t": "两条快速验证路线",
+          "d": "急的时候：adb root && adb remount，把 APK push 到 /system/priv-app/CarLauncher/CarLauncher.apk，adb reboot。慢但稳的时候：m + emulator。两条都要会，别只会一条。"
+        }
+      ],
+      "code": {
+        "title": "Android.bp 逐行 + 完整编译命令链",
+        "body": "// ══ 第一段：library，承载代码与资源 ══\nandroid_library {\n  name: \"CarLauncher-core\",\n  platform_apis: true,              // 允许用 hide API\n  srcs: [\"src/**/*.java\"],\n  resource_dirs: [\"res\"],\n  static_libs: [\n      \"androidx-constraintlayout_constraintlayout-solver\",\n      \"androidx-constraintlayout_constraintlayout\",\n      \"androidx.lifecycle_lifecycle-extensions\",\n      \"car-media-common\", \"car-telephony-common\", \"car-ui-lib\",\n      \"WindowManager-Shell\",         // ← TaskView 的来源，没它编不过\n  ],\n  libs: [\"android.car\"],            // 车相关 API（Car/CarPackageManager...）\n  manifest: \"AndroidManifest.xml\",\n}\n\n// ══ 第二段：app，只管打包与安装属性 ══\nandroid_app {\n    name: \"CarLauncher\",           // 最终产物名，必须是 CarLauncher\n    resource_dirs: [],             // 资源已在 library 编过，这里不再编\n    platform_apis: true,\n    required: [\"allowed_privapp_com.android.car.carlauncher\"], // privapp 白名单\n    certificate: \"platform\",       // 平台签名 → 才能调 hide API\n    privileged: true,              // 装进 /system/priv-app\n    overrides: [                   // 抢 HOME：剔除其它桌面\n        \"Launcher2\", \"Launcher3\", \"Launcher3QuickStep\",\n    ],\n    static_libs: [\"CarLauncher-core\"],\n    libs: [\"android.car\"],\n    optimize: { enabled: false },   // 不跑 R8/ProGuard，系统应用无需混淆\n    dex_preopt: { enabled: false }, // 不做预优化，省编译时间\n}\n\n// ══ 命令链 ══\n# ① 每开一个终端都要执行\nsource build/envsetup.sh\n\n# ② 选择车载模拟器目标（x86_64 + userdebug）\nlunch sdk_car_x86_64-userdebug\n\n# ③ 改代码阶段：单编模块，几分钟一轮\ncd packages/apps/Car/Launcher\nmm\n# 或在任意目录：\nmmm packages/apps/Car/Launcher\n\n# ④ 要看到效果：全量整合（首次极慢，之后增量）\nm -j$(nproc)\n\n# ⑤ 起模拟器\nemulator\n\n# ⑥ 快速验证的另一条路（不进镜像，直接换 APK）\nadb root && adb remount\nadb push $OUT/system/priv-app/CarLauncher/CarLauncher.apk \\\n         /system/priv-app/CarLauncher/CarLauncher.apk\nadb reboot\n\n# ⑦ 确认生效\nadb logcat | grep -E \"CarLauncher|AppGridActivity|Derry\"\nadb shell dumpsys activity activities | grep -i carlauncher",
+        "note": "注意 resource_dirs: [] 这一行——app 段空着，因为资源在 library 段已经编过。如果在这里又写 res，会出现「资源重复定义」或者两个 R 类打架的诡异编译错误。Soong 的 library + app 拆分不是风格问题，是必须理解的依赖边界：library 产 R 与 jar，app 只负责打包签名的最后一公里。"
+      },
+      "car": "车厂的日常编译不是「编一个 App」，而是「编一整个车机镜像」。一个车型项目动辄几百个模块：桌面、空调、仪表、语音、OTA、诊断……所以工程师的循环是：先在模块目录 mm 快速验证（几分钟），确认没问题再交给 CI 跑全量（几小时）。新人最容易犯的错是每次都跑全量，一天只能改两三个问题。第二条经验是「不要相信 adb install」——系统应用装进去会被旧版本顶掉，必须走 priv-app 覆盖 + reboot，或者干脆重新起模拟器。",
+      "pitfalls": [
+        "用 adb install 安装 CarLauncher。系统 priv-app 里的旧版本会顶掉，你看到的永远是旧界面，白折腾半天。",
+        "lunch 选了 aosp_car_x86_64-userdebug。资料里实测会因缺 userdata-qemu.img 起不来，改用 sdk_car_x86_64-userdebug。",
+        "忘了 source build/envsetup.sh。mm / lunch / emulator 全部 command not found。",
+        "app 段重复写了 resource_dirs: [\"res\"]。资源重复定义，编译报错，且报错位置很迷惑。",
+        "内存不足硬编。cc1plus 被杀，报错随机且难查；先加 swap 或减少 -j 并行数。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么用 adb install 装 CarLauncher 看不到改动？",
+          "o": [
+            "因为 APK 签名不对",
+            "因为它是 priv-app 系统应用，旧的系统版本会覆盖掉你装的这份",
+            "因为需要重启手机"
+          ],
+          "a": 1,
+          "w": "系统应用在 /system/priv-app 里，adb install 装到 /data 的那份会被系统版顶掉。要么 push 到 priv-app 覆盖，要么整合进镜像重起模拟器。"
+        },
+        {
+          "q": "overrides 里写 Launcher2 / Launcher3 的作用是？",
+          "o": [
+            "提高编译优先级",
+            "让系统剔除这些桌面，按 HOME 只拉起 CarLauncher",
+            "兼容旧版本 API"
+          ],
+          "a": 1,
+          "w": "overrides 声明「我取代谁」。不写的话镜像里会有多个 HOME 候选，按 HOME 键可能起的是 Launcher3 而不是车机桌面。"
+        },
+        {
+          "q": "privileged: true 和 certificate: \"platform\" 分别解决什么？",
+          "o": [
+            "前者装进 priv-app 拿特权权限，后者用平台签名才能调 hide API",
+            "两者都是为了减小包体积",
+            "前者是签名，后者是安装路径"
+          ],
+          "a": 0,
+          "w": "privileged 决定安装路径（/system/priv-app），certificate 决定签名（platform）。调 TaskView 这类 hide API 必须平台签名，拿 Car 服务特权权限必须 priv-app。"
+        }
+      ],
+      "task": "完整走一遍链路：① 在 CarLauncher.onCreate 里加一行 Log.d(\"MyTag\", \"hello launcher\"); ② mm 单编确认能过；③ m 全量整合；④ emulator 启动；⑤ adb logcat | grep MyTag 看到日志，证明改动生效；⑥ 再把 car_launcher.xml 的背景改成明显颜色，用「push 到 priv-app + reboot」这条路验证，对比两种方式各自耗时。做完这一步，你以后改系统应用就不会再怀疑「是不是没生效」了。",
+      "recap": [
+        "Android.bp 拆 library + app 两段：library 编代码资源，app 管签名、安装路径、overrides 抢 HOME，app 段 resource_dirs 要留空。",
+        "改系统应用必须走 mm 快速验证 → m 整合 → emulator 启动；adb install 会被 priv-app 旧版本顶掉。",
+        "lunch 用 sdk_car_x86_64-userdebug；首次全量编译对内存/磁盘/swap 要求很高，内存不足表现为随机编译失败。"
+      ]
+    }
+  ]
+}

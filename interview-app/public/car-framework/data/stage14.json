@@ -1,0 +1,2375 @@
+{
+  "id": "s14",
+  "no": 14,
+  "title": "蓝牙与 BLE 车载通信实战",
+  "subtitle": "GAP 广播扫描 / GATT 四层模型 / 配对与加密 / MTU 与连接参数 / GATT Server / HCI-L2CAP-ATT-GATT / btsnoop 抓包分析",
+  "source": "本机资料：E://BaiduNetdiskDownload//00.资料//11-12章 蓝牙（含「Android Ble 从理论到实战」8 大模块思维导图、蓝牙.pdf 课件、android-BluetoothLeGatt-master 官方示例源码，以及真实设备抓取的 btsnoop_hci.log 共 1070 条 HCI 记录）",
+  "why": "蓝牙是车载外设通信里最容易被低估的一块：数字钥匙、胎压监测、HUD、后排遥控都靠它。但多数人只会调 connectGatt，一遇到「扫不到 / 连不上 / 收不到通知」就无从下手。这一阶段把 BLE 从广播字节一直讲到 HCI 抓包，用一份真实设备的 1070 条日志把整条链路走通，目的是让你能独立定位现场问题，而不是只会照抄示例。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "蓝牙简介：经典蓝牙与 BLE 的分野"
+    },
+    {
+      "no": 2,
+      "title": "广播格式：31 字节里装了什么"
+    },
+    {
+      "no": 3,
+      "title": "扫描：interval 与 window 的节奏"
+    },
+    {
+      "no": 4,
+      "title": "扫描 API 介绍"
+    },
+    {
+      "no": 5,
+      "title": "蓝牙连接与 5.0 新特性"
+    },
+    {
+      "no": 6,
+      "title": "自动回连：白名单与定向广播"
+    },
+    {
+      "no": 7,
+      "title": "连接 API 介绍"
+    },
+    {
+      "no": 8,
+      "title": "服务 Service"
+    },
+    {
+      "no": 9,
+      "title": "特征 Characteristic"
+    },
+    {
+      "no": 10,
+      "title": "描述符 Descriptor"
+    },
+    {
+      "no": 11,
+      "title": "权限 Properties 与 Permissions"
+    },
+    {
+      "no": 12,
+      "title": "找服务 API 介绍"
+    },
+    {
+      "no": 13,
+      "title": "传统配对方式"
+    },
+    {
+      "no": 14,
+      "title": "安全连接配对方式"
+    },
+    {
+      "no": 15,
+      "title": "加密与绑定"
+    },
+    {
+      "no": 16,
+      "title": "MTU 协商"
+    },
+    {
+      "no": 17,
+      "title": "连接参数 interval / latency / timeout"
+    },
+    {
+      "no": 18,
+      "title": "性能优化"
+    },
+    {
+      "no": 19,
+      "title": "MTU 与连接参数 API 介绍"
+    },
+    {
+      "no": 20,
+      "title": "从机角色 App Demo 源码分析"
+    },
+    {
+      "no": 21,
+      "title": "开发主机角色 App"
+    },
+    {
+      "no": 22,
+      "title": "HCI 协议简介"
+    },
+    {
+      "no": 23,
+      "title": "L2CAP 协议简介"
+    },
+    {
+      "no": 24,
+      "title": "ATT 协议简介"
+    },
+    {
+      "no": 25,
+      "title": "GATT 协议简介"
+    },
+    {
+      "no": 26,
+      "title": "btsnoop_hci.log 分析"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s14-01",
+      "title": "BLE 全景：经典蓝牙、低功耗蓝牙与车上的三种用法",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 25,
+      "hook": "同一个「蓝牙」名字下面，其实是两套几乎不兼容的协议。你手机连耳机用的是经典蓝牙（BR/EDR），连手环用的是低功耗蓝牙（BLE）。车主钥匙、胎压计、HUD 用的是 BLE，车载免提用的是经典蓝牙——搞混了，方案从一开始就是错的。",
+      "scene": "需求评审上产品说「做个蓝牙钥匙，靠近自动解锁」。你按经典蓝牙的思路写了配对流程，做了三天被硬件同事拦下：钥匙是 BLE 的，广播包里带的是厂商自定义数据，根本不需要配对，也不需要连接——扫到广播就该判断距离了。三天白做。",
+      "analogy": "经典蓝牙像「打电话」：要先拨号、建立连接、双方确认，然后才能说话，链路一直在，耗电也一直在。BLE 像「发传单」：我站在路口不断往外撒传单（广播），谁想看就捡一张，不想看就走开；只有真有事要谈，才找个地方坐下来聊（建立连接）。发传单的成本远低于一直占着电话线。",
+      "goal": "能一句话说清经典蓝牙与 BLE 的本质差别（持续链路 vs 广播+按需连接）；能说出 BLE 里的两个角色（GAP Central / Peripheral）与两个模型（GAP / GATT）；能判断车载场景（数字钥匙、胎压、HUD、手机互联、免提）分别该用哪一套。",
+      "terms": [
+        {
+          "k": "BR/EDR",
+          "v": "Basic Rate / Enhanced Data Rate，也就是「经典蓝牙」。为持续音频流设计，速率高、功耗高。车载免提、A2DP 音乐走这条路。"
+        },
+        {
+          "k": "BLE",
+          "v": "Bluetooth Low Energy，低功耗蓝牙。为「小数据、低频次、长待机」设计，靠广播 + 短连接工作。"
+        },
+        {
+          "k": "GAP",
+          "v": "Generic Access Profile，负责「设备怎么被发现、怎么连上」。定义广播、扫描、发起连接、角色（Central/Peripheral/Broadcaster/Observer）。"
+        },
+        {
+          "k": "GATT",
+          "v": "Generic Attribute Profile，负责「连上之后怎么读写数据」。它把数据组织成 Service / Characteristic / Descriptor 三层。"
+        },
+        {
+          "k": "Central",
+          "v": "主机/中心角色，负责扫描并发起连接。手机、车机通常演这个角色。"
+        },
+        {
+          "k": "Peripheral",
+          "v": "从机/外设角色，负责广播并等待被连接。钥匙、胎压计、手环演这个角色。"
+        },
+        {
+          "k": "广播包",
+          "v": "Peripheral 周期性发出的数据包，最大 31 字节（5.0 扩展广播可更长）。不建立连接也能被读到。"
+        }
+      ],
+      "points": [
+        "两套协议不通用。BLE 的设备不能被经典蓝牙的方式连接，反之亦然。有些芯片支持「双模」，但也有大量芯片只支持其中一种。选型第一步不是选 API，是确认对面芯片支持哪套。",
+        "BLE 的核心是「不连接也能通信」。Peripheral 每 20ms~10.28s 发一次广播包，里面能塞 31 字节自定义数据。Observer 扫到广播就能拿到这些数据——数字钥匙的「靠近判断」、iBeacon 的「位置触发」全靠这个，全程没有建立过连接，功耗极低。",
+        "一旦需要「双向、可靠、有应答」的通信，才建立连接。连接后进入 GATT 世界：Client 读/写 Server 上的 Characteristic。注意 BLE 里「Server」指的是数据提供方（通常是 Peripheral），跟经典蓝牙的主从概念不要混。",
+        "车载场景按数据特征分流。数字钥匙/胎压/HUD/传感器 → BLE（小数据、要省电、可能只要广播）；免提通话/音乐 → 经典蓝牙（要连续音频流）；手机互联（CarPlay/Android Auto）→ 其实走 Wi-Fi + 经典蓝牙做握手，跟 BLE 无关。",
+        "Android 侧的入口不一样。BLE 用 BluetoothLeScanner / BluetoothGatt；经典蓝牙用 BluetoothAdapter.startDiscovery + BluetoothSocket。两套 API 几乎无交集。所以「我们 App 要连蓝牙设备」这句话，必须追问一句「哪套蓝牙」。"
+      ],
+      "steps": [
+        {
+          "t": "确认对面是 BLE 还是经典蓝牙",
+          "d": "看硬件规格书里的芯片型号，或看它对外的服务：BLE 一定有 GATT 服务表（有 0x180F 电池、0x180A 设备信息这类 16 位 UUID）；经典蓝牙通常有 SPP（串口）、A2DP、HFP 这些 profile。"
+        },
+        {
+          "t": "确认是否需要建立连接",
+          "d": "如果只需要周期性读一个数值（电量、胎压、温度），优先考虑「只扫描广播不连接」——功耗低一个数量级，也没有连接维护的心智负担。"
+        },
+        {
+          "t": "确认谁演 Central 谁演 Peripheral",
+          "d": "车机通常是 Central（主动扫、主动连），外设是 Peripheral。但也有反例：数字钥匙方案里车是 Peripheral（车在广播自己的存在），钥匙是 Central。角色定错，代码结构会全错。"
+        },
+        {
+          "t": "在 AndroidManifest 里把权限与特性声明补齐",
+          "d": "BLUETOOTH_SCAN / BLUETOOTH_CONNECT（Android 12+）或旧版的 BLUETOOTH + BLUETOOTH_ADMIN + 定位权限；再用 uses-feature 声明 android.hardware.bluetooth_le，避免装到不支持的设备上。"
+        },
+        {
+          "t": "用 nRF Connect 先手工走一遍",
+          "d": "写代码前先用 nRF Connect 扫一遍、连一遍、把服务表截图存下来。这张截图就是你后面所有代码的验收标准，比任何文档都可靠。"
+        }
+      ],
+      "code": {
+        "title": "两套蓝牙的选型对照表",
+        "body": "┌─────────────┬──────────────────────┬──────────────────────┐\n│             │ 经典蓝牙 BR/EDR       │ BLE 低功耗蓝牙        │\n├─────────────┼──────────────────────┼──────────────────────┤\n│ 设计目标     │ 连续音频流            │ 小数据 + 长待机       │\n│ 发现方式     │ inquiry  Inquiry      │ 广播包 ADV_IND        │\n│ 连接         │ 必须先配对 + 连接     │ 可只扫广播，不连接     │\n│ 数据模型     │ Profile（HFP/A2DP/SPP）│ GATT（Service/Char） │\n│ Android API  │ BluetoothSocket      │ BluetoothGatt        │\n│ 典型功耗     │ 几十 mA              │ 广播期 uA 级          │\n│ 车上用途     │ 免提通话、音乐、SPP   │ 数字钥匙、胎压、HUD    │\n└─────────────┴──────────────────────┴──────────────────────┘\n\n一句话判断法：\n  要「连续传音频」        -> 经典蓝牙\n  要「隔一会儿读一个数」  -> BLE，且优先只扫广播\n  要「双向可靠小数据交互」-> BLE + GATT 连接",
+        "note": "这张表看着简单，但它是排错的第一道分水岭。现场最常见的错误是「拿经典蓝牙的 SPP 思路去做 BLE」，写出 createRfcommSocketToServiceRecord 去连一个 BLE 外设，永远连不上还找不到原因。反过来也有：想用 BLE 传音频流，带宽根本不够。记住这条：经典蓝牙传流，BLE 传值。"
+      },
+      "car": "车厂的数字钥匙方案里，BLE 只是「发现」这一层。真实链路是：车端 BLE 广播 → 手机扫到 → 用 BLE 建立短连接做一次挑战应答（认证）→ 认证通过后升级到 UWB 或 Wi-Fi 做精确定位与大数据通道。所以你看到的「蓝牙钥匙」很少纯靠蓝牙工作，蓝牙负责「可靠地知道对方在附近」，这是它的强项：广播不需要连接、不需要配对、被扫到就能开始。面试时能讲清这个分层，比只会调 connectGatt 高一个层次。",
+      "pitfalls": [
+        "把「蓝牙」当成一套技术。先用一句话确认是 BLE 还是经典蓝牙，否则后面全部白做。",
+        "以为数字钥匙要靠蓝牙传数据。蓝牙在钥匙方案里主要负责发现与认证握手，定位靠 UWB、大数据靠 Wi-Fi。",
+        "拿 SPP（串口）的思路去连 BLE 设备，用 createRfcommSocketToServiceRecord 连 0x180F 服务，永远连不上。",
+        "忽略 Android 12 的权限变化。BLUETOOTH_SCAN 与 BLUETOOTH_CONNECT 是运行时权限，漏了就是扫不到设备还不报错。",
+        "忘记声明 uses-feature android.hardware.bluetooth_le=\"false\"，导致无 BLE 的设备在应用商店直接被过滤掉。"
+      ],
+      "quiz": [
+        {
+          "q": "数字钥匙方案中，为什么常用「只扫广播不连接」来判断钥匙靠近？",
+          "o": [
+            "因为 BLE 连接太慢，扫描更快",
+            "因为广播不用建立连接、不用配对，功耗极低且能立刻拿到数据",
+            "因为 BLE 不支持连接"
+          ],
+          "a": 1,
+          "w": "广播包是单向的、周期发送的，Observer 扫到就能读，全程不建链路。这对「长期待机、随时感知」的钥匙场景是最优解，功耗比维持连接低一个数量级以上。"
+        },
+        {
+          "q": "BEL 连接之后，「GATT Server」通常指哪个角色？",
+          "o": [
+            "手机这类主动发起方",
+            "提供数据的设备（通常是 Peripheral 外设）",
+            "蓝牙芯片本身"
+          ],
+          "a": 1,
+          "w": "GATT 里 Server 是「存数据、响应读写」的一方，通常就是外设；Client 是「发起读写」的一方，通常是手机或车机。注意这跟 GAP 的主从是两个不同维度的概念。"
+        },
+        {
+          "q": "下面哪个场景必须用经典蓝牙而不是 BLE？",
+          "o": [
+            "每 5 秒读一次胎压",
+            "车载免提通话与音乐播放",
+            "靠近自动解锁"
+          ],
+          "a": 1,
+          "w": "免提与音乐是连续的音频流，需要稳定带宽与时延保证，这是经典蓝牙（HFP/A2DP）的设计目标。BLE 的速率与调度机制不适合传音频流。"
+        }
+      ],
+      "task": "打开手机的 nRF Connect（或车机上的 Bluetooth Scanner），扫一遍周边设备，把结果分成三类：①只看到广播没连过的；②能连上看得到服务表的；③看起来是经典蓝牙的（名字带 -AVRCP、Car Multimedia 之类）。对第 ② 类各截一张服务表截图，标出 Service UUID、Characteristic UUID 与 Properties。这张清单就是你后面每节课的对照物。",
+      "recap": [
+        "经典蓝牙为连续音频流设计，BLE 为小数据 + 长待机设计，两套协议不通用，选型第一步是分流。",
+        "BLE 的关键能力是「不连接也能通信」——广播包 31 字节，Observer 扫到即读，数字钥匙就靠这个。",
+        "BLE 里 GAP 管「发现与连接」，GATT 管「连上之后怎么读写」，Central/Peripheral 与 Client/Server 是两个不同维度的角色。"
+      ]
+    },
+    {
+      "id": "s14-02",
+      "title": "广播包逐字节：31 字节里到底装了什么",
+      "from": [
+        2
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "BLE 广播包总共 31 字节的负载，要装下设备名、发射功率、服务 UUID、厂商自定义数据——装不下怎么办？装「精简版」，剩下的等你连上来再问。理解这个 31 字节的分配逻辑，你才能看懂任何一包真实广播。",
+      "scene": "你抓到一个 iBeacon，想解析出它的 UUID 和 Major/Minor，结果照着协议文档拼了半天，Major 和 Minor 是反的，UUID 也读成了乱码。原因是广播数据是「长度 + 类型 + 值」的 TLV 结构，而且多字节字段全是小端——你不知道这两条，就永远解析不对。",
+      "analogy": "广播包像集装箱：箱子上贴了一张「装箱单」，每一项都是「这段多长（长度）、里面是什么类别（类型）、具体内容（值）」。收货人不用开箱，看装箱单就知道里面有什么。31 字节的限制意味着装箱单只能写关键几项，想看得更细，得让货主把整箱打开（建立连接）。",
+      "goal": "能画出 ADV_IND 广播包的结构（前导码/接入地址/PDU头/AdvA/AdvData/CRC）；能把 31 字节的 AdvData 按 AD Structure（长度+类型+值）逐条拆开；能读懂真实抓包里 02 01 1a / 02 0a 0c / 0a ff 4c 00 这种片段在说什么。",
+      "terms": [
+        {
+          "k": "AdvA",
+          "v": "Advertising Address，广播方地址，6 字节。可以是 Public（固定）或 Random（随机，保护隐私）。"
+        },
+        {
+          "k": "AD Structure",
+          "v": "广播数据的组织单位：1 字节长度 + 1 字节 AD Type + N 字节 AD Data。长度字节含类型字节本身，不含自己。"
+        },
+        {
+          "k": "AD Type 0x01",
+          "v": "Flags，标志位。0x06 = LE General Discoverable + 不支持经典蓝牙；0x1A = 再加 LE Only。"
+        },
+        {
+          "k": "AD Type 0x09",
+          "v": "Complete Local Name，完整设备名。0x08 是缩短版名字。"
+        },
+        {
+          "k": "AD Type 0x0A",
+          "v": "TX Power Level，发射功率（dBm，有符号字节）。接收端用 它来估算距离。"
+        },
+        {
+          "k": "AD Type 0xFF",
+          "v": "Manufacturer Specific Data，前 2 字节是蓝牙 SIG 分配的公司 ID（小端），后面全是厂商自定义。iBeacon、小米、Apple 都靠它。"
+        },
+        {
+          "k": "iBeacon 格式",
+          "v": "厂商数据里：0x004C（Apple）+ 0x02 0x15 + 16 字节 UUID + 2 字节 Major + 2 字节 Minor + 1 字节 校准 RSSI，全小端。"
+        }
+      ],
+      "points": [
+        "广播不是「一个整块」，而是一串 AD Structure 首尾相接。解析必须循环：读第 1 字节长度 L，跳过 L 字节，再读下一个长度，直到把缓冲区走完。任何「按固定偏移取字段」的写法都必然出错。",
+        "多字节字段统一小端（Little Endian）。Major = 0x0001 在报文里是 01 00。iBeacon 的 16 字节 UUID 也是「按字节顺序直接摆」，但蓝牙 SIG 的字符串表示是「高位在前、分段反转」，所以打印时要做格式转换，这是最容易读成乱码的地方。",
+        "31 字节是硬限制，所以广播数据要挑重点。常见的分配是：3 字节放 Flags、3 字节放 TX Power、11 字节放厂商数据，剩下就不多了。设备名放不下就只放缩短版，或者干脆不放——连上来再读 0x2A00（Device Name）。",
+        "扫描响应（Scan Response）是第二份 31 字节。Central 发 Scan Request 后，Peripheral 可以再回 31 字节，这 31 字节常用来放完整设备名或额外服务 UUID。所以「为什么扫不到设备名」常常是：名字在扫描响应里，而你的扫描没开 active scan。",
+        "看真实广播要连「物理层参数」一起看。同一个包，RSSI -88 和 -50 意味着距离差十倍以上；TX Power 告诉你它自称发了多强。用「RSSI - TX Power」可以粗略算路径损耗，这是距离估算最朴素的做法（误差很大，但方向对）。"
+      ],
+      "steps": [
+        {
+          "t": "先认出 PDU 类型",
+          "d": "最常见的四种：ADV_IND（可连接可扫描，一般设备）、ADV_NONCONN_IND（只广播不可连，iBeacon）、ADV_SCAN_IND（可扫描不可连）、ADV_DIRECT_IND（定向广播，快速回连用）。类型决定了你后续能做什么。"
+        },
+        {
+          "t": "定位 AdvData 起点",
+          "d": "PDU 头 2 字节 → AdvA 6 字节 → AdvData。若是对端发来的扫描响应，AdvA 换成 ScanRspA，结构一样。"
+        },
+        {
+          "t": "循环切分 AD Structure",
+          "d": "i = 0; while (i < len) { L = data[i]; type = data[i+1]; value = data[i+2 .. i+L]; i += L + 1; }。注意 L 不包含长度字节自己，所以步进是 L+1。"
+        },
+        {
+          "t": "按类型分派解析",
+          "d": "0x01 查 Flags 位；0x09 直接当 UTF-8 字符串；0x03 是 16 位 UUID 列表（两个一组，小端）；0xFF 先取公司 ID 再按厂商格式解析。"
+        },
+        {
+          "t": "最后做一次「长度对账」",
+          "d": "把每条 AD Structure 的 (L+1) 累加，必须正好等于 AdvData 长度。对不上说明有分包、有填充或者解析偏了一位——这一步能抓出 90% 的手写解析 bug。"
+        }
+      ],
+      "code": {
+        "title": "一包真实广播的逐字节拆解（来自本课抓包）",
+        "body": "原始 AdvData（17 字节，十六进制）：\n  02 01 1a | 02 0a 0c | 0a ff 4c 00 10 05 06 1c 5e c8 b0\n\n第 1 条 02 01 1a\n  02  = 长度，含类型字节共 2 字节\n  01  = AD Type = Flags\n  1a  = 0b00011010 -> LE General Discoverable(bit1)\n                      + BR/EDR Not Supported(bit2)\n                      + LE Only(bit3/4)\n\n第 2 条 02 0a 0c\n  02  = 长度 2\n  0a  = AD Type = TX Power Level\n  0c  = 12 dBm（有符号单字节）\n\n第 3 条 0a ff 4c 00 10 05 06 1c 5e c8 b0\n  0a  = 长度 10\n  ff  = AD Type = Manufacturer Specific Data\n  4c 00        = 公司 ID 0x004C = Apple（小端）\n  10 05 06 1c 5e c8 b0 = Apple 自定义（Continuity/Handoff）\n\n长度对账：(2+1) + (2+1) + (10+1) = 17 字节，与报文长度一致。",
+        "note": "这段报文是真实抓到的 Apple 设备广播，RSSI 为 -88 dBm，地址 4E:F7:24:B3:0A:57（随机地址）。注意第三段只有 7 字节自定义数据，不是完整 iBeacon——iBeacon 需要 0x4C 00 02 15 + 16 字节 UUID + 4 字节 Major/Minor + 1 字节 RSSI 校准，共 25 字节。看到 0x004C 就认定是 iBeacon 是常见的误判。"
+      },
+      "car": "车厂的数字钥匙广播里，厂商自定义数据通常塞的是「车辆标识 + 协议版本 + 随机数」。31 字节很紧张，所以真实方案往往是：广播里只放「我是哪台车、我支持哪个版本的钥匙协议」，手机扫到后连上去，用 GATT 做真正的挑战应答。也就是说广播负责「广而告之」，安全的东西绝不放广播——因为广播是明文、谁都能收。这条原则在评审时要主动提出来，能立刻看出你有没有安全意识。",
+      "pitfalls": [
+        "把长度字节算成「不含类型字节」。实际 L 包含 AD Type，所以跳过一条要用 L+1，不是 L+2，也不是 L。",
+        "按固定偏移解析。设备的广播内容会随状态变化（比如连接后就不发名字了），必须循环切分。",
+        "把 0x004C 直接当 iBeacon。Apple 的厂商数据有很多种，必须看 subtype 字节（0x02 0x15 才是 iBeacon）。",
+        "忽略小端。Major/Minor 读反是 iBeacon 解析的头号 bug，表现为「两个值互换了」。",
+        "忘了广播有 31 字节上限。想把设备名 + 三个服务 UUID + 厂商数据全塞进去，直接被截断，扫描端拿到半截数据。",
+        "把敏感信息放广播。广播是明文、任何人可接收，放 token 或密钥等于公开。"
+      ],
+      "quiz": [
+        {
+          "q": "广播数据里 02 01 06 表示什么？",
+          "o": [
+            "长度 2 字节、类型为 Flags、值为 0x06",
+            "两个设备地址和一个校验",
+            "服务 UUID 0x0102"
+          ],
+          "a": 0,
+          "w": "02 是长度（含类型字节），01 是 AD Type = Flags，06 是值：bit1 LE General Discoverable + bit2 BR/EDR Not Supported。"
+        },
+        {
+          "q": "循环切分 AD Structure 时，每一步的偏移应该前进多少？",
+          "o": [
+            "长度字节的值 L",
+            "L + 1（长度字节 + 其余部分）",
+            "固定 3 字节"
+          ],
+          "a": 1,
+          "w": "长度字节的值 L 表示「类型 + 数据」共 L 字节，加上长度字节自己就是 L+1。前进 L 会把类型字节重复读一次。"
+        },
+        {
+          "q": "为什么「扫不到设备名」在被动扫描下很常见？",
+          "o": [
+            "因为设备名有加密",
+            "因为完整设备名常放在扫描响应里，被动扫描收不到",
+            "因为 Android 屏蔽了设备名"
+          ],
+          "a": 1,
+          "w": "31 字节放不下时，设备把完整名字放到第二份 31 字节（扫描响应）里。Central 必须发 Scan Request 主动索取，也就是要开 active scan。"
+        }
+      ],
+      "task": "用 nRF Connect 抓 5 个不同设备的广播，把每一包的 AdvData 按 AD Structure 手工拆开（写出 长度/类型/值 三列），并用「累加 = 总长」验算。然后找出其中一包带 0xFF 厂商数据的，把公司 ID 查出来（蓝牙 SIG 官网 Company Identifiers 列表），写下这家公司是谁。",
+      "recap": [
+        "广播数据是一串 AD Structure（长度+类型+值）首尾相接，必须循环切分，步进是 L+1。",
+        "多字节字段全小端；iBeacon 必须看到 4C 00 02 15 才是，光看到 0x004C 不能下结论。",
+        "31 字节装不下就靠扫描响应再补 31 字节，所以「扫不到名字」通常是被动扫描的问题，不是设备的问题。"
+      ]
+    },
+    {
+      "id": "s14-03",
+      "title": "扫描机制：interval 与 window 决定了你能不能扫到",
+      "from": [
+        3
+      ],
+      "level": "进阶",
+      "minutes": 28,
+      "hook": "扫描不是「打开就一直收」。蓝牙芯片是按时隙开窗的：每 100ms 里只睁眼 10ms，剩下 90ms 在睡觉。如果对方的广播正好落在你闭眼的那 90ms 里，这一包就丢了。所以「扫不到」很多时候不是信号弱，是节奏没对上。",
+      "scene": "现场调试：手机贴在外设旁边，扫描列表就是刷不出来；挪远两米反而出现了。你以为是干扰，其实是广播间隔与扫描窗口错拍——外设 1s 发一次，你 10s 扫一次且窗口只有 10ms，命中率极低。改一下扫描参数，立刻就正常了。",
+      "analogy": "扫描就像「每隔一段时间到门口看一眼有没有快递」。scan interval 是「多久去门口看一次」，scan window 是「每次在门口站多久」。如果你 10 分钟看一次、每次只看 1 秒，而快递员每 9 分钟来一次，你大部分时候都错过。把 window 拉长、interval 缩短，命中率立刻上去，代价是你没时间干别的（也更耗电）。",
+      "goal": "能说清 scan interval / scan window 的含义与约束（window ≤ interval）；能算出给定广播间隔与扫描参数下的「理论命中率」，并解释为什么现场会出现「贴得近反而扫不到」；能区分主动扫描与被动扫描、以及 Android 上两代扫描 API 的差别。",
+      "terms": [
+        {
+          "k": "scan interval",
+          "v": "扫描周期，单位 0.625ms。控制器每隔这么久启动一次扫描窗口。范围 2.5ms ~ 10.24s。"
+        },
+        {
+          "k": "scan window",
+          "v": "每次扫描窗口的长度，单位 0.625ms。必须 ≤ scan interval。window = interval 就是「连续扫描」。"
+        },
+        {
+          "k": "扫描占空比",
+          "v": "window / interval。占空比越高越容易扫到，但功耗越大。常规扫描 50% 左右，低功耗扫描可以低到 1%。"
+        },
+        {
+          "k": "被动扫描",
+          "v": "只收广播包，不发任何东西。省电，但收不到扫描响应里的数据（比如完整设备名）。"
+        },
+        {
+          "k": "主动扫描",
+          "v": "收到可扫描广播后，回一个 SCAN_REQ，对端再发 SCAN_RSP（又 31 字节）。能拿到更多信息，稍耗电。"
+        },
+        {
+          "k": "startLeScan",
+          "v": "Android 4.3 起的老 API，无参数、无法过滤、无扫描设置。已废弃但大量老代码还在用。"
+        },
+        {
+          "k": "BluetoothLeScanner",
+          "v": "Android 5.0 起的 API，支持 ScanSettings（扫描模式/窗口）+ ScanFilter（按服务 UUID、名字、地址过滤）。"
+        },
+        {
+          "k": "SCAN_MODE_LOW_LATENCY",
+          "v": "高占空比扫描模式（通常 window≈interval），扫得最快最全，也最耗电。调试期用它，量产要改。"
+        }
+      ],
+      "points": [
+        "命中率是可以算出来的。外设每 T_adv 发一包（广播间隔），扫描每 T_int 开一个 T_win 的窗。一次窗口能覆盖住的概率约为 min(1, (T_win + T_pkt) / T_adv)，前提是 T_int 与 T_adv 不同步。粗略估算：T_adv=1000ms、T_win=10ms、T_int=100ms 时，每秒开 10 次窗，总开窗时间 100ms，命中率约 10%——要平均 10 秒才扫到一包。这就是「贴得近也扫不到」的真相。",
+        "window ≤ interval 是硬约束。设成 window > interval 会被协议栈拒绝或自动截断。想「一直扫」，就把两者设成相等（对应 Android 的 SCAN_MODE_LOW_LATENCY）。",
+        "主动扫描多拿 31 字节，代价是一次往返。设备名、额外的服务 UUID 常在扫描响应里。所以「为什么 nRF Connect 能看到名字，我的 App 看不到」——nRF Connect 默认主动扫描，你可能是被动。",
+        "Android 的扫描有「次数限制」这个隐形坑。Android 7 之后，前台应用 30 秒内最多 start 5 次扫描；后台更严（有的一分钟只允许几次），超了会静默失败（onScanFailed 返回 SCAN_FAILED_APPLICATION_REGISTRATION_FAILED 或干脆没回调）。所以不要用「定时 start/stop 循环」来续扫。",
+        "扫描是最耗电的蓝牙操作。50% 占空比扫描的电流是「只维持连接」的好几倍。所以工业做法是：需要时短时高占空比扫，扫到就停；长期存在检测靠「连接 + 白名单自动回连」，不是靠一直扫。"
+      ],
+      "steps": [
+        {
+          "t": "先确认设备到底在发什么",
+          "d": "用 nRF Connect 看它的广播间隔（nRF 会显示 interval 与 RSSI 变化）。如果它 2 秒才发一次，你的扫描窗口就不能太短。"
+        },
+        {
+          "t": "选扫描模式",
+          "d": "调试用 SCAN_MODE_LOW_LATENCY（占空比最高）；量产按需求降级到 BALANCED 或 LOW_POWER。不要一上线就 LOW_LATENCY，续航会被投诉。"
+        },
+        {
+          "t": "加 ScanFilter 缩小范围",
+          "d": "按服务 UUID 或设备名或 MAC 过滤，让控制器层就丢弃无关包，省电也省 CPU。过滤条件写错（UUID 大小写、名字带空格）会导致「过滤后一个都没有」。"
+        },
+        {
+          "t": "控制扫描时长并明确停止条件",
+          "d": "Android 官方示例用 Handler.postDelayed 10 秒后自动 stop。扫到目标就立刻 stop，别等超时。"
+        },
+        {
+          "t": "在 onScanResult 里做去重与限流",
+          "d": "同一个设备每秒可能回调好几次。用 MAC 做 key 存进 Map，UI 只更新不新增；数据解析放子线程，回调里只做轻量处理。"
+        }
+      ],
+      "code": {
+        "title": "Android 两代扫描 API 对照 + 带参数的正确写法",
+        "body": "// 老 API（Android 4.3，已废弃，仅用于读老代码）\nmBluetoothAdapter.startLeScan(mLeScanCallback);\nmBluetoothAdapter.stopLeScan(mLeScanCallback);\n// 缺点：不能设置扫描参数，不能过滤，耗电不可控\n\n// 新 API（Android 5.0+）\nBluetoothLeScanner scanner = mBluetoothAdapter.getBluetoothLeScanner();\n\nScanSettings settings = new ScanSettings.Builder()\n        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)  // 高占空比\n        .setReportDelay(0)                                // 0=逐个回调\n        .build();\n\nScanFilter filter = new ScanFilter.Builder()\n        .setServiceUuid(new ParcelUuid(\n            UUID.fromString(\"0000fe35-0000-1000-8000-00805f9b34fb\")))\n        .build();\n\nscanner.startScan(Collections.singletonList(filter), settings, scanCallback);\n\n// 10 秒后自动停（官方示例的写法）\nmHandler.postDelayed(() -> {\n    scanner.stopScan(scanCallback);\n}, SCAN_PERIOD);   // SCAN_PERIOD = 10000\n\n// 回调\nprivate ScanCallback scanCallback = new ScanCallback() {\n    @Override public void onScanResult(int callbackType, ScanResult result) {\n        BluetoothDevice dev = result.getDevice();\n        int rssi = result.getRssi();\n        ScanRecord rec = result.getScanRecord();\n        // 去重：以 MAC 为 key\n    }\n    @Override public void onScanFailed(int errorCode) {\n        // 10000+ 的失败码要看，别吞掉\n    }\n};",
+        "note": "Android 官方 BluetoothLeGatt 示例（本课资料里的 android-BluetoothLeGatt-master）用的还是老 API startLeScan + stopLeScan，且用 mHandler.postDelayed(..., SCAN_PERIOD=10000) 做 10 秒超时。这段代码现在还能跑，但拿不到扫描参数，也加不了过滤——实际项目里必须换成 BluetoothLeScanner。另外注意 onScanFailed 一定要处理，扫描次数超限、权限缺失、蓝牙关闭都从这里报出来，吞掉它就会变成「界面一直转圈但没数据」。"
+      },
+      "car": "车机上「靠近解锁」这类功能，BLE 扫描是耗电大户，而且车机是常电设备，问题比手机更严重。量产方案一般这么设计：平时用极低占空比（甚至只在特定 GPIO/加速度计唤醒后）扫，扫到目标车辆 ID 后立刻停，改为定向广播 + 白名单自动回连。另外车机常常要同时扮演 Central 与 Peripheral（既是扫描方，也要广播自己让手机找到），Android 的 BluetoothLeAdvertiser 与 BluetoothLeScanner 可以并存，但要注意并发时的资源竞争与厂商定制 ROM 的限制。",
+      "pitfalls": [
+        "把 window 设得比 interval 大，配置被静默修正，实际扫描行为与预期不符。",
+        "用「定时 start/stop」循环续扫，触发 Android 7+ 的扫描次数限制，onScanFailed 报错或干脆没回调。",
+        "被动扫描拿不到扫描响应，于是永远看不到某些设备的完整名字，误判为「设备没名字」。",
+        "不用 ScanFilter，让所有包都上到应用层，CPU 占用高、耗电、列表乱跳。",
+        "在 onScanResult 里做耗时操作（数据库写入、UI 大刷新），导致回调堆积丢包。",
+        "忘了权限与定位开关。Android 6~11 扫 BLE 需要定位权限且系统定位开关要打开，否则返回空列表且不报错。"
+      ],
+      "quiz": [
+        {
+          "q": "scan interval 与 scan window 的关系必须是？",
+          "o": [
+            "window 可以大于 interval",
+            "window 必须小于或等于 interval",
+            "两者必须相等"
+          ],
+          "a": 1,
+          "w": "窗口是周期内的一部分，所以 window ≤ interval。两者相等即「连续扫描」，对应 Android 的 SCAN_MODE_LOW_LATENCY 一类的行为。"
+        },
+        {
+          "q": "外设每 1000ms 广播一次，你的扫描是 interval=100ms、window=10ms，理论命中率大约多少？",
+          "o": [
+            "约 100%",
+            "约 10%（每秒总开窗 100ms）",
+            "约 1%"
+          ],
+          "a": 1,
+          "w": "每秒开 10 次窗、每次 10ms，总开窗 100ms，占 1 秒的 10%，所以平均要 10 秒才扫到一包。这就是现场「贴得近也扫不出」的典型原因。"
+        },
+        {
+          "q": "为什么 nRF Connect 能看到设备名，自己写的 App 看不到？",
+          "o": [
+            "nRF Connect 破解了加密",
+            "它默认开主动扫描，能收到含完整名字的扫描响应",
+            "它读的是系统缓存"
+          ],
+          "a": 1,
+          "w": "完整设备名常在扫描响应的第二份 31 字节里。被动扫描不主动索取，就拿不到。改用主动扫描（或直接读 ScanRecord 里的名字+扫描响应合并结果）即可。"
+        }
+      ],
+      "task": "写一个最小扫描 App：用 BluetoothLeScanner + SCAN_MODE_LOW_LATENCY 扫 10 秒，把结果按 MAC 去重打印「MAC / 名字 / RSSI / 广播里所有 AD Structure」。然后做对比实验：把扫描模式改成 SCAN_MODE_LOW_POWER 再扫 10 秒，比较两次能扫到的设备数量与 RSSI 完整度，写下你的观察。",
+      "recap": [
+        "扫描是「周期性开窗」，window ≤ interval；占空比决定命中率与功耗，贴得近扫不到往往是节奏没对上。",
+        "主动扫描能拿到扫描响应里的第二份 31 字节（完整名字等），被动扫描拿不到。",
+        "Android 有两代 API，实际项目要用 BluetoothLeScanner + ScanSettings + ScanFilter，并且必须处理 onScanFailed 与扫描次数限制。"
+      ]
+    },
+    {
+      "id": "s14-04",
+      "title": "扫描 API 实战：DeviceScanActivity 逐行读",
+      "from": [
+        4
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "官方那 200 行 DeviceScanActivity，几乎每一行都对应一个现场事故：不检查 BLE 支持、不检查蓝牙开关、不在 onPause 停扫、不去重、扫到不停止……读懂它，等于把别人踩过的坑一次性看完。",
+      "scene": "你接手一个二手项目，扫描界面时好时坏：退出再进来列表重复一堆、后台还在耗电、有的手机直接崩。翻代码发现 onPause 里没停扫、addDevice 没去重、onResume 里重复 new Adapter。全是 DeviceScanActivity 里已经写好的东西，被改坏了。",
+      "analogy": "这份示例代码像「宜家说明书的第 1 页」——它不教你怎么设计家具，但它把「螺丝要拧紧、不要站在椅子上」这些保命细节全写了。你可以不喜欢它的风格，但它的每一条安全提示都是有人受过伤才写上去的。",
+      "goal": "能逐段讲清 DeviceScanActivity 的五个关键动作（特性检查、Adapter 获取、蓝牙开关、扫描开关与超时、列表去重）；能指出这段示例代码在新版本 Android 上的三处硬伤（老 API、缺运行时权限、ListActivity 已过时）；能自己写出一份可直接用于车机项目的扫描 Activity 骨架。",
+      "terms": [
+        {
+          "k": "FEATURE_BLUETOOTH_LE",
+          "v": "PackageManager 的系统特性常量，用于判断设备是否支持 BLE。不支持就应直接 finish 并提示。"
+        },
+        {
+          "k": "BluetoothManager",
+          "v": "API 18 起的入口，getAdapter() 拿 BluetoothAdapter。比 BluetoothAdapter.getDefaultAdapter() 更规范。"
+        },
+        {
+          "k": "ACTION_REQUEST_ENABLE",
+          "v": "系统 Intent，弹窗让用户打开蓝牙。不要自己调 enable()（Android 13 起需要特权，普通应用会被拒）。"
+        },
+        {
+          "k": "SCAN_PERIOD",
+          "v": "示例里写死 10000ms 的扫描超时，用 Handler.postDelayed 实现。改小能省电，改大会更慢出结果。"
+        },
+        {
+          "k": "invalidateOptionsMenu",
+          "v": "通知系统重建菜单，用来切换「扫描/停止」按钮与转圈进度。示例里在扫描状态变化时调用。"
+        },
+        {
+          "k": "LeDeviceListAdapter",
+          "v": "继承 BaseAdapter 的列表适配器，内部用 ArrayList 存设备，addDevice 里用 contains 去重。"
+        },
+        {
+          "k": "ListActivity",
+          "v": "已废弃的基类，内部自带 ListView。新代码应改用 AppCompatActivity + RecyclerView。"
+        }
+      ],
+      "points": [
+        "生命周期必须与扫描强绑定。onResume 开扫、onPause 停扫清列表，这是示例代码最值得抄的一条。车载场景更严格：车机切到后台还一直扫，会持续耗电并可能与其它蓝牙功能抢控制器资源。",
+        "去重靠 equals，而 BluetoothDevice 的 equals 用的是地址。所以 mLeDevices.contains(device) 实际就是「按 MAC 去重」。注意这是 O(n) 线性扫描，设备多时（车展现场上百个）要换成 HashMap。",
+        "扫到目标后「先停扫再跳转」是必须的。示例在 onListItemClick 里 stopLeScan 之后才 startActivity，原因是不停的话连接与扫描会抢射频资源，导致连接超时。这一点在真机上非常明显。",
+        "示例代码在新 Android 上跑不通的地方有三处。① 老 startLeScan 在部分厂商 ROM 上已被限制；② Android 12+ 需要 BLUETOOTH_SCAN/CONNECT 运行时权限，示例没有；③ ListActivity 与 getActionBar 在 Material 主题下会崩。所以「照抄官方示例」在 2024 年之后的机型上大概率第一屏就挂。",
+        "权限要成组检查，且定位开关要单独查。Android 6~11：BLUETOOTH + BLUETOOTH_ADMIN + ACCESS_FINE_LOCATION，且系统定位开关必须打开（否则扫不到）。Android 12+：BLUETOOTH_SCAN（可加 usesPermissionFlags=\"neverForLocation\" 免定位）+ BLUETOOTH_CONNECT。漏一个就是空列表。"
+      ],
+      "steps": [
+        {
+          "t": "启动时做三道门禁检查",
+          "d": "① PackageManager.hasSystemFeature(FEATURE_BLUETOOTH_LE)；② getSystemService(BLUETOOTH_SERVICE).getAdapter() 非空；③ adapter.isEnabled()。三道任一不过就提示并退出，不要继续往下走。"
+        },
+        {
+          "t": "在 onResume 里申请权限并开扫",
+          "d": "先检查运行时权限，缺就 requestPermissions；有权限再 startScan。把「申请」与「开扫」分开成两步，权限回调回来再开扫，避免申请与扫描时序错乱。"
+        },
+        {
+          "t": "实现扫描超时",
+          "d": "开扫同时 postDelayed 一个 10 秒的停止任务；扫到目标或 onPause 时 removeCallbacks，避免「已经停了又触发一次停止」。"
+        },
+        {
+          "t": "回调里做去重与 UI 更新",
+          "d": "以 MAC 为 key 存 Map；新设备才 notifyItemInserted，老设备只更新 RSSI 文本。UI 更新 post 到主线程，解析放后台。"
+        },
+        {
+          "t": "onPause 停扫 + 清列表，onDestroy 释放引用",
+          "d": "示例里 onPause 做了 stopLeScan + clear，这是对的。补一条：onDestroy 里把 Handler 的 callback 全清掉，防止泄漏。"
+        }
+      ],
+      "code": {
+        "title": "可直接用于车机项目的扫描骨架（对齐官方示例结构）",
+        "body": "public class ScanActivity extends AppCompatActivity {\n    private static final long SCAN_PERIOD = 10_000L;\n    private BluetoothAdapter adapter;\n    private BluetoothLeScanner scanner;\n    private final Handler handler = new Handler(Looper.getMainLooper());\n    private final Map<String, ScanResult> found = new LinkedHashMap<>();\n    private boolean scanning;\n\n    // 门禁 1/2：特性 + Adapter\n    private boolean initBluetooth() {\n        if (!getPackageManager()\n                .hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {\n            toast(\"本机不支持 BLE\");  return false;\n        }\n        BluetoothManager bm =\n                (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);\n        adapter = (bm == null) ? null : bm.getAdapter();\n        if (adapter == null) { toast(\"蓝牙不可用\"); return false; }\n        scanner = adapter.getBluetoothLeScanner();\n        return scanner != null;\n    }\n\n    @Override protected void onResume() {\n        super.onResume();\n        if (!initBluetooth()) { finish(); return; }\n        // 门禁 3：蓝牙开关（用系统弹窗，不要自己 enable）\n        if (!adapter.isEnabled()) {\n            startActivityForResult(\n                new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 1);\n            return;   // 回来后在 onActivityResult 里再开扫\n        }\n        startScan();\n    }\n\n    private void startScan() {\n        if (scanning) return;\n        found.clear();\n        handler.postDelayed(stopTask, SCAN_PERIOD);   // 超时\n        scanner.startScan(null,\n                new ScanSettings.Builder()\n                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)\n                    .build(),\n                callback);\n        scanning = true;\n    }\n\n    private final Runnable stopTask = () -> {\n        scanning = false;\n        scanner.stopScan(callback);\n    };\n\n    private final ScanCallback callback = new ScanCallback() {\n        @Override public void onScanResult(int type, ScanResult r) {\n            String mac = r.getDevice().getAddress();\n            boolean isNew = !found.containsKey(mac);  // 去重\n            found.put(mac, r);\n            if (isNew) adapterUi.add(r); else adapterUi.update(r);\n        }\n        @Override public void onScanFailed(int code) {\n            Log.w(\"BLE\", \"scan failed: \" + code);\n        }\n    };\n\n    @Override protected void onPause() {\n        super.onPause();\n        handler.removeCallbacks(stopTask);\n        if (scanning) { scanning = false; scanner.stopScan(callback); }\n        found.clear();\n    }\n}",
+        "note": "对照官方 DeviceScanActivity，这一段保留了它最好的三个设计（三道门禁、10 秒超时、onPause 停扫清理），并把三处硬伤换掉了：老 startLeScan → BluetoothLeScanner、ListActivity → AppCompatActivity、adapter 字段与局部变量重名（示例里 mLeDeviceListAdapter 与成员 mBluetoothAdapter 命名相近，很容易改错）。特别注意 startScan 里的 if (scanning) return —— 防重复开扫这一行，能救掉「反复切前后台导致扫描次数超限」这类问题。"
+      },
+      "car": "车机上的扫描界面通常会存活很久（用户停在设备列表页），所以要比手机更严格地管生命周期。经验做法：① 与车辆电源状态联动，ACC OFF 时立即停扫；② 与当前前台页面绑死，页面不可见就停（不能只依赖 onPause，多窗口/分屏下 onPause 不一定触发，要用 ProcessLifecycleOwner 或窗口焦点回调）；③ 扫到设备后列表要「冻结」而不是持续刷新，否则用户点了 A 结果列表跳成了 B。这三点在车载评审里都属于「体验缺陷」，必须提前想到。",
+      "pitfalls": [
+        "直接照抄官方示例不做权限适配，Android 12+ 上扫描静默返回空列表。",
+        "在 onResume 里重复 new Adapter、重复 setListAdapter，导致列表错乱与内存泄漏。",
+        "扫到设备后不停扫就 startActivity，连接与扫描抢射频，出现连不上或频繁断连。",
+        "用 Handler 做超时却不在 onPause/onDestroy 里 removeCallbacks，页面退出后仍会触发 stopScan 造成崩溃或警告。",
+        "用 enable() 强开蓝牙，Android 13 起普通应用无权限，直接失败且无提示。",
+        "忘记检查系统定位开关（Android 6~11），权限都给了却扫不到任何设备。"
+      ],
+      "quiz": [
+        {
+          "q": "示例代码里 onResume 开扫、onPause 停扫，最重要的原因是？",
+          "o": [
+            "代码风格要求",
+            "避免后台持续扫描耗电并与其他蓝牙操作抢射频资源",
+            "因为不停扫会崩溃"
+          ],
+          "a": 1,
+          "w": "扫描是持续占用射频的操作。不停扫既耗电，又会与连接/广播争抢控制器资源，导致连接超时。生命周期绑定是硬要求。"
+        },
+        {
+          "q": "mLeDevices.contains(device) 这个去重实际上依据什么？",
+          "o": [
+            "设备名字",
+            "设备 MAC 地址（BluetoothDevice.equals 基于地址）",
+            "RSSI 值"
+          ],
+          "a": 1,
+          "w": "BluetoothDevice 的 equals/hashCode 基于硬件地址，所以 contains 就是按 MAC 去重，与名字无关——这也是改名设备仍能被正确去重的原因。"
+        },
+        {
+          "q": "Android 12+ 扫描 BLE 必须申请的运行时权限是？",
+          "o": [
+            "只有 ACCESS_FINE_LOCATION",
+            "BLUETOOTH_SCAN 与 BLUETOOTH_CONNECT",
+            "CAMERA 与 LOCATION"
+          ],
+          "a": 1,
+          "w": "Android 12 起把蓝牙权限拆成 BLUETOOTH_SCAN / BLUETOOTH_CONNECT / BLUETOOTH_ADVERTISE 三个运行时权限。扫描要 SCAN，连接与读设备信息要 CONNECT。"
+        }
+      ],
+      "task": "基于官方 DeviceScanActivity 改一版：① 换成 BluetoothLeScanner + ScanSettings；② 补 Android 12+ 权限；③ 把列表改成 RecyclerView 并用 MAC 去重；④ 加「扫到后 500ms 自动停」的策略。然后在车机上验证：切后台再回来，扫描是否正常重启、列表是否重复。",
+      "recap": [
+        "官方示例最值钱的是三个门禁检查 + 10 秒超时 + 生命周期绑定，这三条照抄不亏。",
+        "它的三处硬伤是老 startLeScan、缺运行时权限、ListActivity 过时，新项目必须替换。",
+        "扫到目标先停扫再跳转；去重按 MAC；onPause 一定停扫清列表，否则耗电且抢射频。"
+      ]
+    },
+    {
+      "id": "s14-05",
+      "title": "建立连接：connectGatt 与 5.0 带来的新参数",
+      "from": [
+        5
+      ],
+      "level": "进阶",
+      "minutes": 32,
+      "hook": "connectGatt 这个调用只花 1 毫秒就返回 true，但连接成功要 100~2000 毫秒后才通过回调告诉你。把「发起」当成「成功」，是 BLE 开发最常见的第一个致命误解。",
+      "scene": "测试提了一个 bug：「点连接后界面显示已连接，但发指令没反应」。你查了半天，发现 UI 在 connect() 返回 true 时就切成了「已连接」状态，而真正的 onConnectionStateChange(STATE_CONNECTED) 还没来，discoverServices 也没做完，写特征当然全失败。",
+      "analogy": "connectGatt 就像「按下电梯按钮」。按钮亮不代表电梯来了，更不代表门开了。真正的状态变化要等「叮」的那一声（onConnectionStateChange），而且进门之后还得先看清楚楼层面板（discoverServices）才知道有哪些按钮能按。任何在按按钮瞬间就宣布「我已经在 18 楼」的逻辑，都会出错。",
+      "goal": "能说清 connectGatt 的异步语义与 autoConnect 的区别；能画出从发起连接到可读写数据的四个阶段（连接建立 → 服务发现 → 特征就绪 → 首次读写）；能解释 BLE 5.0 的 2M PHY、扩展广播、LE Audio 给车载带来的实际变化与限制。",
+      "terms": [
+        {
+          "k": "connectGatt",
+          "v": "发起连接。立即返回 BluetoothGatt 对象，但连接结果异步回调。第三个参数 autoConnect 决定直连还是挂起等待。"
+        },
+        {
+          "k": "autoConnect = false",
+          "v": "直连：立即发起连接请求，超时约 30 秒（含扫描+连接），超时后不再重试。示例代码用的就是 false。"
+        },
+        {
+          "k": "autoConnect = true",
+          "v": "挂起：后台持续监听该地址，设备一出现就自动连上，断线后也会自动重连。功耗略高但省心，适合「记住的设备」。"
+        },
+        {
+          "k": "onConnectionStateChange",
+          "v": "连接状态回调。status=GATT_SUCCESS 且 newState=STATE_CONNECTED 才算真连上；status 非 0 时 newState 可能是已断开。"
+        },
+        {
+          "k": "discoverServices",
+          "v": "发现服务。连上后必须调用，否则 getServices() 返回空列表。结果在 onServicesDiscovered 回调，status=GATT_SUCCESS 才可用。"
+        },
+        {
+          "k": "MTU",
+          "v": "Maximum Transmission Unit，一次 ATT 包能带的最大字节数。默认 23（有效载荷 20 字节），可协商到 517。"
+        },
+        {
+          "k": "2M PHY",
+          "v": "BLE 5.0 的 2Mbps 物理层，是 1M PHY 的两倍速率。需要双方都支持且显式切换（setPreferredPhy）。"
+        },
+        {
+          "k": "LE Audio",
+          "v": "BLE 5.2 起的音频规范（基于 Isochronous Channels），用 BLE 传音频，替代部分经典蓝牙 A2DP 场景。"
+        }
+      ],
+      "points": [
+        "连接是四段式，不是一步。① connectGatt 发起 → ② onConnectionStateChange(CONNECTED) → ③ discoverServices() → ④ onServicesDiscovered(SUCCESS)，此时才真正能读写。任何一步没做完就发指令，都会得到「service not found」或静默失败。",
+        "status 参数比 newState 更重要。经常出现 newState == STATE_CONNECTED 但 status != 0 的情况，那是「连上了又立刻断开」，正确写法是先判 status == GATT_SUCCESS，再判 newState。反过来只看 newState 会把失败当成功。",
+        "autoConnect 的取舍是「响应速度 vs 可靠性」。false 快（几百毫秒）但超时不重连；true 慢（可能几秒）但一旦设上就一直等，从未出现过也能连上。工业设备（记住的胎压计、钥匙）用 true 更稳；一次性配对的临时设备用 false 更利落。",
+        "BLE 5.0 的实际收益分三块。① 2M PHY：吞吐翻倍，OTA 升级、图像传输受益明显；② 扩展广播：单包从 31 字节扩到 255 字节，还能用广播链（ADI）拼更长数据，数字钥匙的广播信息量大幅提升；③ LE Audio：脱离经典蓝牙传音频。但三者都要求「双方都支持」，且 Android 侧 2M PHY 要 Android 8+ 且芯片支持（setPreferredPhy 在 8.0 加入，实际生效看厂商）。",
+        "连接参数在连接建立时由「发起方提议」，之后任何一方都可以请求更新。真实抓包里能看到连接建立时 interval = 45ms，之后连续三次 Connection Update 改成 7.5ms、45ms、15ms——这是设备与应用在反复协商「既要快又要省电」。理解这一点，才能解释「为什么我的吞吐测试忽快忽慢」。"
+      ],
+      "steps": [
+        {
+          "t": "先判断该用 autoConnect true 还是 false",
+          "d": "需要「随叫随到、断了自动恢复」的用 true（钥匙、胎压）；需要「点一下立刻连、连不上就报错」的用 false（配网、调试工具）。选错了不是不能跑，是体验怪。"
+        },
+        {
+          "t": "在回调里严格按 status 分流",
+          "d": "if (status != GATT_SUCCESS) { 记录 status 并 close(); return; } 再判断 newState。断开时一定要 close() 释放资源，否则下次 connect 会失败（资源被占）。"
+        },
+        {
+          "t": "连上后立刻 discoverServices",
+          "d": "不要延迟、不要等用户操作。discoverServices 返回 boolean 表示「请求已下发」，结果在 onServicesDiscovered。返回 false 通常意味着连接已失效。"
+        },
+        {
+          "t": "服务发现成功后缓存服务与特征句柄",
+          "d": "把 getService(UUID).getCharacteristic(UUID) 的结果存成成员变量，后续读写直接用。每次现查虽然也行，但句柄失效（重连后）时会踩空。"
+        },
+        {
+          "t": "按需协商 MTU 与 PHY",
+          "d": "requestMtu(247) → onMtuChanged 里用新 mtu；setPreferredPhy(PHY_LE_2M_MASK, ...) 看是否支持。两者都要判返回值，不支持就退回默认，不要假设成功。"
+        }
+      ],
+      "code": {
+        "title": "四段式连接的标准写法（含 status 优先判断）",
+        "body": "// 第 1 步：发起（异步！返回 true 只代表请求已下发）\nBluetoothGatt gatt = device.connectGatt(context, false, callback);\n\nprivate final BluetoothGattCallback callback = new BluetoothGattCallback() {\n\n    // 第 2 步：连接状态变化\n    @Override public void onConnectionStateChange(\n            BluetoothGatt gatt, int status, int newState) {\n\n        if (status != BluetoothGatt.GATT_SUCCESS) {\n            // 关键：status 非 0 时 newState 可能是 CONNECTED，别被骗\n            Log.w(TAG, \"conn fail status=\" + status);\n            gatt.close();          // 必须释放，否则下次连不上\n            return;\n        }\n\n        if (newState == BluetoothProfile.STATE_CONNECTED) {\n            // 第 3 步：一定要发现服务\n            boolean ok = gatt.discoverServices();\n            Log.i(TAG, \"discoverServices issued: \" + ok);\n        } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {\n            gatt.close();\n        }\n    }\n\n    // 第 4 步：服务就绪，此刻才能读写\n    @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {\n        if (status != BluetoothGatt.GATT_SUCCESS) return;\n        List<BluetoothGattService> list = gatt.getServices();\n        for (BluetoothGattService s : list) {\n            Log.i(TAG, \"service \" + s.getUuid());\n            for (BluetoothGattCharacteristic c : s.getCharacteristics()) {\n                Log.i(TAG, \"  char \" + c.getUuid()\n                        + \" props=0x\" + Integer.toHexString(c.getProperties()));\n            }\n        }\n        // 到这里才可以 read/write/enable notify\n    }\n\n    // 可选：协商 MTU / PHY\n    @Override public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {\n        // 有效载荷 = mtu - 3\n    }\n    @Override public void onPhyUpdate(BluetoothGatt gatt,\n            int txPhy, int rxPhy, int status) { }\n};",
+        "note": "这段代码里最容易漏的是 gatt.close()。BLE 的 GATT 客户端资源很有限（不同厂商 4~32 个不等），断开后不 close，缓存不释放，多来几次就出现「connectGatt 一直返回 false 或永远连不上」。官方 BluetoothLeService 的注释里专门写了这一条：After using a given device, you should make sure that BluetoothGatt.close() is called。它在 onUnbind 里调 close()，而不是在断开回调里——因为要允许 UI 重连。理解这个取舍：断开时 disconnect()，确定不再用了才 close()。"
+      },
+      "car": "车机上「连接谁的优先级」是个真问题。整车可能同时存在多个 BLE 设备（数字钥匙、胎压接收器、HUD、后排遥控器），而车机的 GATT 客户端数量有限（常见 8 个左右）。工程做法是：① 按业务优先级排队，钥匙最高；② 对「偶尔读一次」的设备（胎压）用「连上、读完、立即断开」的短连接策略，不做长连接；③ 长期在线的只保留 1~2 个。这套策略如果在设计阶段没定，后期一定会遇到「钥匙连不上了，因为胎压占了三个连接槽」。面试时能说出「BLE 连接数是有限资源，要做配额管理」，是很加分的实际经验。",
+      "pitfalls": [
+        "把 connectGatt 返回 true 当成连接成功，UI 立刻显示已连接，后续所有操作全部失败。",
+        "只判断 newState 不判断 status，把「连上立刻断开」当成连接成功。",
+        "断开后不调用 close()，GATT 资源泄漏，最终无法再连接任何设备。",
+        "连上后忘记 discoverServices，getServices() 返回空，误判为「设备没有服务」。",
+        "以为 autoConnect=true 立即连接，实际它可能等几秒甚至一直等到设备出现。",
+        "假设 MTU 一定是 23 或一定协商成功，写死 20 字节分片逻辑，换设备后吞吐上不去。"
+      ],
+      "quiz": [
+        {
+          "q": "connectGatt(context, false, callback) 返回 true 意味着什么？",
+          "o": [
+            "连接已经建立完成",
+            "连接请求已下发，结果稍后通过回调返回",
+            "设备已存入白名单"
+          ],
+          "a": 1,
+          "w": "connectGatt 是异步的，返回 true 只表示请求被接受。真正的连接结果在 onConnectionStateChange 里，且要同时判 status 与 newState。"
+        },
+        {
+          "q": "onConnectionStateChange 里 status != GATT_SUCCESS 时应该怎么做？",
+          "o": [
+            "忽略 status 继续等 newState",
+            "记录错误并 gatt.close() 释放资源",
+            "立刻重新 connectGatt"
+          ],
+          "a": 1,
+          "w": "status 非 0 表示连接失败或连上即断。此时必须 close() 释放 GATT 资源，否则资源泄漏，后续连接会持续失败。"
+        },
+        {
+          "q": "BLE 5.0 的扩展广播（Extended Advertising）主要解决了什么问题？",
+          "o": [
+            "让广播更省电",
+            "把单包广播数据从 31 字节扩展到 255 字节，可用广播链拼更长内容",
+            "让广播加密"
+          ],
+          "a": 1,
+          "w": "扩展广播把广播通道 PDU 的数据长度上限提到 255 字节，并支持用 AuxPtr/ADI 把多包串成一段更长的数据，这对数字钥匙这类「广播里要带不少信息」的场景意义很大。"
+        }
+      ],
+      "task": "用 nRF Connect 连一个 BLE 设备，同时在 Android Studio 的 Logcat 里打点，记录四个时间：① connectGatt 调用时刻；② onConnectionStateChange(CONNECTED) 时刻；③ discoverServices 返回时刻；④ onServicesDiscovered(SUCCESS) 时刻。算出每个阶段耗时，然后换成 autoConnect=true 再测一遍，对比差异。",
+      "recap": [
+        "连接是四段式：发起 → onConnectionStateChange → discoverServices → onServicesDiscovered，四步齐了才能读写。",
+        "判断连接成功必须先看 status == GATT_SUCCESS 再看 newState；断开后要 close() 释放资源。",
+        "autoConnect 是「快但超时即弃」与「慢但一直等」的取舍；5.0 的 2M PHY / 扩展广播 / LE Audio 都需双方支持。"
+      ]
+    },
+    {
+      "id": "s14-06",
+      "title": "自动回连：白名单、定向广播与重连策略",
+      "from": [
+        6
+      ],
+      "level": "高阶",
+      "minutes": 30,
+      "hook": "实测里最常见的一句抱怨是「第一次能连上，第二次就连不上了」。这不是协议问题，是重连策略写错了：要么没清旧连接，要么用了 autoConnect=false 还指望它自己回来，要么重连频率太高被系统限流。",
+      "scene": "数字钥匙测试：人走远断开，回来该自动解锁，结果十次里有三次不解锁。日志显示 connectGatt 被调用了很多次，全部失败。查下来是 App 用 Handler 每 500ms 重试一次 connectGatt，把 GATT 资源全占满了，控制器直接拒绝新请求。",
+      "analogy": "自动回连像「认门」。autoConnect=true 相当于给门卫留了你的照片：你什么时候来，门卫都认你，哪怕你今天第一次来。autoConnect=false 相当于每次都要重新按门铃、还要门卫现查名单，人不在就白按一次。而「每 500ms 按一次门铃」不是勤奋，是骚扰——门卫会把你拉黑。",
+      "goal": "能区分三种回连手段（autoConnect 白名单、定向广播、应用层定时重试）的适用场景；能写出一个不会把 GATT 资源耗尽的指数退避重连器；能解释「为什么第一次能连第二次连不上」的四个真实原因并逐条排查。",
+      "terms": [
+        {
+          "k": "白名单（White List）",
+          "v": "控制器内的地址列表。开启「用白名单扫描/连接」后，只有列表里的设备能被扫到或自动连接。autoConnect=true 的底层就是往白名单里加地址。"
+        },
+        {
+          "k": "定向广播 ADV_DIRECT_IND",
+          "v": "只发给指定地址的广播，间隔 3.75ms、持续 1.28s，用于「刚断开想快速回来」。比普通广播快得多，但只对那一个地址有效。"
+        },
+        {
+          "k": "可连接广播 ADV_IND",
+          "v": "通用可连接广播。autoConnect 的挂起连接就是在等这个包出现。"
+        },
+        {
+          "k": "指数退避",
+          "v": "重试间隔按 1s、2s、4s、8s… 递增并设上限。避免高频重试耗尽资源、也避免长期失败时无意义耗电。"
+        },
+        {
+          "k": "GATT 客户端上限",
+          "v": "每个 Android 设备能同时持有的 GATT 客户端数量有限（常见 4~32，厂商定制差异大）。用满后 connectGatt 直接失败。"
+        },
+        {
+          "k": "bonded device",
+          "v": "已配对（绑定）的设备。系统会记住它的 LTK，重连时自动加密，不需要重新配对。"
+        },
+        {
+          "k": "重连风暴",
+          "v": "短时间内大量重连请求，导致控制器拒绝服务、系统蓝牙服务异常甚至需要重启蓝牙。"
+        }
+      ],
+      "points": [
+        "autoConnect=true 的本质是「把地址写进控制器白名单，然后一直等」。它由控制器（芯片）负责监听，应用进程被杀了也可能继续生效（取决于系统实现）。所以它最省电、最可靠，但「立即连」做不到——设备不出现就一直等。",
+        "autoConnect=false 是「一次性直连」，超时（约 30 秒）后就彻底放弃。所以用它做「自动回连」是逻辑错误：它根本不具备「等待」能力。这就是「第一次能连、第二次连不上」的头号原因。",
+        "重连必须做「资源回收 → 退避 → 再试」三步。先 close() 上一个 GATT，再按 1s/2s/4s/8s 退避，且有最大次数上限。缺任何一步都会演变成重连风暴。真实事故里，500ms 死循环重试会把 GATT 槽位占满，之后连合法设备都连不上，只能重启蓝牙。",
+        "定向广播是「低延迟回连」的正解。设备断开后立刻发 ADV_DIRECT_IND，3.75ms 间隔，主机只要在扫就能在几十毫秒内重新连上。所以好的方案是：常态用 autoConnect 白名单等，需要「秒回」时让外设侧改发定向广播。注意这是外设端要配合的，不是纯 App 能解决的。",
+        "重连策略要区分「用户主动断开」与「意外断开」。用户点了「断开」，就绝不能再自动重连（否则用户会觉得甩不掉）。意外断开（status=0x08 超时、0x3E 连接失败）才进重连队列。把这个状态记在内存里，不要靠 catch 异常猜。"
+      ],
+      "steps": [
+        {
+          "t": "为每个设备维护一个显式状态机",
+          "d": "IDLE / CONNECTING / CONNECTED / DISCOVERING / READY / RECONNECT_WAIT / CLOSED。所有 connect/disconnect 只能由状态机驱动，禁止在 UI 里直接调 connectGatt。"
+        },
+        {
+          "t": "意外断开时先 close 再退避",
+          "d": "onConnectionStateChange 里断开 → close() → 状态转 RECONNECT_WAIT → postDelayed(退避时长) → 再 connect。退避时长翻倍，上限 30 秒左右。"
+        },
+        {
+          "t": "区分主动断开与被动断开",
+          "d": "用户主动断开时把状态设为 CLOSED 并清掉重连任务，不再自动连。被动断开才进重连队列。"
+        },
+        {
+          "t": "对「记住的设备」改用 autoConnect=true",
+          "d": "在设置页保存的设备（钥匙、常用耳机）用 true，让控制器自己等；临时调试连接用 false。一个 App 里两种策略并存是正常的。"
+        },
+        {
+          "t": "在连接前检查并清理僵尸 GATT",
+          "d": "把当前所有活跃 gatt 放进一个 Set，重连前遍历 close 掉状态异常的；同时在日志里记录活跃数量，超过阈值告警。这一步能防住大部分「越用越连不上」的问题。"
+        }
+      ],
+      "code": {
+        "title": "不会打爆资源的指数退避重连器",
+        "body": "private static final long BACKOFF_MIN = 1_000L;\nprivate static final long BACKOFF_MAX = 30_000L;\nprivate long backoff = BACKOFF_MIN;\nprivate boolean userRequestedDisconnect = false;\n\nprivate void connect() {\n    userRequestedDisconnect = false;\n    state = State.CONNECTING;\n    // 关键：重连前把旧 GATT 关掉，否则槽位泄漏\n    if (gatt != null) { gatt.close(); gatt = null; }\n    gatt = device.connectGatt(ctx, useAutoConnect, callback);\n}\n\nprivate void onDisconnected(int status) {\n    if (gatt != null) { gatt.close(); gatt = null; }   // 先回收\n    state = State.DISCONNECTED;\n\n    if (userRequestedDisconnect) {\n        Log.i(TAG, \"user disconnect, stop retry\");\n        return;                       // 用户主动，不重连\n    }\n    scheduleReconnect(status);\n}\n\nprivate void scheduleReconnect(int reason) {\n    long delay = backoff;\n    backoff = Math.min(backoff * 2, BACKOFF_MAX);   // 1s 2s 4s 8s ...\n    Log.i(TAG, \"reconnect in \" + delay + \"ms, reason=\" + reason);\n    handler.postDelayed(() -> {\n        if (state != State.DISCONNECTED) return;     // 已连上就别再连\n        connect();\n    }, delay);\n}\n\n// 连上之后把退避重置，避免下次断开等太久\nprivate void onConnected() {\n    backoff = BACKOFF_MIN;\n    state = State.DISCOVERING;\n    gatt.discoverServices();\n}\n\n// 用户点「断开」时\npublic void disconnectByUser() {\n    userRequestedDisconnect = true;\n    handler.removeCallbacksAndMessages(null);\n    if (gatt != null) { gatt.disconnect(); }   // disconnect 会回调，再 close\n}",
+        "note": "三个细节决定这个重连器是否可靠。① scheduleReconnect 里再次检查 state：退避期间可能已经手动连上了，不检查就会重复连接；② onConnected 里把 backoff 重置为最小值，否则跑一天之后每次断开都要等 30 秒；③ userRequestedDisconnect 是内存标记，进程被杀就没了——如果要做「重启后不再自动连」，必须落盘到 SharedPreferences。这三条都是实战里被打回来的写法。"
+      },
+      "car": "数字钥匙的回连体验标准比手机苛刻得多：人走到车边 1 秒内要能开车门，否则用户就开始拉门把手了。所以纯靠 BLE autoConnect 往往不够（等待时间不可控），工业方案是「BLE 常驻白名单等待 + UWB/低频唤醒做精确定位 + 定向广播做快速回连」三者叠加。另外车机作为 Central 时要特别注意：车辆下电（ACC OFF）后不能还在无限重连外设，必须有「整车电源状态」这个外部输入来停掉重连队列，否则第二天早上车主发现电瓶亏电——这是真实发生过的事故类型。",
+      "pitfalls": [
+        "用 autoConnect=false 做自动回连，超时后不再重试，表现为「第一次能连，之后要手动点」。",
+        "断开后不 close()，GATT 槽位泄漏，重试几次后所有连接都失败，只能重启蓝牙。",
+        "固定 500ms 高频重试，形成重连风暴，把控制器资源打满，影响整车其它蓝牙功能。",
+        "不区分用户主动断开与意外断开，用户点了断开又被自动连回来。",
+        "退避递增后从不重置，跑一天后断开要等 30 秒才重连。",
+        "忘记监听蓝牙开关状态，蓝牙被关掉后仍不断重试，日志刷屏且耗电。"
+      ],
+      "quiz": [
+        {
+          "q": "autoConnect=true 在底层实际上做了什么？",
+          "o": [
+            "立刻发起连接请求",
+            "把设备地址加入控制器白名单，由控制器持续等待该设备出现",
+            "开启定时扫描"
+          ],
+          "a": 1,
+          "w": "autoConnect=true 依赖控制器的白名单/挂起连接机制，由芯片负责监听，所以能「等到设备出现再连」，代价是不保证连接时延。"
+        },
+        {
+          "q": "「第一次能连、第二次连不上」最常见的原因是？",
+          "o": [
+            "设备坏了",
+            "断开后没 close() 旧 GATT，槽位泄漏或只判断了 newState",
+            "蓝牙版本不兼容"
+          ],
+          "a": 1,
+          "w": "两个高频原因都在这：资源没回收导致槽位耗尽，以及只判断 newState 把失败当成功。排查时先看有没有 close、再看 status。"
+        },
+        {
+          "q": "指数退避重连的作用是？",
+          "o": [
+            "让重连更快",
+            "避免高频重试耗尽资源与无意义耗电，同时给设备恢复留出时间",
+            "让蓝牙更省电"
+          ],
+          "a": 1,
+          "w": "退避把重试间隔从 1 秒逐步拉到 30 秒，既防止重连风暴，也避免设备长时间不可用时的无效功耗。"
+        }
+      ],
+      "task": "实现上节课的指数退避重连器，然后做两个对照实验：① 把退避改成固定 500ms，连续走远再回来 10 次，记录失败次数；② 用正常退避再走 10 次，记录失败次数。把 Logcat 里 connectGatt 的调用次数统计出来，写成一句话结论。",
+      "recap": [
+        "autoConnect=true 是控制器白名单等待（省电、必回、时延不可控），false 是一次性直连（快、超时即弃），用它做回连是逻辑错误。",
+        "重连三步不能少：先 close() 回收 → 指数退避 → 再试；缺一步就演变成「越用越连不上」。",
+        "必须区分用户主动断开与意外断开；退避要在连上后重置；整车还要用电源状态叫停重连队列。"
+      ]
+    },
+    {
+      "id": "s14-07",
+      "title": "BluetoothGatt 全貌：五个回调撑起整个连接期",
+      "from": [
+        7
+      ],
+      "level": "进阶",
+      "minutes": 32,
+      "hook": "连上之后的 BLE 世界只有五个回调，所有功能都是这五个回调的组合：连接变了、服务发现了、数据读回来了、数据变了、写完成了。听起来简单，但每个回调都有一个「不处理就出事故」的隐含义务。",
+      "scene": "你写了个「点按钮读电量」，代码里调 readCharacteristic 之后直接在下一行取 value 显示，结果是 null。因为读是异步的，数据在 onCharacteristicRead 里才回来——而这行代码你压根没写，示例里是有的，被你删了。",
+      "analogy": "BluetoothGatt 像「点外卖」：下单（readCharacteristic）立刻返回成功，但饭（数据）要等骑手送到（onCharacteristicRead）才有。你不能下完单就去厨房找饭。整个 BLE 编程就是「下单 + 等通知」的模式，五个回调就是五种通知：骑手出发、菜单更新、饭到了、店家主动给你加菜、你退单成功。",
+      "goal": "能列出 BluetoothGatt 的五个核心回调并说出各自的义务；能解释为什么所有读写都是异步的、以及「同时只能有一个 GATT 操作在飞」这条隐形规则；能读懂官方 BluetoothLeService 里广播 + Binder 的架构为什么适合车机。",
+      "terms": [
+        {
+          "k": "onConnectionStateChange",
+          "v": "连接状态变化。义务：判 status、连上后 discoverServices、断开后 close。"
+        },
+        {
+          "k": "onServicesDiscovered",
+          "v": "服务发现完成。义务：判 status、缓存服务与特征、此时才能读写。"
+        },
+        {
+          "k": "onCharacteristicRead",
+          "v": "读操作结果。义务：判 status、取 characteristic.getValue()、注意在 Android 13+ 用 readCharacteristic 的新重载。"
+        },
+        {
+          "k": "onCharacteristicChanged",
+          "v": "收到通知/指示（Notify/Indicate）。义务：判断是哪个特征、解析字节、注意分包。"
+        },
+        {
+          "k": "onCharacteristicWrite",
+          "v": "写操作结果。义务：判 status；连续写时必须等这个回调再做下一次，否则第二次写会失败。"
+        },
+        {
+          "k": "GATT_BUSY",
+          "v": "常见的写入失败原因——上一个 GATT 操作还没完成就又发了一个。BLE 的 ATT 层是「一次一个请求」的停等协议。"
+        },
+        {
+          "k": "Broadcast + Binder",
+          "v": "官方示例的架构：Service 里管 GATT，通过 sendBroadcast 通知 UI，通过 LocalBinder 让 Activity 调方法。"
+        }
+      ],
+      "points": [
+        "所有 GATT 操作都是「异步 + 停等」。发一个请求，必须等到对应回调才能发下一个。连发两个 writeCharacteristic，第二个会返回 false（或静默丢弃），这是「为什么我的第二条指令设备没收到」的根因。正确做法是维护一个操作队列。",
+        "回调里不要做耗时操作。这些回调跑在 Binder 线程（不是主线程），阻塞会拖慢整个 GATT 状态机，表现为「通知延迟、写超时」。解析数据可以就地做，但落库、发网络请求必须切走。",
+        "Android 13（API 33）改了读写 API。readCharacteristic / writeCharacteristic 有了带返回值的新重载，旧的返回 boolean 的重载被废弃。旧代码还能编译但会告警，且在某些厂商 ROM 上行为不一致，新项目直接用新 API。",
+        "onCharacteristicChanged 里最容易漏的是「按 UUID 分派」。一个设备常有多个 Notify 特征（电量、按键、传感器），不判 UUID 就会把电量的数据当按键处理。另外通知数据可能超过 MTU 而被拆成多包，要靠协议层的「长度头」自己拼。",
+        "官方 BluetoothLeService 的架构值得学：Service 持有 GATT 与状态，Activity 通过 LocalBinder 拿 Service 引用调方法，状态变化通过广播回传。这套「Binder 下行 + 广播上行」在车机上很实用，因为多个界面（设置页、弹窗、仪表投屏）可能同时关心连接状态。缺点是广播是全局的、有性能开销，新项目可以换成 LiveData/Flow。"
+      ],
+      "steps": [
+        {
+          "t": "先把五个回调全部实现并打日志",
+          "d": "哪怕暂时不处理，也要 Log 出 status 与关键参数。BLE 排错 90% 靠日志：哪个回调没来、status 是几，一眼就能定位到是超时、权限还是协议错。"
+        },
+        {
+          "t": "封装一个「一次一个操作」的队列",
+          "d": "用一个 ArrayDeque 存待执行操作，每次只在回调里 pop 下一个。这是从「偶尔失败」到「稳定可靠」的关键一步，几乎所有 BLE 项目的成熟度分水岭就在这里。"
+        },
+        {
+          "t": "把读与通知分开处理",
+          "d": "读是一次性的（onCharacteristicRead），通知是持续的（onCharacteristicChanged）。UI 上要区分「当前值」与「实时流」，不要混在同一个字段里。"
+        },
+        {
+          "t": "写操作要处理「有响应写」与「无响应写」",
+          "d": "WRITE_TYPE_DEFAULT 会走 onCharacteristicWrite（可靠、慢）；WRITE_TYPE_NO_RESPONSE 不发回调（快、可能丢）。固件升级、大数据量下发用后者 + 自己的序号校验。"
+        },
+        {
+          "t": "统一在 close() 里做清理",
+          "d": "注销回调、清队列、置空 gatt、停掉所有定时器。官方示例在 onUnbind 里 close，就是为了「UI 断开但 Service 还活着」时资源可控。"
+        }
+      ],
+      "code": {
+        "title": "BluetoothGatt 五个回调的完整骨架（含队列）",
+        "body": "private final ArrayDeque<Runnable> opQueue = new ArrayDeque<>();\nprivate boolean opBusy = false;\n\n// -------- 1. 连接状态 --------\n@Override public void onConnectionStateChange(BluetoothGatt g, int status, int st) {\n    if (status != GATT_SUCCESS) { g.close(); return; }\n    if (st == STATE_CONNECTED) {\n        g.discoverServices();                 // 义务\n    } else {\n        g.close();                            // 义务\n    }\n}\n\n// -------- 2. 服务发现 --------\n@Override public void onServicesDiscovered(BluetoothGatt g, int status) {\n    if (status != GATT_SUCCESS) { return; }\n    // 义务：缓存句柄，此前的 getService 都是空的\n    mCharBattery = g.getService(UUID_BATTERY)\n                    .getCharacteristic(UUID_BATTERY_LEVEL);\n    runNext();                                // 队列可以开工了\n}\n\n// -------- 3. 读结果 --------\n@Override public void onCharacteristicRead(BluetoothGatt g,\n        BluetoothGattCharacteristic c, int status) {\n    if (status == GATT_SUCCESS) {\n        byte[] v = c.getValue();              // 数据在这里，不在 read 的返回值里\n        dispatch(c.getUuid(), v);\n    }\n    runNext();\n}\n\n// -------- 4. 通知 --------\n@Override public void onCharacteristicChanged(BluetoothGatt g,\n        BluetoothGattCharacteristic c) {\n    dispatch(c.getUuid(), c.getValue());      // 必须按 UUID 分派\n}\n\n// -------- 5. 写结果 --------\n@Override public void onCharacteristicWrite(BluetoothGatt g,\n        BluetoothGattCharacteristic c, int status) {\n    if (status != GATT_SUCCESS) { retryWrite(c); }\n    runNext();                                // 连续写的节拍器\n}\n\n// -------- 停等队列 --------\nprivate void enqueue(Runnable op) {\n    opQueue.add(op);\n    if (!opBusy) runNext();\n}\nprivate void runNext() {\n    Runnable op = opQueue.poll();\n    opBusy = (op != null);\n    if (op != null) op.run();\n}",
+        "note": "这个队列看着朴素，但它解决的是 BLE 开发里最本质的矛盾：ATT 是停等协议，而 App 逻辑是并发的。没有队列，UI 上一个「刷新全部」按钮并发发出五个读请求，只有第一个会成功。加了队列之后，「数据一条不少」这件事才成立。官方示例代码没有队列，因为它只有一个「读心率」的简单场景；一旦你要读三个特征，就必须自己补上。"
+      },
+      "car": "车机上的 BLE 常常要「同时服务多个界面」：设置页显示连接状态、车辆页显示胎压、升级页在传固件。如果每个界面各自持有一个 BluetoothGatt，会立刻撞上「GATT 槽位有限 + 停等冲突」。所以车机项目的正确结构是：全局单例 BleHub 持有唯一的 GATT 与操作队列，各界面通过订阅拿数据。官方示例那种「Activity 绑 Service」的模式正好是这个思路的雏形，值得照着搭。",
+      "pitfalls": [
+        "在 readCharacteristic 之后直接取 value，拿到 null。数据只在回调里有。",
+        "连续调用两次 writeCharacteristic，第二次静默失败，误判为固件问题。",
+        "onCharacteristicChanged 里不判 UUID，多个通知特征的数据串在一起。",
+        "回调里做数据库写入或网络请求，拖慢状态机导致超时。",
+        "close() 时不注销回调，页面销毁后回调仍持有 Activity 引用，内存泄漏。",
+        "以为 onCharacteristicWrite 只在「有响应写」时回调，用无响应写却等回调，永远等不到。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么连续调两次 writeCharacteristic 第二次会失败？",
+          "o": [
+            "蓝牙带宽不够",
+            "ATT 是停等协议，上一个请求没完成前不能发下一个",
+            "GATT 只允许写一次"
+          ],
+          "a": 1,
+          "w": "ATT 层一次只有一个请求在飞。必须等 onCharacteristicWrite 才能发下一次，正确做法是用操作队列串行化。"
+        },
+        {
+          "q": "onServicesDiscovered 之前调用 getService(UUID) 会怎样？",
+          "o": [
+            "正常返回",
+            "返回 null，因为服务表还没建立",
+            "抛异常"
+          ],
+          "a": 1,
+          "w": "服务表在发现完成后才存在，之前查询必然返回 null。这也是「连上就崩」的常见原因。"
+        },
+        {
+          "q": "官方 BluetoothLeService 用什么方式把状态变化通知给界面？",
+          "o": [
+            "LiveData",
+            "sendBroadcast 广播",
+            "回调接口"
+          ],
+          "a": 1,
+          "w": "示例用 broadcastUpdate(action) 发广播，界面注册 BroadcastReceiver 接收。这套方式老但跨界面广播很直接，新项目可换 Flow/LiveData。"
+        }
+      ],
+      "task": "把官方 BluetoothLeService 的五个回调补齐日志（打印 status、UUID、value 的十六进制），然后连续点十次「读取」按钮，观察 Logcat 里 onCharacteristicRead 的到达顺序。再把读操作改成走队列，重复实验，对比两次的成功率。",
+      "recap": [
+        "连接期只有五个核心回调，每个都有隐含义务；读写全是异步，数据只在回调里。",
+        "ATT 是停等协议，必须用操作队列串行化，否则第二次写静默失败。",
+        "官方 Service 的「Binder 下行 + 广播上行」适合多界面共享连接，车机项目应演进成全局单例 BleHub。"
+      ]
+    },
+    {
+      "id": "s14-08",
+      "title": "服务·特征·描述符·权限：GATT 四层数据模型（四讲合并）",
+      "from": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "GATT 把一台设备的数据组织成「服务 → 特征 → 描述符」三层，每个节点都有一个 16 位句柄。你在代码里看到的是 UUID，但真正在报文里传的是句柄——理解这个映射，你才能看懂任何一包 ATT 数据。",
+      "scene": "固件同事发来一张表：「电量在 0x0018，按键在 0x002C」。你按 UUID 找半天找不到，因为他给的是句柄。而句柄是「发现服务时协商出来的、每次连接可能不同」的东西——写死句柄的代码，换一台设备就全错位。",
+      "analogy": "GATT 像一栋写字楼的房号系统：服务是「楼层」（这一层专做某件事），特征是「房间」（每个房间放一种数据），描述符是「房间门上的说明牌」（告诉你这个房间的数据怎么读、单位是什么）。句柄是「房间在系统里的内部编号」，UUID 是「房间的功能名称」。你可以按功能名找房间（稳），但不能按内部编号找（每次装修都会变）。",
+      "goal": "能画出 Service / Characteristic / Descriptor 三层的包含关系并说出各自的 UUID 规则（16 位标准 vs 128 位自定义）；能读懂真实的 GATT 服务表报文，把 0x2800/0x2803 的应答还原成服务清单；能解释 properties 位掩码每一位的含义，并据此判断一个特征该读、该写、还是该订阅。",
+      "terms": [
+        {
+          "k": "Service",
+          "v": "一组相关特征的集合。声明用 UUID 0x2800（Primary Service）。如 0x180F 电池、0x180A 设备信息、0x180D 心率。"
+        },
+        {
+          "k": "Characteristic",
+          "v": "真正装数据的节点。由「声明（0x2803）+ 值」两个属性组成，声明里记录 properties、值句柄、UUID。"
+        },
+        {
+          "k": "Descriptor",
+          "v": "描述特征的元数据。最常用 0x2902 = CCCD（客户端特征配置），写 01 00 开通知、02 00 开指示。"
+        },
+        {
+          "k": "Handle（句柄）",
+          "v": "16 位内部编号，服务发现时由 Server 分配。报文里所有读写都用句柄，不用 UUID。每次连接可能不同。"
+        },
+        {
+          "k": "Properties 位掩码",
+          "v": "0x02 Read、0x04 WriteNoRsp、0x08 Write、0x10 Notify、0x20 Indicate、0x01 Broadcast、0x40 SignedWrite。"
+        },
+        {
+          "k": "CCCD",
+          "v": "Client Characteristic Configuration Descriptor，UUID 0x2902。开通知必须写它，只调 setCharacteristicNotification 是不够的。"
+        },
+        {
+          "k": "Include",
+          "v": "服务引用声明（0x2802），让一个服务复用另一个服务的特征。找服务时读 0x2802 报「Attribute Not Found」是正常的。"
+        }
+      ],
+      "points": [
+        "三层关系是「服务包含特征，特征包含描述符」，而特征本身是「两条属性」：一条声明（0x2803）、一条值。所以一个「可读的特征」在服务表里占两个句柄——声明在前，值在后，值句柄就写在声明里。理解这一点才能解释「为什么句柄是跳着来的」。",
+        "报文里只有句柄，UUID 只在「发现阶段」出现。发现完成后，App 里所有操作（读、写、订阅）都用 handle。这就是为什么 Android API 要你先 getService(uuid).getCharacteristic(uuid) 拿到对象——它内部存的就是句柄。",
+        "properties 决定你能对它做什么。看到 0x02 只能读，看到 0x08 只能写，看到 0x10 才能订阅。很多「订阅没反应」的问题，真实原因是对着一个 properties 没有 Notify 位的特征去订阅——API 不报错，但永远收不到数据。",
+        "开通知必须写 CCCD，这是 BLE 里最容易漏的一步。setCharacteristicNotification(char, true) 只是「在本地登记」，真正的开关在设备的 CCCD 里，必须 writeDescriptor(0x2902, 01 00)。官方示例的 setCharacteristicNotification 里就补了这一步，注释写着 This is specific to Heart Rate Measurement。",
+        "16 位 UUID 是标准服务，128 位是厂商自定义。`0000xxxx-0000-1000-8000-00805f9b34fb` 这个基址里的 xxxx 就是 16 位短 UUID。厂商自定义服务只能拿到 128 位随机 UUID，比如 `6e400001-b5a3-f393-e0a9-e50e24dcca9e`（Nordic UART）。看到 0xFE35、0xFE60 这类 16 位但非标准的，是厂商向 SIG 申请的私有短 UUID。"
+      ],
+      "steps": [
+        {
+          "t": "先用 nRF Connect 把服务表完整导出来",
+          "d": "逐个服务记下：Service UUID、每个 Characteristic 的 UUID / Handle / Properties、以及它有没有 0x2902 描述符。这张表是你写代码的唯一依据，比固件文档可靠。"
+        },
+        {
+          "t": "按 properties 设计交互方式",
+          "d": "有 0x02 就设计「读一次」；有 0x10/0x20 就设计「订阅持续接收」；有 0x08 就设计「写指令」；有 0x04 就设计「高速无响应下发」。没有对应位的功能不要设计，因为设备不支持。"
+        },
+        {
+          "t": "把所有 UUID 提成常量并加注释",
+          "d": "像官方 SampleGattAttributes 那样建一张表，注释里写清「这个是电量、单位 %」。「魔法 UUID 散落在代码里」是这类项目的通病，换个固件就没人敢改。"
+        },
+        {
+          "t": "开通知时严格三步走",
+          "d": "① setCharacteristicNotification(c, true)；② 取 0x2902 描述符；③ setValue(ENABLE_NOTIFICATION_VALUE) + writeDescriptor。三步少一步都收不到数据。"
+        },
+        {
+          "t": "用句柄而不是 UUID 做日志与排错",
+          "d": "抓包工具显示的是句柄。你的日志也打句柄，才能和抓包对上号。UUID 用来读代码，句柄用来对报文，两个都要有。"
+        }
+      ],
+      "code": {
+        "title": "从真实抓包还原出来的 GATT 服务表",
+        "body": "源码对照：frameworks/base/core/java/android/bluetooth/BluetoothGattService.java\n  getCharacteristics() 返回 List<BluetoothGattCharacteristic>，其中 getProperties() 就是下面这些位。\n\n本课抓包（btsnoop_hci.log）中被发现的服务与特征：\n\nService 0x0001 - 0x0003   UUID 0x1801  Generic Attribute\n  Char 0x0002  props 0x20 (Indicate)  UUID 0x2A05 Service Changed\n    value 0x0003\n\nService 0x0014 - 0x001A   UUID 0x1800  Generic Access\n  Char 0x0015  props 0x02 (Read)      UUID 0x2A00 Device Name\n  Char 0x0017  props 0x02 (Read)      UUID 0x2A01 Appearance\n  Char 0x0019  props 0x02 (Read)      UUID 0x2AA6 Central Address Resolution\n\nService 0x0028 - 0x0032   UUID 0xFE35  (厂商自定义)\n  Char 0x0029  props 0x0A (Read|Write)     UUID 0x2A00 Device Name\n  Char 0x002B  props 0x30 (WriteNoRsp|Notify) UUID 0x2A01\n  Char 0x002E  props 0x08 (Write)          UUID 0x2A02\n\nService 0x0033 - 0x0035   UUID 0x046A  (厂商自定义)\nService 0x0036 - 0xFFFF   UUID 0xFE60  (厂商自定义)\n  该服务下有 0x003A，实测收到 Notify: 1b 3a 00 3131... (\"1111...\")\n\n--- properties 位含义 ---\n  0x02 Read        读\n  0x04 WriteNoRsp  无响应写（快，可能丢）\n  0x08 Write       有响应写\n  0x10 Notify      通知（不需要应答）\n  0x20 Indicate    指示（需要确认）\n  0x0A = Read + Write\n  0x30 = WriteNoRsp + Notify",
+        "note": "注意 0x0029 与 0x0015 都叫「Device Name（0x2A00）」，但 properties 不同：前者可读可写，后者只读。这说明厂商在自定义服务 0xFE35 里放了一个「可改名的设备名」。还要注意 0x002B 的 0x30 = WriteNoRsp + Notify，这种「既能写又能主动上报」的特征，在车机里就是典型的「控制通道」——下发指令用写，状态回传用通知。能一眼看出这个设计意图，就说明你真读懂了服务表。"
+      },
+      "car": "车厂的 BLE 服务通常会申请一个私有 16 位 UUID（0xFE35 这类），里面按「车辆控制」分组放特征：车身状态（只读 + 通知）、控制指令（可写）、固件升级（无响应写 + 通知）。这套设计的核心思想是「一个控制通道承载多种消息」——用第 1 个字节做消息 ID，后面跟负载。这样做的问题是「消息格式完全私有」，所以一定要有协议文档，并且在代码里做严格的长度校验。车载项目里因为格式不匹配导致的「指令发出去车没反应」，十次有八次是消息 ID 或字节序错了一位。",
+      "pitfalls": [
+        "把句柄写死在代码里。句柄每次连接可能不同，必须连上后按 UUID 查。",
+        "只调 setCharacteristicNotification 不写 CCCD，订阅永远收不到数据。",
+        "对着 properties 没有 Notify 位的特征订阅，API 不报错但没有回调。",
+        "以为 0x2802（Include）读不到是出错，其实很多设备就没有包含声明。",
+        "把 16 位 UUID 的完整 128 位写错，比如把 0000xxxx-0000-1000-8000-00805f9b34fb 的中间段写成 1000 之外的值。",
+        "在多个服务里用同一个短 UUID 找特征，getService 拿到的不是想要的那个。"
+      ],
+      "quiz": [
+        {
+          "q": "一个「可读可写」的 Characteristic 在服务表里占几个句柄？",
+          "o": [
+            "1 个",
+            "2 个：声明句柄 + 值句柄",
+            "3 个：声明、值、描述符"
+          ],
+          "a": 1,
+          "w": "特征由「声明（0x2803）」与「值」两条属性组成，各占一个句柄，声明里记录值句柄。所以两个。若还有 CCCD 则是三个（0x2902 单独占一个）。"
+        },
+        {
+          "q": "properties = 0x10 说明这个特征支持什么？",
+          "o": [
+            "可读",
+            "Notify（通知，不需要应答）",
+            "可写"
+          ],
+          "a": 1,
+          "w": "0x10 是 Notify 位。要订阅它，还需要写 CCCD（0x2902）为 01 00，否则设备不会主动上报。"
+        },
+        {
+          "q": "为什么报文里看不到 UUID，只有句柄？",
+          "o": [
+            "UUID 被加密了",
+            "UUID 只在服务发现阶段传输，之后所有操作都用 Server 分配的 16 位句柄",
+            "UUID 太长放不下"
+          ],
+          "a": 1,
+          "w": "GATT 用句柄做寻址以节省空间。UUID 在发现阶段一次性交换，App 侧把「UUID → 句柄」的映射缓存在 BluetoothGattCharacteristic 对象里。"
+        }
+      ],
+      "task": "找一个真实的 BLE 设备，导出完整服务表，做成一张表格：服务 UUID / 特征 UUID / 句柄 / properties（拆成位）/ 有无 CCCD。然后标出其中哪些特征你能「读」、哪些能「写」、哪些能「订阅」，并写出你会怎么设计一个「读一次 + 持续订阅」的功能。",
+      "recap": [
+        "服务包含特征，特征是「声明 + 值」两条属性；报文里只有句柄，UUID 只在发现阶段出现。",
+        "properties 位掩码决定你能读、能写还是能订阅；订阅必须写 CCCD（0x2902）。",
+        "16 位短 UUID 是标准，128 位是自定义；厂商常用一个私有短 UUID 承载多种消息，靠首字节区分。"
+      ]
+    },
+    {
+      "id": "s14-09",
+      "title": "服务发现的内幕：discoverServices 背后跑了哪些 ATT 请求",
+      "from": [
+        12
+      ],
+      "level": "高阶",
+      "minutes": 35,
+      "hook": "一行 discoverServices()，底层是十几条 ATT 请求的往返：先按范围问「有哪些主服务」，再逐个服务问「有哪些特征」，还要问「有哪些包含关系」。理解这串请求，你才知道为什么服务发现要几百毫秒，以及为什么有些设备发现服务特别慢。",
+      "scene": "某个后装胎压设备的服务发现有 1.5 秒，导致「连上到能读数据」的用户感知很差。你抓包一看：它有 6 个服务、40 多个特征，栈在逐条请求，每次往返 30ms。想优化就得知道哪些请求可以省——而要省，必须看懂这串报文。",
+      "analogy": "服务发现像「进图书馆找书」。先问管理员「这一层有哪些书架」（READ_BY_GROUP_REQ 0x2800），拿到书架区间；再对每个书架问「有哪些书」（READ_BY_TYPE_REQ 0x2803），一次能报几本就报几本，报不完就再来一次。管理员每次只能回答一屏，所以你问的次数取决于书架里书的数量。",
+      "goal": "能把 discoverServices 拆成 READ_BY_GROUP_REQ(0x2800) 与 READ_BY_TYPE_REQ(0x2803) 两类请求；能读懂真实抓包里 `10 01 00 ff ff 00 28` 与 `11 06 01 00 03 00 01 18` 这两个报文在说什么；能解释为什么「服务多、特征多」会让发现变慢，并给出可落地的优化方向。",
+      "terms": [
+        {
+          "k": "READ_BY_GROUP_REQ (0x10)",
+          "v": "按范围读分组。参数：起始句柄(2) + 结束句柄(2) + 分组类型 UUID(2，通常 0x2800)。用于枚举服务。"
+        },
+        {
+          "k": "READ_BY_GROUP_RSP (0x11)",
+          "v": "应答。首字节是本条长度 L，后面每个条目是 起始句柄 + 结束句柄 + 服务 UUID，可含多条。"
+        },
+        {
+          "k": "READ_BY_TYPE_REQ (0x08)",
+          "v": "按类型读。用于在服务区间内枚举特征声明（0x2803）或包含声明（0x2802）。"
+        },
+        {
+          "k": "READ_BY_TYPE_RSP (0x09)",
+          "v": "应答。首字节是本条长度，后面是多个「句柄 + 值」条目，一次最多塞满 MTU。"
+        },
+        {
+          "k": "Attribute Not Found (0x0A)",
+          "v": "ATT 错误码。查询范围内没有该类型属性时返回它——这不是 bug，是正常流程的一部分。"
+        },
+        {
+          "k": "Include (0x2802)",
+          "v": "服务包含声明。栈也会查一遍，用来支持服务复用。多数设备没有，所以会收到一串 0x0A 错误。"
+        },
+        {
+          "k": "发现耗时",
+          "v": "约等于「请求条数 × 单次往返时间」。往返时间由连接间隔决定（7.5ms~4s），所以优化发现速度本质是优化连接间隔与请求条数。"
+        }
+      ],
+      "points": [
+        "服务发现是「先服务、后特征、再包含」三段式。① 从 0x0001 开始用 0x2800 枚举主服务，直到 0xFFFF；② 对每个服务区间用 0x2803 枚举特征；③ 对每个服务区间用 0x2802 枚举包含声明。三段跑完，服务表才完整。",
+        "每次应答能塞多条，塞多少取决于 MTU 与条目大小。READ_BY_GROUP_RSP 每条服务 6 字节（16 位 UUID），MTU 23 时一次能报 3 条；READ_BY_TYPE_RSP 每条特征 7 字节，一次能报 2~3 条。所以特征多的设备会产生很多轮往返。",
+        "「Attribute Not Found」是正常流量，不是错误。查 0x2802（包含声明）在大多数设备上都会返回 0x0A；查 0x2803 在服务区间的最后一个句柄上也会返回 0x0A（表示没有了）。抓包里一堆红色 ERROR_RSP，不要慌。",
+        "发现慢的三个真实原因：① 连接间隔太大（比如 45ms，一次往返就 45ms，10 轮就 450ms）；② 服务与特征数量多；③ 设备固件对 ATT 请求响应慢（有些低成本芯片要几十毫秒才回）。对应优化：连接时先请求小间隔（15ms 以内）做发现，发现完再请求大间隔省电。",
+        "Android 侧 API 很薄，只有 discoverServices + onServicesDiscovered + getServices。没有「只发现某个服务」的接口（蓝牙 5.0 也没有），所以要快只能靠调连接参数。这一点在面试里常被问到，答案就是「BLE 没有按需发现，只能全量发现 + 缓存」。"
+      ],
+      "steps": [
+        {
+          "t": "先抓一次包，数清请求条数",
+          "d": "用 HCI 抓包（开发者选项里的「启用蓝牙 HCI 监听日志」）抓一次完整发现流程，数出 READ_BY_GROUP_REQ 与 READ_BY_TYPE_REQ 各多少条。这是你后续优化的基线数字。"
+        },
+        {
+          "t": "算一遍理论耗时",
+          "d": "耗时 ≈ 请求条数 × 连接间隔（一次往返一个间隔）。比如 20 条 × 45ms = 900ms。如果实测远大于此，说明固件响应慢或有重传。"
+        },
+        {
+          "t": "在发现前把连接间隔调小",
+          "d": "用 requestConnectionPriority(CONNECTION_PRIORITY_HIGH) 或底层 LE Connection Update 把间隔压到 15ms 以内，发现完再调回 BALANCED。这是最有效的优化，通常能把发现时间砍到 1/3。"
+        },
+        {
+          "t": "发现完成后把结果缓存下来",
+          "d": "服务表在一次连接内是稳定的。缓存 UUID → 句柄映射，重连后如果句柄变了要重新发现（可以对比首个服务的句柄以判断是否变化）。"
+        },
+        {
+          "t": "把「发现完成」当成一个明确的就绪信号",
+          "d": "UI 上要有一个「正在初始化设备」状态，直到 onServicesDiscovered 成功才允许操作。不要用固定 sleep 猜时间。"
+        }
+      ],
+      "code": {
+        "title": "真实抓包里的服务发现全过程（逐条对应）",
+        "body": "源码对照：frameworks/base/core/java/android/bluetooth/BluetoothGatt.java\n  discoverServices() -> mService.discoverServices(mClientIf, mDevice.getAddress(), mAttributionSource)\n  最终落到 ATT 的 Read By Group Type / Read By Type 两类请求，报文如下。\n\n时间 +11727ms  手机 -> 设备  READ_BY_GROUP_REQ\n  10 01 00 ff ff 00 28\n  ^  ^^^^^ ^^^^^ ^^^^^\n  0x10  起始0x0001  结束0xFFFF  分组类型0x2800(主服务)\n\n时间 +11810ms  设备 -> 手机  READ_BY_GROUP_RSP\n  11 06 0100 0300 0118 | 1400 1a00 0018 | 2800 3200 35fe\n  ^  ^  └─句柄0x0001 结束0x0003 UUID 0x1801 (Generic Attribute)\n  0x11 每条长度6        └ 0x0014-0x001A UUID 0x1800 (Generic Access)\n                        └ 0x0028-0x0032 UUID 0xFE35 (厂商)\n\n时间 +11810ms  READ_BY_GROUP_REQ  10 33 00 ff ff 00 28   (从 0x0033 继续)\n时间 +11899ms  READ_BY_GROUP_RSP  11 06 3300 3500 6a04 | 3600 ffff 60fe\n                                   -> 0x0033-0x0035 UUID 0x046A\n                                   -> 0x0036-0xFFFF UUID 0xFE60\n\n--- 接下来进入「逐服务枚举特征」 ---\n+11900ms  READ_BY_TYPE_REQ  08 0100 0300 0228   (查 0x2802 包含声明)\n+11989ms  ERROR_RSP        01 08 0100 0a       (0x0A 找不到，正常)\n+11990ms  READ_BY_TYPE_REQ  08 0100 0300 0328   (查 0x2803 特征声明)\n+12080ms  READ_BY_TYPE_RSP  09 07 0200 20 0300 052a\n           -> 句柄0x0002  props 0x20(Indicate)  值句柄0x0003  UUID 0x2A05\n+12081ms  READ_BY_TYPE_REQ  08 0300 0300 0328   (从 0x0003 继续)\n+12169ms  ERROR_RSP        01 08 0300 0a       (没有了)\n\n同样的流程再对 0x0014-0x001A、0x0028-0x0032 ... 逐个服务重复。\n\n--- 最终解析出的一段特征列表 ---\n  0x0015 props 0x02 UUID 0x2A00 Device Name\n  0x0017 props 0x02 UUID 0x2A01 Appearance\n  0x0019 props 0x02 UUID 0x2AA6 Central Address Resolution\n  0x0029 props 0x0A UUID 0x2A00 Device Name (可写)\n  0x002B props 0x30 UUID 0x2A01 (无响应写 + 通知)\n  0x002E props 0x08 UUID 0x2A02 (写)",
+        "note": "对着这段报文，能读出三个关键信息。① 服务不是「一次问完」，而是每次应答报几条、然后从下一条句柄继续问，所以请求数是「服务数量 / 每次能报条数」向上取整。② ERROR_RSP 0x0A 大量出现是正常的，它就是「这个范围里没有这类属性」。③ 每次往返约 80~90ms（+11900 → +11990），说明当时连接间隔在 45ms 左右，两次往返就是一次请求+应答。这也解释了为什么「发现服务要将近 1 秒」——20 多次往返 × 45ms 就是这个数。"
+      },
+      "car": "车机项目里「从连上到能用」的时间经常被写进验收标准（比如数字钥匙要求 800ms 内完成认证）。这个时间的大头往往就是服务发现。可落地的优化有三条：① 发现期间用高优先级连接（小间隔），发现完立刻降下来；② 固件侧减少服务数量，把多个小服务合并成一个（很多车厂在协议设计阶段就会把「车身状态」「控制指令」「诊断」合成一个服务下的三个特征）；③ 如果设备支持，用「已知服务表缓存」跳过发现（Android 没有官方接口，但部分厂商 ROM 提供，量产要确认）。",
+      "pitfalls": [
+        "把 ERROR_RSP 0x0A 当成错误去排查，浪费时间。它是正常流量。",
+        "以为 discoverServices 会「只发现我关心的服务」，其实每次都全量。",
+        "在 onServicesDiscovered 之前就 getService，拿到 null 然后 NPE。",
+        "发现期间连接间隔很大（45ms~4s），几百毫秒甚至几秒才就绪，被当成「设备慢」。",
+        "重连后沿用旧句柄，设备重新分配句柄导致读写错位。",
+        "用固定 sleep(1000) 代替等待 onServicesDiscovered，快的设备浪费一秒，慢的设备仍然失败。"
+      ],
+      "quiz": [
+        {
+          "q": "枚举主服务用的是哪条 ATT 请求？",
+          "o": [
+            "READ_BY_TYPE_REQ (0x08)",
+            "READ_BY_GROUP_REQ (0x10) 配合分组类型 0x2800",
+            "FIND_INFO_REQ (0x04)"
+          ],
+          "a": 1,
+          "w": "READ_BY_GROUP_REQ 是「按范围分组读取」，分组类型 0x2800 表示主服务，应答里给出每个服务的起始/结束句柄与 UUID。"
+        },
+        {
+          "q": "服务发现过程中频繁出现 ERROR_RSP，错误码 0x0A，说明什么？",
+          "o": [
+            "设备固件有 bug",
+            "该范围内没有所查类型的属性，属于正常流程",
+            "MTU 太小"
+          ],
+          "a": 1,
+          "w": "0x0A = Attribute Not Found。查包含声明（0x2802）或已到区间末尾时都会返回它，是协议正常行为。"
+        },
+        {
+          "q": "服务发现耗时最直接受哪个因素影响？",
+          "o": [
+            "设备电池电量",
+            "请求条数 × 连接间隔（一次往返一个间隔）",
+            "手机 CPU 性能"
+          ],
+          "a": 1,
+          "w": "每次 ATT 请求要一个连接事件往返。所以耗时 ≈ 请求条数 × 连接间隔。把间隔压小是最有效的优化。"
+        }
+      ],
+      "task": "打开开发者选项里的「启用蓝牙 HCI 监听日志」，连一次 BLE 设备并完成服务发现，然后把 btsnoop 日志导出。数出 READ_BY_GROUP_REQ 与 READ_BY_TYPE_REQ 的条数，算出平均往返时间，与「请求数 × 连接间隔」的估算值对比。",
+      "recap": [
+        "服务发现是「0x2800 枚举服务 → 0x2803 枚举特征 → 0x2802 枚举包含」三段式，Android 只有全量发现。",
+        "报文里只有句柄，UUID 出现在发现阶段的应答里；ERROR_RSP 0x0A 是正常流量。",
+        "发现耗时 ≈ 请求条数 × 连接间隔，所以「发现前调小间隔」是最有效的优化。"
+      ]
+    },
+    {
+      "id": "s14-10",
+      "title": "传统配对：Just Works、Passkey 与 MITM 的真实含义",
+      "from": [
+        13
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "很多团队以为「BLE 连接是加密的」，实际上默认连接完全明文。加不加密取决于「有没有配对」，而配对方式分四种，其中最常见的那种（Just Works）根本不防中间人——你以为的安全，其实只是「别人懒得听」。",
+      "scene": "安全评审：你们的数字钥匙用 Just Works 配对，评委问「中间人攻击怎么防」。你答「我们加密了」。评委说：「Just Works 的加密密钥是明文协商的，攻击者可以全程中间人转发，你的加密只能防被动窃听。」评审没过，方案推倒重来。",
+      "analogy": "Just Works 像「两个人隔着一堵墙对暗号，暗号是当场大声喊出来的」——墙那边的人听不见，但站在中间的人听得很清楚。Passkey 像「六位数字要从一个人的手机屏幕上念给另一个人听」，中间人插不进来，因为数字对不上就露馅。数字比较（Numeric Comparison）更进一步：两边同时显示同一个数字，用户只需点「一致」。",
+      "goal": "能说清传统配对（Legacy Pairing）的四种关联模型（Just Works / Passkey Entry / Numeric Comparison / OOB）与各自防不防 MITM；能解释 TK、STK、LTK 三者的生成关系；能说出为什么「加密」与「认证」是两件不同的事，以及车规项目为什么必须用带认证的配对。",
+      "terms": [
+        {
+          "k": "配对（Pairing）",
+          "v": "双方协商出密钥的过程。分两个阶段：① 交换配对特征与能力；② 生成并分发密钥（LTK/IRK/CSRK）。"
+        },
+        {
+          "k": "绑定（Bonding）",
+          "v": "把配对产生的密钥存下来，下次免配对直接加密。只配对不绑定，每次都要重新配对。"
+        },
+        {
+          "k": "TK / STK",
+          "v": "Temporary Key 与 Short Term Key。传统配对用 TK 算出 STK，再用 STK 加密「密钥分发」这一段。TK 的来源决定安全性。"
+        },
+        {
+          "k": "Just Works",
+          "v": "TK 固定为 0。能加密但不防 MITM——攻击者可插入中间人并同样用 TK=0 完成两次配对。"
+        },
+        {
+          "k": "Passkey Entry",
+          "v": "一端显示 6 位数字，另一端输入。TK 由这个数字派生，中间人无法同时骗过两端。防 MITM。"
+        },
+        {
+          "k": "Numeric Comparison",
+          "v": "BLE 4.2+（LE Secure Connections）用，两端显示同一 6 位数，用户确认一致。防 MITM，体验最好。"
+        },
+        {
+          "k": "OOB",
+          "v": "Out of Band，通过 NFC/二维码等带外通道交换密钥材料。防 MITM，但需要额外硬件。"
+        },
+        {
+          "k": "MITM 保护位",
+          "v": "配对请求里的 MITM 标志位。置 1 表示「我需要认证」，双方都不支持带认证方式时会退回 Just Works。"
+        }
+      ],
+      "points": [
+        "「加密」与「认证」是两件独立的事。加密保证别人听不懂；认证保证对方真的是那个人。Just Works 只给你加密，不给你认证。很多团队把「有加密」当成「安全」，这是评审被拒的头号原因。",
+        "TK 的来源决定了安全性。Just Works 的 TK 恒为 0，所以密钥交换全程可被中间人复现；Passkey 的 TK 来自 6 位数字（20 位熵），中间人在一次配对中猜对的概率是 1/10^6，且只能试一次；OOB 的 TK 来自带外通道，安全性取决于通道。",
+        "传统配对（Legacy）与 LE Secure Connections（4.2+）是两代完全不同的密钥协商。传统配对用 TK → STK → 分发 LTK，全程可被离线破解（如果抓到配对过程）；LE SC 用 ECDH（P-256）协商，即使抓包也无法算出密钥。所以「4.2 以下没有真正的安全」这句话基本成立。",
+        "配对方式不是你能单方面选的，是双方能力交集决定的。你在 Android 上设 PERIPHERAL_PREFERRED / CreateBond，最终走哪种流程由「双方的 IO 能力 + MITM 标志 + 是否支持 LE SC」三者共同决定。所以要做安全方案，必须先把外设端的能力矩阵拿过来。",
+        "车规项目的现实选择：数字钥匙通常走「LE Secure Connections + Passkey 或 OOB」，且配对只做一次（绑定后存 LTK），之后靠 LTK 加密重连。原因有两个：一是安全等级要求（防中继/防中间人）；二是体验（不能要求用户每次开车都输密码）。"
+      ],
+      "steps": [
+        {
+          "t": "先确认双方支持的能力矩阵",
+          "d": "要拿到：是否支持 LE Secure Connections、IO 能力（NoInputNoOutput / DisplayOnly / KeyboardOnly / DisplayYesNo）、是否支持 OOB、是否要求 bonding。这四个决定了能走哪条路。"
+        },
+        {
+          "t": "根据能力矩阵选出可用的关联模型",
+          "d": "双方都 NoInputNoOutput → 只能 Just Works（不安全）；一端 Display 一端 Keyboard → Passkey；都 DisplayYesNo 且支持 LE SC → Numeric Comparison；有 NFC → OOB 优先。"
+        },
+        {
+          "t": "在 Android 侧显式设置 MITM 要求",
+          "d": "用 setPin / createBond 前，通过 BluetoothDevice.setPairingConfirmation 与配对请求参数控制；外设侧要在配对请求里置 MITM 位。双方都置位才可能走带认证流程。"
+        },
+        {
+          "t": "绑定后落盘 LTK 并验证重连是加密的",
+          "d": "重连后读 onConnectionStateChange 之外，要检查 gatt.getDevice().getBondState() 与连接加密状态（抓包看是否发了 LE Start Encryption）。不要假设「绑定过就自动加密」。"
+        },
+        {
+          "t": "在抓包里验证安全性",
+          "d": "抓一次配对全过程：如果能看到明文交换密钥材料（传统配对），说明可被离线破解；如果只看到 LE Enable Encryption + LTK Request Reply 而没有明文密钥，说明是 LE SC + 绑定。这一步是安全验收的硬证据。"
+        }
+      ],
+      "code": {
+        "title": "四种关联模型对比：防不防中间人一目了然",
+        "body": "┌──────────────┬──────────────┬────────┬────────┬──────────┐\n│ 关联模型      │ TK 来源       │ 防窃听 │ 防MITM │ 典型场景  │\n├──────────────┼──────────────┼────────┼────────┼──────────┤\n│ Just Works   │ 固定 0        │  是    │  否    │ 手环/传感器│\n│ Passkey Entry│ 6位数字       │  是    │  是    │ 键盘设备  │\n│ Num Comparison│ ECDH+用户确认│  是    │  是    │ 手机/车机 │\n│ OOB          │ 带外通道      │  是    │  是    │ NFC 钥匙  │\n└──────────────┴──────────────┴────────┴────────┴──────────┘\n\n传统配对（Legacy, 4.0/4.1）密钥链：\n  TK ──(配合随机数)──> STK ──加密──> 分发 LTK/IRK/CSRK\n  问题：STK 由 TK 派生，Just Works 时 TK=0，抓包即可离线复算\n\nLE Secure Connections（4.2+）密钥链：\n  双方各生成 ECDH 私钥 ──> 交换公钥 ──> 各自算出 DHKey\n  DHKey + 随机数 + (用户确认值) ──> LTK\n  优势：公钥可明文交换，抓包也算不出 DHKey\n\nAndroid 侧关键调用：\n  device.createBond();                       // 发起配对\n  device.setPairingConfirmation(true);       // 确认数字比较\n  // 配对结果看 ACTION_BOND_STATE_CHANGED 广播\n  // BOND_BONDED 才算绑定成功（能存 LTK）",
+        "note": "表里最值得记的是「Just Works 防窃听但不防 MITM」。这句话推翻了很多人「加密 = 安全」的直觉。实际攻击场景是这样的：攻击者用两个蓝牙适配器，一边冒充车、一边冒充手机，分别与两端做 Just Works 配对（两端看到的 TK 都是 0），然后把所有数据转发。两端都觉得自己「连的是对方、而且加密了」，实际上中间人拿到了全部明文。要防住它，就必须让「密钥协商过程依赖一个攻击者不知道的信息」——6 位数字、带外通道，或者 ECDH（LE SC 下即使 Just Works 也防不住 MITM，但至少密钥无法离线复算）。"
+      },
+      "car": "数字钥匙的安全等级要求通常对标「防中继攻击（Relay Attack）」，这比防 MITM 更难：攻击者不需要破解密钥，只需要把信号在空间上「接力转发」，让车以为钥匙在跟前。所以纯 BLE 方案不足以做安全钥匙，必须叠加「距离测量」——UWB 的 ToF、或 BLE 的 RSSI 距离边界校验（配合多天线）。这也是为什么 2021 年后主流方案都转向 UWB + BLE 组合。理解这一层，你在面试里谈「数字钥匙怎么做」就能讲到「BLE 负责发现与认证，UWB 负责测距，两者缺一不可」，而不是只说「用蓝牙连上就行」。",
+      "pitfalls": [
+        "以为 BLE 连接默认加密。不配对就是明文，任何人都能抓。",
+        "以为 Just Works 是安全的。它防窃听不防 MITM，数字钥匙用它直接不合规。",
+        "只在外设侧设置 MITM 要求，Android 侧没置位，最终仍退回 Just Works。",
+        "配对成功但没绑定（bonding），每次重连都要重新配对，用户体验极差。",
+        "绑定后假设「一定加密」，不验证实际加密状态，出现「已绑定但明文传输」的漏洞。",
+        "用 4.0 芯片做安全方案，传统配对抓包可离线破解，安全评审必挂。"
+      ],
+      "quiz": [
+        {
+          "q": "Just Works 配对的安全性质是什么？",
+          "o": [
+            "既防窃听也防 MITM",
+            "防窃听但不防 MITM",
+            "两者都不防"
+          ],
+          "a": 1,
+          "w": "TK 恒为 0，链路是加密的（防被动窃听），但密钥协商过程可被中间人完整复现，所以无法防 MITM。"
+        },
+        {
+          "q": "LE Secure Connections 相比传统配对，根本优势是？",
+          "o": [
+            "配对更快",
+            "用 ECDH 协商密钥，抓包也无法算出共享密钥",
+            "不需要用户确认"
+          ],
+          "a": 1,
+          "w": "LE SC 用 ECDH P-256 交换公钥并各自算出 DHKey，公钥明文传输也不影响安全，所以传统配对的「抓包离线破解」对它无效。"
+        },
+        {
+          "q": "配对方式最终由谁决定？",
+          "o": [
+            "App 单方面指定",
+            "双方 IO 能力、MITM 要求与是否支持 LE SC 的共同交集",
+            "系统默认随机选"
+          ],
+          "a": 1,
+          "w": "关联模型是双方能力协商的结果。所以做安全方案必须先拿到外设的能力矩阵，否则设计出来的流程可能根本走不到。"
+        }
+      ],
+      "task": "用 nRF Connect 分别与两个设备配对：一个只支持 Just Works（手环类），一个支持 Passkey（键盘类）。抓两次 HCI 日志，对比配对请求里的 IO 能力字节与 MITM 标志位，写下两者的差异，并说明为什么第一个方案不能用在做数字钥匙。",
+      "recap": [
+        "加密与认证是两件事；Just Works 只加密不认证，防窃听不防 MITM。",
+        "关联模型由双方 IO 能力 + MITM 标志 + LE SC 支持共同决定，不能单方面选。",
+        "传统配对抓包可离线破解，LE Secure Connections（4.2+）才是安全基线；数字钥匙还需 UWB 防中继。"
+      ]
+    },
+    {
+      "id": "s14-11",
+      "title": "加密与绑定：LTK 从哪来、存在哪、怎么用（两讲合并）",
+      "from": [
+        14,
+        15
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "配对只是「商量出密钥」，加密是「用这个密钥把链路锁上」。绑定是「把密钥存起来下次直接用」。这三步经常被混成一句「配对加密」，然后现场就出现「明明配过对，为什么重连还是明文」。",
+      "scene": "测试报告：「已配对设备重连后数据能被第三方抓包工具读出」。你查代码，重连流程里只有 connectGatt + discoverServices，压根没触发加密——因为绑定的 LTK 需要主机主动发起加密请求，不是连上就自动加密。",
+      "analogy": "配对是「配钥匙」，加密是「用钥匙锁门」，绑定是「把这把钥匙挂在门口钥匙盒里」。你以为「配过钥匙就安全了」，其实门一直开着——钥匙在盒子里，但没人去锁。重连后必须有人主动「用钥匙锁门」（LE Start Encryption），门才真的锁上。",
+      "goal": "能说清 LTK / IRK / CSRK 三把钥匙各自的作用；能描述加密流程的四个报文（LE Enable Encryption → LTK Request → LTK Request Reply → Encryption Change）；能解释「已绑定但未加密」的原因与检测方法；知道 Android 侧如何判断当前链路是否加密。",
+      "terms": [
+        {
+          "k": "LTK",
+          "v": "Long Term Key，长期密钥。用于加密链路，128 位。绑定后存起来，重连时直接用它加密，不用重新配对。"
+        },
+        {
+          "k": "IRK",
+          "v": "Identity Resolving Key，用于解析「可解析私有地址（RPA）」。让设备用随机地址广播但仍能被认识自己的主机认出。"
+        },
+        {
+          "k": "CSRK",
+          "v": "Connection Signature Resolving Key，用于「签名写（Signed Write）」——无连接的数据认证。用得少。"
+        },
+        {
+          "k": "LE Enable Encryption",
+          "v": "HCI 命令（0x2019），主机要求控制器对指定连接启用加密。参数里带随机数 EDIV 与 LTK。"
+        },
+        {
+          "k": "LTK Request",
+          "v": "LE Meta 子事件 0x05。控制器问主机「这个连接的 LTK 是什么」。主机回 LTK Request Reply（0x201C）。"
+        },
+        {
+          "k": "Encryption Change",
+          "v": "HCI 事件 0x08，告知加密已启用（Enabled）或已关闭。这是链路真正加密的权威信号。"
+        },
+        {
+          "k": "加密状态查询",
+          "v": "Android 没有公开 API 直接查加密状态。可用 device.getBondState() 判断绑定，或读特征的权限（若要求加密访问，未加密时读写会返回 Insufficient Authentication 错误码 0x05）。"
+        }
+      ],
+      "points": [
+        "加密的触发者是「主机（Host）」，不是控制器自动做的。流程是：主机发 LE Enable Encryption（带 EDIV+LTK）→ 控制器若没有 LTK 则上报 LTK Request → 主机回 LTK Request Reply → 控制器执行加密 → 上报 Encryption Change。任何一环没走，链路就是明文。",
+        "「已绑定」只说明密钥存在，不代表链路已加密。Android 会在连接后按需加密——通常是「你访问一个要求加密的特征时」才触发。所以想确保加密，要么主动要求加密（没有公开 API，只能靠访问受保护特征触发），要么在服务设计上把所有业务特征都设为「需加密访问」。",
+        "密钥存在系统的蓝牙守护进程里，App 拿不到。这也是为什么「换一台手机，绑定就没了」——LTK 是设备级存储，不是 App 级。要做「多手机共享钥匙」，只能靠服务端下发，不能靠 BLE 绑定。",
+        "RPA（可解析私有地址）是隐私保护的关键。开启后设备地址每次连接都变，只有持有 IRK 的主机才能识别「还是它」。这解决了一个真实痛点：商店里的 BLE 设备如果一直用固定地址广播，任何人都能长期跟踪它。车机的数字钥匙也常用 RPA 防跟踪。",
+        "加密失败的错误码要看懂。0x05 Insufficient Authentication（对方要求认证但你只加密了，常见于 Just Works）、0x06 Request Not Supported、0x0C Insufficient Encryption Key Size（密钥太短，通常是降级攻击或配置问题）。这三个码在服务端日志里出现，说明你的安全流程有缺口。"
+      ],
+      "steps": [
+        {
+          "t": "配对后确认 bondState 变成了 BOND_BONDED",
+          "d": "监听 ACTION_BOND_STATE_CHANGED 广播，BOND_BONDED 才算真绑定（密钥已写进系统库）。BOND_BONDING 卡住不动通常是对方没响应或 IO 能力不匹配。"
+        },
+        {
+          "t": "把业务特征设为「需加密访问」",
+          "d": "在固件的 GATT 表里给特征配置加密权限（Read/Write Requires Encryption）。这是让「连上就自动加密」生效的最可靠办法：一旦访问，栈会自动触发加密流程。"
+        },
+        {
+          "t": "抓包确认 Encryption Change 出现了",
+          "d": "在 btsnoop 里搜事件 0x08（Encryption Change），status=0 且 encryption_enabled=1 才是真加密。这是唯一可信的验收证据。"
+        },
+        {
+          "t": "处理重连后的密钥恢复",
+          "d": "重连时如果 bondState 是 BOND_BONDED，栈会用存储的 LTK 自动加密；若报 0x05/0x06，说明密钥不匹配（对方重新烧录过固件），需要先 removeBond 再重新配对。"
+        },
+        {
+          "t": "固件升级后清一次绑定",
+          "d": "固件重刷常导致 LTK 丢失或地址变化，表现为「一直连不上/一直报认证失败」。工程做法：固件版本变化时主动 removeBond，让用户重新配对。"
+        }
+      ],
+      "code": {
+        "title": "加密流程的真实报文与 Android 侧检查点",
+        "body": "--- 加密四步（HCI 层） ---\n1) Host -> Controller : LE Enable Encryption (0x2019)\n   参数：连接句柄 + 随机数(8) + EDIV(2) + LTK(16)\n   含义：用这把 LTK 把链路加密\n\n2) Controller -> Host : LE Meta / LTK Request (subevent 0x05)\n   含义：我这儿没有 LTK，你给我\n   (如果主机在步骤 1 已经给了 LTK，这一步会被跳过)\n\n3) Host -> Controller : LE LTK Request Reply (0x201C)\n   参数：连接句柄 + LTK(16)\n\n4) Controller -> Host : Encryption Change (event 0x08)\n   参数：status + 句柄 + encryption_enabled(1=开)\n   <<< 这条事件出现且 enabled=1，才算真加密 >>>\n\n--- Android 侧可观测的检查点 ---\n// 1. 是否绑定\nint bond = device.getBondState();\nboolean bonded = (bond == BluetoothDevice.BOND_BONDED);\n\n// 2. 配对/绑定状态广播\n//    BluetoothDevice.ACTION_BOND_STATE_CHANGED\n//    EXTRA_BOND_STATE: BOND_NONE / BOND_BONDING / BOND_BONDED\n\n// 3. 加密是否生效（间接判断）\n//    读一个「需加密」的特征：\n//      status == 0            -> 已加密，读成功\n//      status == 0x05 (5)     -> Insufficient Authentication\n//      status == 0x0C (12)    -> Insufficient Encryption Key Size\n\n// 4. 解绑（固件升级后必做）\n//    反射调用 removeBond()，或引导用户在系统设置里「取消配对」\n\n--- 三把钥匙 ---\nLTK  : 加密链路（最常用）\nIRK  : 解析随机地址（隐私 + 识别）\nCSRK : 签名写（很少用）",
+        "note": "Android 没有「请现在加密」的公开 API，这一点让很多人抓狂。实际可行的手段只有两个：① 访问一个「需要加密」的特征，由协议栈自动触发加密；② 用反射调 BluetoothGatt 的私有方法（不可靠，不要用在量产）。所以正确的工程做法是「在固件侧把业务特征标成需加密」，而不是在 App 里想办法。这个结论听起来反直觉——安全策略要在外设端落实——但它是 BLE 的真实分工：谁保护数据，谁定义访问条件。"
+      },
+      "car": "车厂的数字钥匙在「绑定」这一步会遇到一个真实矛盾：一辆车要能被多部手机开，但 BLE 绑定是「一对多」的设备级关系，且每个手机的 LTK 存在各自系统里。工程解法是「BLE 层做通道加密，业务层做身份认证」：BLE 只保证「这条链路是加密的、对端是绑定过的设备」，真正的「你是不是车主」由业务层的证书/令牌完成。这样换手机时只需在业务层重新授权，不必重做 BLE 绑定。理解这个分层，才能回答「多手机共享数字钥匙怎么做」这类进阶问题。",
+      "pitfalls": [
+        "以为绑定就等于加密，重连后从不检查加密状态，链路一直是明文。",
+        "在 App 里找「主动加密」的 API，找不到就放弃，其实应该由固件把特征标为需加密。",
+        "固件升级后不清理绑定，一直报认证失败，误判为硬件故障。",
+        "把 LTK 当成 App 能读写的东西，想做「云端同步绑定」，方向就错了。",
+        "忽略错误码 0x05/0x0C，把「需要认证」当成「设备不支持」。",
+        "用固定 MAC 地址广播，被第三方长期跟踪，隐私不合规。"
+      ],
+      "quiz": [
+        {
+          "q": "「已绑定」意味着链路已经加密了吗？",
+          "o": [
+            "是，绑定就自动加密",
+            "不是，绑定只说明密钥已存储，加密需由主机发起",
+            "只有 Android 会自动加密"
+          ],
+          "a": 1,
+          "w": "绑定是把 LTK 存下来。链路加密要在连接后由主机发 LE Enable Encryption 触发，或在访问需加密特征时由栈自动触发。"
+        },
+        {
+          "q": "哪个 HCI 事件能证明链路真的加密了？",
+          "o": [
+            "LE Meta / LTK Request",
+            "Encryption Change（0x08）且 encryption_enabled = 1",
+            "Command Complete"
+          ],
+          "a": 1,
+          "w": "Encryption Change 是控制器在加密生效后上报的权威信号。看到它且 enabled=1，才能确认链路已加密。"
+        },
+        {
+          "q": "IRK 的作用是什么？",
+          "o": [
+            "加密数据",
+            "解析可解析私有地址（RPA），让主机能认出随机地址背后的同一设备",
+            "签名写"
+          ],
+          "a": 1,
+          "w": "IRK 用于地址解析。设备用 RPA 保护隐私（地址每次变），持有 IRK 的绑定主机才能识别「还是它」。"
+        }
+      ],
+      "task": "抓一次「已绑定设备重连」的完整 HCI 日志，在里面找到 Encryption Change 事件，确认 encryption_enabled 的值。然后做一个对照实验：把一个业务特征标成「需加密」，观察重连后是否自动出现加密流程；再改成「不需加密」，对比两次日志的差异。",
+      "recap": [
+        "配对是商量密钥、绑定是存密钥、加密是用密钥锁链路，三件事必须分开看。",
+        "加密由主机发 LE Enable Encryption 触发，Encryption Change(0x08) enabled=1 才是真加密的证据。",
+        "LTK 管加密、IRK 管地址解析、CSRK 管签名写；密钥存在系统里，App 拿不到。"
+      ]
+    },
+    {
+      "id": "s14-12",
+      "title": "MTU 协商：为什么默认只能传 20 字节",
+      "from": [
+        16
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "BLE 默认一次只能带 20 字节有效数据，原因是「ATT 包默认 23 字节，减去 3 字节头部」。你要传一个 200 字节的固件包，就得拆成 10 次——除非你先协商 MTU。协商到 203，一次就能发 200 字节，效率差 10 倍。",
+      "scene": "OTA 升级测试：理论 20KB/s，实测 2KB/s。你以为是信号问题，抓包发现每个包只带 20 字节，中间还隔着一个连接间隔。算一下：20 字节 / 45ms = 444 B/s。问题不在射频，在于没协商 MTU，也没改连接参数。",
+      "analogy": "MTU 像「货车的车厢长度」。默认车厢只能装 20 箱货，你有 200 箱就得跑 10 趟，每趟都要过收费站（连接间隔）。把车厢加长到 200 箱，一趟就走完。但车厢不能无限长——路（射频）有宽度限制，太长会撞；而且对方仓库的卸货口（对端 MTU）也得跟得上，所以最终容量是「两边取小」。",
+      "goal": "能解释默认 MTU 23 与有效载荷 20 的关系（ATT 头 3 字节）；能描述 requestMtu 的协商流程与「两边取小」的规则；能算出给定 MTU 与连接间隔下的理论吞吐，并据此设计分批策略；知道 Android 各版本对 MTU 的最大值限制。",
+      "terms": [
+        {
+          "k": "ATT_MTU",
+          "v": "ATT 层最大传输单元。默认 23 字节，可协商到 517。等于「有效载荷 + 3 字节 ATT 头」。"
+        },
+        {
+          "k": "ATT 头",
+          "v": "1 字节操作码 + 2 字节句柄 = 3 字节。所以 MTU=23 时，写操作的有效数据只有 20 字节。"
+        },
+        {
+          "k": "MTU Exchange",
+          "v": "客户端发 ATT_EXCHANGE_MTU_REQ(0x02) 带自己的 MTU，服务端回 RSP(0x03) 带它的 MTU。最终用较小值。"
+        },
+        {
+          "k": "requestMtu",
+          "v": "Android API，返回 boolean 表示请求已下发；结果在 onMtuChanged(gatt, mtu, status) 回调里。"
+        },
+        {
+          "k": "onMtuChanged",
+          "v": "协商结果回调。注意 mtu 参数是「协商后的最终值」，不是你要的值。"
+        },
+        {
+          "k": "有效载荷",
+          "v": "mtu - 3。计算分批大小时必须用这个数，用 mtu 会溢出。"
+        },
+        {
+          "k": "长写（Prepare Write）",
+          "v": "当一次写超过 MTU 时，ATT 支持 Prepare Write + Execute Write 分段写。Android 已封装，但很多固件不支持。"
+        },
+        {
+          "k": "517",
+          "v": "BLE 4.2 起的 MTU 上限。Android 侧实际能协商到的值取决于芯片与对端，常见 247、203、185 等。"
+        }
+      ],
+      "points": [
+        "默认 23 不是「随便定的」，是「一个连接事件里能塞进一个最小包」的历史原因。它在低功耗场景下最优（包短、出错重传代价小），但在大数据量场景就是瓶颈。",
+        "协商结果是「两边取小」。你请求 517，对端只支持 203，最终就是 203。所以固件侧的 MTU 配置与 App 侧一样重要。很多「协商不上去」的问题，是外设固件把 MTU 写死在 23。",
+        "MTU 只是「单包上限」，吞吐还受连接间隔限制。理论吞吐 = 有效载荷 / 连接间隔（每次连接事件传一个包的话）。MTU 203 + 间隔 15ms → 200/0.015 ≈ 13KB/s；若间隔 45ms → 4.4KB/s。两个参数要一起调，只调一个收益有限。",
+        "Android 的 MTU 行为随版本变化。requestMtu 从 5.0 开始有；Android 14 起有 requestMtu 的新重载（带回调）。另外部分厂商 ROM 会在连接后自动把 MTU 抬到 517（尤其三星、小米部分机型），导致「同一份代码在不同手机表现不同」——不要假设初始 MTU。",
+        "分片要自己设计协议。虽然 ATT 有长写机制，但跨平台兼容性差。工程上的通行做法是：应用层定义「总长度 + 序号 + 分片数据」的头，自己拼包重传。这样即使 MTU 变化、丢包、乱序也能处理。抓包里那个 200 字节的 write 就是「一次塞满 MTU」的典型：0x12（写请求）+ 0x0038（句柄）+ 200 字节数据 = 203 字节 ATT PDU。"
+      ],
+      "steps": [
+        {
+          "t": "连上并发现服务后，第一件事就是协商 MTU",
+          "d": "在 onServicesDiscovered 里调 requestMtu(247) 或 517，等 onMtuChanged 回调。不要在下发数据时才临时协商，那时序会乱。"
+        },
+        {
+          "t": "在 onMtuChanged 里按返回的 mtu 计算分片大小",
+          "d": "payload = mtu - 3。把这个值存下来，后续所有分包逻辑都用它。status != 0 时退回默认 23（payload 20）。"
+        },
+        {
+          "t": "按吞吐需求反推连接参数",
+          "d": "先算需要多少 KB/s，再反推「用多大 MTU + 多小间隔」。比如要 10KB/s：MTU 203（payload 200）+ 间隔 20ms → 10KB/s。然后 requestConnectionPriority(HIGH)。"
+        },
+        {
+          "t": "写大数据时串行发包并等待写回调",
+          "d": "每个包都要等 onCharacteristicWrite 再发下一个（或至少限制在飞包数 ≤ 1）。用无响应写可以不等回调，但要自己加序号与超时重传。"
+        },
+        {
+          "t": "实测吞吐并与理论值对比",
+          "d": "用「总字节数 / 总耗时」算实际吞吐，与「payload/间隔」对比。差距大说明有重传、有延时、或有别的主机操作在抢连接事件。"
+        }
+      ],
+      "code": {
+        "title": "真实抓包：MTU 协商到 203，一次写满 200 字节",
+        "body": "--- MTU 协商 ---\n时间 +17705ms  手机 -> 设备   ATT_EXCHANGE_MTU_REQ\n  02 cb 00\n  ^  ^^^^^\n  0x02  客户端 MTU = 0x00CB = 203\n\n时间 +17840ms  设备 -> 手机   ATT_EXCHANGE_MTU_RSP\n  03 cb 00\n  ^  ^^^^^\n  0x03  服务端 MTU = 203\n  => 最终 MTU = min(203, 203) = 203，有效载荷 = 200\n\n--- 用 200 字节有效载荷发一次写 ---\n时间 +44523ms  手机 -> 设备   WRITE_REQ\n  12 3800 0001020304...c6c7\n  ^  ^^^^ ^^^^^^^^^^^^^^^^\n  0x12 句柄0x0038   200 字节数据 (0x00 ~ 0xC7)\n  ATT PDU 总长 = 1 + 2 + 200 = 203 = MTU   <<< 正好塞满\n\n--- 吞吐验算 ---\n连接间隔 45ms，每次一个满包：\n  200 字节 / 0.045s = 4444 B/s ≈ 4.3 KB/s\n若间隔改到 15ms：\n  200 / 0.015 = 13333 B/s ≈ 13 KB/s\n若 MTU 仍为 23（payload 20）、间隔 45ms：\n  20 / 0.045 = 444 B/s   <<< 相差 30 倍\n\n--- Android 写法 ---\ngatt.requestMtu(247);\n@Override public void onMtuChanged(BluetoothGatt g, int mtu, int st) {\n    if (st != GATT_SUCCESS) { mtu = 23; }\n    payload = mtu - 3;      // 关键：减 3\n    startTransfer();\n}",
+        "note": "这段抓包最值得看的是「203 = MTU = 1 + 2 + 200」这个等式。很多人写分片时用 mtu 当每片大小，结果总包比 MTU 多 3 字节，被协议栈直接拒绝或截断。记住：ATT 头占 3 字节（1 操作码 + 2 句柄），所以有效载荷永远是 mtu - 3。另外注意这个设备返回的 MTU 也是 203，说明固件把它配成了 203 而不是 517——这是很多低功耗芯片的默认上限，协商不上去不是 bug。"
+      },
+      "car": "车机上 BLE 的大数据场景主要是三类：OTA 升级包、日志回传、投屏控制通道。它们对吞吐的要求差很多：日志回传几百字节/秒就够（用默认 MTU 都行），OTA 则希望 10KB/s 以上。所以正确的工程做法是「按场景分别协商」：日常用默认参数省电，进 OTA 页时才请求高优先级连接 + 大 MTU，传完立刻降回去。一直挂着高优先级连接的车机会有可测量的静态功耗上升，这在整车电源管理评审里是会被算进去的。",
+      "pitfalls": [
+        "用 mtu 而不是 mtu - 3 做分片大小，每包多 3 字节导致失败。",
+        "假设协商一定能到 517/247，不做失败回退，遇到固件写死 23 的设备就直接崩。",
+        "在下发数据时才协商 MTU，与写操作时序冲突，出现 GATT_BUSY。",
+        "只调 MTU 不调连接间隔，吞吐仍然上不去（间隔是另一个乘数）。",
+        "用无响应写追求速度却不做序号与重传，丢包后数据错乱。",
+        "忽略厂商 ROM 自动抬 MTU 的行为，代码里硬编码 20 字节分片，白白浪费带宽。"
+      ],
+      "quiz": [
+        {
+          "q": "MTU = 23 时，一次写操作能带多少字节的有效数据？",
+          "o": [
+            "23",
+            "20（23 减去 3 字节 ATT 头）",
+            "19"
+          ],
+          "a": 1,
+          "w": "ATT 头是 1 字节操作码 + 2 字节句柄 = 3 字节，所以有效载荷 = mtu - 3 = 20。"
+        },
+        {
+          "q": "双方 MTU 协商的结果由谁决定？",
+          "o": [
+            "客户端单方面决定",
+            "两边取较小值",
+            "服务端单方面决定"
+          ],
+          "a": 1,
+          "w": "客户端请求、服务端应答，最终生效的是两者中的较小值。所以固件侧的 MTU 配置同样关键。"
+        },
+        {
+          "q": "MTU 203、连接间隔 45ms，理论上每秒最多传多少字节？",
+          "o": [
+            "约 4.4 KB",
+            "约 13 KB",
+            "约 44 KB"
+          ],
+          "a": 0,
+          "w": "每次连接事件一个满包：200 字节 / 0.045s ≈ 4444 B/s ≈ 4.3~4.4 KB/s。要把间隔降到 15ms 才能到 13KB/s。"
+        }
+      ],
+      "task": "写一段测试代码：连接设备后依次 requestMtu(23) / requestMtu(185) / requestMtu(517)，每次在 onMtuChanged 里记录实际协商值，然后各发 10KB 数据，记录耗时并算出实际吞吐。把三个结果做成表格，对比理论值。",
+      "recap": [
+        "默认 MTU 23、有效载荷 20，是 ATT 头 3 字节造成的；协商结果两边取小。",
+        "吞吐 ≈ 有效载荷 / 连接间隔，MTU 与间隔要一起调，只调一个收益有限。",
+        "真实抓包里 203 = 1 + 2 + 200 正好塞满 MTU，分片必须用 mtu - 3。"
+      ]
+    },
+    {
+      "id": "s14-13",
+      "title": "连接参数：interval / latency / timeout 三个数决定体验（两讲合并）",
+      "from": [
+        17,
+        18
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "BLE 连接的三个参数里，最反直觉的是 latency：它允许从设备「连续 N 个连接事件都不理你」。N=0 是随叫随到，N=499 是几乎躺平。同一个连接，改这一个数，功耗能差十倍，响应能慢到没法用。",
+      "scene": "车载 HUD 用 BLE 接收导航指令，用户反馈「打方向后提示慢半拍」。你测延迟 1.2 秒——连接间隔 45ms、latency 4、超时 4s。算一下：最坏情况下要等 5 个间隔（225ms）才轮到一次，再加上应用层轮询周期，1 秒延迟就出来了。改了参数，延迟降到 60ms。",
+      "analogy": "连接参数像「约好开会的频率」。interval 是「多久开一次会」，latency 是「我可以连续请几次假」，timeout 是「我多久没出现你就当我已经离职」。请假的次数多了，我省事但你有急事找不到我；间隔太短，会开得密，但双方都累（耗电）。",
+      "goal": "能写出 interval / latency / timeout 三者的单位与合法范围；能算出「有效连接间隔」与「最坏响应延迟」；能解释真实抓包里同一连接连续三次 Connection Update（7.5ms / 45ms / 15ms）在干什么；能针对车机的「低延迟」与「低功耗」两类需求给出参数组合。",
+      "terms": [
+        {
+          "k": "Connection Interval",
+          "v": "连接间隔，单位 1.25ms，范围 7.5ms ~ 4s（6 ~ 3200）。决定「多久交换一次数据」。"
+        },
+        {
+          "k": "Slave Latency",
+          "v": "从设备可跳过的连接事件数，范围 0 ~ 499。跳过的期间从设备可以睡眠（但主机不能）。"
+        },
+        {
+          "k": "Supervision Timeout",
+          "v": "监督超时，单位 10ms，范围 100ms ~ 32s（10 ~ 3200）。超过这个时间没有任何成功交互就判定断连。"
+        },
+        {
+          "k": "有效间隔",
+          "v": "(latency + 1) × interval。这是从设备「最坏情况下多久被叫醒一次」，也是它的功耗基础。"
+        },
+        {
+          "k": "约束条件",
+          "v": "timeout > (1 + latency) × interval × 2。不满足会被协议栈拒绝或修正。"
+        },
+        {
+          "k": "LE Connection Update",
+          "v": "HCI 命令 0x2013，任一方都可发起，带 4 个参数（interval_min/max、latency、timeout）。结果在 LE Meta 0x03 事件里。"
+        },
+        {
+          "k": "requestConnectionPriority",
+          "v": "Android API，三档：HIGH（约 11.25ms）、BALANCED（约 30~50ms）、LOW_POWER（约 100~500ms）。比直接下 HCI 命令简单。"
+        }
+      ],
+      "points": [
+        "三个参数不是独立的，必须满足 timeout > (1 + latency) × interval × 2。这个公式的物理含义是「至少要给两次有效交互的机会才判死」。不满足的请求会被协议栈直接拒绝，表现为「requestConnectionUpdate 返回 true 但参数没变」。",
+        "从设备的功耗由「有效间隔」决定，不是由 interval 单独决定。interval 45ms + latency 4 的有效间隔是 225ms，比 interval 15ms + latency 0（15ms）省电 15 倍。所以低功耗的正确做法是「小 interval + 大 latency」，而不是「一味拉大 interval」——后者会让单次交互变慢。",
+        "主机的开销由 interval 决定，与 latency 无关。因为主机必须在每个连接事件都醒来（万一从设备没跳过呢）。所以「手机侧费电」主要看 interval，「外设侧费电」看有效间隔。这个不对称是调参的核心认知。",
+        "真实抓包里能看到参数在反复协商。连接建立时 Enhanced Connection Complete 报 interval=0x0024（36 个 1.25ms = 45ms）、latency 0、timeout 0x01F4（500 × 10ms = 5000ms）。之后连续三次 Connection Update 把它改成 6（7.5ms）、36（45ms）、12（15ms）——这是典型过程：连上先用大间隔保稳定，发现要传数据就压低到 7.5ms 提速，传完再回到 15ms。",
+        "车机要按场景切档。HUD 导航指令、数字钥匙认证、语音唤醒 → HIGH（7.5~15ms，延迟 60ms 内）；胎压、电量这类秒级数据 → LOW_POWER（100~500ms）；OTA → HIGH + 大 MTU。一直挂 HIGH 会让整车静态电流上升，电源管理评审通不过。"
+      ],
+      "steps": [
+        {
+          "t": "先量出当前的真实延迟",
+          "d": "发一条指令并记录收到回应的时刻，重复 20 次取 P95。不要用平均值——车载体验看的是最坏情况。"
+        },
+        {
+          "t": "按延迟目标反推参数",
+          "d": "最坏延迟 ≈ (latency + 1) × interval × 2（一次过去一次回来）。要 60ms 内，就得 latency=0、interval ≤ 15ms。要 200ms 内，可以 interval 30ms、latency 2。"
+        },
+        {
+          "t": "校验约束条件再下发",
+          "d": "算一遍 timeout > (1+latency) × interval × 2，不满足就先调 timeout。下发后用 onConnectionUpdated（Android 8+ 的隐藏回调/或抓包）确认实际生效值。"
+        },
+        {
+          "t": "分场景切档并做切换时机控制",
+          "d": "进数据密集页面前切 HIGH，离开时切回 BALANCED/LOW_POWER。切换会有一次 Connection Update 往返（约几十毫秒），别在关键操作瞬间切。"
+        },
+        {
+          "t": "记录「实际生效值」而不是「请求值」",
+          "d": "iOS 与部分 Android ROM 会强行限制最小间隔（比如 iOS 最低 15ms）。所以日志里一定要打实际生效值，否则你会拿请求值算延迟，永远对不上实测。"
+        }
+      ],
+      "code": {
+        "title": "真实抓包：一个连接上的三次参数协商",
+        "body": "--- 连接建立时（LE Meta / Enhanced Connection Complete, subevent 0x0A）---\n00 0200 00 01 34bbb93e9462 000000000000 000000000000 2400 0000 f401 00\n│  │    │  │  │            │            │            │    │    │    └ 时钟精度\n│  │    │  │  │            │            │            │    │    └ 超时 0x01F4=500 -> 5000ms\n│  │    │  │  │            │            │            │    └ latency = 0\n│  │    │  │  │            │            │            └ interval 0x0024=36 -> 45ms\n│  │    │  │  │            │            └ peer RPA\n│  │    │  │  │            └ local RPA\n│  │    │  │  └ 对端地址 62:94:3E:B9:BB:34\n│  │    │  └ 地址类型 1=Random\n│  │    └ 角色 0=Central（手机是主机）\n│  └ 连接句柄 0x0002\n└ status 0 = 成功\n\n--- 之后三次 Connection Update Complete（LE Meta 0x03）---\n  +12169ms  00 0200 0600 0000 f401   -> interval 6  = 7.5ms , latency 0, timeout 5000ms\n  +12664ms  00 0200 2400 0000 f401   -> interval 36 = 45ms  , latency 0, timeout 5000ms\n  +29137ms  00 0200 0c00 0000 f401   -> interval 12 = 15ms  , latency 0, timeout 5000ms\n\n解读：连上先 45ms 保稳 -> 要传数据压到 7.5ms 提速\n      -> 传完回 45ms -> 再降到 15ms 作为常驻档位\n\n--- 参数换算表 ---\n  interval 单位 1.25ms : 6->7.5ms  12->15ms  24->30ms  36->45ms\n  latency  单位 1     : 跳过的连接事件个数\n  timeout  单位 10ms  : 500->5000ms  320->3200ms\n\n  约束：timeout > (1 + latency) * interval * 2\n  有效间隔（从设备唤醒周期）= (latency + 1) * interval\n\n--- Android 侧 ---\ngatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);\n//  HIGH      ~11.25ms   低延迟（导航、钥匙、语音）\n//  BALANCED  ~30-50ms   默认\n//  LOW_POWER ~100-500ms 省电（胎压、电量）",
+        "note": "这段抓包最值得记的是「同一条连接参数会变很多次」。很多人以为连接参数是连上就定死的，所以看到吞吐忽快忽慢就怀疑射频。实际上设备与 App 一直在协商：设备想省电（拉大 interval、加 latency），App 想快（压小 interval）。你可以在日志里看到这个拉锯过程。理解这一点，才能解释「为什么刚连上很快，过一会儿变慢」——那是外设在往回抢参数。用 requestConnectionPriority 定期重申你的需求，是工程上的常见对策。"
+      },
+      "car": "车机的 BLE 参数策略要跟「整车电源状态」联动，这是车规与消费电子最大的差别。ACC ON 时可以用 HIGH 追求响应；ACC OFF 后必须切到 LOW_POWER，甚至直接断开只保留控制器白名单等待。真实事故案例：某车型的 BLE 模块在锁车后仍以 15ms 间隔保持连接，静态电流多出几十毫安，一周不开车就亏电。所以设计文档里必须写清「每个电源状态下的连接参数」，并在电源状态变化的广播里强制执行。",
+      "pitfalls": [
+        "不校验 timeout > (1+latency)×interval×2，参数被协议栈静默拒绝，以为改成功了。",
+        "以为 latency 能省主机功耗。主机每个事件都要醒，latency 只省从设备的电。",
+        "用平均值评估延迟，忽略最坏情况，车载体验指标不达标。",
+        "一直挂 HIGH 优先级连接，静态功耗超标。",
+        "把「请求值」当成「生效值」写进日志，实测永远对不上。",
+        "在关键操作瞬间切参数，触发 Connection Update 往返导致那一次操作超时。"
+      ],
+      "quiz": [
+        {
+          "q": "interval 45ms、latency 4，从设备最坏多久被唤醒一次？",
+          "o": [
+            "45ms",
+            "225ms（(4+1) × 45ms）",
+            "5000ms"
+          ],
+          "a": 1,
+          "w": "有效间隔 = (latency + 1) × interval = 5 × 45 = 225ms。这才是从设备的功耗基础。"
+        },
+        {
+          "q": "为什么说 latency 只省从设备的电？",
+          "o": [
+            "因为主机不需要响应",
+            "因为主机必须在每个连接事件醒来（从设备可能没跳过）",
+            "因为 latency 只对外设生效"
+          ],
+          "a": 1,
+          "w": "主机不知道从设备这次会不会跳过，所以每个事件都要醒来发空包。因此主机功耗主要由 interval 决定。"
+        },
+        {
+          "q": "参数被协议栈拒绝的最常见原因是？",
+          "o": [
+            "手机不支持",
+            "timeout 不满足 > (1+latency) × interval × 2",
+            "interval 太小"
+          ],
+          "a": 1,
+          "w": "这三个参数有强约束关系，不满足时栈会拒绝或修正请求，表现为「调用返回成功但实际没变」。"
+        }
+      ],
+      "task": "拿一个 BLE 设备，用 requestConnectionPriority 依次设 HIGH / BALANCED / LOW_POWER，每次抓包读出实际生效的 interval（LE Meta 0x03 事件里的三字节）。然后用「(latency+1) × interval × 2」算出三种模式下最坏往返延迟，与实际测量值对比。",
+      "recap": [
+        "三个参数有强约束 timeout > (1+latency)×interval×2，不满足会被静默拒绝。",
+        "从设备功耗看有效间隔 (latency+1)×interval，主机功耗看 interval；真实抓包里参数会被反复协商。",
+        "车机必须按电源状态切档，一直挂 HIGH 会造成静态电流超标。"
+      ]
+    },
+    {
+      "id": "s14-14",
+      "title": "MTU 与连接参数的 API 落地：从请求到生效",
+      "from": [
+        19
+      ],
+      "level": "进阶",
+      "minutes": 28,
+      "hook": "requestMtu 返回 true 不代表 MTU 变了，requestConnectionPriority 返回 true 不代表参数生效了。这两个 API 都只是「提交申请」，真实结果要么在回调里，要么根本收不到回调。",
+      "scene": "你调 requestMtu(517)，日志打了「MTU 请求成功」，但后面发 500 字节包还是失败。查了半天，原来 onMtuChanged 回来的是 185——设备只支持到 185，你的分片逻辑却按 517 算的。",
+      "analogy": "这两个 API 像「向公司提申请」。提交（返回 true）只代表「单子递上去了」，批不批、批多少，要看回执（回调）。而且有些审批根本不给回执（requestConnectionPriority 就没有专门的成功回调），你只能通过「行为变化」去反推——像极了职场。",
+      "goal": "能写出 requestMtu / requestConnectionPriority / setPreferredPhy 三个 API 的正确用法与各自的回执方式；能解释为什么 requestConnectionPriority 没有结果回调、以及怎么验证它生效了；能写出一个「先协商 MTU 再调参数再传数据」的正确时序。",
+      "terms": [
+        {
+          "k": "requestMtu(int)",
+          "v": "异步请求 ATT MTU 协商。返回 boolean 表示请求是否下发成功，结果在 onMtuChanged。必须在服务发现之后调用。"
+        },
+        {
+          "k": "onMtuChanged",
+          "v": "唯一的 MTU 结果回执。第一个参数 mtu 是「协商后的最终值」，可能是你请求值、也可能是更小的值。"
+        },
+        {
+          "k": "requestConnectionPriority",
+          "v": "请求连接优先级。返回 boolean 表示请求下发，没有专门的成功回调；生效与否要靠这次 Connection Update 的间隔去验证。"
+        },
+        {
+          "k": "setPreferredPhy",
+          "v": "BLE 5.0 起，请求 PHY（1M / 2M / Coded）。结果在 onPhyUpdate，参数是 txPhy 与 rxPhy。"
+        },
+        {
+          "k": "GATT_BUSY",
+          "v": "上一个 GATT 操作未完成就发新的，返回 false。所有这几个请求也受「停等」约束，要串行发。"
+        },
+        {
+          "k": "时序约束",
+          "v": "正确顺序：CONNECTED → discoverServices → onServicesDiscovered → requestMtu → onMtuChanged → requestConnectionPriority → 传输。"
+        }
+      ],
+      "points": [
+        "这三个请求都是「异步提交 + 异步回执」，且只有 MTU 与 PHY 有明确回调。connectionPriority 没有回调，这是 Android API 设计的历史遗留——它只能靠「观察后续的 Connection Update」来验证。所以日志里必须记录「请求时刻 + 后续生效值」这对信息。",
+        "时序错了就失败。requestMtu 必须在 onServicesDiscovered 之后（服务没发现时栈还没准备好）；requestConnectionPriority 可以在任何时刻调但会触发一次更新往返；setPreferredPhy 需要连接已建立。把这三个塞在 onConnectionStateChange 里一口气调，第二个第三个大概率被 GATT_BUSY 拒掉。",
+        "不要假设 MTU 会达到请求值。Android 请求 517，实际常见返回值：517（部分三星/小米）、247（多数中端）、185（不少国产 BLE 芯片）、203（部分模组）、23（低端固件）。所以代码里必须用「回调返回的 mtu」计算分片，且要处理 status != 0 的降级。",
+        "这三个 API 在「无响应写」的高吞吐场景下尤其重要。要高吞吐的正确组合是：MTU 尽量大 + 优先级 HIGH + 无响应写 + 应用层序号校验。缺一个都上不去。",
+        "别忘了这些请求也占「GATT 操作槽」。requestMtu 与 writeCharacteristic 并发会 GATT_BUSY。所以在操作队列里，把「协商类请求」当作普通操作排队，不要绕过队列。"
+      ],
+      "steps": [
+        {
+          "t": "把三个请求都包进操作队列",
+          "d": "requestMtu、requestConnectionPriority、setPreferredPhy 都当成队列里的一个操作，等对应回调（或超时）再执行下一个。这样彻底避免 GATT_BUSY。"
+        },
+        {
+          "t": "MTU 请求加超时兜底",
+          "d": "onMtuChanged 有时候（低端固件）根本不回调。给 requestMtu 加 2 秒超时，超时就按默认 23（payload 20）继续，不要死等。"
+        },
+        {
+          "t": "记录请求值与生效值两个字段",
+          "d": "日志格式建议：mtu request=517 effective=185 status=0。出了吞吐问题，一眼就能看出是「没协商上去」还是「分片算错」。"
+        },
+        {
+          "t": "优先级切换前后各抓一次实际间隔",
+          "d": "请求 HIGH 之后，在后续 LE Meta 0x03 里读 interval（单位 1.25ms）。如果还是 36（45ms），说明设备拒绝了这次更新——它不是「没生效」，而是「被对方驳回」。"
+        },
+        {
+          "t": "把 PHY 请求做成可选增强",
+          "d": "setPreferredPhy 在很多机型上返回成功但 onPhyUpdate 报 0 且 PHY 仍是 1M。所以按「有则用、无则退」处理，不要把它当成必需路径。"
+        }
+      ],
+      "code": {
+        "title": "正确的协商时序（含超时兜底）",
+        "body": "private int mtu = 23;          // 默认值兜底\nprivate int payload = 20;\n\n// 第 1 步：服务发现成功后开始协商\n@Override public void onServicesDiscovered(BluetoothGatt g, int status) {\n    if (status != GATT_SUCCESS) { abort(); return; }\n    cacheServices(g);\n    requestMtuWithTimeout(g, 517);      // 异步 + 超时\n}\n\n// 第 2 步：MTU 结果\nprivate void requestMtuWithTimeout(BluetoothGatt g, int want) {\n    mtuPending = true;\n    handler.postDelayed(mtuTimeout, 2000);   // 兜底\n    if (!g.requestMtu(want)) {\n        Log.w(TAG, \"requestMtu 下发失败\");\n        onMtuReady(g, 23, -1);\n    }\n}\n\n@Override public void onMtuChanged(BluetoothGatt g, int newMtu, int status) {\n    handler.removeCallbacks(mtuTimeout);\n    onMtuReady(g, status == GATT_SUCCESS ? newMtu : 23, status);\n}\n\nprivate void onMtuReady(BluetoothGatt g, int newMtu, int status) {\n    mtu = newMtu;\n    payload = Math.max(mtu - 3, 20);        // 关键：减 3\n    Log.i(TAG, \"mtu request=517 effective=\" + mtu + \" status=\" + status);\n    // 第 3 步：调优先级（无回调，只能后续验证）\n    g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);\n    // 第 4 步：可选 PHY\n    if (Build.VERSION.SDK_INT >= 26) {\n        g.setPreferredPhy(BluetoothGatt.PHY_LE_2M_MASK,\n                          BluetoothGatt.PHY_LE_2M_MASK,\n                          BluetoothGatt.PHY_OPTION_NO_PREFERRED);\n    }\n    startTransfer();                        // 第 5 步：开始传\n}\n\n// PHY 结果\n@Override public void onPhyUpdate(BluetoothGatt g, int tx, int rx, int st) {\n    Log.i(TAG, \"phy tx=\" + tx + \" rx=\" + rx + \" status=\" + st);\n    // 1 = 1M, 2 = 2M, 3 = Coded\n}",
+        "note": "这段代码有三处是「必须这么写」而不是「可以这么写」。① payload = mtu - 3 而不是 mtu；② requestMtu 加 2 秒超时兜底（低端固件真的会不回调）；③ 三个请求按序发而不是并发发。官方 BluetoothLeService 完全没有这些，因为它只做「读心率」这一个简单场景。凡是要传数据的项目，这三条都得补上。"
+      },
+      "car": "车机项目里这套协商逻辑通常会被封装成一个 BleProfile 类，按「设备类型」预置参数：钥匙类（MTU 尽力大 + HIGH + 无响应写）、传感器类（MTU 23 + LOW_POWER + 有响应写）、OTA 类（MTU 517 + HIGH + 无响应写 + 应用层序号）。这个「按设备类型预置」的设计，能让上层业务不用关心参数细节，也是面试时展示架构能力的加分项——它说明你意识到了「BLE 参数不是全局最优，而是场景最优」。",
+      "pitfalls": [
+        "用请求的 MTU 值算分片，实际协商更小，导致每包超长失败。",
+        "requestMtu 在 onServicesDiscovered 之前调，栈未就绪，无回调或失败。",
+        "三个请求并发下发，第二个开始全被 GATT_BUSY 拒掉。",
+        "等 onMtuChanged 死等，遇到不回调的固件直接卡死流程。",
+        "以为 requestConnectionPriority 有回调，写了 onConnectionPriorityChanged 这种不存在的方法。",
+        "setPreferredPhy 返回成功就认为 2M 生效，实际很多机型仍跑 1M。"
+      ],
+      "quiz": [
+        {
+          "q": "onMtuChanged(gatt, mtu, status) 里的 mtu 是什么值？",
+          "o": [
+            "你请求的值",
+            "协商后最终生效的值（可能是更小的值）",
+            "默认 23"
+          ],
+          "a": 1,
+          "w": "它是协商结果，取双方较小值。所以必须用这个值算分片，不能用手写的请求值。"
+        },
+        {
+          "q": "requestConnectionPriority 如何验证是否生效？",
+          "o": [
+            "看它的返回值",
+            "观察后续 Connection Update 事件里的实际 interval",
+            "看 onConnectionPriorityChanged 回调"
+          ],
+          "a": 1,
+          "w": "这个 API 没有结果回调，只能通过后续 LE Meta 0x03 事件里的间隔值判断是否真的改了。"
+        },
+        {
+          "q": "正确的协商时序是？",
+          "o": [
+            "连接成功 → 立即 requestMtu + 调优先级",
+            "服务发现成功 → requestMtu → onMtuChanged → 调优先级 → 传输",
+            "先传输，失败再协商"
+          ],
+          "a": 1,
+          "w": "栈要在服务发现后才准备好接受协商类请求；且这些请求受停等约束，必须按序。先传数据再协商会浪费第一批传输。"
+        }
+      ],
+      "task": "写一个协商日志器：依次执行 requestMtu(517) → requestConnectionPriority(HIGH) → setPreferredPhy(2M)，每一步记录「请求时刻 / 回调时刻 / 生效值 / status」，然后把这段日志与同时抓的 HCI 日志对齐，确认三步的报文都能对应上。",
+      "recap": [
+        "三个 API 都是异步提交，只有 MTU 与 PHY 有回调；优先级只能靠后续 Connection Update 验证。",
+        "正确时序是「服务发现完成 → MTU → 优先级 → PHY → 传输」，且都要进操作队列防 GATT_BUSY。",
+        "永远用回调返回的 mtu 算分片（payload = mtu - 3），并给 MTU 请求加超时兜底。"
+      ]
+    },
+    {
+      "id": "s14-15",
+      "title": "从机角色实战：把车机做成一个 GATT Server",
+      "from": [
+        20
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "大部分教程只教「手机连外设」，但车上有一半场景反过来：车机要当外设，让手机来连它。这时你要自己搭 GATT Server：建服务、建特征、开广播、处理读写请求——API 完全是另一套。",
+      "scene": "做「手机虚拟钥匙」：手机要连车机下发指令。你按常规思路写了个 Central，结果手机也是 Central，两边都在扫，谁也没连上。因为 BLE 的连接必须有 Central 发起、Peripheral 响应，两个 Central 永远连不起来。",
+      "analogy": "GATT Server 像「开一家店」：你得先装修（addService 建服务与特征）、挂牌（startAdvertising 广播）、然后坐在柜台后面等客人来问（onCharacteristicWriteRequest 应答）。Central 是「顾客」，主动上门。如果两家店互相等着对方上门，生意永远做不成。",
+      "goal": "能搭出一个可用的 GATT Server（BluetoothGattServer + BluetoothGattService + Characteristic + AdvertiseCallback）；能处理 onCharacteristicWriteRequest 并正确 respond；能解释 Server 侧「必须手动应答」这个与 Client 侧完全不同的机制；知道 Android 做 Server 的三个硬限制。",
+      "terms": [
+        {
+          "k": "BluetoothGattServer",
+          "v": "Server 侧入口，通过 BluetoothManager.openGattServer() 创建。负责持有服务表并处理请求。"
+        },
+        {
+          "k": "BluetoothGattService(uuid, PRIMARY)",
+          "v": "构造一个主服务。注意构造函数的 UUID 与 type，type 必须是 SERVICE_TYPE_PRIMARY。"
+        },
+        {
+          "k": "BluetoothGattCharacteristic",
+          "v": "构造时指定 UUID、properties、permissions。permissions 是 Server 侧才有的概念（读/写是否需要加密）。"
+        },
+        {
+          "k": "PERMISSION_READ_ENCRYPTED",
+          "v": "Server 侧的访问权限：读需要加密链路。没加密时客户端会收到 0x05 Insufficient Authentication。"
+        },
+        {
+          "k": "onCharacteristicWriteRequest",
+          "v": "客户端来写。必须调 sendResponse() 明确应答，否则客户端会超时（30 秒左右）后失败。"
+        },
+        {
+          "k": "onDescriptorWriteRequest",
+          "v": "客户端写 CCCD。要在这里记住「谁订阅了这个特征」，后续 notifyCharacteristicChanged 才有对象。"
+        },
+        {
+          "k": "AdvertiseCallback",
+          "v": "广播回调。onStartSuccess 才是真的在广播；onStartFailure 常见 ADVERTISE_FAILED_DATA_TOO_LARGE / TOO_MANY_ADVERTISERS。"
+        },
+        {
+          "k": "notifyCharacteristicChanged",
+          "v": "Server 主动推送数据给已订阅的客户端。需要传入已订阅的 device，不能广播给所有人。"
+        }
+      ],
+      "points": [
+        "Server 侧的第一条铁律：每个请求都必须显式应答。onCharacteristicReadRequest / WriteRequest / DescriptorWriteRequest 里都要调 sendResponse(device, requestId, status, offset, value)。忘了它，客户端会等 30 秒超时，表现为「手机端一直卡住」。",
+        "Server 不会自动推送。Client 侧的 notify 是「被动接收」，Server 侧要主动调 notifyCharacteristicChanged(device, characteristic, confirm)，而且要针对「已订阅的具体 device」逐个发。没收到 onDescriptorWriteRequest 就不知道谁订阅了。",
+        "广播数据与 Server 是两套独立配置。addService 建的是「连上之后能看到什么」，startAdvertising 建的是「没连上时别人能看到什么」。两者不自动关联——这就是为什么很多 Server 建好了服务，手机扫不到，因为忘了 startAdvertising。",
+        "Android 做 Server 有三个实际限制。① 同时广播的实例数有限（多数机型 1~2 个，Android 8+ 的 startAdvertisingSet 可多实例但芯片支持不一）；② 部分厂商 ROM 限制后台广播（省电策略杀进程后广播就断）；③ 广播数据 31 字节上限，装不下设备名 + 服务 UUID + 厂商数据时必须做取舍。",
+        "permissions 是 Server 独有的安全开关。可以设置「读/写需要加密」「需要认证」，配合上一课的加密机制，就能实现「连上但没配对就写不进去」。这是做数字钥匙这类方案的必备能力——只靠 Client 侧检查是没用的，攻击者可以自己写 Client。"
+      ],
+      "steps": [
+        {
+          "t": "打开 GattServer 并注册服务",
+          "d": "BluetoothManager.openGattServer(ctx, serverCallback) → 构造 Service（PRIMARY）→ addCharacteristic → server.addService()。addService 返回 boolean，false 通常是服务已存在或权限参数非法。"
+        },
+        {
+          "t": "给特征配置 properties 与 permissions",
+          "d": "properties 是「对客户端宣称的能力」，permissions 是「服务端强制的访问条件」。做安全方案时两者都要设：properties 里给 Read/Write，permissions 里加 ENCRYPTED。"
+        },
+        {
+          "t": "配好广播并启动",
+          "d": "AdvertiseSettings（可连接、低延迟）+ AdvertiseData（服务 UUID、厂商数据）。注意 31 字节上限，超了会 onStartFailure(DATA_TOO_LARGE)。"
+        },
+        {
+          "t": "在回调里逐个应答请求",
+          "d": "读请求：准备数据放 value 再 sendResponse。写请求：先存 value 再 sendResponse(SUCCESS)，且要注意 offset（长写会分多次，offset 不为 0）。"
+        },
+        {
+          "t": "在 CCCD 写请求里登记订阅者",
+          "d": "onDescriptorWriteRequest 里判断 UUID 是否 0x2902，是则把 device 记进订阅集合。notifyCharacteristicChanged 只对这些 device 发。"
+        }
+      ],
+      "code": {
+        "title": "一个最小可用的车机 GATT Server（含应答与推送）",
+        "body": "private BluetoothGattServer server;\nprivate final Set<BluetoothDevice> subscribers = new HashSet<>();\nstatic final UUID SVC = UUID.fromString(\n        \"0000fe35-0000-1000-8000-00805f9b34fb\");\nstatic final UUID CH_CTRL = UUID.fromString(\n        \"0000fe36-0000-1000-8000-00805f9b34fb\");\nstatic final UUID CCCD = UUID.fromString(\n        \"00002902-0000-1000-8000-00805f9b34fb\");\n\nvoid startServer() {\n    BluetoothManager bm =\n            (BluetoothManager) getSystemService(BLUETOOTH_SERVICE);\n    server = bm.openGattServer(this, callback);\n\n    BluetoothGattService svc = new BluetoothGattService(\n            SVC, BluetoothGattService.SERVICE_TYPE_PRIMARY);\n\n    BluetoothGattCharacteristic ch = new BluetoothGattCharacteristic(\n            CH_CTRL,\n            BluetoothGattCharacteristic.PROPERTY_WRITE\n                | BluetoothGattCharacteristic.PROPERTY_NOTIFY,\n            BluetoothGattCharacteristic.PERMISSION_WRITE_ENCRYPTED);\n\n    // 通知必须先有 CCCD 描述符，否则客户端无法订阅\n    ch.addDescriptor(new BluetoothGattDescriptor(CCCD,\n            BluetoothGattDescriptor.PERMISSION_READ\n                | BluetoothGattDescriptor.PERMISSION_WRITE));\n\n    svc.addCharacteristic(ch);\n    boolean ok = server.addService(svc);\n    startAdvertising();                 // 与 addService 是两件事\n}\n\nprivate final BluetoothGattServerCallback callback =\n        new BluetoothGattServerCallback() {\n\n    @Override public void onCharacteristicWriteRequest(\n            BluetoothDevice dev, int requestId,\n            BluetoothGattCharacteristic ch, boolean preparedWrite,\n            boolean responseNeeded, int offset, byte[] value) {\n        if (offset != 0) { /* 长写分片，需拼接 */ }\n        handleCommand(value);\n        if (responseNeeded) {\n            server.sendResponse(dev, requestId,\n                    BluetoothGatt.GATT_SUCCESS, 0, null);  // 必须应答\n        }\n    }\n\n    @Override public void onDescriptorWriteRequest(\n            BluetoothDevice dev, int requestId,\n            BluetoothGattDescriptor d, boolean prepared,\n            boolean responseNeeded, int offset, byte[] value) {\n        if (CCCD.equals(d.getUuid())) {\n            if (value[0] == 0x01 || value[0] == 0x02) {\n                subscribers.add(dev);          // 记订阅者\n            } else {\n                subscribers.remove(dev);\n            }\n        }\n        if (responseNeeded) {\n            server.sendResponse(dev, requestId,\n                    BluetoothGatt.GATT_SUCCESS, 0, null);\n        }\n    }\n};\n\n// Server 主动推送（必须按 device 逐个发）\nvoid push(byte[] data) {\n    BluetoothGattCharacteristic ch =\n            server.getService(SVC).getCharacteristic(CH_CTRL);\n    ch.setValue(data);\n    for (BluetoothDevice d : subscribers) {\n        server.notifyCharacteristicChanged(d, ch, false);\n    }\n}\n\nvoid startAdvertising() {\n    AdvertiseData data = new AdvertiseData.Builder()\n            .addServiceUuid(new ParcelUuid(SVC))\n            .setIncludeDeviceName(false)     // 31 字节要省着用\n            .build();\n    advertiser.startAdvertising(\n            new AdvertiseSettings.Builder()\n                .setConnectable(true)\n                .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)\n                .build(),\n            data, advertiseCallback);\n}",
+        "note": "这段代码里有两个「不加就完全不能用」的点，教程里经常漏。① 通知特征必须先 addDescriptor(CCCD)，否则客户端 subscribe 会失败，你也就永远收不到订阅、推不出数据；② 每个请求都要 sendResponse，尤其 responseNeeded=true 时。忘掉应答的典型症状是：手机端 writeCharacteristic 返回 true，但十秒钟后报错，你以为是链路问题，其实是自己没应答。"
+      },
+      "car": "车机做 Server 的典型场景是「反向控制」：手机连车机，读车辆状态（电量、门锁、空调）、写控制指令（解锁、预热）。这时 permissions 的设计就是安全边界：读车辆状态要求加密，写控制指令要求加密 + 认证（配对过）。更进一步，业务层还要做「指令白名单 + 时效性校验」，因为 BLE 层的加密只保证「链路上是这根手机」，不保证「持有手机的是车主」。分层做好，才能过车规安全评审。",
+      "pitfalls": [
+        "忘记 sendResponse，客户端每次写都要等 30 秒超时。",
+        "通知特征不加 CCCD 描述符，客户端订阅失败，Server 永远推不出数据。",
+        "addService 成功但忘了 startAdvertising，手机扫不到设备。",
+        "广播数据塞太多导致 ADVERTISE_FAILED_DATA_TOO_LARGE，且没处理回调，表现为「静默不广播」。",
+        "notifyCharacteristicChanged 时 device 传 null 或传所有已连设备，导致没人收到。",
+        "以为 permissions 是「提示性」的，其实它是服务端强制的——但 properties 没给对应位也会失败，两者都要设。"
+      ],
+      "quiz": [
+        {
+          "q": "GATT Server 侧收到写请求后必须做什么？",
+          "o": [
+            "什么都不用做，自动完成",
+            "调用 sendResponse 明确应答，否则客户端超时",
+            "立刻断开连接"
+          ],
+          "a": 1,
+          "w": "Server 侧是「手动应答」模型。每个 Request 都要 sendResponse(device, requestId, status, offset, value)，漏了会让客户端等约 30 秒后失败。"
+        },
+        {
+          "q": "要支持通知（Notify），特征上必须额外添加什么？",
+          "o": [
+            "再建一个服务",
+            "CCCD 描述符（0x2902）",
+            "一个广播包"
+          ],
+          "a": 1,
+          "w": "客户端通过写 CCCD 来表达订阅意愿。没有 CCCD，客户端无法订阅，Server 也就不知道推给谁。"
+        },
+        {
+          "q": "permissions 与 properties 的区别是？",
+          "o": [
+            "完全一样",
+            "properties 是对客户端宣称的能力，permissions 是服务端强制的访问条件",
+            "permissions 只用于描述符"
+          ],
+          "a": 1,
+          "w": "properties 决定「看起来能做什么」，permissions 决定「实际允许做什么」。做安全方案时两者都要配置，缺一会导致功能不可用或安全缺口。"
+        }
+      ],
+      "task": "用上节课的代码搭一个 Server，用 nRF Connect 当 Central 连上来：① 读一次特征值；② 写一条指令并观察 Server 端日志；③ 订阅通知并让 Server 每秒推一条数据。然后把 permissions 改成 ENCRYPTED，不配对直接写，记录客户端收到的错误码。",
+      "recap": [
+        "Server 侧是手动应答模型，每个请求都要 sendResponse；通知特征必须先加 CCCD。",
+        "addService（连上看到什么）与 startAdvertising（没连上看到什么）是两套独立配置，都要做。",
+        "permissions 是服务端强制的安全边界，配合加密才能实现「未配对不可写」。"
+      ]
+    },
+    {
+      "id": "s14-16",
+      "title": "主机角色实战：从扫描到控制的完整链路",
+      "from": [
+        21
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "把前面所有课拼起来，一个完整的 BLE 主机应用有七个阶段：开权限、扫设备、连设备、发现服务、协商参数、订阅通知、下发指令。任何一个阶段漏了，表现都是「功能时好时坏」，而不是干脆报错。",
+      "scene": "你写的控制 App 在实验室一直好用，到了车上偶发失败。日志里七零八落：有时卡在服务发现，有时连上但不加密，有时写了没回。因为没有阶段化的状态机，所有阶段混在一个 Activity 里，出问题根本定位不到是哪一步。",
+      "analogy": "这条链路像「寄快递」：查地址（扫描）、上门取件（连接）、确认清单（发现服务）、量箱子（协商 MTU）、签协议（加密）、留电话（订阅通知）、发货（写指令）。少任何一步，包裹都可能丢，而且丢的地方不一样，排查方法也不同。",
+      "goal": "能把主机侧拆成七个可观测阶段并为每个阶段定义「进入条件 / 成功信号 / 失败处理」；能写出一份带阶段日志的完整控制流程；能针对「偶发失败」设计出可复现的排查方法。",
+      "terms": [
+        {
+          "k": "阶段化状态机",
+          "v": "把链路拆成 SCAN / CONNECT / DISCOVER / NEGOTIATE / SECURE / SUBSCRIBE / READY 七态，每态只有一个「当前动作」。"
+        },
+        {
+          "k": "阶段日志",
+          "v": "每个阶段打一对「ENTER/EXIT 阶段名 耗时」，出问题时一眼看出卡在哪一步。"
+        },
+        {
+          "k": "幂等重试",
+          "v": "每个阶段的动作要能安全重放。比如 discoverServices 重放无害，但 writeCharacteristic 重放可能导致重复执行指令。"
+        },
+        {
+          "k": "订阅确认",
+          "v": "写完 CCCD 后要以「收到第一条 notify」为真正就绪信号，而不是「writeDescriptor 返回 true」。"
+        },
+        {
+          "k": "指令序号",
+          "v": "应用层给每条指令编号，设备回执带同一序号。用来解决「写了但没执行」「执行了但没回执」的模糊态。"
+        },
+        {
+          "k": "看门狗",
+          "v": "每个阶段设超时（连接 10s、发现 5s、协商 2s、订阅 2s），超时进失败处理，不进就永远卡住。"
+        }
+      ],
+      "points": [
+        "七个阶段必须串行，且每阶段有明确超时。BLE 的失败大多是「卡住」而不是「报错」：服务发现没有回调、订阅没有回执、写没有响应。没有超时机制，UI 就永远转圈。给每阶段 2~10 秒不等的超时，是工程化的底线。",
+        "真正的「就绪」信号是收到第一条 notify，不是任何 API 的返回值。写完 CCCD 后设备可能延迟几十毫秒才推第一条，所以流程应该是「订阅 → 等第一条数据 → 标记 READY → 允许用户操作」。这一步能消灭大量「刚连上就点按钮失败」的问题。",
+        "指令要有序号与回执，不能「发出去就完事」。BLE 的写只保证「送达 ATT 层」，不保证「业务层执行了」。所以协议里要有 seq + ack，超时未 ack 就重发（注意幂等）或报错。这是车控类应用的必须设计。",
+        "偶发失败要靠「阶段日志 + 抓包」双证据定位。只打 Log 不抓包，你只能看到「卡在发现服务」；只抓包不打 Log，你不知道 App 当时在等什么。两者对齐时间戳，才能定位到是「栈没收到回包」还是「App 没处理回调」。",
+        "Android 13+ 的权限模型要求把 SCAN 与 CONNECT 分开申请。扫描阶段只需要 SCAN，连接与读设备信息需要 CONNECT。一次申请两个（用 requestPermissions 数组）比分别申请体验好，但要注意用户可能只给一个——要给「部分授权」做降级提示。"
+      ],
+      "steps": [
+        {
+          "t": "立状态机骨架，只允许一个阶段在跑",
+          "d": "定义枚举与 timeout 表，写一个 enter(stage) 方法统一打日志、起定时器、清上一个定时器。禁止任何代码绕过它直接调下一阶段。"
+        },
+        {
+          "t": "扫描阶段：带过滤 + 超时 + 去重",
+          "d": "按服务 UUID 或名字过滤；15 秒超时；按 MAC 去重。扫到目标立刻停扫再进连接阶段（不停扫会抢射频）。"
+        },
+        {
+          "t": "连接阶段：判 status、判 newState、设 10 秒超时",
+          "d": "成功信号是 onConnectionStateChange(status=0, newState=CONNECTED)，然后立刻 discoverServices。超时或 status≠0 就 close 并退避重试。"
+        },
+        {
+          "t": "发现与协商阶段：串行做，每步等回调",
+          "d": "onServicesDiscovered(SUCCESS) → 缓存句柄 → requestMtu → onMtuChanged → requestConnectionPriority。任一步超时就按默认值继续（除了服务发现，它失败就必须重连）。"
+        },
+        {
+          "t": "安全与订阅阶段：先确保加密，再订 CCCD",
+          "d": "访问一个「需加密」的特征触发加密（或直接写 CCCD，若 CCCD 也被要求加密则会自动触发）；写完 CCCD 等第一条 notify 才算就绪。"
+        },
+        {
+          "t": "就绪后进入指令阶段：序号 + 回执 + 超时重发",
+          "d": "每条指令带 seq，设备在 notify 里回同一个 seq。超时（比如 2 秒）未收到就重发一次，再失败则报错给用户，并把当前阶段日志导出。"
+        }
+      ],
+      "code": {
+        "title": "七阶段状态机的骨架与阶段日志",
+        "body": "enum Stage { IDLE, SCAN, CONNECT, DISCOVER, NEGOTIATE, SECURE, SUBSCRIBE, READY, FAILED }\n\nprivate Stage stage = Stage.IDLE;\nprivate long stageStart;\n\nprivate static final Map<Stage, Long> TIMEOUT = Map.of(\n        Stage.SCAN,       15_000L,\n        Stage.CONNECT,    10_000L,\n        Stage.DISCOVER,    5_000L,\n        Stage.NEGOTIATE,   3_000L,\n        Stage.SECURE,      6_000L,\n        Stage.SUBSCRIBE,   3_000L);\n\nprivate void enter(Stage next) {\n    long cost = SystemClock.elapsedRealtime() - stageStart;\n    Log.i(TAG, \"STAGE \" + stage + \" -> \" + next + \" (\" + cost + \"ms)\");\n    handler.removeCallbacks(watchdog);\n    stage = next;\n    stageStart = SystemClock.elapsedRealtime();\n    Long t = TIMEOUT.get(next);\n    if (t != null) handler.postDelayed(watchdog, t);\n    onEnter(next);            // 唯一的动作入口\n}\n\nprivate final Runnable watchdog = () -> {\n    Log.e(TAG, \"STAGE TIMEOUT at \" + stage);\n    fail(\"timeout@\" + stage);   // 带阶段名上报，便于统计\n};\n\nprivate void onEnter(Stage s) {\n    switch (s) {\n        case SCAN:      startScan();            break;\n        case CONNECT:   gatt = dev.connectGatt(ctx, false, cb); break;\n        case DISCOVER:  gatt.discoverServices(); break;\n        case NEGOTIATE: gatt.requestMtu(517);    break;\n        case SECURE:    ensureEncrypted();      break;\n        case SUBSCRIBE: subscribeCccd();        break;\n        case READY:     onDeviceReady();        break;\n        default: break;\n    }\n}\n\n// ---- 各阶段推进点（片段）----\n// 扫描扫到目标\nvoid onTargetFound(BluetoothDevice d) {\n    stopScan();  dev = d;  enter(Stage.CONNECT);\n}\n// 连接成功\nvoid onConnected()            { enter(Stage.DISCOVER); }\n// 服务发现成功\nvoid onServicesReady()        { cache(); enter(Stage.NEGOTIATE); }\n// MTU 协商完成（成功或降级）\nvoid onMtuDone(int mtu)       { enter(Stage.SECURE);    }\n// 加密完成\nvoid onEncrypted()            { enter(Stage.SUBSCRIBE); }\n// 收到第一条 notify 才算真就绪\nvoid onFirstNotify(byte[] v)  { enter(Stage.READY);     }\n\n// ---- 指令层：序号 + 回执 ----\nprivate int seq = 0;\nvoid sendCommand(byte[] cmd) {\n    int id = ++seq;\n    byte[] frame = buildFrame(id, cmd);      // 首字节放 seq\n    pending.put(id, SystemClock.elapsedRealtime());\n    enqueueWrite(frame);\n}\nvoid onNotify(byte[] v) {\n    int id = v[0] & 0xFF;                    // 设备回执带同一 seq\n    pending.remove(id);\n}",
+        "note": "这份骨架的价值不在代码量，而在「所有阶段切换只有一个入口」。没有这个约束，半年后代码里会到处是「在回调里直接调下一阶段」的散乱逻辑，出问题无从下手。另外注意 fail(\"timeout@阶段名\") 这个设计：把阶段名带进错误上报，你就能在线上统计「用户失败最多卡在哪一步」——真实数据往往显示是 DISCOVER（服务发现慢）而不是 CONNECT，这会直接改变你的优化方向。"
+      },
+      "car": "车控类 BLE 应用有一条额外要求：任何「不确定执行结果」的指令，都必须在 UI 上给出明确反馈。比如「解锁」指令写了但没收到回执，界面不能显示「已解锁」，而要显示「正在确认」。因为 BLE 的写只保证送达，业务层是否执行未知。工程做法是「指令 + 状态查询」双保险：发指令后主动读一次门锁状态特征，用状态而非回执作为最终结论。这一点在安全相关的功能上（门锁、车窗、后备箱）是硬要求。",
+      "pitfalls": [
+        "七个阶段混在一个 Activity 里，没有统一入口，失败无法定位。",
+        "不给阶段设超时，某个回调不来就永远转圈。",
+        "把 writeDescriptor 返回 true 当订阅成功，实际第一条 notify 可能几十毫秒后才来。",
+        "指令不带序号，无法区分「设备没收到」与「设备执行了但回执丢了」。",
+        "在回调里直接调下一阶段而绕过状态机，绕出竞态。",
+        "权限只申请 SCAN 没申请 CONNECT，扫描正常但连不上。"
+      ],
+      "quiz": [
+        {
+          "q": "「设备就绪，可以下发指令」的可靠信号是？",
+          "o": [
+            "connectGatt 返回 true",
+            "收到第一条 notify（订阅真正生效）",
+            "discoverServices 返回 true"
+          ],
+          "a": 1,
+          "w": "订阅是否生效只有设备知道。收到第一条 notify 才证明 CCCD 写入成功且设备在推送，这是最可靠的就绪信号。"
+        },
+        {
+          "q": "为什么指令要带序号并要求回执？",
+          "o": [
+            "为了加密",
+            "BLE 的写只保证送达 ATT 层，业务是否执行未知，需要序号+回执确认",
+            "为了节省带宽"
+          ],
+          "a": 1,
+          "w": "写操作的确认只到 ATT 协议层。业务层是否真的执行了，必须靠应用层回执（带同一序号）来确认，否则无法区分「没收到」与「执行了没回执」。"
+        },
+        {
+          "q": "阶段超时的作用是什么？",
+          "o": [
+            "让流程更快",
+            "把「静默卡住」变成「明确失败」，避免永远转圈",
+            "省电"
+          ],
+          "a": 1,
+          "w": "BLE 大量失败表现为回调不来而非报错。超时机制把它转成可处理的失败事件，并在日志里带上阶段名，便于定位与统计。"
+        }
+      ],
+      "task": "按七阶段状态机实现一个完整控制 App，并做压力测试：连续连接/断开 30 次，记录每次失败的阶段。然后导出阶段耗时分布（哪个阶段最耗时、哪个阶段失败率最高），写下三条优化建议。",
+      "recap": [
+        "主机侧应拆成 SCAN→CONNECT→DISCOVER→NEGOTIATE→SECURE→SUBSCRIBE→READY 七阶段，串行且有超时。",
+        "真正的就绪信号是收到第一条 notify，不是任何 API 返回值。",
+        "指令必须带序号 + 回执，因为 BLE 的写只保证送达 ATT 层，不保证业务执行。"
+      ]
+    },
+    {
+      "id": "s14-17",
+      "title": "协议栈四层：HCI、L2CAP、ATT、GATT 各管什么（四讲合并）",
+      "from": [
+        22,
+        23,
+        24,
+        25
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "你在 App 里写的一行 readCharacteristic，往下会穿过四层：GATT 决定「读哪个特征」，ATT 把它变成「0x0A + 句柄」，L2CAP 给它加上「长度 + 通道号」，HCI 再把它交给控制器。看懂这四层，你才能看懂抓包里的每一个字节。",
+      "scene": "抓包里一行 `02 02 00 0b 00 07 00 04 00 10 01 00 ff ff 00 28`，你不知道哪几个字节是句柄、哪几个是通道号、哪几个是操作码。同事扫一眼说「0x0010 是读分组请求，查 0x2800 主服务」——因为他脑子里有分层。",
+      "analogy": "四层协议像「寄国际快递」：GATT 是「寄什么、给谁」（业务语义）；ATT 是「运单上的字段格式」（操作码 + 参数）；L2CAP 是「装哪个箱子、箱子多长」（长度 + 通道号，ATT 用 0x0004 号箱）；HCI 是「把箱子交给快递员并要签收」（命令/事件/数据的封装与流控）。每一层只关心自己那部分，拆箱时一层层剥。",
+      "goal": "能画出四层的分工与封装顺序；能把一行真实 ACL 报文逐字节拆成 HCI 头 / L2CAP 头 / ATT 头 / 载荷；能解释「为什么 ATT 是停等协议」与「为什么 L2CAP 需要通道号」；知道抓包工具里为什么要区分 HCI 与 Host 视角。",
+      "terms": [
+        {
+          "k": "HCI",
+          "v": "Host Controller Interface，主机与控制器之间的接口。四种包：Command(0x01)、ACL(0x02)、SCO(0x03)、Event(0x04)。"
+        },
+        {
+          "k": "ACL 头",
+          "v": "H4 类型字节(1) + 句柄与标志(2) + 数据长度(2)。句柄低 12 位是连接句柄，高 4 位是 PB/BC 标志。"
+        },
+        {
+          "k": "L2CAP",
+          "v": "逻辑链路控制与适配协议。给上层多路复用：加 2 字节长度 + 2 字节通道号（CID）。"
+        },
+        {
+          "k": "CID 0x0004",
+          "v": "ATT 的固定通道号。看到它说明载荷是 ATT 报文。0x0005 是 LE 信令，0x0006 是 SMP（安全管理）。"
+        },
+        {
+          "k": "ATT",
+          "v": "属性协议。定义操作码 + 句柄 + 值的报文格式，以及「一次一个请求」的停等规则。"
+        },
+        {
+          "k": "GATT",
+          "v": "建立在 ATT 之上的数据模型（服务/特征/描述符）与流程规范（发现、读写、通知）。"
+        },
+        {
+          "k": "SMP",
+          "v": "Security Manager Protocol，配对与密钥分发的协议，走 CID 0x0006。"
+        },
+        {
+          "k": "MTU 归属",
+          "v": "ATT_MTU 是 ATT 层的概念，但它受 L2CAP 的 PDU 长度与控制器 ACL 缓冲区大小共同限制。"
+        }
+      ],
+      "points": [
+        "封装是「从内到外」的：GATT 语义 → ATT 报文（操作码+句柄+值）→ L2CAP（长度+CID）→ HCI ACL（句柄+长度）→ 射频。所以拆包必须从外到内，一层层剥。任何「跳过某一层直接看载荷」的读法都会错位。",
+        "CID 是「多路复用」的关键。同一条 ACL 链路上同时跑着 ATT（0x0004）、LE 信令（0x0005）、SMP（0x0006），靠 CID 区分。看到 0x0006，说明这一段在配对/密钥交换；看到 0x0005，说明在协商连接参数或更新 MTU 之外的链路层事务。",
+        "ATT 的停等特性来自协议设计而非实现缺陷。它规定「一个请求必须收到响应才能发下一个」，这样实现简单、内存占用小，非常适合低功耗设备。代价是吞吐受限——这也是为什么「无响应写（Write Command，操作码 0x52）」被发明出来：它不需要响应，可以连发，但不保证送达。",
+        "GATT 不是「一层报文」，而是一套规范。它规定了服务怎么组织、发现流程怎么走、通知怎么开。所以严格说 GATT 是「ATT 之上的用法约定」，不产生自己的报文头——你抓包里看到的始终是 ATT 报文，只是内容符合 GATT 语义。这一点是面试常问的「GATT 与 ATT 有什么区别」。",
+        "HCI 是「可观测性最好的一层」。因为抓包工具（btsnoop）就工作在 HCI 层，能看到全部上下行。再往下（链路层、射频）就只能靠专用嗅探器了。所以「会不会看 HCI 日志」基本等于「会不会调试 BLE」。"
+      ],
+      "steps": [
+        {
+          "t": "先认 H4 类型字节",
+          "d": "抓包里每条记录的第一个字节：0x01 命令、0x02 ACL 数据、0x03 SCO、0x04 事件。先分对类别，再看内容，否则会把事件头当句柄。"
+        },
+        {
+          "t": "ACL 包先读 5 字节头",
+          "d": "类型(1) + 句柄(2，低 12 位有效) + 数据长度(2)。用长度校验「剩余字节数是否吻合」，对不上说明有分片（PB 标志位）或解析错位。"
+        },
+        {
+          "t": "读 L2CAP 4 字节头",
+          "d": "长度(2) + CID(2，小端)。CID=0x0004 才是 ATT，0x0005 是 LE 信令，0x0006 是 SMP。不是 0x0004 就不要按 ATT 解析。"
+        },
+        {
+          "t": "最后读 ATT 操作码",
+          "d": "第一个字节是操作码（0x10 读分组、0x08 按类型读、0x12 写请求、0x1B 通知…），后面才是句柄与值。注意 ATT 的参数也是小端。"
+        },
+        {
+          "t": "反推验证：自己算一遍长度",
+          "d": "ACL 数据长度 应等于 4 + ATT PDU 长度；L2CAP 长度 应等于 ATT PDU 长度。两个等式都成立，才说明解析没错。这是排错最有效的一招。"
+        }
+      ],
+      "code": {
+        "title": "一行真实报文的分层拆解",
+        "body": "原始（来自本课 btsnoop 抓包，服务发现阶段的典型请求）：\n  02 0200 0b00 0700 0400 10 0100 ffff 0028\n\n=== 逐层剥开 ===\n\n[1] HCI H4 类型\n  02                      = ACL 数据包\n\n[2] HCI ACL 头（4 字节）\n  02 00                   = 句柄 0x0002 + PB/BC 标志 0\n  0b 00                   = 数据长度 11 字节\n\n[3] L2CAP 头（4 字节）\n  07 00                   = L2CAP PDU 长度 7\n  04 00                   = CID 0x0004 = ATT 通道\n\n[4] ATT 报文（7 字节）\n  10                      = 操作码 0x10 = READ_BY_GROUP_REQ\n  01 00                   = 起始句柄 0x0001\n  ff ff                   = 结束句柄 0xFFFF\n  00 28                   = 分组类型 UUID 0x2800（主服务）\n\n=== 长度对账 ===\n  ATT PDU     = 1 + 2 + 2 + 2 = 7    ✅ 等于 L2CAP 长度\n  ACL 数据    = 4 (L2CAP头) + 7 = 11 ✅ 等于 ACL 长度\n\n=== 四层职责一张表 ===\n  层      | 加的东西          | 你关心什么\n  --------|-------------------|---------------------------\n  GATT    | 无自己的头        | 服务/特征语义、发现流程\n  ATT     | 操作码 + 句柄 + 值 | 读/写/通知、停等规则\n  L2CAP   | 长度 + CID        | 是 ATT / 信令 / SMP\n  HCI     | 句柄 + 长度 + 类型 | 上下行、流控、哪个连接\n\n=== 常见 CID ===\n  0x0004  ATT   （读写、通知、发现）\n  0x0005  LE 信令（连接参数更新等）\n  0x0006  SMP   （配对与密钥）",
+        "note": "把这段拆解当成一个模板记住。以后看到任何 ACL 包，就按「5 字节 HCI + 4 字节 L2CAP + ATT」的顺序剥，再用两个长度等式验算。养成这个习惯之后，看抓包就像看源码一样清楚。特别注意「长度对账」这一步——它能立刻抓出「你把事件包当成了 ACL 包」这类低级但极常见的错误。"
+      },
+      "car": "车机上这套分层知识有两个直接用途。第一，排「偶发丢包」：如果 HCI 层显示 ACL 数据长度对不上或频繁出现 PB 续包，说明分包重组有问题，跟业务代码无关；如果 L2CAP CID 是 0x0005，说明链路层在协商参数，不是你的数据丢了。第二，做「性能归因」：吞吐上不去时，先看 HCI 层是不是一个连接事件只发一个包（那是连接参数问题），还是发满了却被限制（那是 MTU 或流控问题）。能分层归因，比「换个手机试试」高效得多。",
+      "pitfalls": [
+        "把 H4 类型字节当成句柄的一部分，整体偏移一位，全篇解析错位。",
+        "不判 CID 就按 ATT 解析，把 SMP 的配对报文（CID 0x0006）当成特征数据。",
+        "以为 GATT 有自己的报文头，找 GATT 头找半天。GATT 是语义规范，报文体是 ATT。",
+        "忽略大小端。ATT 的句柄与长度都是小端，UUID 在分组应答里也是小端。",
+        "不做长度对账，偏移错了还在硬解释字段含义。",
+        "把 HCI 事件（0x04 开头）当 ACL 数据解析，出现「句柄 0x0E04」这种荒唐值。"
+      ],
+      "quiz": [
+        {
+          "q": "L2CAP 的 CID = 0x0004 表示什么？",
+          "o": [
+            "连接句柄 4",
+            "载荷是 ATT 报文",
+            "配对通道"
+          ],
+          "a": 1,
+          "w": "CID 0x0004 是 ATT 的固定通道。0x0005 是 LE 信令，0x0006 是 SMP。用 CID 做多路复用判断是拆包的关键一步。"
+        },
+        {
+          "q": "ATT 采用停等协议的直接后果是？",
+          "o": [
+            "不能加密",
+            "一次只有一个请求在飞，吞吐受限（所以才有无响应写）",
+            "不能发现服务"
+          ],
+          "a": 1,
+          "w": "停等保证一次一个请求-响应，实现简单省内存，但吞吐受限。Write Command（0x52）不需要响应，就是为提吞吐设计的。"
+        },
+        {
+          "q": "GATT 与 ATT 的关系是？",
+          "o": [
+            "两个并列的层",
+            "GATT 是建立在 ATT 之上的数据模型与流程规范，不产生自己的报文头",
+            "GATT 在 ATT 下面"
+          ],
+          "a": 1,
+          "w": "ATT 定义报文格式（操作码+句柄+值），GATT 定义如何用这些报文组织服务、发现、读写、通知。抓包里看到的始终是 ATT 报文。"
+        }
+      ],
+      "task": "从你自己抓的 btsnoop 日志里挑 10 条 ACL 记录，逐层手写拆解（HCI / L2CAP / ATT 四段），并对每条做长度对账。统计这 10 条里 CID 的分布（ATT 几条、信令几条、SMP 几条）。",
+      "recap": [
+        "四层封装从内到外：GATT 语义 → ATT（操作码+句柄+值）→ L2CAP（长度+CID）→ HCI ACL（句柄+长度）。",
+        "拆包从外到内，并用「ACL 长度 = 4 + ATT 长度」「L2CAP 长度 = ATT 长度」两个等式验算。",
+        "CID 0x0004=ATT、0x0005=LE 信令、0x0006=SMP；GATT 是语义规范，报文体始终是 ATT。"
+      ]
+    },
+    {
+      "id": "s14-18",
+      "title": "btsnoop 日志实战：1070 条记录里读出一次完整会话",
+      "from": [
+        26
+      ],
+      "level": "高阶",
+      "minutes": 38,
+      "hook": "这份资料里的 btsnoop_hci.log 有 1070 条记录、覆盖大约 90 秒。里面有开机的初始化、26 个广播报告、一次连接、三次参数协商、一次 MTU 交换、一次 GATT 全表发现、4 次 200 字节写、3 条通知、以及一次断开——一整次会话的全部证据。",
+      "scene": "线上报障「偶发连不上」，用户给你一个 btsnoop 文件。你会不会在 1070 条记录里 5 分钟内定位到问题？大部分人打开就看懵了。其实只要按「文件头 → 包分类 → 时间线 → 关键事件」四步走，任何日志都能快速收敛。",
+      "analogy": "分析 btsnoop 像看监控录像：先确认「这是哪个摄像头的、什么格式」（文件头），再按「人/车/物」分类（包类型），然后拉时间轴找关键节点（连接、断开），最后放大看某一个动作的细节（单个报文）。跳步直接放大帧，只会看得一头雾水。",
+      "goal": "能解析 btsnoop 文件头（magic / version / datalink）与每条记录的 24 字节记录头；能写脚本把日志按包类型统计并提取关键事件；能在这份 1070 条的真实日志里读出「初始化 → 广播 → 连接 → 协商 → 发现 → 传输 → 断开」的完整时间线。",
+      "terms": [
+        {
+          "k": "btsnoop 文件头",
+          "v": "8 字节 magic \"btsnoop\\0\" + 4 字节 version(=1) + 4 字节 datalink type。本文件 datalink=1002 表示 HCI UART (H4)。"
+        },
+        {
+          "k": "记录头 24 字节",
+          "v": "原始长度(4) + 包含长度(4) + 标志(4) + 丢弃数(4) + 时间戳(8，微秒)。时间戳是与 0 年 1 月 1 日的差值。"
+        },
+        {
+          "k": "标志位",
+          "v": "最低位：0=发出、1=收到。本文件里 0x0/0x1 与 0x2/0x3 成对出现，用最低位判断方向最可靠。"
+        },
+        {
+          "k": "datalink 1002",
+          "v": "HCI UART (H4)，即每条记录的数据以一个 H4 类型字节开头（01 命令 / 02 ACL / 03 SCO / 04 事件）。"
+        },
+        {
+          "k": "HCI 监听开关",
+          "v": "开发者选项 →「启用蓝牙 HCI 监听日志」，日志落在 /data/misc/bluetooth/logs/，需要 root 或 bugreport 才能取出。"
+        },
+        {
+          "k": "相对时间",
+          "v": "分析时用「相对第一条记录」的毫秒数，比绝对时间戳好用得多。"
+        },
+        {
+          "k": "关键事件筛选",
+          "v": "优先看：LE Meta 0x01/0x0A（连接建立）、0x03（参数更新）、0x05（LTK 请求）、0x0D（扩展广播）、0x08 Encryption Change、0x05 Disconnect Complete。"
+        }
+      ],
+      "points": [
+        "这份日志的基本盘：1070 条记录，其中 HCI 命令 435 条、HCI 事件 496 条、ACL 数据 139 条。datalink=1002（H4），所以每条数据首字节是类型。第一步永远是把这三类分开统计，而不是从头逐条读。",
+        "初始化阶段（0~25ms）能看出一台设备的「性格」。本日志顺序是：Reset(0x0C03) → Read Buffer Size(0x1005) → LE Read Buffer Size(0x0C33) → 厂商命令 0xFC17 ×2 → Read Local Version(0x1001) → Read BD_ADDR(0x1009) → 一堆 Set/Read 命令。其中 0xFC17 是厂商私有命令，出现它说明这是有定制固件的芯片（常见于高通/MTK 方案）。",
+        "扩展广播是本日志的一个教学点。它用的是 BLE 5.0 的 LE Set Extended Scan Parameters(0x2042，出现 69 次) 与 LE Extended Advertising Report(subevent 0x0D，出现 26 次)，而不是老的 0x200B/0x200C 与 0x02。这说明主机与控制器都支持 5.0，且扫描走的是扩展路径——如果你按老规范解析，会完全读不出来。",
+        "连接与协商的时间线非常清晰：+11.5s 建立连接（interval 45ms）→ +12.1s / +12.7s / +29.1s 三次参数更新（7.5ms / 45ms / 15ms）→ +17.7s MTU 交换到 203 → +17.8s 开始 GATT 发现 → +44.5s 起连续 4 次 200 字节写 → +77.8s 起 3 条 notify → 最后 Disconnect Complete(reason 0x16)。整条故事线可以直接写进故障报告。",
+        "断开原因码也是必看的。本日志最后一条事件是 `04 05 04 00 02 00 16`：status=0、句柄 0x0002、reason=0x16（22 = Connection Terminated By Local Host，本机主动断开）。如果是 0x08（Connection Timeout），那就要查链路质量或参数；如果是 0x13/0x3E，要查对端主动断开或连接建立失败。原因码对了，排查方向就对了。"
+      ],
+      "steps": [
+        {
+          "t": "先解析文件头确认格式",
+          "d": "读前 16 字节：magic 是否为 \"btsnoop\\0\"、version 是否为 1、datalink 是否为 1002（H4）。datalink=1002 意味着每条记录带 H4 类型字节；如果是 1001（HCI 无类型字节），偏移就要改。"
+        },
+        {
+          "t": "按 24 字节记录头遍历，统计分类",
+          "d": "原始长度 + 包含长度 + 标志 + 丢弃 + 时间戳。用数据首字节统计 01/02/03/04 四类各多少条。这一步 3 行代码，能立刻给你「这份日志大概在干什么」的印象。"
+        },
+        {
+          "t": "拉时间线，标出关键事件",
+          "d": "把所有 LE Meta 子事件、Encryption Change、Disconnect Complete 按相对时间打出来。一屏就能看到「什么时候连的、什么时候断的、中间协商了几次」。"
+        },
+        {
+          "t": "定位到具体阶段后，再逐字节看",
+          "d": "比如怀疑 MTU 没协商上，就筛 CID=0x0004 且操作码 0x02/0x03 的报文；怀疑没加密，就筛 CID=0x0006（SMP）与事件 0x08。永远带着问题筛，不要通读。"
+        },
+        {
+          "t": "把结论落成「时间 + 证据 + 判断」三列",
+          "d": "故障报告里写「+17.7s，ATT MTU 协商为 203（报文 02cb00/03cb00），判断 MTU 正常，排除此项」，比写「检查了 MTU 没问题」有说服力得多。"
+        }
+      ],
+      "code": {
+        "title": "btsnoop 解析脚本与这份日志的完整时间线",
+        "body": "// ---- 解析骨架（Node.js）----\nconst b = fs.readFileSync(\"btsnoop_hci.log\");\n// 文件头 16 字节\nconst magic   = b.toString(\"ascii\", 0, 8);   // \"btsnoop\\0\"\nconst version = b.readUInt32BE(8);           // 1\nconst datalink= b.readUInt32BE(12);          // 1002 = H4\n\nlet off = 16, recs = [];\nwhile (off + 24 <= b.length) {\n  const ilen  = b.readUInt32BE(off + 4);     // 包含长度\n  const flags = b.readUInt32BE(off + 8);     // 最低位=方向\n  const ts    = Number(b.readBigInt64BE(off + 16));\n  off += 24;\n  const d = b.slice(off, off + ilen); off += ilen;\n  recs.push({ flags, ts, d });\n}\n// d[0]: 01=命令 02=ACL 03=SCO 04=事件\n\n// ---- 这份日志的统计结果 ----\n记录总数        1070\n  HCI 命令        435   (d[0] == 0x01)\n  HCI 事件        496   (d[0] == 0x04)\n  ACL 数据        139   (d[0] == 0x02)\n\n命令 Top:\n  0xFD57  201 次   厂商私有命令\n  0x2042   69 次   LE Set Extended Scan Parameters\n  0x2041   68 次   LE Set Extended Scan Enable\n  0xFD59   15 次   厂商私有命令\n  0x0C52   14 次   Read Local Supported Commands\n\n事件 Top:\n  0x0E    428 次   Command Complete\n  0x3E     32 次   LE Meta\n  0x13     27 次   Number Of Completed Packets（流控）\n\nLE Meta 子事件:\n  0x0D     26 次   Extended Advertising Report\n  0x03      3 次   Connection Update Complete\n  0x0A      1 次   Enhanced Connection Complete\n  0x05      1 次   LTK Request\n\n// ---- 完整时间线（相对第一条）----\n+0ms      Reset / Read Buffer Size / LE Read Buffer Size\n+9ms      厂商命令 0xFC17 (x2)\n+11ms     Read Local Version / Read BD_ADDR\n+2.4s     Extended Advertising Report  #156\n            ADV: 02 01 1a | 02 0a 0c | 0a ff 4c 00 ...\n            地址 4E:F7:24:B3:0A:57  RSSI -88dBm (Apple 设备)\n+11.50s   Enhanced Connection Complete\n            句柄 0x0002, 角色 Central, interval 45ms\n            latency 0, timeout 5000ms\n+12.17s   Connection Update -> interval 7.5ms\n+12.66s   Connection Update -> interval 45ms\n+17.71s   MTU 交换  02 cb 00 / 03 cb 00  = 203\n+11.73s~  GATT 全表发现\n            READ_BY_GROUP 0x2800 -> 5 个服务\n            READ_BY_TYPE  0x2803 -> 各服务下的特征\n+29.14s   Connection Update -> interval 15ms\n+44.52s   WRITE_REQ 句柄 0x0038, 200 字节 (0..0xC7)  x4 次\n+77.85s   NOTIFY 句柄 0x003A, \"1111...\" (0x31 x18)  x3 次\n结束      Disconnect Complete: status 0, 句柄 0x0002,\n            reason 0x16 = 本机主动断开 (22)",
+        "note": "把这份时间线当成「BLE 会话的标准剧本」。正常会话就该长这样：初始化 → 扫描 → 连接 → 参数协商 → MTU → 服务发现 → 数据传输 → 断开。任何一次异常会话，都是在这个剧本上「某一段缺失或顺序错乱」：缺 Connection Update 说明参数没协商（吞吐上不去）；缺 MTU 交换说明还在用 20 字节；缺 Encryption Change 说明明文传输；reason 是 0x08 说明链路超时（查距离/干扰/参数）。用剧本对比法，看日志的效率会高一个数量级。"
+      },
+      "car": "车机项目里 btsnoop 日志是「故障定责」的核心证据。典型争议是「车机连不上钥匙，是车机问题还是钥匙问题」。有日志就能判：如果日志里根本没有 LE Create Connection 命令，是车机侧没发起（应用层逻辑问题）；如果发了但 Connection Complete 报 status=0x3E（Connection Failed to be Established），是射频或对端问题；如果连上后 reason=0x08 超时，是链路质量或参数不合适。三种结论对应三个不同的责任方，没有日志就只能互相甩锅。所以量产项目要在「问题复现时自动抓日志」这件事上做投入——这是很多团队吃过亏才建立的习惯。",
+      "pitfalls": [
+        "不解析文件头，直接按记录读，偏移错位后全篇乱码。",
+        "忘记 datalink=1002 时每条记录带 H4 类型字节，少算一个字节导致句柄读到 0x0E04 这种荒唐值。",
+        "按老规范解析 BLE 5.0 的扩展广播（0x2042/0x0D），完全读不出数据。",
+        "用绝对时间戳做分析，跨天日志根本对不上；应该用相对第一条的毫秒数。",
+        "看到一堆 ERROR_RSP 就以为有故障，其实 0x0A（Attribute Not Found）是正常流量。",
+        "不看断开原因码，笼统地说「断连问题」，无法定位方向。"
+      ],
+      "quiz": [
+        {
+          "q": "btsnoop 文件头里的 datalink = 1002 表示什么？",
+          "o": [
+            "蓝牙版本 5.0",
+            "HCI UART (H4)，每条记录数据以 H4 类型字节开头",
+            "记录条数"
+          ],
+          "a": 1,
+          "w": "1002 是 H4 封装，意味着解析时每条记录的第一个字节是 01/02/03/04 之一。若是 1001（无类型字节），偏移要相应调整。"
+        },
+        {
+          "q": "本日志里 Disconnect Complete 的 reason = 0x16 说明什么？",
+          "o": [
+            "连接超时",
+            "本机主动断开（Connection Terminated By Local Host）",
+            "认证失败"
+          ],
+          "a": 1,
+          "w": "0x16（22）表示本机主动断开。若是 0x08 则是链路监督超时，方向完全不同——一个查应用逻辑，一个查射频质量。"
+        },
+        {
+          "q": "日志里出现大量 0x0A 错误码的 ERROR_RSP，说明？",
+          "o": [
+            "固件有严重 bug",
+            "查询范围内没有该类型属性，属于服务发现的正常流量",
+            "MTU 太小"
+          ],
+          "a": 1,
+          "w": "0x0A = Attribute Not Found。发现流程会主动探测 0x2802（包含声明）与区间末尾，返回 0x0A 是预期行为。"
+        }
+      ],
+      "task": "用本节课的解析脚本跑一遍资料里的 btsnoop_hci.log，复现出「记录总数 / 三类包数量 / 命令 Top5 / 事件 Top5 / LE Meta 子事件分布」这五组统计。然后自己写一段代码，输出「+相对时间 / 方向 / 事件名 / 关键字段」的时间线，与课程给的剧本逐段对照，找出你认为最值得优化的一段并说明理由。",
+      "recap": [
+        "btsnoop 是「16 字节文件头 + 24 字节记录头 + 数据」的格式，datalink=1002 表示每条数据带 H4 类型字节。",
+        "这份 1070 条日志完整记录了一次会话：初始化 → 扩展广播 → 连接(45ms) → 三次参数协商 → MTU 203 → GATT 全表发现 → 4 次 200 字节写 → 3 条通知 → 主动断开(0x16)。",
+        "分析方法是「文件头 → 包分类 → 时间线 → 按问题筛选」，并用「标准剧本对比法」快速发现缺失或错乱的阶段。"
+      ]
+    }
+  ]
+}

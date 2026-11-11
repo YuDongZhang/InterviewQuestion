@@ -47,12 +47,12 @@ const ok = (cond, msg) => {
   ok(!!C, '课程数据 window.FW_COURSE 已加载');
   if (!C) { console.error('无法继续'); process.exit(1); }
   const total = C.meta.stats.lessons;
-  ok(C.stages.length === 9, '共 9 个阶段');
-  ok(total === 224, `合并后共 ${total} 课`);
-  ok(d.querySelectorAll('.road-item').length === 9, '顶部课程顺序 9 个阶段');
+  ok(C.stages.length === 15, '共 15 个阶段');
+  ok(total === 333, `合并后共 ${total} 课`);
+  ok(d.querySelectorAll('.road-item').length === 15, '顶部课程顺序 15 个阶段');
   ok(d.querySelectorAll('.toc-item').length === total, `侧栏目录 ${total} 课`);
   ok(d.querySelectorAll('.stat').length === 5, '首页 5 个统计卡');
-  ok(d.querySelectorAll('.stage-card').length === 9, '首页 9 张阶段卡');
+  ok(d.querySelectorAll('.stage-card').length === 15, '首页 15 张阶段卡');
   ok(/千里马/.test(d.querySelector('.hero').textContent), '首页标明千里马课程来源');
   ok(/CarService/.test(d.querySelector('.hero').textContent), '首页说明车机与 AOSP 关系');
 
@@ -84,7 +84,7 @@ const ok = (cond, msg) => {
   });
   ok(d.querySelectorAll('.quiz-opt.correct').length === lesson.quiz.length, '全部题答案判为正确');
   ok(!d.querySelector('#lessonDone').hidden, '全对后显示「本节已学完」');
-  ok(/1 \/ 224/.test(d.querySelector('#progressText').textContent), '学习进度写入 1 / 224');
+  ok(/1 \/ 333/.test(d.querySelector('#progressText').textContent), '学习进度写入 1 / 333');
   d.querySelector('#quizReset').click();
   ok(d.querySelectorAll('.quiz-opt.correct').length === 0, '重做自测可清空判分');
 
@@ -92,7 +92,7 @@ const ok = (cond, msg) => {
   nav('#index');
   const rows = d.querySelectorAll('.raw-table tbody tr');
   ok(rows.length === C.meta.stats.rawSessions, `原目录 ${rows.length} 条逐行列出`);
-  ok(d.querySelectorAll('.raw-table').length === 9, '9 张阶段对照表');
+  ok(d.querySelectorAll('.raw-table').length === 15, '15 张阶段对照表');
   ok(d.querySelectorAll('.raw-table tr.merged').length > 0, '合并行有标记');
   ok(d.querySelectorAll('.raw-table td.target a').length === rows.length, '每条原目录都能跳到合并后课程');
 

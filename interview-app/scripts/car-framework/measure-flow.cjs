@@ -81,16 +81,49 @@ function getJson(url) {
     return r.result.result.value;
   };
 
-  // 被测课：步数最多的几课
-  const CASES = [
-    { id: 's4-12', name: '事件分发（10 步）' },
-    { id: 's3-15', name: 'SystemServer（10 步）' },
-    { id: 's4-08', name: 'InputReader（9 步）' },
-    { id: 's2-01', name: 'Binder 开篇（短流程对照）' },
-    { id: 's4-24', name: 'ACTION_CANCEL（7 步）' },
-    { id: 's9-11', name: '切片发送（7 步，新阶段）' },
-    { id: 's9-32', name: '音频框架（6 步，新阶段）' },
-  ];
+  // 被测课：自动从 course.json 挑「最危险」的课
+  //   ① 步骤最多的（节点多易挤）  ② 单步标题最长的（文字长易溢出）
+  //   ③ 步骤最少的（短流程做对照） 保证每个阶段都被抽到至少一课
+  const fs = require('fs');
+  const course = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '../../public/car-framework/course.json'), 'utf8')
+  );
+  const flat = course.stages.flatMap((s) =>
+    s.lessons.map((l) => ({
+      id: l.id,
+      stage: s.no,
+      steps: (l.steps || []).length,
+      maxTitle: Math.max(0, ...(l.steps || []).map((x) => (x.t || '').length)),
+    }))
+  );
+  const picked = new Map();
+  const add = (l, why) => {
+    if (!l || picked.has(l.id)) return;
+    picked.set(l.id, { id: l.id, name: l.steps + ' 步 / 最长标题 ' + l.maxTitle + ' 字（' + why + '）' });
+  };
+  flat
+    .slice()
+    .sort((a, b) => b.steps - a.steps)
+    .slice(0, 6)
+    .forEach((l) => add(l, '步骤最多'));
+  flat
+    .slice()
+    .sort((a, b) => b.maxTitle - a.maxTitle)
+    .slice(0, 5)
+    .forEach((l) => add(l, '标题最长'));
+  // 每个阶段挑一课步数最多的，确保 15 个阶段全覆盖
+  for (const s of course.stages) {
+    const best = s.lessons
+      .map((l) => ({ id: l.id, steps: (l.steps || []).length, maxTitle: Math.max(0, ...(l.steps || []).map((x) => (x.t || '').length)) }))
+      .sort((a, b) => b.steps - a.steps)[0];
+    add(best, '阶段 ' + s.no + ' 代表');
+  }
+  flat
+    .slice()
+    .sort((a, b) => a.steps - b.steps)
+    .slice(0, 1)
+    .forEach((l) => add(l, '短流程对照'));
+  const CASES = [...picked.values()];
   const WIDTHS = [1440, 1200, 1024, 900, 760, 420];
 
   const rows = [];
@@ -121,9 +154,40 @@ function getJson(url) {
             rowsSeen.add(Math.round(b.y));
           });
         }
+        // 溢出时定位最宽的几个元素，直接告诉我们是谁把页面撑开了
+        // 注意：被 overflow 容器裁剪的元素（如顶部可横向滚动的阶段条）不算，
+        // 它们的矩形本来就会跑到视口外，属于设计内行为
+        let off = [];
+        if (horiz > 0) {
+          const cw = doc.clientWidth;
+          const clipped = (el) => {
+            let p = el.parentElement;
+            while (p && p !== document.body) {
+              const ox = getComputedStyle(p).overflowX;
+              if (ox === 'auto' || ox === 'scroll' || ox === 'hidden') return true;
+              p = p.parentElement;
+            }
+            return false;
+          };
+          document.querySelectorAll('body *').forEach(el => {
+            const b = el.getBoundingClientRect();
+            if (b.width === 0 || b.height === 0) return;
+            const over = Math.round(b.right - cw);
+            if (over <= 1) return;
+            if (clipped(el)) return;
+            off.push({
+              tag: el.tagName.toLowerCase(),
+              cls: (el.getAttribute('class') || '').slice(0, 46),
+              over, w: Math.round(b.width),
+              txt: (el.textContent || '').trim().slice(0, 40).replace(/\\s+/g, ' '),
+            });
+          });
+          off.sort((a, b) => b.over - a.over);
+          off = off.slice(0, 3);
+        }
         return {
           docOverflowX: horiz, cardOverflowX: cardOver, nodes, nodeOutsideSvg: outCount,
-          svgHeight: svgH, rows: rowsSeen.size,
+          svgHeight: svgH, rows: rowsSeen.size, offenders: off,
           capHasDesc: cap ? !!cap.querySelector('.cap-desc') : false,
         };
       })()`.replace('${c.id}', c.id));
@@ -159,6 +223,17 @@ function getJson(url) {
   }
   console.log('-'.repeat(94));
   console.log('异常行数：' + bad + (bad === 0 ? '（全部通过：无横向滚动、节点无出界）' : ''));
+  // 溢出定位：把撑开页面的元素列出来
+  const withOff = rows.filter((r) => r.offenders && r.offenders.length);
+  if (withOff.length) {
+    console.log('\n溢出定位（最右侧越界的元素）：');
+    for (const r of withOff) {
+      console.log('  ' + r.w + 'px / ' + r.id + '：');
+      r.offenders.forEach((o) =>
+        console.log('    <' + o.tag + ' class="' + o.cls + '"> 越界 ' + o.over + 'px，宽 ' + o.w + 'px，文本「' + o.txt + '」')
+      );
+    }
+  }
 
   ws.close();
   proc.kill();

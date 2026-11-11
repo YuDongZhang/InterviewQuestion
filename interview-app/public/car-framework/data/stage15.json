@@ -1,0 +1,3157 @@
+{
+  "id": "s15",
+  "no": 15,
+  "title": "车载多屏幕与图形显示系统",
+  "subtitle": "Surface 三层模型 / SurfaceFlinger 启动与合成 / VSync 与 Scheduler / 双屏异显与热插拔 / 异屏同显投屏 / Fence 同步 / Gralloc 与 GraphicBuffer",
+  "source": "本机资料：E://BaiduNetdiskDownload//00.资料//13-19章 车载多屏幕（含 Surface详解.pdf、SurfaceFlinger.md 全文、Vsync信号详解.md、双屏异显.md、Fence.md、GraphicBuffer上/下.md，以及 SurfaceView与TextureView.md、MultiScreen.rar、ScreenProjection.rar 两套真实工程源码与大量渲染流程图）",
+  "why": "车载与手机最本质的差异之一就是「屏幕多」。多屏意味着多套 DisplayDevice、多套 VSync、多套 BufferQueue 与 fence，任何一个环节错位都会表现为黑屏、掉帧、花屏。这一阶段从 Surface 这个句柄讲起，一路串到 SurfaceFlinger、VSync、HWC、Fence、Gralloc，目的是让你能「看懂 dumpsys 与 trace」，在没有任何日志报错的情况下也能定位显示问题。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "Surface 是什么：由合成器管理的缓冲句柄"
+    },
+    {
+      "no": 2,
+      "title": "SurfaceView：独立 Surface 与双缓冲"
+    },
+    {
+      "no": 3,
+      "title": "SurfaceView 的实现机制：WindowState 与 Layer 分离"
+    },
+    {
+      "no": 4,
+      "title": "TextureView：结合 View 与 SurfaceTexture"
+    },
+    {
+      "no": 5,
+      "title": "SurfaceTexture：内容流转外部纹理"
+    },
+    {
+      "no": 6,
+      "title": "SurfaceView 与 TextureView 的选型对比"
+    },
+    {
+      "no": 7,
+      "title": "surfaceflinger 可执行档与 main 入口"
+    },
+    {
+      "no": 8,
+      "title": "SurfaceFlinger 实例的创建与 onFirstRef"
+    },
+    {
+      "no": 9,
+      "title": "SurfaceFlinger::init 做了什么"
+    },
+    {
+      "no": 10,
+      "title": "SurfaceFlinger 的消息队列机制"
+    },
+    {
+      "no": 11,
+      "title": "Refresh 与 Invalidate 两条消息"
+    },
+    {
+      "no": 12,
+      "title": "HWC 回调接口 ComposerCallback"
+    },
+    {
+      "no": 13,
+      "title": "黄油计划与 VSync 的由来"
+    },
+    {
+      "no": 14,
+      "title": "initScheduler：VSync 机制的初始化"
+    },
+    {
+      "no": 15,
+      "title": "Scheduler 与三个 Connection"
+    },
+    {
+      "no": 16,
+      "title": "VSync 相位偏移与 VsyncModulator"
+    },
+    {
+      "no": 17,
+      "title": "DisplayEventReceiver：事件怎么传到应用"
+    },
+    {
+      "no": 18,
+      "title": "VSync 驱动合成：从信号到送显"
+    },
+    {
+      "no": 19,
+      "title": "Presentation：副屏显示的官方方案"
+    },
+    {
+      "no": 20,
+      "title": "adb 与 startActivity 指定屏幕"
+    },
+    {
+      "no": 21,
+      "title": "屏幕设备的加载：processDisplayAdded"
+    },
+    {
+      "no": 22,
+      "title": "热插拔回调流程"
+    },
+    {
+      "no": 23,
+      "title": "HWC 概述与合成方式"
+    },
+    {
+      "no": 24,
+      "title": "图层数据 dump：GPU 渲染图层"
+    },
+    {
+      "no": 25,
+      "title": "图层数据 dump：GPU 合层与不走 GPU 合成"
+    },
+    {
+      "no": 26,
+      "title": "MediaProjection：把屏幕内容变成视频流"
+    },
+    {
+      "no": 27,
+      "title": "编码与推流：HEVC 与 WebSocket"
+    },
+    {
+      "no": 28,
+      "title": "解码与显示：客户端 Surface 渲染"
+    },
+    {
+      "no": 29,
+      "title": "Fence 要解决什么问题：所有权与使用权"
+    },
+    {
+      "no": 30,
+      "title": "acquireFence 的流转"
+    },
+    {
+      "no": 31,
+      "title": "releaseFence 的流转与 Fence 实现"
+    },
+    {
+      "no": 32,
+      "title": "Gralloc 架构与 allocator/mapper HAL"
+    },
+    {
+      "no": 33,
+      "title": "GraphicBuffer 的创建流程"
+    },
+    {
+      "no": 34,
+      "title": "GraphicBuffer 的跨进程共享"
+    },
+    {
+      "no": 35,
+      "title": "GraphicBuffer 的释放"
+    },
+    {
+      "no": 36,
+      "title": "Allocator/Mapper HAL 服务的获取"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s15-01",
+      "title": "Surface 到底是什么：一个被合成器管理的缓冲句柄",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 26,
+      "hook": "SDK 文档对 Surface 的原文是「Handle onto a raw buffer that is being managed by the screen compositor」，翻译过来是「由屏幕合成器管理的原生缓冲区的句柄」。注意两个关键词：句柄、被管理。Surface 本身不存像素，它只是一把钥匙。",
+      "scene": "你写 SurfaceView 做视频预览，想「直接拿到画面数据做处理」，于是去 Surface 上找 getPixels 之类的方法——一个都没有。因为 Surface 从不给你数据，它只是把「往哪块内存画」这件事包装成一把可传递的钥匙。要拿数据，得用 SurfaceTexture 加纹理读回。",
+      "analogy": "Surface 像「酒店房卡」。房卡不是房间，但它能开某一个房间的门；房卡可以转交给别人（跨进程传递），但房间还是那一个。你不能从房卡里取出房间里的东西——要取东西，你得进房间（用 Canvas 画，或用 GL 读纹理）。",
+      "goal": "能用自己的话说清 Surface 是「句柄+缓冲区」而不是「像素数组」；能列出与 Surface 直接关联的四个东西（BufferQueue、Canvas、Window、Layer）；能解释「每个 Window 对应一个 Surface」在 WMS 与 SurfaceFlinger 两侧分别对应什么。",
+      "terms": [
+        {
+          "k": "Surface",
+          "v": "一段由 SurfaceFlinger 管理的图形缓冲区的句柄。应用通过它把绘制结果交给系统去合成显示。"
+        },
+        {
+          "k": "raw buffer",
+          "v": "原生缓冲区。真正存像素的内存，通常由 Gralloc 从显存/ion 分配，可能跨进程共享。"
+        },
+        {
+          "k": "Canvas",
+          "v": "Surface 内部的画布封装，提供 drawXxx 系列软件绘制接口。lockCanvas 拿到的就是它。"
+        },
+        {
+          "k": "BufferQueue",
+          "v": "生产者-消费者队列。Surface 是它的生产者端接口，图形数据入队后由消费者取走。"
+        },
+        {
+          "k": "Window",
+          "v": "WMS 侧的窗口抽象，持有 Surface 并负责布局与输入分发。一个 Window 对应一个 Surface。"
+        },
+        {
+          "k": "Layer",
+          "v": "SurfaceFlinger 侧的图层抽象，是合成的单位。与 Window 一一对应。"
+        },
+        {
+          "k": "SurfaceHolder",
+          "v": "Surface 的持有者接口。应用不能直接操作 Surface，要通过它（getHolder）拿到并监听生命周期。"
+        }
+      ],
+      "points": [
+        "Surface 是「句柄」不是「数据」。它内部封装的是 BufferQueue 的生产者接口（IGraphicBufferProducer）。你在上面画，画完 queueBuffer 把缓冲区交出去；真正的像素在 native_handle 指向的共享内存里，Surface 本身不知道那些字节是什么。",
+        "「每个 Window 对应一个 Surface」这句话要拆成两侧看。App 侧：一个 Window 的 View 树画在一张 Surface 上，传统 View 共享同一块缓冲区、必须在 UI 线程绘制。Server 侧：WMS 里有一个 WindowState，SurfaceFlinger 里有一个 Layer。两侧通过 Surface 这个句柄绑定。",
+        "Surface 不能被直接 new 出来。你必须通过 SurfaceHolder（SurfaceView）、SurfaceTexture（TextureView）、MediaCodec.createInputSurface、ImageReader 这些「生产者工厂」拿到它。每一种来源对应不同的使用方式，这也是为什么「Surface 从哪来」是排查显示问题的第一个问题。",
+        "传统 View 与现代 Surface 的关键差别是「能不能多线程画」。传统 View 共享一块屏幕缓冲区，所有绘制都在 UI 线程，UI 线程一卡整屏卡；有了独立 Surface（SurfaceView/TextureView），渲染可以放到子线程，UI 线程卡顿不影响画面刷新。这是视频、游戏、相机预览必须用它们的根本原因。",
+        "在车机上这条链路会被放大成多屏。每个屏幕在 SurfaceFlinger 里是一组 DisplayDevice + LayerStack，每个 Window 的 Layer 只会被合成到它所属的那个屏幕。所以「这个界面显示在哪块屏」在创建 Window 那一刻（setLaunchDisplayId / Token）就决定了大半，后面再想迁移只能重建。"
+      ],
+      "steps": [
+        {
+          "t": "先确认 Surface 的来源",
+          "d": "问自己：这个 Surface 是 SurfaceView 的 holder 给的、SurfaceTexture 给的、MediaCodec 的输入 Surface，还是 ImageReader 的？来源决定了你是「往里面画」还是「从里面读」。"
+        },
+        {
+          "t": "确认谁在画、画在哪个线程",
+          "d": "UI 线程用 Canvas（lockCanvas/unlockCanvasAndPost），子线程用 GL（EGL + eglSwapBuffers）或 MediaCodec。两条路径不能混用同一块 Surface。"
+        },
+        {
+          "t": "确认缓冲区大小与格式",
+          "d": "Surface 默认尺寸来自它所附着的 View。视频类场景一定要显式 setFixedSize 或 setDefaultBufferSize，否则解码器按错误尺寸输出会出现拉伸或绿边。"
+        },
+        {
+          "t": "确认同步关系",
+          "d": "画完必须「提交」（unlockCanvasAndPost 或 eglSwapBuffers），否则消费者拿不到。提交时会附带一个 fence 告诉消费者「我画完了」，这就是后面 Fence 那一课要讲的机制。"
+        },
+        {
+          "t": "最后才看合成结果",
+          "d": "如果画面不对，先用 dumpsys SurfaceFlinger 看这个 Layer 是否存在、尺寸与可见区域对不对，再怀疑绘制代码。层级问题永远比绘制问题更常见。"
+        }
+      ],
+      "code": {
+        "title": "Surface 的四种典型来源与对应操作",
+        "body": "┌────────────────────┬──────────────────────┬─────────────────┐\n│ Surface 来源        │ 谁往里画              │ 典型用途         │\n├────────────────────┼──────────────────────┼─────────────────┤\n│ SurfaceView.getHolder│ UI 线程 Canvas       │ 简单动画         │\n│  (lockCanvas)       │ 或子线程 GL          │ 相机预览         │\n│ SurfaceTexture       │ 解码器 / GL          │ 视频、二次处理   │\n│ MediaCodec           │ 编码器（读方）        │ 录屏、投屏       │\n│  createInputSurface  │                      │                 │\n│ ImageReader          │ 相机/解码输出         │ 逐帧取图做识别   │\n└────────────────────┴──────────────────────┴─────────────────┘\n\n// 经典 SurfaceView 双缓冲绘制（UI 线程 Canvas）\nSurfaceHolder holder = surfaceView.getHolder();\nCanvas canvas = holder.lockCanvas();   // 拿到 backCanvas\ncanvas.drawColor(Color.BLACK);\nholder.unlockCanvasAndPost(canvas);    // 提交，back 变 front\n\n// Surface 描述（摘自 SDK 注释）\n// \"Handle onto a raw buffer that is being managed by\n//  the screen compositor.\"\n\n// 三个易混概念\n//   Surface        : 句柄 + BufferQueue 生产者端\n//   SurfaceHolder  : Surface 的生命周期管理者（App 侧）\n//   SurfaceTexture : 把 Surface 的输出变成 GL 纹理（读方）",
+        "note": "把「Surface 是句柄」这件事记牢，后面很多问题就自然有答案了。为什么 Surface 能跨进程传递？因为句柄可以随 Binder 传，底层内存是共享的。为什么不能在两个线程同时画同一个 Surface？因为句柄背后只有一条 BufferQueue，两个生产者会互相踩。为什么 Surface 销毁后画会崩？因为句柄失效了。所有这些，都源于「它是钥匙不是房间」。"
+      },
+      "car": "车载多屏时代，「一个 Window 一个 Surface」这条规则变得特别好用：想知道某个界面显示在哪块屏，就查它 Window 的 displayId；想知道为什么画到了错误屏幕上，就查 Surface 所属 Layer 的 LayerStack。反过来，如果你在一个 Activity 里用 SurfaceView 做仪表盘动画，要特别注意它在副屏上的 Surface 生命周期与主屏不同步——副屏被拔掉时 Surface 会 destroy，代码里必须处理 surfaceDestroyed 回调，否则会出现黑屏或崩溃。",
+      "pitfalls": [
+        "以为 Surface 里能拿到像素数据。它只有句柄，取数据要用 SurfaceTexture 或 ImageReader。",
+        "直接 new Surface()。必须通过 Holder / SurfaceTexture / MediaCodec / ImageReader 获取。",
+        "忘记 unlockCanvasAndPost 或 eglSwapBuffers，画面永远不更新，还以为是合成问题。",
+        "两个线程同时操作同一个 Surface 的 Canvas，出现花屏或崩溃。",
+        "不设置缓冲区尺寸，视频按错误分辨率输出，出现拉伸/绿边。",
+        "以为「一个 View 一个 Surface」。传统 View 共享宿主窗口的同一块 Surface。"
+      ],
+      "quiz": [
+        {
+          "q": "SDK 说 Surface 是「handle onto a raw buffer」，这句话意味着？",
+          "o": [
+            "Surface 里存着像素数据",
+            "Surface 是访问缓冲区的句柄，本身不含像素",
+            "Surface 是显存本身"
+          ],
+          "a": 1,
+          "w": "Surface 封装的是「怎么访问某块缓冲」，像素在 raw buffer 里，可能跨进程共享。所以拿 Surface 不等于拿到数据。"
+        },
+        {
+          "q": "为什么 SurfaceView 的渲染可以放到子线程？",
+          "o": [
+            "因为它是 View 的子类",
+            "因为它有自己独立的 Surface（独立于宿主窗口的 Layer）",
+            "因为系统会强制开线程"
+          ],
+          "a": 1,
+          "w": "独立 Surface 意味着独立的生产者与缓冲区，可以用自己的 GL context 在子线程绘制，不受 UI 线程阻塞影响。"
+        },
+        {
+          "q": "一个普通 Activity 界面里，所有传统 View 共用几块 Surface？",
+          "o": [
+            "每个 View 一块",
+            "一块（宿主 DecorView 对应的那块）",
+            "两块（前后台各一块）"
+          ],
+          "a": 1,
+          "w": "传统 View 共享宿主窗口的同一块 Surface，所以所有绘制都必须串行在 UI 线程。SurfaceView 才有自己的独立 Surface。"
+        }
+      ],
+      "task": "写一个 SurfaceView Demo：在 surfaceCreated 里起一个子线程，用 lockCanvas 每 16ms 画一个递增计数器，观察画面；然后把绘制改到 UI 线程的 onDraw 里对比流畅度。再用 dumpsys SurfaceFlinger 找到你的 Layer，记录它的尺寸与可见区域。",
+      "recap": [
+        "Surface 是「缓冲区的句柄」，不存像素；像素在 raw buffer 里，可跨进程共享。",
+        "Surface 必须由 Holder / SurfaceTexture / MediaCodec / ImageReader 提供，不能直接 new。",
+        "一个 Window 对应一个 Surface（App 侧）与一个 Layer（SF 侧）；独立 Surface 是渲染能上子线程的前提。"
+      ]
+    },
+    {
+      "id": "s15-02",
+      "title": "SurfaceView：独立 Surface、双缓冲与「窗口分离」的代价（两讲合并）",
+      "from": [
+        2,
+        3
+      ],
+      "level": "进阶",
+      "minutes": 32,
+      "hook": "SurfaceView 最反直觉的地方是：它在 App 侧是一个 View，在 Server 侧却「不是」宿主窗口的一部分。WMS 里它有独立的 WindowState，SurfaceFlinger 里它有独立的 Layer。这个「身首分离」的设计，既是它性能好的原因，也是它不能做动画的原因。",
+      "scene": "产品要在视频上做一个「缩放弹出」的动画，你用了 SurfaceView，结果视频内容不跟着缩放，还留下一块黑边。因为 SurfaceView 的 Surface 根本不在 View 树里，View 的 scale/alpha 管不到它。换成 TextureView 才有动画，但功耗又上去了。",
+      "analogy": "普通 View 像「画在教室黑板上的图」，整块黑板是一体的，擦一处动全板，但你怎么挪都行。SurfaceView 像「在教室墙上另开一块专用的电视屏」：它比黑板亮、刷新快、能独立播片，但它钉死在墙上，你不能把它跟着黑板一起缩放或半透明——除非系统（Android 7.0+）帮忙做同步平移。",
+      "goal": "能画出 SurfaceView 的「两个线程 + 两张 Canvas」双缓冲模型；能解释它在 WMS/SurfaceFlinger 侧与宿主窗口分离带来的三个好处与三个限制；能说出 Android 7.0 前后 SurfaceView 在动画上的行为变化。",
+      "terms": [
+        {
+          "k": "双缓冲",
+          "v": "frontCanvas（正在显示的）与 backCanvas（正在画的）。lockCanvas 拿到 back，unlockCanvasAndPost 后交换。"
+        },
+        {
+          "k": "lockCanvas",
+          "v": "锁定并返回一块可绘制的 Canvas（backCanvas）。同一时刻只能有一个线程持有。"
+        },
+        {
+          "k": "unlockCanvasAndPost",
+          "v": "解锁并把绘制结果提交到 BufferQueue，触发 front/back 交换。"
+        },
+        {
+          "k": "WindowState",
+          "v": "WMS 侧对窗口的抽象。SurfaceView 有自己的 WindowState，与宿主窗口并列。"
+        },
+        {
+          "k": "Layer",
+          "v": "SurfaceFlinger 侧的合成单位。SurfaceView 的 Layer 单独参与合成，通常 Z 序在宿主窗口之上。"
+        },
+        {
+          "k": "surfaceCreated / surfaceDestroyed",
+          "v": "SurfaceHolder.Callback 的生命周期回调。Surface 的创建销毁与 View 附着不同步，必须处理。"
+        },
+        {
+          "k": "Z 序问题",
+          "v": "SurfaceView 的 Layer 默认盖在宿主窗口上，无法被普通 View 遮挡（除 Android 7.0+ 的同步机制）。"
+        }
+      ],
+      "points": [
+        "SurfaceView 的核心是「两个线程 + 两张画布」。UI 线程负责布局与交互，渲染线程（你起的或用 GLSurfaceView 自带）在 backCanvas / GL 上画，画完提交，front/back 交换。这样即使 UI 线程卡住，画面也能继续刷新——这是它比普通 View 强的地方。",
+        "「窗口分离」带来三个好处：① 渲染可上子线程，有自己的 GL context；② 可以用硬件 overlay 合成，省内存省电；③ 视频/相机这类内容可以直接送给硬件显示通路，不走 GPU 合成。这就是为什么播放器、相机预览、游戏都优先用它。",
+        "同时带来三个限制：① 它不在 View 树里，View 的 scale/alpha/rotation 管不到它（Android 7.0 前会出现「视频不跟着动、留下黑边」）；② 不能嵌在可滚动的容器里正常裁切；③ 不能与其它 View 做正常的层级遮挡（Z 序固定在上层）。",
+        "Android 7.0 是一个分水岭。7.0 起系统让 SurfaceView 的窗口位置与其它 View 渲染同步更新，所以平移/缩放 SurfaceView 不再导致画面失真或黑边。但「alpha、圆角裁切、RecyclerView 里滚动」这些仍然不完美。所以「7.0 以下有动画需求就用 TextureView」这句话是有条件的。",
+        "生命周期必须当回事。surfaceCreated 之前不能画，surfaceDestroyed 之后画必崩。而且 Surface 的销毁可能在 View 还可见时发生（比如切后台、屏幕拔出）。正确姿势：所有绘制都检查 holder.getSurface().isValid()，并在 surfaceDestroyed 里停掉渲染线程。"
+      ],
+      "steps": [
+        {
+          "t": "决定用 Canvas 还是 GL 渲染",
+          "d": "简单图形用 lockCanvas；需要 3D、视频纹理、滤镜就用 GLSurfaceView 或自建 EGL 环境。两者不要混用同一块 Surface。"
+        },
+        {
+          "t": "在 surfaceCreated 里启动渲染线程",
+          "d": "不要在 onCreate 就启动，那时 Surface 还不存在。把线程启动放在 surfaceCreated，停止放在 surfaceDestroyed，配对出现。"
+        },
+        {
+          "t": "实现双缓冲的提交节拍",
+          "d": "Canvas 路径：lockCanvas → 画 → unlockCanvasAndPost。GL 路径：绘制 → eglSwapBuffers。用 Choreographer 或固定 16ms 节拍驱动，别裸 while(true)。"
+        },
+        {
+          "t": "处理尺寸变化",
+          "d": "surfaceChanged 里重新计算绘制内容与缓冲区比例。视频场景要按视频宽高比做 letterbox，否则拉伸。"
+        },
+        {
+          "t": "验证是否真的在子线程渲染",
+          "d": "在渲染线程打 Log 输出线程名与帧间隔。如果帧间隔抖动大，说明被 UI 线程或锁竞争拖累，需要检查是否共享了锁。"
+        }
+      ],
+      "code": {
+        "title": "SurfaceView 双缓冲与生命周期的最小正确实现",
+        "body": "public class DemoSurfaceView extends SurfaceView\n        implements SurfaceHolder.Callback, Runnable {\n\n    private Thread renderThread;\n    private volatile boolean running;\n    private int counter;\n\n    public DemoSurfaceView(Context c) {\n        super(c);\n        getHolder().addCallback(this);\n    }\n\n    @Override public void surfaceCreated(SurfaceHolder h) {\n        running = true;\n        renderThread = new Thread(this, \"render\");\n        renderThread.start();          // Surface 有了才能画\n    }\n\n    @Override public void surfaceChanged(SurfaceHolder h,\n            int format, int width, int height) {\n        // 尺寸变了，重算绘制参数\n    }\n\n    @Override public void surfaceDestroyed(SurfaceHolder h) {\n        running = false;               // 先置标志\n        try { renderThread.join(); }   // 再等线程退出\n        catch (InterruptedException ignored) { }\n    }\n\n    @Override public void run() {\n        while (running) {\n            SurfaceHolder h = getHolder();\n            if (!h.getSurface().isValid()) continue;  // 兜底\n            Canvas canvas = null;\n            try {\n                canvas = h.lockCanvas();      // backCanvas\n                if (canvas != null) {\n                    canvas.drawColor(Color.BLACK);\n                    canvas.drawText(\"frame \" + (counter++),\n                            40, 80, paint);\n                }\n            } finally {\n                if (canvas != null) {\n                    h.unlockCanvasAndPost(canvas); // 提交+交换\n                }\n            }\n            SystemClock.sleep(16);\n        }\n    }\n}",
+        "note": "这段代码有三处是「不写就出事」的。① surfaceDestroyed 里必须先置 running=false 再 join，顺序反了会死锁；② lockCanvas 必须放在 try 里，且 unlockCanvasAndPost 放在 finally，否则一旦绘制抛异常，Surface 就被永久锁住，之后每次都返回 null；③ 循环里要判 isValid，因为 Surface 可能在 running 仍为 true 时被系统销毁。这三条是 SurfaceView「偶发黑屏、偶发卡死」的三大根因。"
+      },
+      "car": "车机多屏下 SurfaceView 有一个特殊问题：副屏被热插拔时，副屏上的 SurfaceView 的 Surface 会销毁并重建，而主屏上的不受影响。如果你的渲染线程是全局单例，就会在副屏拔掉的瞬间往一个已销毁的 Surface 上画——必崩。正确做法是「按 displayId 管理渲染线程」，每个屏幕一个渲染实例，热插拔时只重建对应实例。另外仪表盘这类要求「绝不能黑一帧」的场景，业界更倾向用硬件 Overlay + 双缓冲队列，而不是纯 SurfaceView，因为这能避免 GPU 合成路径上的偶发丢帧。",
+      "pitfalls": [
+        "在 onCreate 里启动渲染线程，Surface 还不存在，lockCanvas 返回 null。",
+        "lockCanvas 失败后没在 finally 里 unlock，Surface 被永久锁死，后续全部返回 null。",
+        "surfaceDestroyed 里先 join 后置标志，导致死锁（线程永远不退出）。",
+        "拿 SurfaceView 做 scale/alpha 动画，Android 7.0 以下出现黑边与内容不同步。",
+        "把 SurfaceView 放进 RecyclerView，滚动时出现残影、闪烁、甚至崩溃。",
+        "在渲染线程里直接改 UI 状态，或者共享非线程安全的集合，出现偶发崩溃。"
+      ],
+      "quiz": [
+        {
+          "q": "SurfaceView 的「双缓冲」指的是？",
+          "o": [
+            "两块 Surface",
+            "frontCanvas（显示中）与 backCanvas（绘制中）两张画布",
+            "两个渲染线程"
+          ],
+          "a": 1,
+          "w": "lockCanvas 拿到的是 backCanvas，unlockCanvasAndPost 后它变成 frontCanvas，原来显示的那张退为 back。这就是双缓冲。"
+        },
+        {
+          "q": "SurfaceView 为什么不能像普通 View 那样随意缩放、加 alpha？",
+          "o": [
+            "因为它不是 View",
+            "因为它的 Surface 在 WMS/SF 侧是独立窗口与独立 Layer，不受宿主 View 属性控制",
+            "因为硬件不支持"
+          ],
+          "a": 1,
+          "w": "它的 Surface 不在 View 树里，View 的变换作用于宿主窗口的那块 Surface，管不到它独立的 Layer，所以会出现不跟随、黑边等问题。"
+        },
+        {
+          "q": "surfaceDestroyed 回调里正确的顺序是？",
+          "o": [
+            "先 join 再置标志",
+            "先置停止标志再 join 等待线程退出",
+            "直接什么都不做"
+          ],
+          "a": 1,
+          "w": "先置标志让线程有机会退出，再 join 等它真正结束。顺序反了线程永远等不到退出条件，导致死锁（ANR）。"
+        }
+      ],
+      "task": "写一个带「开始/停止/尺寸变化」三个按钮的 SurfaceView Demo，在日志里记录 surfaceCreated / surfaceChanged / surfaceDestroyed 的时序，以及渲染线程的帧间隔。然后切到后台再回来，观察 Surface 是否重建、计数器是否连续、有没有崩溃。",
+      "recap": [
+        "SurfaceView 靠「两个线程 + 两张画布」实现子线程渲染，这是它性能好的根本。",
+        "它在 WMS/SF 侧有独立 WindowState 与 Layer，因此可以用硬件 overlay，也因此不受 View 变换控制。",
+        "生命周期必须严格配对，surfaceDestroyed 先置标志再 join，lockCanvas 用 finally 保证 unlock。"
+      ]
+    },
+    {
+      "id": "s15-03",
+      "title": "TextureView 与 SurfaceTexture：把画面变成一张纹理（两讲合并）",
+      "from": [
+        4,
+        5
+      ],
+      "level": "进阶",
+      "minutes": 32,
+      "hook": "TextureView 和 SurfaceView 解决的是同一个问题（在 View 里放动态内容），但走了完全相反的路：SurfaceView 把内容放到窗口外，TextureView 把内容变成一张 GL 纹理贴进 View 树。前者快，后者灵活，代价是 1~3 帧延迟。",
+      "scene": "你在视频上叠了一个圆角遮罩和缩放动画，用 SurfaceView 完全失效。换 TextureView 之后动画正常了，但用户反馈「嘴型对不上声音」——因为 TextureView 多了 1~3 帧延迟，音画不同步。最后是做音画同步补偿才解决的。",
+      "analogy": "SurfaceView 像「墙上嵌一台电视」：原生、清晰、省电，但你不能给电视加圆角、不能让它跟墙纸一起变形。TextureView 像「把电视画面投影到一块幕布上」：幕布是普通的布（普通 View），可以随意变形、加特效，但投影本身有延迟，而且投影仪（GPU）要一直工作。",
+      "goal": "能说清 TextureView 与 SurfaceTexture 的分工（前者是 View，后者是「把 Surface 输出变成纹理」的机制）；能解释 TextureView 为什么会有 1~3 帧延迟与更高内存占用；能写出 SurfaceTexture 的完整使用循环（onFrameAvailable → updateTexImage → 绘制）。",
+      "terms": [
+        {
+          "k": "TextureView",
+          "v": "Android 4.0 引入，结合 View 与 SurfaceTexture。在 View 树内正常参与布局与动画，内容来自 SurfaceTexture。"
+        },
+        {
+          "k": "SurfaceTexture",
+          "v": "Surface 与 GLES 纹理的组合。接收图像流，调用 updateTexImage 时把最新一帧更新到纹理。"
+        },
+        {
+          "k": "onFrameAvailable",
+          "v": "SurfaceTexture 的回调：有新帧入队。注意它在任意线程回调，必须切到 GL 线程再 updateTexImage。"
+        },
+        {
+          "k": "updateTexImage",
+          "v": "释放旧缓冲区、取新缓冲区、执行 EGL 调用使纹理指向新帧。必须在 GL 线程调用。"
+        },
+        {
+          "k": "硬件加速",
+          "v": "TextureView 必须在硬件加速窗口中才能工作（默认开启）。软件渲染下它会退化成黑块。"
+        },
+        {
+          "k": "1~3 帧延迟",
+          "v": "因为要走「入队 → 通知 → 更新纹理 → GPU 合成」四个步骤，比 SurfaceView 的直接送显多出若干帧。"
+        },
+        {
+          "k": "SurfaceTextureListener",
+          "v": "让使用者知道 SurfaceTexture 已就绪，可以把 Surface 交给内容源（MediaPlayer、Camera 等）。"
+        }
+      ],
+      "points": [
+        "TextureView 的本质是「一个会画纹理的普通 View」。它重写了 draw()，在绘制时把 SurfaceTexture 收到的最新帧作为纹理贴到 HardwareLayer 上。因为它就是普通 View，所以平移、旋转、缩放、alpha、圆角裁切全都正常——这正是 SurfaceView 做不到的。",
+        "SurfaceTexture 是「读方」。它内部有一个 BufferQueue，外部内容源（相机、解码器、GL）作为生产者往里排 buffer；SurfaceTexture 通过 updateTexImage 把最新一帧变成 GL 外部纹理。所以 SurfaceTexture 提供了「二次处理」的机会——这是它能做滤镜、能截图、能接特效的根本原因。",
+        "延迟与内存的代价是结构性的，不是实现问题。SurfaceView 的内容可以直接走硬件 overlay 送到屏幕上；TextureView 的内容必须经过「入队 → CPU 通知 → GL 线程 updateTexImage → GPU 合成」这一整圈，所以至少多 1 帧，实测常见 1~3 帧。同时它多维护一层 BufferQueue，内存占用更高。",
+        "onFrameAvailable 的线程模型是最大的坑。这个回调可能在任何线程（常见是 Binder 线程）触发，而 updateTexImage 必须在持有该纹理的 GL 线程调用。所以标准做法是：回调里只置一个标志或 post 到 GL 线程，绝不在回调里直接 updateTexImage。",
+        "「音频视频为什么不同步」在 TextureView 场景下要专门处理。因为画面比 SurfaceView 多延迟 1~3 帧（约 16~50ms），如果音频按正常时钟播，就会出现「声音早于画面」。工程做法是给音频加等量延迟，或按 PTS 做渲染调度补偿。这个细节在车机后排娱乐屏上特别明显，因为用户离屏幕远、感知更强。"
+      ],
+      "steps": [
+        {
+          "t": "先确认窗口开了硬件加速",
+          "d": "TextureView 在软件渲染下会变成黑块。检查 Application 或 Activity 的 hardwareAccelerated 是否为 true（默认是，但有些定制 ROM 会关）。"
+        },
+        {
+          "t": "实现 SurfaceTextureListener 四个回调",
+          "d": "onSurfaceTextureAvailable（拿到 SurfaceTexture，创建 Surface 交给内容源）、onSurfaceTextureSizeChanged、onSurfaceTextureUpdated、onSurfaceTextureDestroyed（返回 true 表示由系统释放）。"
+        },
+        {
+          "t": "把 Surface 交给内容源",
+          "d": "new Surface(surfaceTexture) 后传给 MediaPlayer.setSurface、ExoPlayer.setVideoSurface、Camera setPreviewTexture 等。这一步做对了画面才出得来。"
+        },
+        {
+          "t": "在 GL 线程做 updateTexImage",
+          "d": "onFrameAvailable 里 post 到 GL 线程，GL 线程里 updateTexImage + draw 纹理。不要省这一步，也不要在回调线程直接调。"
+        },
+        {
+          "t": "为延迟做补偿",
+          "d": "音视频场景记录「SurfaceTexture 输出帧的时间戳」与「实际显示时间」，算出平均延迟，然后把音频或渲染节拍往前挪同样的量。"
+        }
+      ],
+      "code": {
+        "title": "TextureView：从可用回调到出画面的最短路径",
+        "body": "TextureView tv = findViewById(R.id.tv);\ntv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {\n\n    @Override public void onSurfaceTextureAvailable(\n            SurfaceTexture st, int width, int height) {\n        // 1. 用 SurfaceTexture 造一个 Surface 交给内容源\n        Surface surface = new Surface(st);\n        mediaPlayer.setSurface(surface);   // 或 ExoPlayer / Camera\n        mediaPlayer.start();\n    }\n\n    @Override public void onSurfaceTextureSizeChanged(\n            SurfaceTexture st, int width, int height) { }\n\n    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {\n        mediaPlayer.setSurface(null);\n        return true;     // true = 由系统释放 SurfaceTexture\n    }\n\n    @Override public void onSurfaceTextureUpdated(SurfaceTexture st) { }\n});\n\n// ---- 自己接管 GL 渲染时的标准循环 ----\n// 生产者（相机/解码器）往 SurfaceTexture 的 BufferQueue 排帧\nsurfaceTexture.setOnFrameAvailableListener(st -> {\n    // 注意：这里可能不是 GL 线程！只置标志或 post\n    glHandler.post(this::onFrame);\n});\n\nvoid onFrame() {                       // 必须在 GL 线程\n    surfaceTexture.updateTexImage();   // 取最新帧更新纹理\n    surfaceTexture.getTransformMatrix(mtx);\n    drawTexture(mtx);                  // 用纹理画到 SurfaceView/离屏\n    eglSwapBuffers(eglDisplay, eglSurface);\n}\n\n// ---- 与 SurfaceView 的对照（官方结论） ----\n//  内存/耗电 : SurfaceView 低，TextureView 高\n//  绘制延迟 : SurfaceView 及时，TextureView 多 1~3 帧\n//  动画/截图: SurfaceView 不支持，TextureView 支持",
+        "note": "这段代码里最容易被忽略的是「onSurfaceTextureDestroyed 返回 true」的含义：它表示「SurfaceTexture 由系统释放」，如果你在别处还持有它，就会拿到一个已释放的对象。返回 false 表示「我自己管」，那你必须自己调 release()。视频类应用推荐返回 true，简单且不容易漏。另外 onFrameAvailable 的线程问题在真机上表现很怪：某些机型能在回调里直接 updateTexImage 不报错，换个机型就崩——所以永远不要依赖「碰巧能跑」。"
+      },
+      "car": "后排娱乐屏这类「离得远、看得久」的场景，TextureView 的延迟问题比手机更值得处理。实测经验：1080p 视频在 TextureView 上比 SurfaceView 多 2 帧左右（约 33ms），如果音频不做补偿，用户会觉得「口型飘」。但也有反例：需要做「副屏投屏 + 圆角遮罩 + 缩放适配」时，TextureView 是唯一选择，这时延迟靠上层 PTS 调度补偿即可。所以选型不是「谁好」，而是「这个场景的约束是什么」：要动画/裁切就 TextureView + 补偿延迟，要低功耗/零延迟就 SurfaceView + 放弃动画。",
+      "pitfalls": [
+        "在 onFrameAvailable 里直接调 updateTexImage，多数机型会崩或画面撕裂。",
+        "窗口没开硬件加速，TextureView 显示为黑块，误判为解码失败。",
+        "onSurfaceTextureDestroyed 返回 true 后又去用那个 SurfaceTexture，拿到已释放对象。",
+        "以为 TextureView 没有延迟，做音画同步时不补偿，出现口型飘。",
+        "在 TextureView 上放大视频，忘记按视频比例调整 transform matrix，出现拉伸。",
+        "忘记 Surface 要 release，长时间切前后台后 GL 资源泄漏。"
+      ],
+      "quiz": [
+        {
+          "q": "TextureView 相比 SurfaceView 的最大优势是？",
+          "o": [
+            "性能更好",
+            "它是普通 View，支持平移旋转缩放 alpha 等动画与截图",
+            "没有延迟"
+          ],
+          "a": 1,
+          "w": "TextureView 在 View 树内正常参与布局与变换，所以动画、裁切、截图都支持。代价是延迟与内存。"
+        },
+        {
+          "q": "SurfaceTexture 的核心作用是？",
+          "o": [
+            "显示内容到屏幕",
+            "把收到的图像流变成 GL 外部纹理，从而可以二次处理",
+            "管理窗口"
+          ],
+          "a": 1,
+          "w": "它内部维护 BufferQueue，updateTexImage 把最新一帧更新为纹理，因此能做滤镜、截图、接特效。"
+        },
+        {
+          "q": "onFrameAvailable 回调里不应该做什么？",
+          "o": [
+            "置标志位",
+            "直接调用 updateTexImage",
+            "post 到 GL 线程"
+          ],
+          "a": 1,
+          "w": "该回调可能在任何线程，而 updateTexImage 必须在持有纹理的 GL 线程调用。直接调用会导致崩溃或画面错乱。"
+        }
+      ],
+      "task": "把同一个本地视频分别用 SurfaceView 和 TextureView 播放，用高速相机或录屏逐帧对比两者的延迟差（以「点击播放到首帧出现」的帧数为指标）。然后在 TextureView 上加一个圆角裁切与缩放动画，验证它是否正常工作。",
+      "recap": [
+        "TextureView = 普通 View + SurfaceTexture，所以支持动画与截图，代价是多 1~3 帧延迟与更高内存。",
+        "SurfaceTexture 把 Surface 输出变成 GL 纹理，updateTexImage 必须在 GL 线程调用。",
+        "onFrameAvailable 可能不在 GL 线程，只能置标志或 post，不能直接更新纹理。"
+      ]
+    },
+    {
+      "id": "s15-04",
+      "title": "选型：SurfaceView 还是 TextureView，以及 GLSurfaceView 在哪一边",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 26,
+      "hook": "「优先 SurfaceView，TextureView 是不得已的选择」这句话被引用得太多了，但很少有人说得清「不得已」具体指什么。其实判断标准只有两条：这个内容要不要参与 View 的变换，以及这个场景能不能接受 1~3 帧延迟。两条一过，答案就出来了。",
+      "scene": "团队为了「以后可能要加特效」，把所有视频播放都换成了 TextureView，结果车机待机功耗涨了一截，连续播放两小时机身发烫。因为 TextureView 永远走 GL 合成，功耗天然高。后来只在需要特效的两个页面用 TextureView，功耗恢复正常。",
+      "analogy": "选 SurfaceView 还是 TextureView，像选「货车还是轿车」：货车能拉货、便宜、省油，但不能载客；轿车舒服、灵活，但拉不了重货、油耗高。没有更好的那个，只有更合适的那个。而 GLSurfaceView 是「改装过的货车」——底子还是货车（SurfaceView 子类），但自带司机（EGL 管理）和装卸流程（Render 线程），专门用来跑 3D。",
+      "goal": "能用一个明确的两问法在 30 秒内做出选型；能说清 GLSurfaceView 与 SurfaceView 的继承关系与它多做了哪两件事；能列出车机场景下（仪表、后排娱乐、倒车影像、投屏）的选型结论并说明理由。",
+      "terms": [
+        {
+          "k": "GLSurfaceView",
+          "v": "SurfaceView 的子类，封装了 EGL 环境管理与独立 Render 线程，专用于 OpenGL 渲染。"
+        },
+        {
+          "k": "Render 线程",
+          "v": "GLSurfaceView 自带的渲染线程，通过 Renderer 回调（onSurfaceCreated/onDrawFrame）驱动。"
+        },
+        {
+          "k": "EGL 环境",
+          "v": "OpenGL 与本地窗口系统的胶水层。EGLSurface 对应一块可显示的缓冲，EGLContext 保存 GL 状态。"
+        },
+        {
+          "k": "硬件 overlay",
+          "v": "显示控制器直接把图层叠加送显，不经过 GPU 合成。SurfaceView 有机会走这条路，TextureView 不能。"
+        },
+        {
+          "k": "setZOrderMediaOverlay",
+          "v": "SurfaceView 的方法，控制它的 Layer 在宿主窗口之上还是之下（用于与其它 SurfaceView 的层级）。"
+        },
+        {
+          "k": "两问法",
+          "v": "① 内容要不要跟着 View 做变换/裁切/截屏？② 能不能接受 1~3 帧延迟？两个都「要/不能」→ SurfaceView；否则 TextureView。"
+        }
+      ],
+      "points": [
+        "两问法比「背结论」可靠。问一：需要缩放、旋转、alpha、圆角、截图、放进滚动列表吗？需要 → TextureView。问二：能接受 1~3 帧延迟与更高功耗吗？不能 → SurfaceView。如果两问指向冲突（既要动画又不能延迟），那就是要在上层做补偿，而不是换控件。",
+        "GLSurfaceView 属于 SurfaceView 阵营。它继承 SurfaceView，额外做了两件事：管 EGL 环境的创建/销毁/重建，以及提供独立的 Render 线程与 Renderer 回调。所以「用 GLSurfaceView 就不用管 Surface 生命周期与 EGL 了」是它最大的价值，但它的限制与 SurfaceView 完全一样（不能做 View 变换）。",
+        "「省内存」这件事有具体数字支撑。TextureView 内部多一层 BufferQueue，且总是走 GL 合成，所以同等内容下内存与功耗都更高。官方说法是 SurfaceView「可以使用硬件 overlay，占用更少内存」，实测在 1080p 视频上差异可达几十 MB 与数个百分点功耗。",
+        "车机的四个典型场景结论很明确。仪表盘动画 → 优先硬件 overlay / SurfaceView（不能接受延迟）；后排娱乐视频 → 一般用 SurfaceView，需要「画中画/缩放」时才用 TextureView；倒车影像 → SurfaceView（延迟是安全指标）；手机投屏接收端 → 用 SurfaceView（解码输出直送，链路最短）。",
+        "选型之外还有一个更常见的错：把 SurfaceView 塞进 RecyclerView 或 ViewPager。这类容器会反复 attach/detach，导致 Surface 频繁重建，表现为「滑动时黑一下、偶尔残留上一帧」。这不是控件问题，是架构问题——要么改成 TextureView，要么让容器不回收它。"
+      ],
+      "steps": [
+        {
+          "t": "先回答两个问题",
+          "d": "需要参与 View 变换/裁切/截图吗？能接受 1~3 帧延迟吗？把答案写下来，不要凭感觉选。"
+        },
+        {
+          "t": "确认是否需要 OpenGL",
+          "d": "如果要做 3D、滤镜、自定义着色器，选 GLSurfaceView（或自建 EGL + SurfaceView），别自己从零管 EGL。"
+        },
+        {
+          "t": "评估容器与生命周期",
+          "d": "如果放在 RecyclerView/ViewPager/可折叠容器里，优先 TextureView；如果必须 SurfaceView，就要控制不回收、或在 detach 时正确停渲染。"
+        },
+        {
+          "t": "实测功耗与延迟",
+          "d": "在目标车型上连续播放 30 分钟，记录电流与温度；用录屏数帧测延迟。不要用开发机的数字替代车机实测。"
+        },
+        {
+          "t": "把结论写进设计文档",
+          "d": "写清「选了什么、为什么、代价是什么」。评审时这三个问题一定会被问，提前写下来能省两轮返工。"
+        }
+      ],
+      "code": {
+        "title": "三种控件的定位与官方结论",
+        "body": "┌──────────────┬───────────────┬──────────────┬──────────────┐\n│              │ SurfaceView   │ TextureView  │ GLSurfaceView│\n├──────────────┼───────────────┼──────────────┼──────────────┤\n│ 继承关系      │ View          │ View         │ SurfaceView  │\n│ 独立 Surface  │ 是            │ 否(纹理)     │ 是           │\n│ 子线程渲染    │ 支持          │ GL 线程      │ 自带 Render  │\n│ View 变换     │ 差(7.0 改善)  │ 完全支持     │ 差           │\n│ 截图          │ 不支持        │ 支持         │ 不支持       │\n│ 延迟          │ 低            │ 多 1~3 帧    │ 低           │\n│ 功耗/内存     │ 低            │ 高           │ 低           │\n│ 合成方式      │ 可硬件 overlay│ 必走 GL 合成 │ 可 overlay   │\n│ 典型用途      │ 视频/相机/游戏│ 动画视频流   │ 3D/滤镜      │\n└──────────────┴───────────────┴──────────────┴──────────────┘\n\n// 官方结论原文（Android 文档）:\n//   \"As a general rule, SurfaceView is preferred over\n//    TextureView for performance and safety reasons;\n//    TextureView is a last resort.\"\n\n// 两问法:\n//   Q1 需要缩放/旋转/alpha/圆角/截图/滚动容器?  -> 是则 TextureView\n//   Q2 能接受 1~3 帧延迟与更高功耗?            -> 不能则 SurfaceView\n\n// 车机场景结论:\n//   仪表动画    SurfaceView / 硬件 Overlay（延迟敏感）\n//   倒车影像    SurfaceView（安全指标）\n//   后排视频    SurfaceView，需画中画才用 TextureView\n//   投屏接收端  SurfaceView（链路最短）\n\n// SurfaceView 控制层级（媒体层之上/之下）\n// surfaceView.setZOrderMediaOverlay(true);\n// surfaceView.setZOrderOnTop(true);",
+        "note": "这张表里最值得记住的是「合成方式」那一行。SurfaceView 有机会走硬件 overlay，TextureView 永远走 GL 合成——这才是功耗差异的根源，也是为什么「为了以后可能加特效」而全量换 TextureView 是个坏决定。工程上更务实的做法是「默认为 SurfaceView，个别页面按需 TextureView」，而不是统一。另外 GLSurfaceView 那一列的「View 变换：差」经常被忽略——很多人以为带 GL 就高级，其实它限制和 SurfaceView 一样。"
+      },
+      "car": "车载项目里选型还要多考虑一条「功能安全」。仪表、倒车影像这类与安全相关的画面，往往要求「渲染链路可预测、不能有额外缓冲」——这时候不只是选 SurfaceView，甚至要避开 GPU 合成，走硬件 Overlay 直通。这已经超出普通 App 开发的范畴，属于系统定制（改 HWC 配置、调 LayerStack、给关键 Layer 提优先级）。面试里如果能把「普通 App 选型」和「功能安全场景的显示链路要求」分开讲，层次会明显不同。",
+      "pitfalls": [
+        "为了「以后可能加特效」全量使用 TextureView，功耗与内存全面上升。",
+        "以为 GLSurfaceView 比 SurfaceView 高级，忘了它同样不能做 View 变换。",
+        "把 SurfaceView 放进 RecyclerView，滑动时黑屏或残留。",
+        "用 TextureView 做倒车影像，延迟叠加导致「影像比实际晚半拍」，属于安全隐患。",
+        "不看官方结论，靠「感觉哪个流畅」选型，缺乏可复现依据。",
+        "忘记在材质需要裁切时给 TextureView 设置 transform，出现拉伸变形。"
+      ],
+      "quiz": [
+        {
+          "q": "GLSurfaceView 与 SurfaceView 的关系是？",
+          "o": [
+            "两个独立控件",
+            "GLSurfaceView 是 SurfaceView 的子类，封装了 EGL 与 Render 线程",
+            "SurfaceView 是 GLSurfaceView 的子类"
+          ],
+          "a": 1,
+          "w": "GLSurfaceView 继承 SurfaceView，额外提供 EGL 环境管理与独立 Render 线程/Renderer 回调，专用于 GL 渲染。"
+        },
+        {
+          "q": "两种控件功耗差异的根源是？",
+          "o": [
+            "代码实现不同",
+            "SurfaceView 可走硬件 overlay 合成，TextureView 必走 GL 合成",
+            "分辨率不同"
+          ],
+          "a": 1,
+          "w": "合成路径决定功耗。TextureView 的内容必须经 GPU 合成成纹理层，SurfaceView 有机会由显示控制器直接叠加。"
+        },
+        {
+          "q": "「既要动画又不能有延迟」的场景该怎么办？",
+          "o": [
+            "多试几个控件",
+            "用 TextureView 并在上层做延迟补偿，而不是换控件",
+            "放弃动画"
+          ],
+          "a": 1,
+          "w": "两者是结构性取舍，换控件解决不了矛盾。正确做法是接受 TextureView 的延迟，然后用 PTS 调度或音画补偿把体验拉回来。"
+        }
+      ],
+      "task": "为四个场景各写一句选型结论与理由（仪表动画、后排视频、倒车影像、投屏接收端），然后用同一个视频分别用 SurfaceView 与 TextureView 播放 30 分钟，记录两者的电流与内存占用，验证你的结论。",
+      "recap": [
+        "选型用两问法：要不要参与 View 变换、能不能接受 1~3 帧延迟；两问指向冲突时靠上层补偿而不是换控件。",
+        "GLSurfaceView 属于 SurfaceView 阵营，多了 EGL 管理与 Render 线程，限制完全相同。",
+        "功耗差异源于合成路径：SurfaceView 可走硬件 overlay，TextureView 必走 GL 合成。"
+      ]
+    },
+    {
+      "id": "s15-05",
+      "title": "surfaceflinger 的启动：从可执行档到 onFirstRef（两讲合并）",
+      "from": [
+        7,
+        8
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "SurfaceFlinger 不是「一个库」，而是一个可执行程序。系统起来时 init 进程按 init.rc 把它拉起来，它自己 main() 里创建实例、进入 onFirstRef，然后才真正开始 init()。这条启动链里每一步都能在 log 里看到痕迹。",
+      "scene": "开机黑屏，日志里没有「SurfaceFlinger's main thread ready to run」。你想定位是哪一步挂的，但不知道正常启动应该打哪些日志、按什么顺序。因为你从没读过 surfaceflinger 的 main 与 onFirstRef。",
+      "analogy": "SurfaceFlinger 的启动像「开一家店」：init 是房东（按合同把店交给你），main 是店长到岗（开灯、摆货架），onFirstRef 是「第一位客人进门」（这时候才真正开始营业流程 init）。如果店长没到岗，客人永远进不来，也就永远没有「开始营业」那条日志。",
+      "goal": "能说出 surfaceflinger 的 Android.bp 关键配置（可执行档名、init_rc、依赖库）；能画出 main → 创建实例 → onFirstRef → init 的调用顺序；能解释为什么 init() 不在构造函数里做，而在 onFirstRef 里做。",
+      "terms": [
+        {
+          "k": "surfaceflinger 可执行档",
+          "v": "编译产物是 /system/bin/surfaceflinger，由 frameworks/native/services/surfaceflinger/Android.bp 定义。"
+        },
+        {
+          "k": "init.rc",
+          "v": "service surfaceflinger /system/bin/surfaceflinger，声明 class core、user system、onrestart restart zygote。"
+        },
+        {
+          "k": "main()",
+          "v": "仅做三件事：设置进程名与优先级、创建 SurfaceFlinger 实例、进入 Looper 循环。"
+        },
+        {
+          "k": "onFirstRef()",
+          "v": "RefBase 的首次强引用回调。实例被 sp<> 持有后触发，这里才调用 init()。"
+        },
+        {
+          "k": "为什么不在构造函数",
+          "v": "构造期对象还没被 sp 管理，若 init 里又去获取 SurfaceFlinger 的强引用会出问题；且构造期不能安全跨线程。"
+        },
+        {
+          "k": "StartPropertySetThread",
+          "v": "init 末尾启动的属性设置线程，用 property_set 通知系统「图形已就绪」。"
+        },
+        {
+          "k": "main thread ready to run",
+          "v": "init() 的第一条日志。开机日志里找不到它，说明卡在 init 之前。"
+        }
+      ],
+      "points": [
+        "surfaceflinger 是一个独立进程，不是 system_server 的一部分。它在 init.rc 里被声明为 class core 的 service，与 servicemanager、zygote 同级。所以「SF 挂了」表现为整个显示子系统挂掉，而不是某个 App 崩。",
+        "main() 极简，只做三件事：设置进程名/调度优先级、sp<SurfaceFlinger> sf = new SurfaceFlinger(...)、sf->run()。真正的工作全在 onFirstRef 里。这个「构造只做初始化赋值，业务逻辑放到 onFirstRef」是 Android Native 层的通用写法，理解它能读懂一大票服务。",
+        "为什么要 onFirstRef 而不是构造函数？因为 init() 里要做的一些事需要「拿到 SurfaceFlinger 自己的强引用」（比如注册回调、交给别的线程持有），而构造函数执行时对象还没有被 sp 接管，强引用计数还不成立。放到 onFirstRef 就安全了。",
+        "init() 的第一条日志是 SurfaceFlinger's main thread ready to run. Initializing graphics H/W...。这条日志是开机排障的分水岭：有它说明进程起来了、实例创建成功；没有它说明卡在更早（库依赖、HAL 服务未就绪、权限问题）。",
+        "init() 末尾会启动 StartPropertySetThread 去设置属性。这些属性（比如 service.bootanim.exit 之外的图形相关属性）是「图形栈就绪」的信号，bootanimation 与上层服务靠它判断何时可以开始画。所以「开机动画卡住」有时不是动画的问题，是 SF 的属性线程没跑起来。"
+      ],
+      "steps": [
+        {
+          "t": "先看 init.rc 里的 service 定义",
+          "d": "确认 service surfaceflinger 存在、class 是 core、user/group 正确、有没有 onrestart 规则。定制 ROM 若改了这些，行为会变。"
+        },
+        {
+          "t": "看 logcat 里启动序列",
+          "d": "过滤 surfaceflinger 与 SurfaceFlinger 关键字，按时间顺序确认：进程启动 → 实例创建 → onFirstRef → init 首条日志 → Done initializing。哪条缺了就卡在哪。"
+        },
+        {
+          "t": "确认 HAL 依赖是否就绪",
+          "d": "SF 依赖 composer HAL 服务（android.hardware.graphics.composer）。若 HAL 没起来，createHWComposer 会失败或阻塞，表现为一直没有 init 日志。"
+        },
+        {
+          "t": "看属性线程是否起来",
+          "d": "搜索「Run StartPropertySetThread failed!」，出现即说明属性线程启动失败，会影响后续就绪判断。"
+        },
+        {
+          "t": "对比正常机与故障机的日志差异",
+          "d": "把两台机器的启动日志按关键字对齐（同样过滤条件、同样时间窗口），差异点通常就是根因，比逐行读快得多。"
+        }
+      ],
+      "code": {
+        "title": "surfaceflinger 的启动链（关键代码轨迹）",
+        "body": "=== 1. Android.bp：它被编译成一个可执行档 ===\ncc_binary {\n    name: \"surfaceflinger\",\n    init_rc: [\"surfaceflinger.rc\"],\n    defaults: [\"surfaceflinger_defaults\"],\n    shared_libs: [\n        \"libsurfaceflinger\",\n        \"libbinder\",\n        \"libui\",\n        \"libgui\",\n    ],\n}\n\n=== 2. init.rc：由 init 进程拉起 ===\nservice surfaceflinger /system/bin/surfaceflinger\n    class core animation\n    user system\n    group graphics drmrpc readproc\n    onrestart restart zygote\n\n=== 3. main()：只做三件事 ===\nint main(int, char**) {\n    // 设置进程名与调度策略\n    // 创建实例（构造只做成员初始化）\n    sp<SurfaceFlinger> flinger =\n            getFactory().createSurfaceFlinger();\n    // 进入主循环，等消息\n    flinger->run();\n    return 0;\n}\n\n=== 4. onFirstRef()：首次被 sp 持有 ===\nvoid SurfaceFlinger::onFirstRef() {\n    // 这里才真正开始干活\n    init();\n}\n\n=== 5. init() 首条日志（排障分水岭） ===\nALOGI(\"SurfaceFlinger's main thread ready to run. \"\n      \"Initializing graphics H/W...\");\n// ... RenderEngine / HWComposer / 热插拔 / initializeDisplays\nALOGV(\"Done initializing\");\n\n=== 开机日志里应该按序出现 ===\n  init: starting service 'surfaceflinger'\n  SurfaceFlinger: SurfaceFlinger's main thread ready to run...\n  SurfaceFlinger: Done initializing",
+        "note": "记住「首条日志」这句话，它是最省时间的排障工具。SF 相关的开机问题，先 grep 这一句：出现了，问题在 init 之后（合成/图层/HWC）；没出现，问题在 init 之前（进程/库/HAL/权限）。这一刀切下去，排查范围立刻缩小一半。另外 onrestart restart zygote 这一行值得注意：SF 重启会带崩 zygote，也就是「整个 Java 世界重启」——这就是为什么 SF 崩溃会导致手机软重启的观感。"
+      },
+      "car": "车机上 SurfaceFlinger 的启动顺序会被多屏放大。如果有副屏（比如中控 + 仪表双系统），HAL 层的 composer 服务可能要等 QNX 侧或另一个 Android 实例先就绪，导致 SF 启动比手机慢。这时 init.rc 里往往要加 wait_for_property 或 exec_start 等待，否则会出现「开机后主屏亮了，副屏黑着，过几秒才亮」。这个现象在车机上很常见，根因就是 HAL 服务注册晚于 SF 的 createHWComposer 调用。",
+      "pitfalls": [
+        "以为 SurfaceFlinger 跑在 system_server 里。它是独立进程 /system/bin/surfaceflinger。",
+        "在构造函数里做 init 该做的事，遇到强引用问题或跨线程崩溃。",
+        "不知道 init 首条日志的含义，开机黑屏时无从下手。",
+        "忽略 composer HAL 未就绪的情况，只查 SF 自己的日志。",
+        "不知道 onrestart restart zygote 的后果，误判「SF 重启导致整机重启」为系统 bug。",
+        "定制 ROM 改了 init.rc 的 user/group 后出现权限失败，却去查代码。"
+      ],
+      "quiz": [
+        {
+          "q": "SurfaceFlinger 的实例创建后，真正开始初始化是在哪一步？",
+          "o": [
+            "构造函数里",
+            "onFirstRef() 里调用 init()",
+            "run() 里"
+          ],
+          "a": 1,
+          "w": "构造函数只做成员初始化，onFirstRef 被首次强引用时调用 init()。这样能安全地获取强引用并启动线程。"
+        },
+        {
+          "q": "开机排障时，哪条日志是「SF 已经起来了」的分水岭？",
+          "o": [
+            "Done initializing",
+            "SurfaceFlinger's main thread ready to run",
+            "init: starting service"
+          ],
+          "a": 1,
+          "w": "首条日志出现，说明进程与实例都没问题，问题在其后的 init 流程；不出现则问题在进程/库/HAL 更早的阶段。"
+        },
+        {
+          "q": "init.rc 里 onrestart restart zygote 意味着？",
+          "o": [
+            "zygote 会重启 SF",
+            "SF 重启时会重启 zygote，导致 Java 世界整体重启",
+            "两者互不影响"
+          ],
+          "a": 1,
+          "w": "这是依赖声明：SF 一旦重启，zygote 也要重启，所以 SF 崩溃表现为「整机软重启」，而不是单个应用崩溃。"
+        }
+      ],
+      "task": "在设备上抓一次开机日志（adb logcat -b all），过滤出 surfaceflinger 相关的所有行，把它们按时间排出来并与课程给的启动链对照。然后手动 kill 掉 surfaceflinger 进程，观察系统会发生什么（注意：会软重启，做好心理准备）。",
+      "recap": [
+        "surfaceflinger 是独立可执行进程，由 init 按 init.rc 拉起，与 servicemanager/zygote 同级。",
+        "main 只创建实例并 run；真正的初始化在 onFirstRef → init()，因为那时强引用才成立。",
+        "「main thread ready to run」是排障分水岭：有它查之后，没它查之前（进程/库/HAL）。"
+      ]
+    },
+    {
+      "id": "s15-06",
+      "title": "SurfaceFlinger::init：五件事撑起整个图形栈",
+      "from": [
+        9
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "SurfaceFlinger::init 里没有一行是「画图」的，它做的是搭台子：建渲染引擎、接上 HWC、处理热插拔、初始化显示设备、启动属性线程。台子搭歪了，后面所有的合成都会错位。",
+      "scene": "副屏开机黑屏，`dumpsys SurfaceFlinger` 里根本看不到第二块 DisplayDevice。你以为是热插拔事件丢了，其实是 init 里 createHWComposer 传的 service name 不对，HWC 连的是错的实例。",
+      "analogy": "init 像「布置考场」：装投影仪（RenderEngine）、接上监考系统（HWC callback）、确认有几间教室（热插拔 + DisplayDevice）、把每间教室的灯打开（initializeDisplays）、最后挂出「考试开始」（属性线程）。少一步，考生（应用）就没法正常答题。",
+      "goal": "能把 init 拆成五件明确的事并说出各自的作用；能解释 RenderEngine 与 HWC 分别代表「软件合成」与「硬件合成」两条路；能说出 processDisplayHotplugEventsLocked 为什么必须在 init 里被同步调一次。",
+      "terms": [
+        {
+          "k": "RenderEngine",
+          "v": "GPU 合成引擎的封装（SkiaGL / SkiaVk）。Client 合成（GPU 路径）靠它把多个 Layer 画到一块 buffer。"
+        },
+        {
+          "k": "HWComposer",
+          "v": "HWC HAL 的客户端封装对象。负责把图层交给显示控制器做硬件合成与送显。"
+        },
+        {
+          "k": "setCallback(this)",
+          "v": "把 SurfaceFlinger 注册为 HWC 回调接收者。注册瞬间会立即收到一次 hotplug 回调。"
+        },
+        {
+          "k": "processDisplayHotplugEventsLocked",
+          "v": "处理挂起的热插拔事件。init 里手动调一次，确保初始屏幕被纳入管理。"
+        },
+        {
+          "k": "initializeDisplays",
+          "v": "初始化显示设备（如点亮默认屏、设置初始模式与电源状态）。"
+        },
+        {
+          "k": "mDrawingState = mCurrentState",
+          "v": "把当前状态快照为绘制状态，作为第一帧合成的基础。"
+        },
+        {
+          "k": "StartPropertySetThread",
+          "v": "init 末尾启动，用 property_set 通知系统图形已就绪。"
+        }
+      ],
+      "points": [
+        "第一件事是建 RenderEngine，并明确它的定位：它只负责「把多个 Layer 用 GPU 合成到一块 buffer」，也就是 Client 合成。它不负责送显，送显是 HWC 的事。理解这个分工，才能看懂后面 setClientTarget 的语义（SF 对 HWC 来说是生产者）。",
+        "第二件事是建 HWComposer 并注册回调。注意注册的瞬间 HWC 会「立即」回调一次 hotplug（这是 HAL 规范里写明的），所以 init 里紧接着要调 processDisplayHotplugEventsLocked 把这次同步回调产生的事件处理掉。不调这一步，初始屏幕就不会被创建 DisplayDevice。",
+        "第三件事是热插拔处理，它是「有几块屏」的唯一真相来源。物理屏、虚拟屏（VirtualDisplay）、外接屏都在这里被创建为 DisplayDevice。多屏车机开机后副屏没亮，第一件事就是看这一步有没有产出第二块 DisplayDevice。",
+        "第四件事是 initializeDisplays 与 mDrawingState 快照。前者点屏（设置电源模式、初始模式），后者把 currentState 拷成 drawingState，作为第一帧合成时的「上一帧状态」。少了这个快照，第一帧会出现「所有东西都是新增图层」的异常。",
+        "第五件事是启动 StartPropertySetThread。它用 property_set 去设置一批属性，告诉系统「图形栈就绪」。开机动画退出、Zygote 之后的系统服务判断「能不能开始画」都依赖这些属性。所以这个线程起不来会表现为「开机动画卡住、Home 起不来」，而 SF 本身看起来是好的。"
+      ],
+      "steps": [
+        {
+          "t": "先确认 RenderEngine 创建成功",
+          "d": "看日志里有没有渲染引擎相关错误。RenderEngine 创建失败通常意味着 GL/Vulkan 驱动或 EGL 配置有问题，此时 Client 合成会直接不可用。"
+        },
+        {
+          "t": "确认 HWC 连接的是正确的实例",
+          "d": "createHWComposer 的参数是 service name（mHwcServiceName）。多显示子系统或双 Android 实例的车型上，name 传错会连到别的 composer。"
+        },
+        {
+          "t": "确认初始热插拔被处理",
+          "d": "在 processDisplayHotplugEventsLocked 前后打日志，确认有 CONNECTED 事件、且为主屏触发了 initScheduler。没有 Scheduler 就没有 VSync，画面会完全不动。"
+        },
+        {
+          "t": "确认显示设备数量与预期一致",
+          "d": "用 dumpsys SurfaceFlinger 数 DisplayDevice。车机双屏应该是 2 个（或更多，含虚拟屏）。数量不对就去查 HWC 侧的 hotplug 上报。"
+        },
+        {
+          "t": "确认属性线程起来了",
+          "d": "搜「Run StartPropertySetThread failed!」。出现即说明属性没设上，会影响开机动画退出与后续服务就绪判断。"
+        }
+      ],
+      "code": {
+        "title": "init 的五件事与关键调用",
+        "body": "void SurfaceFlinger::init() {\n    ALOGI(\"SurfaceFlinger's main thread ready to run. \"\n          \"Initializing graphics H/W...\");\n\n    // [1] 建 RenderEngine —— 只负责 GPU 合成（Client 合成）\n    mCompositionEngine->setRenderEngine(\n            renderengine::RenderEngine::create(args));\n\n    // [2] 建 HWComposer 并注册回调\n    mCompositionEngine->setHwComposer(\n            getFactory().createHWComposer(mHwcServiceName));\n    mCompositionEngine->getHwComposer().setCallback(this);\n    //    注意：注册瞬间 HWC 会立即回调一次 hotplug\n\n    // [3] 处理初始热插拔（含 initScheduler，VSync 从这里开始）\n    processDisplayHotplugEventsLocked();\n\n    const auto display = getDefaultDisplayDeviceLocked();\n    LOG_ALWAYS_FATAL_IF(!display,\n            \"Missing internal display after registering composer callback.\");\n    LOG_ALWAYS_FATAL_IF(!getHwComposer().isConnected(displayId),\n            \"Internal display is disconnected.\");\n\n    // [4] 状态快照 + 点亮默认屏\n    mDrawingState = mCurrentState;\n    initializeDisplays();\n\n    mPowerAdvisor.init();\n\n    // [5] 启动属性线程，通知系统图形就绪\n    mStartPropertySetThread =\n            getFactory().createStartPropertySetThread(presentFenceReliable);\n    if (mStartPropertySetThread->Start() != NO_ERROR) {\n        ALOGE(\"Run StartPropertySetThread failed!\");\n    }\n\n    ALOGV(\"Done initializing\");\n}\n\n=== 两条合成路径的分工 ===\n  Client 合成（GPU）: RenderEngine 把多个 Layer 画进 client target\n  Device 合成（HW） : HWC 用显示控制器叠加，SF 只提供 buffer 句柄\n  送显             : 始终是 HWC 的事（present）\n\n=== 排障速查 ===\n  副屏无 DisplayDevice -> 查 [3] 与 HWC hotplug 上报\n  画面完全不动       -> 查 [3] 里 initScheduler 是否被调用\n  首帧异常           -> 查 [4] mDrawingState 快照\n  开机动画卡住       -> 查 [5] 属性线程",
+        "note": "这段代码里最值得注意的是两处 LOG_ALWAYS_FATAL_IF。它们说明 init 的两个前提是「硬性」的：注册完回调后必须有默认显示设备，且它必须处于连接状态。任一不满足，SF 直接 abort——这是为什么某些硬件故障会表现为「SF 反复重启」。另外 [3] 那一步是多屏车机的关键：如果 HWC 只上报了一块屏，SF 就只会创建一个 DisplayDevice，副屏再怎么配置都不会亮，因为「它不存在」。"
+      },
+      "car": "双屏车机开机时，副屏（比如仪表或后排屏）常常比主屏晚几秒才亮。原因往往在 init 的 [2][3]：外接屏的 hotplug 是异步上来的，SF 启动时 HWC 可能只报了主屏。工程上的处理有两种：① 由 HAL 侧保证「没有屏也上报一个占位」；② App/系统侧监听 display added 广播，等副屏出现后再启动对应界面。两种做法都有代价，这里的关键认知是「屏的可用性由 HWC 上报决定，不是由配置决定」。",
+      "pitfalls": [
+        "以为 init 里会「画画」或「合成画面」。它只搭台，第一帧合成是后续消息驱动的。",
+        "忽略 setCallback 会立即触发一次 hotplug，导致开发者以为热插拔逻辑没生效。",
+        "createHWComposer 的 service name 传错，连到别的 composer 实例。",
+        "不看 RenderEngine 是否创建成功，Client 合成失效后仍只查上层逻辑。",
+        "把「副屏黑」当成 SurfaceFlinger bug，其实 HWC 从未上报第二块屏。",
+        "忽略 StartPropertySetThread 失败，导致开机动画与服务就绪判断异常。"
+      ],
+      "quiz": [
+        {
+          "q": "RenderEngine 在 init 中的定位是？",
+          "o": [
+            "负责送显",
+            "负责 GPU 合成（Client 合成），把多个 Layer 画进一块 buffer",
+            "负责 HWC 通信"
+          ],
+          "a": 1,
+          "w": "RenderEngine 只做 GPU 合成，产出 client target；送显始终由 HWC 负责。这是 Client/Device 两条合成路的分工。"
+        },
+        {
+          "q": "为什么 init 里要手动调一次 processDisplayHotplugEventsLocked？",
+          "o": [
+            "为了性能",
+            "因为注册 HWC 回调后会立即产生一次 hotplug 事件，必须同步处理掉",
+            "为了清空缓存"
+          ],
+          "a": 1,
+          "w": "setCallback 注册瞬间 HWC 就回调一次 hotplug。若不处理，初始屏幕不会被创建 DisplayDevice，后续一切显示逻辑都无从谈起。"
+        },
+        {
+          "q": "开机动画卡住、Home 起不来，但 SF 日志看起来正常，最可能缺了什么？",
+          "o": [
+            "RenderEngine",
+            "StartPropertySetThread 设置的图形就绪属性",
+            "HWC"
+          ],
+          "a": 1,
+          "w": "属性线程负责 property_set 通知系统「图形就绪」。它失败时 SF 自身能跑，但上层判断「还不能开始画」，于是卡在开机动画。"
+        }
+      ],
+      "task": "在设备上 dumpsys SurfaceFlinger，把 Display Devices 与 Layers 部分截出来，数出有多少块 DisplayDevice、每块属于哪个 LayerStack。然后接一个外接屏（或开启开发者选项里的「模拟辅助显示设备」），再 dump 一次，对比多了什么。",
+      "recap": [
+        "init 做五件事：建 RenderEngine（GPU 合成）、接 HWC 并注册回调、处理初始热插拔（含 initScheduler）、快照状态并点亮默认屏、启动属性线程。",
+        "RenderEngine 只管合成不送显；送显永远是 HWC。",
+        "副屏不亮的根因常在「HWC 没上报第二块屏」，而不是配置或上层代码。"
+      ]
+    },
+    {
+      "id": "s15-07",
+      "title": "SurfaceFlinger 的消息队列：Refresh 与 Invalidate 两条命脉（两讲合并）",
+      "from": [
+        10,
+        11
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "SurfaceFlinger 的主线程其实只在做一个死循环：pollOnce 等消息 → 处理消息 → 再等。而它一辈子只处理两种消息：INVALIDATE（该干活了，去合成）和 REFRESH（上一帧送完了，可以再合成一次）。整个显示系统的节拍，就是这两条消息的交替。",
+      "scene": "你想在 SF 里加一段调试逻辑，就在 onMessageReceived 里加了耗时操作，结果整机滑动掉帧。因为那是合成主线程，任何阻塞都直接变成掉帧——它不是后台线程，是「显示系统的唯一心跳」。",
+      "analogy": "SF 主线程像一个「单线程的打印机服务」：INVALIDATE 是「有活来了，去取纸」（准备阶段），REFRESH 是「上一张印完了，可以印下一张」（提交阶段）。打印机只有一个，你让它停下来干别的，所有打印任务就排队等。",
+      "goal": "能画出 MessageQueue + Handler + Looper 的三件套结构并说明消息如何流转；能说出 INVALIDATE 与 REFRESH 各自触发时机与职责边界；能解释为什么在 SF 主线程里不能做耗时操作，以及 Android 11 之后 postMessageSync/Async 合并成 schedule 的影响。",
+      "terms": [
+        {
+          "k": "MessageQueue",
+          "v": "SF 自己的消息队列封装。初始化时把内部 Handler 注册到 Looper，并持有 mFlinger 指针。"
+        },
+        {
+          "k": "INVALIDATE",
+          "v": "消息类型。含义：有图层状态变化（新 buffer、属性改动），需要重新合成。处理入口是 onMessageInvalidate。"
+        },
+        {
+          "k": "REFRESH",
+          "v": "消息类型。含义：上一帧已经送显，可以进行下一轮合成/提交。处理入口是 onMessageRefresh。"
+        },
+        {
+          "k": "mEventMask",
+          "v": "事件掩码，用 fetch_or 做「消息合并」：同一类消息在队列里只留一条，避免洪泛。"
+        },
+        {
+          "k": "waitMessage",
+          "v": "主循环里调用，内部是 Looper::pollOnce，阻塞等待直到有消息或超时。"
+        },
+        {
+          "k": "schedule",
+          "v": "Android 11 起提供的统一接口，把任意任务投递到 SF 主线程，取代旧的 postMessageAsync/postMessageSync。"
+        },
+        {
+          "k": "signalRefresh",
+          "v": "内部触发 REFRESH 的入口：置 mRefreshPending 并 mEventQueue->refresh()。"
+        }
+      ],
+      "points": [
+        "主循环极简但关键：run() 里 while(true) { waitMessage(); }。waitMessage 内部调 Looper::pollOnce 阻塞，一旦有消息就回调 Handler::handleMessage，再分派到 SurfaceFlinger::onMessageReceived。所以「SF 卡住」在栈上永远表现为 pollOnce 里不出来（没消息）或者某个回不掉的处理函数里（消息处理不完）。",
+        "两条消息的职责边界很清晰。INVALIDATE 阶段做「准备工作」：latch buffer、检查 fence、更新图层状态，决定这一帧要合成什么。REFRESH 阶段做「提交工作」：真正调用合成（GPU/HWC）、present、处理 releaseFence。分两段的原因是「准备」可以在 VSync 之前做，而「提交」必须紧跟 VSync，把时间预算榨干。",
+        "消息合并（coalescing）是必要的优化。mEventMask 用 fetch_or 判断「同类消息是否已在队列」。设想 10 个应用同时提交 buffer，如果每次都 post 一条 INVALIDATE，SF 就要处理 10 次；合并之后只处理一次，一次把所有新 buffer 都 latch 上来。这也是为什么你连续 submit 多帧，SF 只合成一次。",
+        "「在 SF 里加日志」是个危险动作。哪怕是一行 ALOGE，只要在关键路径上，也可能因为字符串格式化与锁竞争引入毫秒级抖动。要调试就用 atrace/systrace 的 slice 或 ATRACE_INT 计数，它们的开销远小于日志。这是系统层调试的基本纪律。",
+        "Android 11 把 postMessageAsync/postMessageSync 合并成模板方法 schedule()，语义是「把任意可调用对象投递到主线程并返回 future」。这个变化对上层透明，但它提示了一个设计取向：SF 的主线程调度被当成「任务队列」而不是「消息队列」，新代码应该用 schedule 而不是自己拼 Message。"
+      ],
+      "steps": [
+        {
+          "t": "先看主循环是否在正常轮转",
+          "d": "用 systrace/perfetto 抓 SurfaceFlinger 的 trace，看是否每帧都有 INVALIDATE→REFRESH 的 slice。没有 slice 说明根本没消息进来（上层没提交）。"
+        },
+        {
+          "t": "区分「没消息」与「处理慢」",
+          "d": "如果 pollOnce 一直不返回，是没消息；如果 handleMessage 的 slice 很长，是处理慢（可能是 fence 没到、GPU 慢、HWC present 慢）。两种问题的排查方向完全不同。"
+        },
+        {
+          "t": "检查是否被消息洪泛拖累",
+          "d": "统计单位时间内的 INVALIDATE 数量。正常 60Hz 屏幕上应该接近 60 次/秒；远超说明有应用在疯狂提交，需要查那个应用。"
+        },
+        {
+          "t": "用 ATRACE 而非日志做埋点",
+          "d": "在自己加的调试代码处用 ATRACE_NAME / ATRACE_INT，然后用 perfetto 看时间轴。日志会污染时序，trace 不会。"
+        },
+        {
+          "t": "确认 refresh 是否被触发",
+          "d": "如果 INVALIDATE 有但 REFRESH 没有，说明送显环节没回调（present 没完成或 presentFence 未 signal），往下游查 HWC。"
+        }
+      ],
+      "code": {
+        "title": "Refresh 消息的完整流转（含合并逻辑）",
+        "body": "=== 1. 主循环 ===\nvoid SurfaceFlinger::run() {\n    do {\n        waitMessage();     // 内部 Looper::pollOnce，阻塞等消息\n    } while (true);\n}\n\n=== 2. 触发 REFRESH 的入口 ===\nvoid SurfaceFlinger::signalRefresh() {\n    mRefreshPending = true;\n    mEventQueue->refresh();\n}\n\nvoid MessageQueue::refresh() {\n    mHandler->dispatchRefresh();\n}\n\n=== 3. 消息合并：同类只留一条 ===\nvoid MessageQueue::Handler::dispatchRefresh() {\n    // fetch_or 返回旧值：若旧值里已有 refresh 位，说明队列里已有一条\n    if ((mEventMask.fetch_or(eventMaskRefresh) & eventMaskRefresh) == 0) {\n        mQueue.mLooper->sendMessage(this, Message(MessageQueue::REFRESH));\n    }\n}\n\n=== 4. 消息被取出后分派 ===\nvoid MessageQueue::Handler::handleMessage(const Message& message) {\n    switch (message.what) {\n        case INVALIDATE:\n            mEventMask.fetch_and(~eventMaskInvalidate);\n            mQueue.mFlinger->onMessageReceived(message.what, ...);\n            break;\n        case REFRESH:\n            mEventMask.fetch_and(~eventMaskRefresh);\n            mQueue.mFlinger->onMessageReceived(message.what, ...);\n            break;\n    }\n}\n\n=== 5. 两条最终入口 ===\nvoid SurfaceFlinger::onMessageReceived(int32_t what, ...) {\n    switch (what) {\n        case MessageQueue::INVALIDATE:\n            onMessageInvalidate(vsyncId, expectedVSyncTime);\n            break;   // 准备：latch buffer / 查 fence / 决定合成内容\n        case MessageQueue::REFRESH:\n            onMessageRefresh();\n            break;   // 提交：合成 + present + releaseFence\n    }\n}\n\n=== Android 11+ 的统一投递接口 ===\ntemplate <typename F, typename T = std::invoke_result_t<F>>\nstd::future<T> schedule(F&&);   // 取代 postMessageAsync/Sync",
+        "note": "注意第 3 步那个 fetch_or 技巧：它用「原子位操作 + 判断旧值」实现了「同一类消息在队列里最多一条」。这个模式在 Android Native 层反复出现（EventThread、DisplayEventDispatcher 都用类似手法）。理解它，你就明白为什么「一次提交 10 帧只触发一次合成」——不是丢了，是合并了，合并后一次 INVALIDATE 会把所有已入队的 buffer 都 latch 上来。"
+      },
+      "car": "车机上经常出现「某个界面卡了，整个屏幕都卡」的抱怨——如果那个界面是仪表或中控主界面，它确实会通过 SF 主线程影响全屏。但也有一类「伪全屏卡顿」：某个应用在疯狂提交 buffer，导致 SF 一直忙于处理它的 INVALIDATE，其它图层的合成被推迟。这类问题在 systrace 上表现为「INVALIDATE 频率异常高」，解决方式是找出那个应用并限制它的提交频率，而不是优化 SF。",
+      "pitfalls": [
+        "在 SF 主线程里加耗时日志或 IO，直接造成掉帧。",
+        "以为「提交了 10 帧就会合成 10 次」。消息会合并，实际可能只合成 1~2 次。",
+        "分不清 INVALIDATE 与 REFRESH 的职责，把合成逻辑放错阶段导致时序错乱。",
+        "只看「有没有卡」不看「卡在 pollOnce 还是 handleMessage」，排查方向凭猜。",
+        "忽略 mRefreshPending 的语义，重复触发 REFRESH 造成无谓合成。",
+        "在定制 ROM 里改主循环（加 sleep、加打印），引入不可预期的抖动。"
+      ],
+      "quiz": [
+        {
+          "q": "SurfaceFlinger 主线程实际处理的消息只有哪两类？",
+          "o": [
+            "合成与送显",
+            "INVALIDATE（准备）与 REFRESH（提交）",
+            "触摸与按键"
+          ],
+          "a": 1,
+          "w": "所有显示相关的驱动最终都归到这两条：Invalidate 做 latch/检查等准备工作，Refresh 做合成与 present 等提交工作。"
+        },
+        {
+          "q": "mEventMask 的 fetch_or 判断实现了什么？",
+          "o": [
+            "消息优先级",
+            "同类消息在队列中最多一条（合并/去重）",
+            "消息加密"
+          ],
+          "a": 1,
+          "w": "若旧值中已有该位，说明队列里已有同类消息，不再重复投递。这样多个应用同时提交只会触发一次处理。"
+        },
+        {
+          "q": "INVALIDATE 有但 REFRESH 一直不来，应该往哪查？",
+          "o": [
+            "应用没提交 buffer",
+            "送显环节没完成（present / presentFence 未 signal），往下游查 HWC",
+            "VSync 没产生"
+          ],
+          "a": 1,
+          "w": "REFRESH 通常在上一帧送显完成后触发。所以缺 REFRESH 说明提交链路卡在 HWC 侧，而不是准备阶段。"
+        }
+      ],
+      "task": "用 perfetto 抓 5 秒 trace，只看 SurfaceFlinger 进程，统计 INVALIDATE 与 REFRESH 的 slice 数量与平均时长。然后在桌面上快速滑动，再抓一次对比。写下你的观察：哪个阶段变长了、频率变成多少。",
+      "recap": [
+        "SF 主线程是 while(true){waitMessage()}，只处理 INVALIDATE（准备）与 REFRESH（提交）两条消息。",
+        "mEventMask 的位操作实现消息合并，所以多次提交可能只合成一次。",
+        "在 SF 主线程做任何耗时操作都直接等于掉帧；调试要用 atrace 而不是日志。"
+      ]
+    },
+    {
+      "id": "s15-08",
+      "title": "HWC 回调接口：三个事件撑起显示的热插拔与心跳",
+      "from": [
+        12
+      ],
+      "level": "高阶",
+      "minutes": 30,
+      "hook": "SurfaceFlinger 继承了一个接口 ComposerCallback，里面只有三个关键方法：hotplug（屏幕插拔）、refresh（外部要求重画）、vsync（垂直同步信号）。整个显示系统的「外部输入」就这三个，其余都是内部驱动。",
+      "scene": "你在做副屏投屏，想让「插上屏就自动显示」。你以为是轮询检查的，翻代码发现根本没有轮询——是 HWC 通过 hwbinder 主动回调 onComposerHalHotplug。不理解这条回调链，你就不知道「插屏事件」到底该在哪里接。",
+      "analogy": "HWC 回调像「小区物业的三个电话」：① 有人搬进来/搬走了（hotplug）；② 有人要求重刷门禁名单（refresh）；③ 每天固定的熄灯铃（vsync）。SF 是值班室，接到电话就按流程处理，不用自己一直去楼里巡查。",
+      "goal": "能列出 ComposerCallback 的三个核心方法及各自触发条件；能说清这些回调是跨进程（hwbinder）从 HAL 上来的，跑在什么线程；能解释「注册回调时会立即收到一次 hotplug」这个规范细节带来的代码后果。",
+      "terms": [
+        {
+          "k": "ComposerCallback",
+          "v": "HWC2.h 中定义的回调接口，SurfaceFlinger 实现它来接收 HAL 事件。"
+        },
+        {
+          "k": "onComposerHalHotplug",
+          "v": "屏幕连接/断开事件。参数是 HWDisplayId 与 Connection（CONNECTED/DISCONNECTED）。注册时会立即回调一次。"
+        },
+        {
+          "k": "onComposerHalRefresh",
+          "v": "外部要求重新合成一次（比如某些 HAL 侧状态变化）。"
+        },
+        {
+          "k": "onComposerHalVsync",
+          "v": "VSync 信号事件，带时间戳与可选的 VSync 周期。驱动整个合成节拍。"
+        },
+        {
+          "k": "onComposerHalVsyncPeriodTimingChanged",
+          "v": "刷新率切换过程中的时序变化通知，用于平滑切换。"
+        },
+        {
+          "k": "hwbinder 线程",
+          "v": "HAL 回调通常跑在 hwbinder 线程上，不是 SF 主线程。所以处理时要考虑线程切换与加锁。"
+        },
+        {
+          "k": "processDisplayAdded",
+          "v": "热插拔 CONNECTED 之后的处理入口，负责创建 DisplayDevice、FramebufferSurface 等。"
+        }
+      ],
+      "points": [
+        "这三个回调是「显示系统的全部外部输入」。hotplug 决定有几块屏；refresh 表示外部有变化需要重画；vsync 提供时间基准。除此之外 SF 的一切行为都是内部消息驱动的。理解这一点，排查「屏幕不亮/画面不动」就有了明确的三条线索。",
+        "回调来自 HAL，跨进程，跑在 hwbinder 线程。所以 SF 实现这些方法时必须注意：不能假设自己在主线程。代码里常见的做法是先判断 std::this_thread::get_id() == mMainThreadId，是主线程就直接处理，否则 post 到主线程。这个模式在 onComposerHalHotplug 里能直接看到。",
+        "「注册时会立即回调一次 hotplug」是 HAL 规范里写明的行为。所以 init 里 setCallback 之后必须马上处理挂起事件，否则第一块屏永远不会被创建。很多人调试「开机首屏不显示」时找不到原因，就是漏了这条规范。",
+        "vsync 回调是「按需开启」的。SF 不需要每帧都开，它通过 VSyncDispatch/VsyncReactor 去请求「下一次 VSync 在什么时刻」。所以你在 trace 里会看到 SF 并不是被动接收固定节拍，而是主动预约——这是 Android 10 之后 VsyncReactor 重构的核心思想。",
+        "热插拔的处理是「异步 + 可能连续多个事件」。插上屏的瞬间，HAL 可能连发多个 hotplug（先是 connected，然后可能跟一个模式变更）。所以处理逻辑必须能容忍「事件合并」与「重复事件」，不能假设一次插入只有一条回调。"
+      ],
+      "steps": [
+        {
+          "t": "先确认回调到底有没有来",
+          "d": "在 onComposerHalHotplug 里打「displayId + connection」日志。插拔屏观察是否有输出。没有输出说明 HAL 根本没上报，问题在 HAL 或驱动。"
+        },
+        {
+          "t": "注意线程身份",
+          "d": "日志里打线程 id。如果发现回调跑在 hwbinder 线程而你在里面直接操作了主线程数据结构，那就是偶发崩溃的根源。"
+        },
+        {
+          "t": "确认事件被处理而不是只被记录",
+          "d": "CONNECTED 之后必须有 processDisplayAdded 产生 DisplayDevice。用 dumpsys 验证数量变化。"
+        },
+        {
+          "t": "观察是否存在重复/连续事件",
+          "d": "连续插拔 5 次，数回调次数与最终 DisplayDevice 数量是否一致。不一致说明有事件丢失或重复处理。"
+        },
+        {
+          "t": "VSync 侧要用预约模型思考",
+          "d": "不要假设「每 16.6ms 必有回调」。查 VsyncDispatch 的 requestNextVsync 调用点，理解 SF 是按需预约。"
+        }
+      ],
+      "code": {
+        "title": "ComposerCallback 的定义与 SF 的处理套路",
+        "body": "=== 接口定义（HWC2.h） ===\nstruct ComposerCallback {\n    // 屏幕插拔\n    virtual void onComposerHalHotplug(\n            hal::HWDisplayId, hal::Connection) = 0;\n    // 外部要求重画\n    virtual void onComposerHalRefresh(hal::HWDisplayId) = 0;\n    // 垂直同步信号\n    virtual void onComposerHalVsync(\n            hal::HWDisplayId, int64_t timestamp,\n            std::optional<hal::VsyncPeriodNanos>) = 0;\n    // 刷新率切换过程中的时序变化\n    virtual void onComposerHalVsyncPeriodTimingChanged(\n            hal::HWDisplayId,\n            const hal::VsyncPeriodChangeTimeline&) = 0;\n    // 无缝切换可行通知\n    virtual void onComposerHalSeamlessPossible(\n            hal::HWDisplayId) = 0;\n};\n\n=== SF 继承它 ===\nclass SurfaceFlinger : public BnSurfaceComposer,\n                       private HWC2::ComposerCallback,\n                       private ISchedulerCallback {\n    ...\n};\n\n=== 典型处理：注意线程身份 ===\nvoid SurfaceFlinger::onComposerHalHotplug(\n        hal::HWDisplayId hwcDisplayId, hal::Connection connection) {\n    // 回调通常在 hwbinder 线程\n    if (std::this_thread::get_id() == mMainThreadId) {\n        processDisplayHotplugEventsLocked();   // 主线程直接处理\n    }\n    // 否则留给主线程下一轮处理（事件已入队）\n}\n\n=== 注册时的规范细节 ===\n// \"when first registering the callback the\n//  onComposerHalHotplug() function will immediately be\n//  called on the thread calling registerCallback()\"\nmCompositionEngine->getHwComposer().setCallback(this);\n//   ^ 这一行之后，立即会收到一次 hotplug\n\n=== 三个事件对应的现象 ===\n  hotplug 不来  -> 屏不亮 / 副屏不出现\n  refresh 不来  -> 外部变化不触发重画（少见）\n  vsync  不来  -> 画面完全静止，帧不推进",
+        "note": "最后那三行「现象对照」是最实用的部分。现场遇到「画面不动」，先分清是哪一层的问题：如果 trace 里 SF 完全没被唤醒，就是 vsync 没来（查 VsyncDispatch 与 HWC）；如果 SF 被唤醒了但没合成，是 INVALIDATE 阶段没 latch 到 buffer（查应用提交）；如果合成了但屏上没变，是 present 或显示通路问题。三句话能把范围切干净。"
+      },
+      "car": "多屏车机上 hotplug 是「功能可用性」的开关。比如后排屏是可选件，插上后才出现第二块 DisplayDevice，此时系统才会启动后排娱乐界面。常见坑是：App 在开机时就启动后排界面，那时副屏还不存在，界面被创建到主屏上（或者直接失败）。正确做法是监听 DisplayManager 的 display added/removed，等屏出现再创建界面，屏消失时优雅收尾。这条链路的源头，就是 HWC 的 hotplug 回调。",
+      "pitfalls": [
+        "以为屏幕是轮询检测的，去找轮询代码。实际是 HWC 回调驱动。",
+        "不知道注册回调会立即触发一次 hotplug，漏处理导致首屏不显示。",
+        "在 hwbinder 线程直接操作主线程数据结构，出现偶发崩溃。",
+        "假设 vsync 是固定节拍持续上报，不理解「按需预约」模型。",
+        "热插拔处理不支持重复/连续事件，连续插拔后 DisplayDevice 数量错乱。",
+        "把「副屏不亮」归因于 SF，其实 HAL 从未上报 hotplug。"
+      ],
+      "quiz": [
+        {
+          "q": "ComposerCallback 中决定「有几块屏」的是哪个回调？",
+          "o": [
+            "onComposerHalRefresh",
+            "onComposerHalHotplug",
+            "onComposerHalVsync"
+          ],
+          "a": 1,
+          "w": "hotplug 上报连接/断开，SF 据此创建或销毁 DisplayDevice。屏的可用性完全由它决定，不由配置决定。"
+        },
+        {
+          "q": "注册 HWC 回调后会发生什么？",
+          "o": [
+            "什么都不会发生",
+            "立即收到一次 hotplug 回调",
+            "开始持续收到 vsync"
+          ],
+          "a": 1,
+          "w": "这是 HAL 规范：注册瞬间会在调用线程上立即回调一次 hotplug。所以 init 里紧接着要处理挂起事件。"
+        },
+        {
+          "q": "这些回调通常在哪个线程执行？",
+          "o": [
+            "SF 主线程",
+            "hwbinder 线程（跨进程来自 HAL）",
+            "应用主线程"
+          ],
+          "a": 1,
+          "w": "回调由 HAL 通过 hwbinder 跨进程调用上来，所以不在 SF 主线程。处理时必须考虑线程切换，否则会有数据竞争。"
+        }
+      ],
+      "task": "用开发者选项里的「模拟辅助显示设备」模拟一块副屏（不需要真硬件），观察 dumpsys SurfaceFlinger 里 DisplayDevice 的变化，同时在日志里记录 onComposerHalHotplug 的触发次数与 displayId。记录从「开启模拟屏」到「DisplayDevice 出现」用了多久。",
+      "recap": [
+        "ComposerCallback 三个核心事件：hotplug（几块屏）、refresh（要求重画）、vsync（时间基准）。",
+        "回调来自 HAL、跑在 hwbinder 线程；注册瞬间会立即回调一次 hotplug。",
+        "画面不动先分三层：没被唤醒（vsync）、没 latch（提交）、没 present（显示通路）。"
+      ]
+    },
+    {
+      "id": "s15-09",
+      "title": "黄油计划与 VSync：16.6ms 是怎么成为一切节拍的",
+      "from": [
+        13
+      ],
+      "level": "入门",
+      "minutes": 26,
+      "hook": "Android 4.1 的「黄油计划」（Project Butter）引入了三个东西：VSync、Triple Buffer、Choreographer。其中 VSync 是最底层的那个——它把「大家一起乱画」改成了「听哨声一起画」，从此 16.6ms 成了整个系统的节拍单位。",
+      "scene": "你在分析掉帧，同事说「这帧超了 16.6ms」。你想问「为什么是 16.6 而不是 20」，因为不懂它的来历，就没法判断「60Hz 屏幕上掉一帧是多少时间」「120Hz 屏幕上预算又变成多少」。",
+      "analogy": "没有 VSync 的系统像「一群人各自按自己的节奏翻书」：有人翻快了就露出半页空白（撕裂），有人翻慢了就卡顿。VSync 是「指挥的哨声」：所有人听到哨声才翻页，翻页时间对齐，画面就顺了。哨声每 16.6ms 响一次（60Hz），所有动作都围着它排。",
+      "goal": "能说清 VSync 解决的两个问题（撕裂与节奏不一致）；能算出任意刷新率下的帧预算时间；能解释 CPU-GPU-Display 三者用双缓冲/三缓冲协作的时序，以及为什么三缓冲能减少掉帧但增加延迟。",
+      "terms": [
+        {
+          "k": "Project Butter",
+          "v": "Android 4.1 的 UI 流畅性重构计划，引入 VSync、Triple Buffer、Choreographer 三要素。"
+        },
+        {
+          "k": "VSync",
+          "v": "Vertical Synchronization，垂直同步信号。显示器每刷新一帧发一次，作为绘制的统一时间基准。"
+        },
+        {
+          "k": "撕裂（Tearing）",
+          "v": "显示器读到一半时缓冲区内容被改写，导致一屏画面上下来自不同帧。"
+        },
+        {
+          "k": "双缓冲",
+          "v": "front（显示中）+ back（绘制中）。back 画好要等 VSync 才能交换，等待期间 CPU/GPU 会空转。"
+        },
+        {
+          "k": "三缓冲",
+          "v": "再加一块 buffer，等待 VSync 期间可以继续画下一帧，减少掉帧，代价是可能多一帧延迟。"
+        },
+        {
+          "k": "帧预算",
+          "v": "一帧可用的时间 = 1 / 刷新率。60Hz → 16.67ms；90Hz → 11.1ms；120Hz → 8.3ms。"
+        },
+        {
+          "k": "Choreographer",
+          "v": "应用侧的 VSync 调度器，统一驱动输入、动画、绘制三个回调，保证它们在同一帧内有序执行。"
+        }
+      ],
+      "points": [
+        "VSync 解决的核心问题是「节奏」。没有它，CPU/GPU 按自己的速度画、Display 按自己的速度刷，两者不同步就会撕裂或抖动。有了 VSync，所有角色都对齐到同一个哨声，画面就稳定了。所以 VSync 不是「一个信号」那么简单，它是整个显示系统的时钟源。",
+        "帧预算=g 1/刷新率，这个换算要熟。60Hz → 16.67ms、90Hz → 11.11ms、120Hz → 8.33ms。注意「掉一帧」在高刷屏上代价更小（8.3ms），但「一帧内要做的事」也更多（同样的动画时长需要更多帧）。所以高刷不是免费的，它把预算压得更紧。",
+        "双缓冲的代价是「等待」。back 画好后必须等 VSync 才能 swap，等待期间 CPU/GPU 无事可做。如果某一帧算得慢（超过 16.6ms），就会错过这次 VSync，再等 16.6ms，表现为明显卡顿。这就是三缓冲被引入的原因：多一块 buffer，等待期间可以继续算下一帧，把慢帧的损失摊薄。",
+        "三缓冲不是纯收益。它的代价是延迟：画面可能比实际状态晚 1~2 帧才显示。对滑动列表这类交互，这点延迟几乎无感；但对「触摸跟随」「倒车影像」这种强实时场景，延迟就是体验甚至安全问题。所以缓冲数量是「流畅 vs 延迟」的权衡，不是一个固定最优值。",
+        "Choreographer 是应用侧的统一调度器。它把 input、animation、traversal（绘制）三个 callback 排在同一帧内按序执行，保证「输入先处理、动画再更新、最后绘制」。这样避免了「同一帧内动画计算两次」或「绘制时数据还在变」的问题。这也是为什么你在 onDraw 里改动画状态是不推荐的——时机不对。"
+      ],
+      "steps": [
+        {
+          "t": "先确认屏幕刷新率",
+          "d": "用 adb shell dumpsys display 或 SurfaceFlinger 的 dump 看当前模式与刷新率。车机常见 60Hz，部分仪表 60/90Hz，高端座舱屏可到 120Hz。"
+        },
+        {
+          "t": "算出帧预算并写进性能指标",
+          "d": "60Hz 就按 16.67ms 定预算，且要留余量（实际目标通常 12ms 以内）。不要用「感觉流畅」当标准。"
+        },
+        {
+          "t": "用 Choreographer 或 FrameMetrics 测真实帧耗时",
+          "d": "Choreographer.postFrameCallback 记录相邻帧间隔；或读 FrameMetrics 的 TOTAL_DURATION。找出超过预算的帧占比。"
+        },
+        {
+          "t": "区分「算得慢」与「等得久」",
+          "d": "算得慢是 CPU/GPU 耗时长；等得久是 VSync 没对齐或 fence 未到。前者优化代码，后者查调度。"
+        },
+        {
+          "t": "针对场景决定缓冲策略",
+          "d": "列表/动画场景可以容忍 1 帧延迟换流畅；实时预览/倒车影像必须优先低延迟，宁可掉帧。"
+        }
+      ],
+      "code": {
+        "title": "VSync 时代的三方协作时序（60Hz 为例）",
+        "body": "刷新率 60Hz -> 每 16.67ms 一次 VSync\n\n时间轴（一个 VSync 周期内）：\n  0ms      VSync 到来\n           -> Display 开始刷第 N 帧（来自 front buffer）\n           -> CPU 开始算第 N+1 帧（onMeasure/onLayout/onDraw）\n  0~8ms    CPU 生成绘制命令，交给 GPU\n  8~14ms   GPU 渲染到 back buffer（异步，CPU 不等）\n  14~16ms  GPU 完成，back buffer 就绪，等下一次 VSync\n  16.67ms  下一次 VSync -> swap(front <-> back)\n\n=> 关键：swap 必须发生在 VSync 时刻，否则撕裂\n\n=== 双缓冲的痛点 ===\n  若某帧 CPU+GPU 用了 20ms：\n    错过 16.67ms 的 VSync -> 再等 16.67ms -> 33.3ms 才显示\n    表现为「卡一帧」，肉眼可见\n\n=== 三缓冲怎么救 ===\n  多一块 C buffer：等待 VSync 期间可以继续算第 N+2 帧，\n  慢帧的影响被后续快帧部分吸收，掉帧感减弱\n  代价：显示的可能不是最新帧，延迟 +1 帧\n\n=== 帧预算换算 ===\n  60Hz  -> 16.67ms\n  90Hz  -> 11.11ms\n  120Hz ->  8.33ms\n\n=== 应用侧测帧间隔 ===\nChoreographer.getInstance().postFrameCallback(new FrameCallback() {\n    long last;\n    public void doFrame(long ns) {\n        if (last != 0) {\n            long ms = (ns - last) / 1_000_000;\n            // 正常应为 16/17ms，明显大于则掉帧\n        }\n        last = ns;\n        Choreographer.getInstance().postFrameCallback(this);\n    }\n});",
+        "note": "这张时序图的价值在于「让 16.67ms 具体起来」。很多人优化性能时只盯着 onDraw 耗时，却忘了整个预算是「CPU + GPU + 等待 VSync」的合计。典型误判：onDraw 只花了 5ms 却掉帧——因为 GPU 渲染花了 13ms，合计超了。所以要看 FrameMetrics 的总时长，而不是只测自己那一段。"
+      },
+      "car": "车机上「VSync 一致性」是个隐藏难题。多屏车机的不同屏幕可能跑在不同刷新率（主屏 60Hz、仪表 60Hz、HUD 更高），如果两个屏的画面要同步（比如跨屏动画），就必须处理「不同 VSync 源」的问题。Android 的做法是给每块屏独立的 VSync 源，跨屏同步靠上层做时间对齐。这也是为什么「跨屏拖拽」这类功能实现起来远比想象复杂——不是画不出来，是两个屏幕的节拍不一样。",
+      "pitfalls": [
+        "以为 16.6ms 是固定值，不考虑高刷屏（90/120Hz）的预算更紧。",
+        "只测 onDraw 耗时，忽略 GPU 渲染与等待 VSync 的时间。",
+        "以为三缓冲一定更好，忽略它带来的额外延迟。",
+        "在 onDraw 里改动画状态，打乱 Choreographer 的调度顺序。",
+        "用「看着流畅」当性能标准，没有量化的帧耗时指标。",
+        "在多屏场景假设所有屏同一个 VSync 源，跨屏同步出问题。"
+      ],
+      "quiz": [
+        {
+          "q": "120Hz 屏幕的帧预算是多少？",
+          "o": [
+            "16.67ms",
+            "8.33ms",
+            "11.11ms"
+          ],
+          "a": 1,
+          "w": "帧预算 = 1 / 刷新率。120Hz → 1/120 ≈ 8.33ms。高刷屏预算更紧，对性能要求更高。"
+        },
+        {
+          "q": "三缓冲相比双缓冲的主要代价是？",
+          "o": [
+            "内存翻倍",
+            "额外 1 帧左右的显示延迟",
+            "无法使用 GPU"
+          ],
+          "a": 1,
+          "w": "多一块 buffer 允许等待 VSync 时继续绘制，减少掉帧，但显示的可能是更早的帧，延迟增加。"
+        },
+        {
+          "q": "VSync 存在的最根本目的是？",
+          "o": [
+            "省电",
+            "给 CPU/GPU/Display 一个统一的时间基准，避免撕裂与节奏错乱",
+            "提高分辨率"
+          ],
+          "a": 1,
+          "w": "没有统一时钟时，绘制与刷新各自为政会产生撕裂和抖动。VSync 把所有角色对齐到同一节拍。"
+        }
+      ],
+      "task": "用 Choreographer.postFrameCallback 写一个帧间隔监控器，在设备上滑动列表 10 秒，统计：总帧数、超过 16.67ms 的帧数、最大帧间隔。然后把屏幕刷新率切到 90Hz（若支持）再测一次，对比两次的掉帧率。",
+      "recap": [
+        "VSync 的价值是「统一时间基准」，解决撕裂与节奏错乱；帧预算 = 1/刷新率。",
+        "双缓冲等待 VSync 期间会空转，三缓冲用 1 帧延迟换更少的掉帧感。",
+        "优化要看「CPU + GPU + 等待」的总时长，只看 onDraw 会误判。"
+      ]
+    },
+    {
+      "id": "s15-10",
+      "title": "initScheduler：VSync 机制的初始化全过程",
+      "from": [
+        14
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "VSync 相关的一切都在 SurfaceFlinger::initScheduler 里被创建：刷新率配置、VSync 配置、调制器、Scheduler、两个 Connection，最后把回调绑到 VsyncDispatch 上。这一函数跑完，系统才有「时间」这个概念。",
+      "scene": "某人把 initScheduler 里的 `if (mScheduler) return;` 判断删了（觉得多余），结果副屏热插拔时 SF 崩了。因为主屏热插拔会再次进 initScheduler，重复创建 Scheduler 与 Connection，内部状态直接乱掉。",
+      "analogy": "initScheduler 像「给乐队定拍号」：先看谱子多快（刷新率配置），再定每个乐手的起拍偏移（app phase / sf phase），然后发节拍器（VsyncDispatch），最后让不同的乐手各自登记一个通道（Connection）。所有乐手都登记完，乐队才能按同一拍子演奏。",
+      "goal": "能按顺序说出 initScheduler 里创建的六个关键对象及其作用；能解释为什么要防重复初始化；能用 dumpsys SurfaceFlinger 的 VSyncDispatch 段落读出三个回调（sf / appSf / app）及其 workDuration。",
+      "terms": [
+        {
+          "k": "RefreshRateConfigs",
+          "v": "刷新率配置集合，包含屏幕支持的各个模式与其刷新率/周期。用于切换刷新率。"
+        },
+        {
+          "k": "RefreshRateStats",
+          "v": "刷新率统计，记录当前刷新率与电源状态，供 dumpsys 与功耗统计使用。"
+        },
+        {
+          "k": "VsyncConfiguration",
+          "v": "不同刷新率下的 VSync 配置。核心是 app phase 与 sf phase 两个偏移量。"
+        },
+        {
+          "k": "VsyncModulator",
+          "v": "VSync 调制器。根据事务调度与刷新率变化动态调整相位偏移，兼顾延迟与功耗。"
+        },
+        {
+          "k": "Scheduler",
+          "v": "调度器核心，管理 VSync 源（VsyncDispatch / VsyncReactor）与各 Connection 的注册与唤醒。"
+        },
+        {
+          "k": "Connection",
+          "v": "一个 VSync 通道，带 workDuration（工作时长）与 readyDuration（提前量）。对应一个 EventThread。"
+        },
+        {
+          "k": "initVsync",
+          "v": "MessageQueue::initVsync，把 MessageQueue::vsyncCallback 注册到 VsyncDispatch，名字是 \"sf\"。"
+        }
+      ],
+      "points": [
+        "initScheduler 里的对象创建有严格顺序：RefreshRateConfigs → RefreshRateStats → VsyncConfiguration → VsyncModulator → Scheduler → 两个 Connection → initVsync 绑定回调。顺序不能乱，因为后者依赖前者的输出（比如 Scheduler 创建需要 RefreshRateConfigs，Connection 创建需要 VsyncConfiguration 的时长参数）。",
+        "两个 Connection 分别是 app 与 appSf，加上 initVsync 绑的 sf，一共三个回调注册到 VsyncDispatch。这三个对应三类消费者：app（应用侧的 Choreographer）、appSf（SF 给应用准备的 VSync 分发）、sf（SF 自己合成用的）。dumpsys 里能直接看到这三个名字。",
+        "为什么要防重复初始化？主屏只允许在启动时连接一次，但测试用例与某些定制硬件会热插拔主屏。若不判断 mScheduler 是否已存在，就会重复创建 Scheduler、重复注册 Connection，导致 VSync 被分发多次、合成节拍错乱。代码里那句 ALOGW(\"Can't re-init scheduler\") 就是为了让这种异常可见。",
+        "VsyncModulator 的存在是为了「动态调相位」。固定相位在不同场景下都有问题：偏移太小，应用来不及画完就 VSync 了；偏移太大，延迟增加。VsyncModulator 会根据「是否有新事务」「刷新率是否切换」动态调整 app phase 与 sf phase，本质是在延迟与掉帧之间做实时权衡。",
+        "initVsync 那一步绑定的回调名字是 \"sf\"，它指向 MessageQueue::vsyncCallback。这个回调最终会触发 INVALIDATE 消息——也就是说，SF 的合成节拍是「VSync 到来 → 回调 → 投递 INVALIDATE → 主线程处理」。这条链路把「时间」变成了「消息」。"
+      ],
+      "steps": [
+        {
+          "t": "先看 dumpsys 的 VSyncDispatch 段",
+          "d": "adb shell dumpsys SurfaceFlinger 里搜 VSyncDispatch，会列出 Callbacks（sf / appSf / app）与 workDuration、readyDuration、mLastDispatchTime。这是最快的体检。"
+        },
+        {
+          "t": "确认三个回调都在",
+          "d": "只有 sf 没有 app，说明应用侧拿不到 VSync，Choreographer 不会触发，整个 UI 不动。"
+        },
+        {
+          "t": "看 workDuration 是否符合当前刷新率",
+          "d": "60Hz 时应接近 15.67~16.67ms，120Hz 时约 8ms。数值明显不对说明刷新率配置或相位计算有问题。"
+        },
+        {
+          "t": "确认没有重复初始化",
+          "d": "日志里搜 Can't re-init scheduler。出现说明主屏被热插拔过，需要评估是否会带来节拍异常。"
+        },
+        {
+          "t": "切换刷新率验证动态调整",
+          "d": "在支持可变刷新率的设备上切 60→120Hz，再 dump 一次，观察 workDuration 与相位是否随之变化。"
+        }
+      ],
+      "code": {
+        "title": "initScheduler 的六个创建步骤与 dumpsys 输出",
+        "body": "void SurfaceFlinger::initScheduler(const DisplayDeviceState& displayState) {\n    if (mScheduler) {                    // [0] 防重复初始化\n        ALOGW(\"Can't re-init scheduler\");\n        return;\n    }\n\n    // [1] 刷新率配置：有哪些模式、当前是哪个\n    mRefreshRateConfigs = std::make_unique<RefreshRateConfigs>(\n            displayState.physical->supportedModes,\n            displayState.physical->activeMode->getId(), config);\n\n    // [2] 刷新率统计（给 dumpsys 与功耗用）\n    const auto currRefreshRate =\n            displayState.physical->activeMode->getFps();\n    mRefreshRateStats = std::make_unique<RefreshRateStats>(\n            *mTimeStats, currRefreshRate, hal::PowerMode::OFF);\n\n    // [3] VSync 配置：app phase / sf phase 两个偏移量\n    mVsyncConfiguration =\n            getFactory().createVsyncConfiguration(currRefreshRate);\n    // [4] 调制器：按场景动态调相位\n    mVsyncModulator = sp<VsyncModulator>::make(\n            mVsyncConfiguration->getCurrentConfigs());\n\n    // [5] Scheduler 本体\n    mScheduler = getFactory().createScheduler(*mRefreshRateConfigs, *this);\n    const auto configs = mVsyncConfiguration->getCurrentConfigs();\n    const nsecs_t vsyncPeriod = currRefreshRate.getPeriodNsecs();\n\n    // [6] 两个 Connection：app 与 appSf\n    mAppConnectionHandle = mScheduler->createConnection(\"app\",\n            mFrameTimeline->getTokenManager(),\n            configs.late.appWorkDuration,\n            configs.late.sfWorkDuration,\n            impl::EventThread::InterceptVSyncsCallback());\n\n    mSfConnectionHandle = mScheduler->createConnection(\"appSf\",\n            mFrameTimeline->getTokenManager(),\n            std::chrono::nanoseconds(vsyncPeriod),\n            configs.late.sfWorkDuration,\n            [this](nsecs_t ts) { mInterceptor->saveVSyncEvent(ts); });\n\n    // [7] 把 sf 回调绑到 VsyncDispatch\n    mEventQueue->initVsync(mScheduler->getVsyncDispatch(),\n            *mFrameTimeline->getTokenManager(),\n            configs.late.sfWorkDuration);\n}\n\n=== dumpsys SurfaceFlinger 中的对应输出 ===\nVSyncDispatch:\n    Timer:\n        DebugState: Waiting\n    mTimerSlack: 0.50ms  mMinVsyncDistance: 3.00ms\n    Callbacks:\n        sf:\n            workDuration: 15.67ms  readyDuration: 0.00ms\n        appSf:\n            workDuration: 16.67ms  readyDuration: 15.67ms\n        app:\n            workDuration: 16.67ms  readyDuration: 15.67ms",
+        "note": "dumpsys 那段的三个名字（sf / appSf / app）是最好用的自检点。如果只有 sf，说明应用侧拿不到 VSync，整个 UI 不会刷新；如果 sf 缺失，SF 自己不合成。另外 workDuration 15.67ms 这个略小于 16.67ms 的数字不是笔误——它是「给 SF 留出 1ms 余量」的配置结果，反映了系统对「合成必须在 VSync 前完成」的严格程度。"
+      },
+      "car": "车机上 initScheduler 还有一个特殊之处：多屏各自有 VSync 源，但 initScheduler 里显示的代码只针对主屏（getInternalHwcDisplayId）。副屏的 VSync 由各自的 DisplayDevice 处理。这就带来一个真实问题：如果车载系统要求「主屏与副屏严格同帧」（比如跨屏的连续动画），你必须在应用层做时间对齐，因为底层本来就是两个独立时钟。理解这一点，才能回答「跨屏动画为什么会有错位」这类问题。",
+      "pitfalls": [
+        "删掉 initScheduler 里的防重复判断，主屏热插拔时重复创建 Scheduler 导致异常。",
+        "只看 Scheduler 是否创建成功，不看三个 Connection 是否都注册。",
+        "看到 workDuration 15.67ms 以为是配置错误，其实是有意留余量。",
+        "在副屏场景期待「所有屏共用一个 VSync 源」，导致跨屏同步问题定位错误。",
+        "切换刷新率后不重新 dump，错过「相位没跟着变」这类 bug。",
+        "把 VsyncConfiguration 与 VsyncModulator 混为一谈（一个是静态配置，一个是动态调整）。"
+      ],
+      "quiz": [
+        {
+          "q": "initScheduler 最后把哪个回调绑定到 VsyncDispatch？",
+          "o": [
+            "app",
+            "sf（MessageQueue::vsyncCallback）",
+            "appSf"
+          ],
+          "a": 1,
+          "w": "initVsync 绑定的是 SF 自己的回调，名字为 \"sf\"。app 与 appSf 是通过 createConnection 创建的通道。"
+        },
+        {
+          "q": "为什么 initScheduler 开头要判断 mScheduler 是否已存在？",
+          "o": [
+            "为了性能",
+            "防止主屏热插拔时重复创建 Scheduler 与 Connection 导致节拍错乱",
+            "为了兼容旧版本"
+          ],
+          "a": 1,
+          "w": "主屏正常只连一次，但异常场景（测试、定制硬件）会热插拔。重复初始化会破坏 VSync 分发状态。"
+        },
+        {
+          "q": "VsyncModulator 的职责是？",
+          "o": [
+            "创建 Scheduler",
+            "按事务与刷新率变化动态调整 VSync 相位偏移",
+            "统计刷新率"
+          ],
+          "a": 1,
+          "w": "VsyncConfiguration 是静态的相位配置，VsyncModulator 在其之上做动态调整，在延迟与掉帧之间实时权衡。"
+        }
+      ],
+      "task": "在设备上 dumpsys SurfaceFlinger，把 VSyncDispatch 那一段完整截下来，标出三个回调的 workDuration 与 readyDuration。然后如果设备支持切换刷新率，切一次再 dump，对比数值变化。",
+      "recap": [
+        "initScheduler 按序创建 RefreshRateConfigs → RefreshRateStats → VsyncConfiguration → VsyncModulator → Scheduler → 两个 Connection → initVsync。",
+        "共三个回调注册到 VsyncDispatch：sf（SF 自己）、appSf、app（应用侧）。",
+        "必须防重复初始化；workDuration 略小于帧周期是刻意留余量。"
+      ]
+    },
+    {
+      "id": "s15-11",
+      "title": "三个 Connection 与相位偏移：为什么要错开 app 与 sf（两讲合并）",
+      "from": [
+        15,
+        16
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "最反直觉的一点是：app 的 VSync 和 sf 的 VSync 不是在同一个时刻收到的。SF 会故意让 app 晚一点收到信号，为的是让应用在自己的帧里画完，还来得及赶上 SF 的合成窗口。这个「故意错开」就是相位偏移（phase offset）。",
+      "scene": "你改了 VsyncConfiguration 里的偏移量想「减少延迟」，把偏移调成 0，结果滑动时掉帧率大幅上升。因为 app 与 sf 同时被唤醒，抢 CPU 资源，应用的绘制挤不进 SF 的合成窗口。",
+      "analogy": "相位偏移像「接力赛的交棒区」：如果两个人都站在同一点等，会撞在一起；必须让接棒的人提前起跑、在跑动中接棒。app phase 与 sf phase 就是这个「提前量」——让应用提前一点开始画，等 SF 需要时刚好画完。",
+      "goal": "能解释 app / appSf / sf 三个 Connection 分别服务谁；能说清相位偏移要解决的核心矛盾（应用绘制窗口 vs SF 合成窗口的对齐）；能说出 VsyncModulator 在什么情况下调整相位（延迟模式 vs 掉帧模式）。",
+      "terms": [
+        {
+          "k": "app phase",
+          "v": "应用侧 VSync 的相位偏移量。决定应用比 VSync 早/晚多久被唤醒开始绘制。"
+        },
+        {
+          "k": "sf phase",
+          "v": "SF 侧 VSync 的相位偏移量。决定 SF 在 VSync 后多久开始合成。"
+        },
+        {
+          "k": "workDuration",
+          "v": "某个 Connection 期望的工作时长，用于计算「最晚什么时候必须开始」。"
+        },
+        {
+          "k": "readyDuration",
+          "v": "提前量，保证消费者在 VSync 到来前已准备好。"
+        },
+        {
+          "k": "appSf",
+          "v": "给应用准备的 VSync 分发通道（SF 代发给应用），与 app 的用途区分开。"
+        },
+        {
+          "k": "延迟模式（late / early）",
+          "v": "VsyncConfiguration 里不同场景的相位组合。late 偏保守（更少掉帧），early 偏激进（更低延迟）。"
+        },
+        {
+          "k": "VsyncModulator",
+          "v": "在两套相位配置之间切换的组件，切换触发条件包括「有新事务」「刷新率变更」「触摸交互」等。"
+        }
+      ],
+      "points": [
+        "三个 Connection 服务三个不同消费者。app 是应用侧的 Choreographer 用的（决定什么时候 doFrame）；appSf 是 SF 代应用分发的通道；sf 是 SF 自己合成用的。三者共享同一个时间基准（VSync），但被唤醒的时刻按各自的相位偏移错开。",
+        "相位偏移要解决的核心矛盾是「资源竞争 + 时序对齐」。如果 app 和 sf 同时被唤醒，它们会争抢 CPU/GPU，导致应用画不完、SF 合成时 buffer 还没到。错开之后，应用先画、SF 后合成，形成流水线。这就是为什么「偏移量不能随便调成 0」。",
+        "两套配置的取舍是「延迟 vs 掉帧」。early 配置让应用更早开始画，延迟更低但更容易因为算不完而掉帧；late 配置更保守，掉帧少但延迟略高。系统根据场景动态切换：普通滑动用 late（稳），有强交互时用 early（跟手）。这个切换由 VsyncModulator 完成。",
+        "appSf 这个通道容易被忽略但很重要。它是 SF 替应用分发 VSync 的路径，与 app 分开是为了「可以给不同应用不同的相位」——虽然实际实现里大部分应用共用 app 通道，但架构上留了这个能力。在定制车机上，如果想让某个关键应用（如倒车影像）拿到更早的 VSync，理论上可以走这条路径定制。",
+        "相位偏移不是「固定值」，它随刷新率变化。60Hz 下的偏移量与 120Hz 下的不同，因为两者的帧周期差一倍。所以 VsyncConfiguration 是按刷新率创建的（createVsyncConfiguration(currRefreshRate)），切换刷新率时必须重新计算相位，否则会出现「换了高刷反而更卡」的怪现象。"
+      ],
+      "steps": [
+        {
+          "t": "先从 dumpsys 读出当前的相位数值",
+          "d": "VSyncDispatch 段里每个回调都有 workDuration 与 readyDuration，这两个数就是相位计算的输入。记下来作为基线。"
+        },
+        {
+          "t": "理解「谁等谁」",
+          "d": "应用要在 SF 合成之前把 buffer 交上去。所以 app 的唤醒时刻必须早于 sf 的合成时刻，差值就是 readyDuration 的由来。"
+        },
+        {
+          "t": "切换场景观察相位变化",
+          "d": "静止时 dump 一次，快速滑动时 dump 一次。如果 VsyncModulator 正常工作，workDuration 会有变化。没变化说明调制没生效。"
+        },
+        {
+          "t": "改刷新率再验证",
+          "d": "60Hz 与 120Hz 各 dump 一次，确认相位数值按周期比例变化。不变说明配置没跟着刷新率重建。"
+        },
+        {
+          "t": "不要手动改固定偏移量",
+          "d": "调优要通过 VsyncConfiguration 的场景配置来做，直接硬编码会破坏调制逻辑，且换刷新率就失效。"
+        }
+      ],
+      "code": {
+        "title": "三个 Connection 与相位关系",
+        "body": "=== 三个消费者 ===\n  Connection 名   谁用                     作用\n  ------------------------------------------------------------\n  app            应用 Choreographer       决定 doFrame 时刻\n  appSf          SF 代应用分发             预留的独立分发通道\n  sf             SF 自己                  决定合成开始时刻\n\n=== 时间轴（简化，60Hz）===\n\n  |<------------------ 16.67ms ------------------>|\n  VSync(N)                                        VSync(N+1)\n  |                                                    |\n  |--app 唤醒(相位偏移)--> 绘制 --> queueBuffer       |\n  |                            |                       |\n  |                            v                       |\n  |                     sf 唤醒(相位偏移) --> 合成 --> present\n\n  关键：app 必须早于 sf，否则 buffer 赶不上合成\n\n=== 两套相位配置 ===\n  early: app 更早唤醒 -> 延迟低 -> 更容易算不完掉帧\n  late : app 稍晚唤醒 -> 延迟略高 -> 掉帧更少（默认）\n\n  VsyncModulator 在两者间切换，触发条件：\n    - 有新的输入/事务（倾向 early，更跟手）\n    - 刷新率变更（重新计算相位）\n    - 空闲/idle（倾向 late，更省电）\n\n=== 代码里两个 Connection 的参数 ===\ncreateConnection(\"app\",  ...,\n        configs.late.appWorkDuration,   // 期望工作时长\n        configs.late.sfWorkDuration);   // 提前量\n\ncreateConnection(\"appSf\", ...,\n        std::chrono::nanoseconds(vsyncPeriod),  // 整个周期\n        configs.late.sfWorkDuration);\n\n=== 常见误判 ===\n  \"offset=0 延迟最小\"     -> 错，会抢资源导致掉帧\n  \"相位是固定常量\"        -> 错，随刷新率与场景变化\n  \"app 与 sf 同时收到\"    -> 错，被刻意错开",
+        "note": "「app 必须早于 sf」这句话要能自己画出来。它的物理含义是：应用要把 buffer 交给 SF，SF 才能合成；如果同时唤醒，应用还在画的时候 SF 已经开始合成了，就会合成上一帧——表现为画面「慢半拍」或掉帧。理解了这一点，你就能解释为什么「把所有动画都放到主线程」在高刷屏上更容易掉帧：主线程要同时跑应用绘制和（可能的）其它任务，相位窗口被挤没了。"
+      },
+      "car": "车机上「跟手性」要求高的场景（倒车影像的转向辅助线、触控反馈动画）会希望系统倾向 early 相位。但 early 的代价是掉帧风险，而倒车影像恰恰不能掉帧。所以真实工程做法不是「调相位」，而是「减少这一帧的工作量」——辅助线用硬件图层叠加，触控反馈用预渲染动画。这是一个典型例子：底层参数能调，但正确解法往往在应用层。",
+      "pitfalls": [
+        "以为 app 与 sf 的 VSync 是同一时刻，做出「同时唤醒更省时间」的错误优化。",
+        "把相位偏移当成固定常量，换刷新率后不重新配置。",
+        "手动硬编码偏移量，破坏 VsyncModulator 的动态调整。",
+        "以为 appSf 是给「系统应用」专用的通道，其实它只是预留的独立分发路径。",
+        "忽略 early/late 的取舍，盲目追求低延迟导致掉帧率上升。",
+        "在掉帧排查时不看相位，只怀疑代码耗时。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么 app 的 VSync 唤醒要早于 sf？",
+          "o": [
+            "为了省电",
+            "应用必须先把 buffer 交给 SF，SF 才有东西可合成",
+            "为了让应用多跑一会儿"
+          ],
+          "a": 1,
+          "w": "若同时唤醒，SF 开始合成时应用的 buffer 还没到，只能合成上一帧，造成延迟或掉帧。所以要错开形成流水线。"
+        },
+        {
+          "q": "early 与 late 两套相位配置的核心取舍是？",
+          "o": [
+            "内存 vs CPU",
+            "延迟 vs 掉帧",
+            "分辨率 vs 功耗"
+          ],
+          "a": 1,
+          "w": "early 让应用更早开始（低延迟但易掉帧），late 更保守（延迟略高但更稳）。由 VsyncModulator 按场景切换。"
+        },
+        {
+          "q": "这三个 Connection 中，给 SF 自己合成用的是哪个？",
+          "o": [
+            "app",
+            "appSf",
+            "sf"
+          ],
+          "a": 2,
+          "w": "sf 是 SF 自己的回调（initVsync 绑定 MessageQueue::vsyncCallback），触发 INVALIDATE 消息驱动合成。"
+        }
+      ],
+      "task": "在设备上分别在「桌面静止」与「快速滑动画廊」两种场景下 dump SurfaceFlinger 的 VSyncDispatch 段，对比三个回调的 workDuration 是否变化。把两次数值做成表格，并解释变化原因是否与 VsyncModulator 的调制逻辑一致。",
+      "recap": [
+        "三个 Connection 服务三个消费者：app（应用）、appSf（代分发）、sf（SF 自己合成）。",
+        "相位偏移的本质是让应用先画、SF 后合成，形成流水线；调成 0 会因抢资源而掉帧。",
+        "early/late 是「延迟 vs 掉帧」的取舍，由 VsyncModulator 按场景与刷新率动态切换。"
+      ]
+    },
+    {
+      "id": "s15-12",
+      "title": "DisplayEventReceiver：VSync 怎么从 SF 传到你的应用",
+      "from": [
+        17
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "应用里的 Choreographer 并不是自己定时器在跑，它在等一个「别人告诉它什么时候该画」的信号。这个信号的载体就是 DisplayEventReceiver——一个通过 socketpair 从 SF 传过来的 VSync 事件。",
+      "scene": "你在一个没有 Surface 的 Service 里用 Choreographer 做动画，发现回调永远不来。因为 DisplayEventReceiver 的注册依赖一个有效的 Display 与连接，没有窗口就没有 VSync 分发对象。",
+      "analogy": "DisplayEventReceiver 像「订阅了一份准时送达的日报」：你不是自己去查时间（轮询），而是报社（SF）每到点就派人送一份到你门口（socketpair 写入）。你只需要在家等着（Looper 监听 fd），听到敲门就收报纸（读事件、分发回调）。",
+      "goal": "能画出 VSync 从 SF 到应用的完整路径（Scheduler → EventThread → BitTube/socketpair → DisplayEventReceiver → Choreographer）；能解释为什么用 socketpair 而不是 Binder 回调；能说出 EventThread 的 Connection 与应用的对应关系。",
+      "terms": [
+        {
+          "k": "DisplayEventReceiver",
+          "v": "应用侧的 VSync 接收器。内部持有 BitTube（socketpair 封装）的接收端 fd。"
+        },
+        {
+          "k": "DisplayEventDispatcher",
+          "v": "Native 层把 DisplayEventReceiver 与 Looper 结合的分发器，负责监听 fd 并解析事件。"
+        },
+        {
+          "k": "BitTube",
+          "v": "基于 socketpair 的进程间通信封装，专门用于传少量事件（VSync、热插拔）。"
+        },
+        {
+          "k": "EventThread",
+          "v": "SF 侧的线程，持有 Connection 列表，按需唤醒并往各自的 BitTube 写事件。"
+        },
+        {
+          "k": "VSync 事件",
+          "v": "包含 timestamp（VSync 时刻）、vsyncId、frameDeadline 等字段。"
+        },
+        {
+          "k": "requestNextVsync",
+          "v": "请求「下一次 VSync 时通知我」。不是持续订阅，而是按需预约。"
+        },
+        {
+          "k": "Choreographer",
+          "v": "应用侧封装，用 DisplayEventReceiver 获取 VSync，然后按序回调 input/animation/traversal。"
+        }
+      ],
+      "points": [
+        "VSync 的传递走的是 socketpair，不是 Binder。原因是「高频 + 小数据」：每帧都要写一次事件，用 Binder 的事务开销太大。socketpair 写入是小到可以忽略的系统调用，读端只要 Looper 监听 fd 就行。这是 Android 显示链路里一个很典型的「用对的机制做对的事」。",
+        "EventThread 是 SF 侧的分发线程。每个 Connection 对应一个 EventThread（或共享），它维护「谁在等下一次 VSync」的列表。VSync 到来时，它遍历列表，往每个等待者的 BitTube 写入事件。所以「应用能不能拿到 VSync」取决于它有没有注册成 Connection 的消费者。",
+        "应用侧是「按需预约」而不是「持续订阅」。Choreographer 只在有绘制需求时才 requestNextVsync，收到事件后处理完就不再预约，直到下次需要。这样空闲时完全没有 VSync 分发，省电。这也是为什么「静止界面几乎不耗电」——不是因为不刷新，是因为根本没申请 VSync。",
+        "DisplayEventReceiver 依赖一个有效的 Display。在 Service 里做动画如果没有关联 Display（或用了错误的 Display token），注册会失败或收不到事件。多屏场景更要注意：你要指定是哪块屏的 VSync，否则可能拿到主屏的节拍去驱动副屏动画，出现不同步。",
+        "Choreographer 用这个机制实现了「一帧内有序回调」。收到 VSync 事件后，它按固定顺序依次执行 CALLBACK_INPUT、CALLBACK_ANIMATION、CALLBACK_INSIGHT、CALLBACK_TRAVERSAL（绘制）。这个顺序保证了「先处理输入、再算动画、最后画」，避免了同一帧内状态不一致。",
+        "调试这条链路的入口是 splice/systrace 里的 VSync 事件与你应用的回调时间戳对比。如果 VSync 事件时间与 doFrame 时间差很多，说明主线程排队了（有耗时任务）；如果 VSync 事件本身没到，那是注册或分发问题。"
+      ],
+      "steps": [
+        {
+          "t": "确认应用收到了 VSync",
+          "d": "在 Choreographer.postFrameCallback 里记录 frameTimeNanos，与 trace 里的 VSync 时刻比对。差值大是主线程阻塞，没有回调是分发问题。"
+        },
+        {
+          "t": "确认是「按需预约」在生效",
+          "d": "界面静止时 trace 里不应有持续的 VSync 分布。如果静止时也在刷，说明有东西在持续调用 invalidate，要查是谁。"
+        },
+        {
+          "t": "多屏场景指定正确的 Display",
+          "d": "用 DisplayManager 拿到目标 Display 的 token，创建对应的 Context/ViewRootImpl，确保 Choreographer 用对的 VSync 源。"
+        },
+        {
+          "t": "理解 requestNextVsync 的语义",
+          "d": "它是「一次性预约」，不是「开启持续模式」。所以每次要画之前都得预约，漏了就不会有回调。"
+        },
+        {
+          "t": "用 trace 而不是日志验证链路",
+          "d": "perfetto 里看 VSync 事件箭头与 app 的 doFrame slice，能直观看出「信号到了但没处理」还是「信号没到」。"
+        }
+      ],
+      "code": {
+        "title": "VSync 从 SF 到应用的完整路径",
+        "body": "=== 传递链路 ===\n\n  [SF 侧]\n  HWComposer 上报 vsync\n        |\n        v\n  Scheduler / VsyncDispatch\n        |\n        v\n  EventThread（每个 Connection 一个）\n        |  遍历等待者\n        v\n  BitTube::write(fd, VSyncEvent)      <-- socketpair\n        |\n  =============== 进程边界 ===============\n        |\n  [应用侧]\n        v\n  BitTube::read / Looper 监听 fd 可读\n        |\n        v\n  DisplayEventReceiver::dispatchVsync()\n        |\n        v\n  Choreographer::doFrame(frameTimeNanos)\n        |\n        +--> CALLBACK_INPUT       输入\n        +--> CALLBACK_ANIMATION   动画\n        +--> CALLBACK_INSIGHT     (性能埋点)\n        +--> CALLBACK_TRAVERSAL   测量/布局/绘制\n\n=== 为什么用 socketpair 而不是 Binder ===\n  Binder: 每帧一次事务，有线程池/序列化开销\n  socketpair: 一次 write/read，微秒级，适合高频小数据\n  读端可用 Looper 监听 fd，与应用主循环天然契合\n\n=== 按需预约（不是持续订阅）===\n  Choreographer.postFrameCallback(cb);\n     -> scheduleFrameLocked()\n     -> DisplayEventReceiver::requestNextVsync()   // 一次性\n  // 空闲时不预约 -> 完全没有 VSync 分发 -> 省电\n\n=== 应用侧测速 ===\nChoreographer.getInstance().postFrameCallback(frame -> {\n    long ms = frame.getFrameTimeNanos() / 1_000_000;\n    // frameTimeNanos 就是 VSync 时刻\n});",
+        "note": "「按需预约」这四字是整个 Android 显示系统省电的关键设计，值得单独记住。很多人奇怪「界面不动为什么一点都不耗电」，答案就在这里：没有绘制需求时不预约 VSync，EventThread 不会往你的 BitTube 写任何东西，你的主线程就单纯阻塞在 pollOnce 上。反过来，如果发现「静止时也在耗电」，就要找是谁在持续 invalidate——那才是真正的 bug 源。"
+      },
+      "car": "多屏车机上 DisplayEventReceiver 的「屏绑定」问题很实际。假设你要在副屏上做一个平滑的仪表指针动画，如果 Choreographer 用的是主屏的 VSync，而主副屏刷新率不同（比如主屏 60Hz、仪表 90Hz），动画就会按 60Hz 走，在 90Hz 屏上看起来一顿一顿。正确做法是让该界面的 ViewRootImpl 绑定副屏的 Display，从而拿到副屏的 VSync。这个坑在没有多屏硬件时根本测不出来。",
+      "pitfalls": [
+        "以为应用是「持续订阅 VSync」，不理解按需预约，导致对着空闲时的耗电困惑。",
+        "在无有效 Display 的上下文中用 Choreographer，回调永远不来。",
+        "多屏场景不指定 Display，拿到错误屏幕的 VSync 源，动画节奏不对。",
+        "在 doFrame 里做耗时操作，导致下一帧预约被推迟，形成连锁掉帧。",
+        "用日志统计帧率，日志本身引入抖动，数据不可信。",
+        "忘记 removeFrameCallback，页面销毁后回调仍在跑，泄漏与崩溃。"
+      ],
+      "quiz": [
+        {
+          "q": "VSync 从 SF 传到应用用的是什么机制？",
+          "o": [
+            "Binder 回调",
+            "socketpair（BitTube）写事件，应用 Looper 监听 fd",
+            "共享内存轮询"
+          ],
+          "a": 1,
+          "w": "高频小数据用 socketpair 最合适：一次 write/read 的开销远小于 Binder 事务，且读端可以挂在 Looper 上。"
+        },
+        {
+          "q": "Choreographer 的 VSync 是持续订阅还是按需？",
+          "o": [
+            "持续订阅",
+            "按需预约（requestNextVsync 一次性）",
+            "由系统固定推送"
+          ],
+          "a": 1,
+          "w": "只有有绘制需求时才预约下一次。空闲时完全不预约，所以静止界面几乎不产生 VSync 分发与功耗。"
+        },
+        {
+          "q": "副屏动画节奏与主屏不同步，最可能的原因是？",
+          "o": [
+            "副屏硬件差",
+            "Choreographer 绑定了主屏的 VSync 源",
+            "动画时长算错"
+          ],
+          "a": 1,
+          "w": "每块屏有独立 VSync 源。若界面未绑定目标 Display，就会用主屏节拍驱动，在刷新率不同的副屏上表现为顿挫。"
+        }
+      ],
+      "task": "用 Choreographer 记录 100 帧的 frameTimeNanos，算出相邻帧间隔的分布（最小/中位/最大）。然后用 systrace/perfetto 抓同一时间段，把 trace 里的 VSync 时刻与你的 frameTimeNanos 对齐，验证它们是同一个时间基准。",
+      "recap": [
+        "VSync 经 EventThread → BitTube(socketpair) → DisplayEventReceiver → Choreographer 传到应用。",
+        "用 socketpair 是因为高频小数据，Binder 开销过大；读端可挂 Looper。",
+        "应用是按需预约而非持续订阅，这是空闲省电的根本原因；多屏必须绑定正确的 Display。"
+      ]
+    },
+    {
+      "id": "s15-13",
+      "title": "VSync 驱动合成：从一次信号到一个画面上屏",
+      "from": [
+        18
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "前面几课讲的是「时间怎么来」，这一课讲「时间来了之后干什么」。一次 VSync 会走完：latch buffer → 询问 HWC 合成方式 → GPU 合成 Client 层 → 交给 HWC → present → 回收 releaseFence。这一整圈必须在一个帧周期内跑完。",
+      "scene": "你优化了一轮，onDraw 从 12ms 降到 4ms，但掉帧率没变。抓 trace 才发现瓶颈在「HWC present 花了 14ms」——GPU 那一段根本不是瓶颈。不了解合成全流程，优化就永远打偏。",
+      "analogy": "一次 VSync 的合成像「一桌菜上齐」：latch 是「把做好的菜从厨房端出来」，问 HWC 是「问服务员哪些菜直接端上桌、哪些还要回锅」，GPU 合成是「回锅的那几道菜在灶上处理」，present 是「一起端上桌」，releaseFence 是「盘子可以收了」。任何一步慢了，整桌都上不齐。",
+      "goal": "能把一次完整合成拆成六个阶段并说出每个阶段的输入输出；能区分 Client 合成与 Device 合成的判断依据；能解释 acquireFence 与 releaseFence 在合成流程中的作用点；能定位「合成慢」到底慢在哪个阶段。",
+      "terms": [
+        {
+          "k": "latchBuffer",
+          "v": "把 BufferQueue 里已入队的新 buffer「扣」到 Layer 上，使其成为当前绘制用的 buffer。"
+        },
+        {
+          "k": "validate/present",
+          "v": "HWC 的两阶段调用：先 validate 让 HWC 决定每个 Layer 的合成方式，再 present 真正提交。"
+        },
+        {
+          "k": "Composition::CLIENT",
+          "v": "由 SF 用 GPU 合成（RenderEngine 画进 client target）。"
+        },
+        {
+          "k": "Composition::DEVICE",
+          "v": "由 HWC 用显示控制器硬件叠加，SF 只提供 buffer 句柄。"
+        },
+        {
+          "k": "client target",
+          "v": "GPU 合成的输出缓冲。对 HWC 来说 SF 是它的生产者，通过 setClientTarget 交付。"
+        },
+        {
+          "k": "presentFence",
+          "v": "present 完成后产生的 fence，表示这一帧真正被显示硬件接收。"
+        },
+        {
+          "k": "releaseFence",
+          "v": "表示某个 Layer 的 buffer 已可被生产者复用。Device 层由 HWC 给，Client 层由 client target acquireFence 充当。"
+        }
+      ],
+      "points": [
+        "合成全流程六阶段：① handleMessageInvalidate 里 latch buffer、检查 acquireFence；② 遍历可见 Layer，调 HWC validate 让硬件决定各自合成方式；③ 对 CLIENT 层用 RenderEngine 画进 client target；④ setClientTarget + setLayerBuffer 把 buffer 与 fence 交给 HWC；⑤ present 提交并取 releaseFence；⑥ 把 releaseFence 回传给各 Layer，生产者才能复用 buffer。",
+        "「合成方式由 HWC 决定」这条经常被误解。SF 不是「我想用 GPU 就用 GPU」，它把全部 Layer 列表交给 HWC，HWC 根据硬件能力（叠加上限、格式支持、变换能力）逐个标注 DEVICE 还是 CLIENT。所以掉帧有时是「HWC 拒绝了某个层的硬件合成」，导致本该走硬件的层被打回 GPU。",
+        "acquireFence 与 releaseFence 是这条链上的两个关卡。acquireFence 保证「我拿到这块 buffer 时，生产者确实画完了」；releaseFence 保证「生产者要复用这块 buffer 时，消费者确实用完了」。少了任何一个，就会出现「画面撕裂」或「画面闪烁上一帧残留」。",
+        "present 是整帧的「最后一公里」，也是最容易被忽略的瓶颈。GPU 合成快不代表上屏快——HWC present 可能要等硬件扫描、等 vsync、等显示链路同步。所以「合成耗时」要看 presentFence 的 signal 时刻，而不是 GPU 画完的时刻。",
+        "Client 层与 Device 层在 releaseFence 上的处理不同。Device 层的 buffer 由 HWC 直接消费，releaseFence 来自 HWC；Client 层的 buffer 由 GPU 消费并画进 client target，所以「GPU 画完」就意味着这些层的 buffer 可以释放，用的是 client target 的 acquireFence。这个细节在排查「buffer 泄漏/卡在队列里」时很关键。"
+      ],
+      "steps": [
+        {
+          "t": "先用 trace 定位卡在哪一阶段",
+          "d": "perfetto 里看 SF 的 onMessageInvalidate / composeSurfaces / presentDisplay slice 时长。三者哪个最长，问题就在哪一段。"
+        },
+        {
+          "t": "看 HWC 给了多少个 CLIENT 层",
+          "d": "dumpsys SurfaceFlinger 的 HWC 段会列出每个 Layer 的 composition type。CLIENT 层过多说明硬件叠加能力不够或触发了回退。"
+        },
+        {
+          "t": "确认 acquireFence 是否拖慢了 latch",
+          "d": "trace 里若看到 latchBuffer 反复重试（!fenceHasSignaled），说明生产者的 GPU 还没画完就被要求合成了，要查应用侧渲染耗时。"
+        },
+        {
+          "t": "确认 present 是否是瓶颈",
+          "d": "比较「GPU 画完时刻」与「presentFence signal 时刻」。差值大说明卡在显示硬件/链路，而不是合成计算。"
+        },
+        {
+          "t": "检查 releaseFence 是否及时回到生产者",
+          "d": "如果应用长期拿不到可用的 buffer（dequeueBuffer 阻塞），说明 releaseFence 回传慢，通常意味着 HWC 侧有积压。"
+        }
+      ],
+      "code": {
+        "title": "一次完整合成的六个阶段与两条 fence 线",
+        "body": "=== 时间轴（一个 VSync 周期内）===\n\nVSync 到来\n  |\n  +--[1] handleMessageInvalidate\n  |      latchBuffer：把新 buffer 扣到 Layer\n  |      if (!fenceHasSignaled()) { signalLayerUpdate(); return; }\n  |                                       ^ acquireFence 未到就下次再来\n  |\n  +--[2] validate（HWC）\n  |      把全部可见 Layer 列表交给 HWC\n  |      HWC 逐个标注 CLIENT / DEVICE / SOLID_COLOR / CURSOR\n  |\n  +--[3] composeSurfaces（仅 CLIENT 层）\n  |      RenderEngine::drawLayers -> client target buffer\n  |      产出 drawFence（= client target acquireFence）\n  |\n  +--[4] setLayerBuffer（DEVICE 层）+ setClientTarget（CLIENT 结果）\n  |      DEVICE: 传 buffer handle + acquireFence\n  |      CLIENT: 传 client target buffer + acquireFence\n  |\n  +--[5] presentAndGetFrameFences（HWC present）\n  |      返回 presentFence 与每个 Layer 的 releaseFence\n  |\n  +--[6] 回传 releaseFence\n         DEVICE 层: releaseFence 来自 HWC\n         CLIENT 层: releaseFence = merge(HWC fence, clientTargetAcquireFence)\n         onLayerDisplayed(releaseFence) -> 回调到 BLASTBufferQueue\n         -> releaseBuffer -> 生产者可 dequeue\n\n=== 合成方式枚举（IComposerClient.hal）===\nenum Composition {\n    INVALID = 0,\n    CLIENT = 1,        // GPU 合成\n    DEVICE = 2,        // HWC 硬件叠加\n    SOLID_COLOR = 3,   // 纯色，硬件直接填\n    CURSOR = 4,        // 硬件光标层\n    SIDEBAND = 5,\n};\n\n=== 优化优先级 ===\n  1. 减少 CLIENT 层数量（让更多层走 DEVICE）\n  2. 降低 CLIENT 层的复杂度（少用模糊/圆角/混合）\n  3. 查 present 侧硬件瓶颈（不是代码能解决的）",
+        "note": "把这段流程记成「两条 fence 线 + 六个阶段」就不容易忘。acquire 线负责「我能用了吗」，release 线负责「你用完了吗」，六个阶段负责把 buffer 从应用手里挪到屏幕上。实际排障时你会发现，绝大多数「合成慢」不是 GPU 慢，而是 ① CLIENT 层太多、② acquireFence 迟迟不来（应用没画完）、③ present 被显示链路拖住。这三类对应完全不同的修法。"
+      },
+      "car": "车机上「CLIENT 层过多」是个高频问题。座舱界面往往有大量半透明、圆角、模糊效果（这是设计语言决定的），而很多车规 SoC 的 HWC 叠加层数有限（常见 4~8 层），一旦超了就把剩下的层打回 GPU 合成。结果是「同一个界面，手机上很流畅，车机上掉帧」。解决办法不是优化代码，而是改设计（减少半透明层）或改系统配置（提升 CLIENT 合成优先级/换更强的 HWC 通道）。",
+      "pitfalls": [
+        "以为「GPU 画得快就不会掉帧」，忽略 present 与显示链路。",
+        "不理解合成方式由 HWC 决定，盲目假设某层会走硬件叠加。",
+        "不看 CLIENT 层数量，只优化 onDraw。",
+        "忽略 acquireFence 未到导致的 latch 重试，误判为合成代码慢。",
+        "以为所有层的 releaseFence 都来自 HWC，理解错 Client 层的 fence 合并逻辑。",
+        "用「平均帧率」评估流畅度，掩盖了偶发长帧。"
+      ],
+      "quiz": [
+        {
+          "q": "谁决定每个 Layer 是走 CLIENT 还是 DEVICE 合成？",
+          "o": [
+            "SurfaceFlinger 自己决定",
+            "HWC 根据硬件能力决定，SF 提交全部 Layer 列表让它标注",
+            "应用通过 API 指定"
+          ],
+          "a": 1,
+          "w": "SF 把完整 Layer 列表交给 HWC validate，HWC 按叠加能力、格式、变换支持逐个标注合成方式。所以合成方式受硬件能力约束。"
+        },
+        {
+          "q": "latchBuffer 里 fenceHasSignaled 为 false 时会发生什么？",
+          "o": [
+            "直接丢弃这一帧",
+            "返回并发起 signalLayerUpdate，下一轮再试",
+            "强制使用旧 buffer"
+          ],
+          "a": 1,
+          "w": "acquireFence 未触发说明生产者还没画完。此时不能碰这块 buffer，只能下轮再来，表现为这一帧延迟。"
+        },
+        {
+          "q": "CLIENT 合成层的 releaseFence 来自哪里？",
+          "o": [
+            "都来自 HWC",
+            "由 client target 的 acquireFence 充当（可能与 HWC fence 合并）",
+            "由应用自己生成"
+          ],
+          "a": 1,
+          "w": "CLIENT 层的 buffer 由 GPU 消费并画进 client target，GPU 画完即可释放，所以用 client target 的 acquireFence 作为释放信号。"
+        }
+      ],
+      "task": "在设备上 dumpsys SurfaceFlinger，找到 HWC 段里每个 Layer 的 composition type，数出 CLIENT 层与 DEVICE 层的数量。然后打开一个带半透明模糊效果的界面，再 dump 一次，对比 CLIENT 层数量变化。",
+      "recap": [
+        "一次合成六阶段：latch、HWC validate、GPU 合成 CLIENT 层、交付 buffer+fence、present、回传 releaseFence。",
+        "合成方式由 HWC 决定；CLIENT 层过多是车机掉帧的常见结构性原因。",
+        "两条 fence 线：acquire 管「能用了吗」，release 管「用完了吗」；present 常是隐形瓶颈。"
+      ]
+    },
+    {
+      "id": "s15-14",
+      "title": "双屏异显三种方式：Presentation、adb 与 setLaunchDisplayId（两讲合并）",
+      "from": [
+        19,
+        20
+      ],
+      "level": "进阶",
+      "minutes": 32,
+      "hook": "「双屏异显」听起来高级，实现却只有三条路：Presentation（副屏弹窗）、adb 命令（调试用）、ActivityOptions.setLaunchDisplayId（把 Activity 扔到指定屏）。三条路的适用范围和坑完全不同，选错会浪费好几天。",
+      "scene": "你要在副屏常驻显示一个信息面板。用 Presentation 做的，主屏 Activity 一退到后台面板就没了；改成 setLaunchDisplayId 启动独立 Activity，副屏能常驻了，但两个 Activity 之间传数据变得别扭。",
+      "analogy": "Presentation 像「在主窗口上挂一个附属弹窗」：主窗口关了它也跟着关。setLaunchDisplayId 像「在另一块屏上另开一个窗口」：独立存在、独立生命周期。adb 命令像「遥控器」：只适合调试，不能写进产品逻辑。",
+      "goal": "能写出一份可用的 Presentation（含显示信息获取与生命周期处理）；能用 setLaunchDisplayId 把 Activity 启动到指定屏并说清必须加的两个 Flag；能列出 Presentation 的四个限制（不能放 Fragment/Popup、随宿主生命周期、尺寸不同、副屏拔掉自动 dismiss）。",
+      "terms": [
+        {
+          "k": "Presentation",
+          "v": "Android 4.2 起提供的副屏专用 Dialog。minSdk 需 ≥17，继承 Dialog，因此受 Dialog 的规则约束。"
+        },
+        {
+          "k": "MediaRouter",
+          "v": "获取副屏 Display 的一种方式，通过 ROUTE_TYPE_LIVE_AUDIO 路由拿 presentationDisplay。"
+        },
+        {
+          "k": "DisplayManager",
+          "v": "更直接的方式：getDisplays() 拿到所有屏幕，按需取副屏。车机上更常用这种。"
+        },
+        {
+          "k": "setLaunchDisplayId",
+          "v": "ActivityOptions 的方法，指定 Activity 启动到哪个 display（0 主屏，1 副屏）。"
+        },
+        {
+          "k": "FLAG_ACTIVITY_MULTIPLE_TASK",
+          "v": "必须加，否则目标 Activity 可能被复用到已有任务栈，无法推到副屏。"
+        },
+        {
+          "k": "FLAG_ACTIVITY_NEW_TASK",
+          "v": "必须加，配合 MULTIPLE_TASK 创建独立任务栈。"
+        },
+        {
+          "k": "TYPE_APPLICATION_OVERLAY",
+          "v": "Android 8.0+ 的系统级悬浮窗类型，用于让副屏内容常驻（需 SYSTEM_ALERT_WINDOW 权限）。"
+        }
+      ],
+      "points": [
+        "Presentation 的本质是「绑定在宿主 Activity 上的特殊 Dialog」。这带来四个直接后果：① 副屏被移除时它被自动 dismiss；② 宿主 pause/resume 时它跟着走；③ 里面不能放 Fragment、PopupWindow 等组件；④ 副屏与主屏尺寸不同，布局必须各写一套。理解「它是 Dialog」这一条，就能推断出所有这些限制。",
+        "获取副屏 Display 有两种方式，车机上推荐 DisplayManager。MediaRouter 面向的是「投屏/音频路由」场景，语义上更偏消费电子；DisplayManager.getDisplays() 直接列所有屏幕，配合 Display.getName()/getDisplayId() 更可控。车机上屏的语义明确，用后者更合适。",
+        "setLaunchDisplayId 是把 Activity 启动到指定屏，不是「移动已有 Activity」。所以必须新起一个 Activity，且必须加 MULTIPLE_TASK | NEW_TASK 两个 Flag，否则系统可能把已有实例拉过来复用，导致内容仍在主屏。这条是最常见的「推不到副屏」原因。",
+        "「副屏内容常驻」这个需求在 Presentation 方案下需要额外处理。因为它是 Dialog，宿主退出就没了。解法是把它做成系统级窗口（TYPE_APPLICATION_OVERLAY，Android 8.0+），并申请 SYSTEM_ALERT_WINDOW。但这么做会引入悬浮窗的权限问题（用户要手动授权），车机上通常由系统签名应用规避。",
+        "真正要做产品级的双屏应用，主流做法是「每个屏一个 Activity」。这样两边的生命周期、窗口状态、输入焦点都独立，不会互相牵连。Presentation 更适合「主从关系明确」的临时展示（如酒店登记屏），不适合「两个独立功能各占一屏」（如中控 + 仪表）。"
+      ],
+      "steps": [
+        {
+          "t": "先确认屏的枚举结果",
+          "d": "用 DisplayManager.getDisplays() 打出每个 screen 的 displayId、name、size、refreshRate。确认副屏真的存在且 id 稳定（车机上有时会变）。"
+        },
+        {
+          "t": "按需求选方案",
+          "d": "临时展示、有主从关系 → Presentation；两个独立界面各占一屏 → setLaunchDisplayId 起独立 Activity；纯调试验证 → adb am start --display。"
+        },
+        {
+          "t": "处理副屏被拔掉的场景",
+          "d": "Presentation 会自动 dismiss，要在 onDismiss 里做资源回收；独立 Activity 要监听 DisplayManager 的 display removed 广播并 finish。"
+        },
+        {
+          "t": "适配两块屏的不同尺寸与密度",
+          "d": "不要在副屏沿用主屏的布局。按 display 的实际 metrics 计算，或用限定符资源（如 layout-w1920dp、values-sw600dp）。"
+        },
+        {
+          "t": "验证焦点与输入归属",
+          "d": "副屏内容是否可点、点击事件落到哪个 display 的输入通道，都要实测。车机上副屏常常没有触摸，要设计成只读展示。"
+        }
+      ],
+      "code": {
+        "title": "三条路的完整写法与选择依据",
+        "body": "=== 方式一：Presentation（副屏弹窗）===\npublic class MyPresentation extends Presentation {\n    public MyPresentation(Context ctx, Display display) {\n        super(ctx, display);\n    }\n    @Override protected void onCreate(Bundle saved) {\n        super.onCreate(saved);\n        setContentView(R.layout.layout_presentation);\n    }\n}\n\n// 获取副屏 + 显示\nDisplayManager dm = (DisplayManager)\n        getSystemService(Context.DISPLAY_SERVICE);\nDisplay[] displays = dm.getDisplays();\nif (displays.length > 1) {\n    MyPresentation p = new MyPresentation(this, displays[1]);\n    p.show();\n}\n\n// 让副屏内容常驻（脱离宿主 Activity 生命周期）\n// 需要 SYSTEM_ALERT_WINDOW 权限，Android 8.0+ 用：\ngetWindow().setType(\n        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);\n\n=== 方式二：adb（仅调试）===\n// 把设置界面启动到 display 1\nam start -W -n com.android.settings/.Settings --display 1\n\n=== 方式三：setLaunchDisplayId（独立 Activity）===\nActivityOptions options = ActivityOptions.makeBasic();\noptions.setLaunchDisplayId(1);   // 0=主屏 1=副屏\n\nIntent i = new Intent();\ni.setComponent(new ComponentName(\n        \"com.demo\", \"com.demo.SecondActivity\"));\n\n// 这两行是关键，不加就推不到副屏\ni.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK\n         | Intent.FLAG_ACTIVITY_NEW_TASK);\n\nstartActivity(i, options.toBundle());\n\n=== 选择依据 ===\n  临时展示/主从关系   -> Presentation\n  两个独立界面各占屏   -> setLaunchDisplayId\n  命令行验证/调试      -> adb --display",
+        "note": "那两个 Flag 是这一课最实用的知识点。真实场景里「用 setLaunchDisplayId 推不到副屏」，九成是因为漏了 MULTIPLE_TASK | NEW_TASK。原因在于 Android 的任务栈复用逻辑：不加这两个 Flag，系统认为「这个 Activity 已经有实例了，直接复用」，而复用的实例属于主屏的任务栈，于是界面还在主屏上——甚至出现「副屏黑了但代码没报错」的诡异现象。"
+      },
+      "car": "车机上「双屏异显」的工程实践与手机很不一样。手机上是「主屏 + 偶尔投个副屏」，车机是「主屏 + 仪表 + 后排 + HUD 全都常驻」。所以车机绝少用 Presentation（它太依赖宿主），而是「每屏一个独立的系统应用/Activity + 由 CarService 统一调度」。更进一步，仪表这类安全相关屏往往跑在另一个系统（QNX）上，Android 只是通过某种通道送画面。理解这个分层，才能回答「车载双屏是怎么做的」而不只是背 API。",
+      "pitfalls": [
+        "用 setLaunchDisplayId 时漏掉 MULTIPLE_TASK | NEW_TASK，界面推不到副屏。",
+        "把 Presentation 当常驻方案，宿主 Activity 一退内容就没了。",
+        "在 Presentation 里试图放 Fragment 或 PopupWindow，直接失败（它只是 Dialog）。",
+        "副屏与主屏用同一套布局，尺寸不匹配导致拉伸或截断。",
+        "不处理副屏被拔掉的情况，Presentation 自动 dismiss 后仍去访问它的 View，崩溃。",
+        "以为 adb --display 能写进产品逻辑，实际它只能用于调试。"
+      ],
+      "quiz": [
+        {
+          "q": "用 setLaunchDisplayId 把 Activity 推副屏，必须加哪两个 Flag？",
+          "o": [
+            "CLEAR_TOP | SINGLE_TOP",
+            "MULTIPLE_TASK | NEW_TASK",
+            "NO_HISTORY | EXCLUDE_FROM_RECENTS"
+          ],
+          "a": 1,
+          "w": "这两个 Flag 让系统创建独立任务栈而不复用已有实例。不加的话可能复用主屏任务栈里的实例，界面仍在主屏。"
+        },
+        {
+          "q": "Presentation 的四个限制源于它的什么本质？",
+          "o": [
+            "它继承 View",
+            "它继承 Dialog，是绑定在宿主 Activity 上的特殊弹窗",
+            "它是系统服务"
+          ],
+          "a": 1,
+          "w": "因为它是 Dialog，所以随宿主生命周期、被拔屏时自动 dismiss、不能放 Fragment/Popup 等组件。"
+        },
+        {
+          "q": "车机上做「两个独立界面各占一屏」推荐哪种方案？",
+          "o": [
+            "Presentation",
+            "setLaunchDisplayId 起独立 Activity（或每屏一个独立应用）",
+            "adb 命令"
+          ],
+          "a": 1,
+          "w": "独立 Activity 才有独立的生命周期与窗口状态。Presentation 的主从关系太强，不适合两个平等且常驻的界面。"
+        }
+      ],
+      "task": "写一个 Demo 实现两种方式：① 用 Presentation 在副屏显示一个计时器；② 用 setLaunchDisplayId 在副屏启动一个独立 Activity。然后分别把主屏 Activity 切到后台，观察副屏内容是否还在，记录差异并解释原因。",
+      "recap": [
+        "三条路：Presentation（副屏 Dialog）、setLaunchDisplayId（独立 Activity）、adb --display（仅调试）。",
+        "Presentation 随宿主生命周期，要常驻就得做系统级窗口；独立 Activity 必须加 MULTIPLE_TASK|NEW_TASK。",
+        "车机上主流是「每屏一个独立界面 + 系统统一调度」，而不是依赖 Presentation。"
+      ]
+    },
+    {
+      "id": "s15-15",
+      "title": "屏幕是怎么被加载的：从 hotplug 到 DisplayDevice（两讲合并）",
+      "from": [
+        21,
+        22
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "一块屏从「插上」到「能显示」，中间要发生四件事：HWC 上报 hotplug、SF 创建 DisplayDevice、创建一对 BufferQueue 的生产者消费者、交给 CompositionEngine 管理。这条链的每一环都能在 dumpsys 里验证。",
+      "scene": "副屏插上了、HWC 也上报了，但屏幕一直是黑的。你 dump 发现 DisplayDevice 存在、尺寸正确，却没有 LayerStack 关联——因为 setupNewDisplayDeviceInternal 里某一步失败，DisplayDevice 处于「半成品」状态。",
+      "analogy": "加载一块屏像「给新房间通水电」：hotplug 是「物业通知有新房间」，DisplayDevice 是「房间建档」，BufferQueue 是「装水表电表」，RenderSurface/FramebufferSurface 是「进水口与出水口」，CompositionEngine 接管是「接入大楼管网」。少装一个表，房间就没水没电。",
+      "goal": "能按顺序说出 processDisplayAdded 里创建的四个对象（BufferQueue 生产者与消费者、FramebufferSurface、RenderSurface）；能解释为什么这个 BufferQueue 的消费者「不是 SurfaceFlinger」；能读出 dumpsys 里 DisplayDevice 与 LayerStack 的对应关系。",
+      "terms": [
+        {
+          "k": "processDisplayAdded",
+          "v": "热插拔 CONNECTED 的处理主体，负责为一个新显示设备建好全套对象。"
+        },
+        {
+          "k": "createBufferQueue",
+          "v": "创建一对生产者/消费者。注意参数 consumerIsSurfaceFlinger = false，表示消费者不是 SF 自己。"
+        },
+        {
+          "k": "FramebufferSurface",
+          "v": "消费者角色。不断从 BufferQueue 取 buffer 交给 HWC 显示。"
+        },
+        {
+          "k": "RenderSurface",
+          "v": "生产者角色。RenderEngine 合成完的画面写进它的 buffer。"
+        },
+        {
+          "k": "setupNewDisplayDeviceInternal",
+          "v": "创建 DisplayDevice 并关联 nativeWindow（生产者）与 displaySurface（消费者）。"
+        },
+        {
+          "k": "LayerStack",
+          "v": "图层栈。每块屏一个（或共享），决定哪些 Layer 在哪块屏上被合成。"
+        },
+        {
+          "k": "VirtualDisplaySurface",
+          "v": "虚拟屏专用的 DisplaySurface，把合成结果转交给上层消费（投屏/录屏）。"
+        }
+      ],
+      "points": [
+        "为什么这个 BufferQueue 的消费者不是 SurfaceFlinger？因为它要解耦「合成」与「送显」。SF 作为生产者写 buffer，FramebufferSurface 作为消费者读 buffer 交给 HWC。中间隔一个队列，合成快慢与送显快慢就互不阻塞，也能缓冲抖动。这个设计在双屏/多屏时尤其重要——不同屏的送显节奏可能不同。",
+        "创建顺序不能乱：先 createBufferQueue（拿到 producer/consumer）→ 用 consumer 造 FramebufferSurface → 把 producer 包成 nativeWindow → 传给 DisplayDevice → DisplayDevice 造 RenderSurface 并 initialize（connect + 设置 format/usage）。顺序错了就会出现「有 Surface 没队列」或「有队列没消费者」。",
+        "RenderSurface::initialize 做的三件事决定画面格式：native_window_api_connect(NATIVE_WINDOW_API_EGL)、set_buffers_format(RGBA_8888)、set_usage(RENDER|TEXTURE)。如果 format 设错，画面会偏色或出不来；usage 设错，GPU 可能无法直接渲染到这块 buffer。",
+        "虚拟屏走的是另一条分支。state.isVirtual() 为真时创建 VirtualDisplaySurface，producer 就是它本身。这就是录屏/投屏（MediaProjection）在系统侧的落点——你的录屏实际上是在给 SF 挂一块虚拟屏，SF 把合成结果写进虚拟屏的队列，你再从里面读。",
+        "热插拔事件可能连发多个。一次物理插入可能伴随「connected + 模式变更 + 分辨率切换」多条事件。处理逻辑必须能容忍重复与合并，否则会出现「同一块屏创建了两次 DisplayDevice」或「先创建又立刻销毁」的抖动。这也是为什么 dumpsys 里偶尔能看到残留的 DisplayDevice。"
+      ],
+      "steps": [
+        {
+          "t": "先确认 hotplug 到了",
+          "d": "日志里看 onComposerHalHotplug 的 displayId 与 Connection。没有就查 HAL/驱动，不用往下走。"
+        },
+        {
+          "t": "确认 DisplayDevice 被创建",
+          "d": "dumpsys SurfaceFlinger 的 Display Devices 段，核对数量与 displayId。数量不对说明 processDisplayAdded 失败。"
+        },
+        {
+          "t": "确认 BufferQueue 两端都在",
+          "d": "看该 display 下是否同时有 RenderSurface（生产者）与 FramebufferSurface（消费者），名字能在 dump 里看到。"
+        },
+        {
+          "t": "确认 LayerStack 关联正确",
+          "d": "每块屏应有自己的 LayerStack（或多屏共享）。若屏存在但 LayerStack 为空，说明没有任何 Layer 被划到这块屏，屏自然全黑。"
+        },
+        {
+          "t": "确认格式与尺寸",
+          "d": "核对 format 是否为 RGBA_8888、size 是否与屏的 activeMode 一致。格式错会偏色，尺寸错会拉伸或只显示一角。"
+        }
+      ],
+      "code": {
+        "title": "processDisplayAdded 的创建链与两种分支",
+        "body": "void SurfaceFlinger::processDisplayAdded(const wp<IBinder>& token,\n                                         const DisplayDeviceState& state) {\n    sp<compositionengine::DisplaySurface> displaySurface;\n    sp<IGraphicBufferProducer> producer;\n\n    // [1] 创建一对生产者/消费者\n    sp<IGraphicBufferProducer> bqProducer;\n    sp<IGraphicBufferConsumer> bqConsumer;\n    getFactory().createBufferQueue(&bqProducer, &bqConsumer,\n            /*consumerIsSurfaceFlinger =*/false);   // 关键：消费者不是 SF\n\n    if (state.isVirtual()) {\n        // [2a] 虚拟屏分支：录屏 / 投屏\n        auto surface = sp<VirtualDisplaySurface>::make(\n                getHwComposer(), *displayId, state.surface,\n                bqProducer, bqConsumer, state.displayName);\n        displaySurface = surface;\n        producer = std::move(surface);\n    } else {\n        // [2b] 物理屏分支\n        // FramebufferSurface = 消费者，负责送给 HWC\n        displaySurface = sp<FramebufferSurface>::make(\n                getHwComposer(), *displayId, bqConsumer,\n                state.physical->activeMode->getSize(), maxSize);\n        producer = bqProducer;\n    }\n\n    // [3] 创建 DisplayDevice（内部创建 RenderSurface 作为生产者）\n    const auto display = setupNewDisplayDeviceInternal(\n            token, std::move(compositionDisplay), state,\n            displaySurface, producer);\n    mDisplays.emplace(token, display);\n}\n\n=== RenderSurface::initialize（决定画面格式）===\nnative_window_api_connect(window, NATIVE_WINDOW_API_EGL);\nnative_window_set_buffers_format(window, HAL_PIXEL_FORMAT_RGBA_8888);\nnative_window_set_usage(window, DEFAULT_USAGE);\n// DEFAULT_USAGE = GRALLOC_USAGE_HW_RENDER | GRALLOC_USAGE_HW_TEXTURE\n\n=== 生产者/消费者模型（每块屏一套）===\n  RenderEngine 合成结果\n        | 写入\n        v\n  RenderSurface（生产者） --queue--> BufferQueue\n                                        |\n                                   acquire\n                                        v\n                          FramebufferSurface（消费者）--setClientTarget--> HWC\n\n=== dumpsys 验证清单 ===\n  Display Devices:\n    DisplayDevice{id=0, name=\"Internal\"}  LayerStack=0\n    DisplayDevice{id=1, name=\"HDMI\"}      LayerStack=1\n  缺失 LayerStack -> 没有 Layer 归属这块屏 -> 全黑",
+        "note": "「consumerIsSurfaceFlinger = false」这行注释值得停下来想一秒。如果消费者就是 SF 自己，那 SF 就是「写给自己看」，中间没有队列缓冲，合成与送显就强耦合了。正是因为多了一个 FramebufferSurface 作为消费者，SF 才能「合成完就交差」，不用等屏真的刷完。这个解耦在多屏场景下价值巨大：主屏刷得快、副屏刷得慢，各自按自己的节奏消费。"
+      },
+      "car": "车机上「副屏黑了但 DisplayDevice 存在」是经典故障。排查顺序就是本课的五步：hotplug 有了吗 → DisplayDevice 建了吗 → BufferQueue 两端在吗 → LayerStack 关联了吗 → 格式尺寸对吗。经验上第三、四步出问题最多：LayerStack 没关联意味着没有任何 Layer 被划到这块屏，常见于「Activity 启动时用了主屏的 displayId」，而屏本身是好的。所以「黑屏」不一定是显示链路的问题，也可能是上层根本没往这块屏上放东西。",
+      "pitfalls": [
+        "把「DisplayDevice 存在」当成「屏一切正常」，忽略 LayerStack 关联。",
+        "以为 BufferQueue 的消费者是 SurfaceFlinger 自己，理解错解耦设计。",
+        "RenderSurface 的 format 设错（非 RGBA_8888），画面偏色或全黑。",
+        "热插拔连发多个事件时不做幂等处理，同一块屏创建了两个 DisplayDevice。",
+        "虚拟屏与物理屏分支搞混，去物理屏上找 VirtualDisplaySurface。",
+        "LayerStack 被多块屏共享后忘记同步，导致同一 Layer 出现在错误的屏上。"
+      ],
+      "quiz": [
+        {
+          "q": "每块屏那套 BufferQueue 的消费者是谁？",
+          "o": [
+            "SurfaceFlinger 自己",
+            "FramebufferSurface（负责交给 HWC）",
+            "应用进程"
+          ],
+          "a": 1,
+          "w": "createBufferQueue 传入 consumerIsSurfaceFlinger=false，消费者是 FramebufferSurface。这样合成与送显解耦，各自按节奏走。"
+        },
+        {
+          "q": "虚拟屏（录屏/投屏）走的是哪个分支？",
+          "o": [
+            "FramebufferSurface 分支",
+            "VirtualDisplaySurface 分支，producer 就是它自己",
+            "没有分支，直接复用物理屏"
+          ],
+          "a": 1,
+          "w": "state.isVirtual() 为真时创建 VirtualDisplaySurface，把合成结果转交给上层消费（MediaProjection 读走编码）。"
+        },
+        {
+          "q": "「DisplayDevice 存在但屏全黑」最可能缺了什么？",
+          "o": [
+            "RenderEngine",
+            "LayerStack 关联（没有 Layer 归属这块屏）",
+            "输入设备"
+          ],
+          "a": 1,
+          "w": "屏建好了但没有 Layer 被划到它的 LayerStack，就没有内容可合成。常见于界面启动时用了错误的 displayId。"
+        }
+      ],
+      "task": "在设备上用开发者选项「模拟辅助显示设备」加一块虚拟屏，然后 dumpsys SurfaceFlinger，把新增的 DisplayDevice、LayerStack、以及它下面的 RenderSurface/FramebufferSurface 都找出来，画一张「这块虚拟屏的生产者消费者模型」示意图。",
+      "recap": [
+        "一块屏要建四样东西：BufferQueue 的生产者与消费者、FramebufferSurface、RenderSurface、DisplayDevice。",
+        "消费者不是 SF 自己（consumerIsSurfaceFlinger=false），这是合成与送显解耦的关键。",
+        "黑屏排查五步：hotplug → DisplayDevice → BufferQueue 两端 → LayerStack → 格式尺寸。"
+      ]
+    },
+    {
+      "id": "s15-16",
+      "title": "HWC 与图层 dump：把「画错的帧」存成文件看（三讲合并）",
+      "from": [
+        23,
+        24,
+        25
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "排查画面问题最有效的手段不是看日志，是「把那一帧的原始像素存下来看」。图层 dump 能让你直接看到 GPU 渲染出来的图层长什么样、合层后的结果长什么样、以及不走 GPU 合成的图层又长什么样。",
+      "scene": "用户报「副屏偶发花屏」。日志干净、trace 正常，你完全无从下手。后来在合成前 dump 了图层原始数据，发现某一块 buffer 的内容是上一帧的残留——结合 Fence 知识，立刻定位到 releaseFence 回传延迟导致 buffer 被提前复用。",
+      "analogy": "图层 dump 像「监控录像的回放」。平时你只能看到「结果对不对」，dump 之后可以看到「输入是什么、中间产物是什么、输出是什么」，三段一对比，问题出在哪一步一目了然。",
+      "goal": "能说清 HWC 的职责与官方要求的五项最低能力；能写出 dumpRawDataOfLayers2file 的核心逻辑（取宽高 stride format、算 size、写文件）；能区分「GPU 渲染图层」「GPU 合层结果」「不走 GPU 合成的图层」三类 dump 对象与各自用途。",
+      "terms": [
+        {
+          "k": "HWC",
+          "v": "HWComposer，窗口合成与显示的 HAL 模块，由 OEM 实现，为 SurfaceFlinger 提供硬件合成能力。"
+        },
+        {
+          "k": "validate / present",
+          "v": "HWC 的两阶段接口。validate 决定合成方式，present 提交显示。"
+        },
+        {
+          "k": "stride",
+          "v": "一行像素占的字节数，可能大于 width × bpp（有对齐填充）。算 size 必须用 stride 而不是 width。"
+        },
+        {
+          "k": "dumpRawDataOfLayers2file",
+          "v": "自定义调试函数：从一个 GraphicBuffer 取出原始像素写入文件，附带宽高/stride/format 信息。"
+        },
+        {
+          "k": "client target",
+          "v": "GPU 合成的输出缓冲，对应「GPU 合层」的 dump 对象。"
+        },
+        {
+          "k": "Device 合成",
+          "v": "HWC 直接叠加，不产生中间 buffer，所以 dump 时要针对该 Layer 的原始 buffer。"
+        },
+        {
+          "k": "官方最低能力",
+          "v": "至少 4 个叠加层、叠加层可大于屏、支持 per-pixel 与 per-plane alpha、受保护视频的硬件通路、多种 RGBA/YUV/tiling 格式。"
+        }
+      ],
+      "points": [
+        "HWC 存在的意义是「省 GPU」。大多数 GPU 没为图层合成做过优化，用 GPU 合成会占满 GPU 且应用没法并行渲染自己的内容。HWC 用显示控制器的叠加能力做合成，既快又省电。所以「能走 DEVICE 就别走 CLIENT」是一条基本优化原则。",
+        "HWC 的协作模型是「SF 提供全量清单，HWC 决定怎么切」。SF 交出所有 Layer，HWC 按硬件能力标注每个层走 DEVICE 还是 CLIENT；SF 把 CLIENT 层先用 GPU 合成到 client target，再把 target 与 DEVICE 层一起交给 HWC 完成最终叠加。这个「谁决定」的分工是理解 HWC 的核心。",
+        "dump 图层时最容易算错的是 buffer size。必须用 stride × height × bytesPerPixel(format)，不能用 width。因为很多平台按 16/32/64 像素对齐，stride 会大于 width。用 width 算出来的文件会比实际短，图像会斜切——这是自研 dump 工具最常见的 bug。",
+        "三类 dump 对象的用途不同。① GPU 渲染图层的原始 buffer：看「应用画的内容对不对」；② GPU 合层结果（client target）：看「GPU 合成有没有做错」；③ 不走 GPU 合成的 Device 层的 buffer：看「硬件叠加的输入对不对」。三段对比，能精确定位是应用画错、GPU 合成错、还是 HWC 叠加错。",
+        "HWC 并非永远比 GPU 高效。当屏幕上没有变化、或叠加层有大量透明像素需要混合时，GPU 合成反而更划算。HWC 还有个优化：如果 SF 连续请求相同的图层列表，HWC 可以直接复用上次的合成结果，这对静态界面（待机、仪表常显）的省电效果很明显。"
+      ],
+      "steps": [
+        {
+          "t": "先确认 HWC 的叠加能力上限",
+          "d": "看 dumpsys SurfaceFlinger 里 HWC 段的能力字段（max layers、支持的格式/变换）。这决定了你的界面最多能有多少层走硬件叠加。"
+        },
+        {
+          "t": "在合成前埋 dump 点",
+          "d": "在 composeSurfaces 前后、present 之前各插一个 dump 调用。dump 是可重入的调试手段，但要注意只在特定条件下触发（如属性开关），否则会拖慢系统。"
+        },
+        {
+          "t": "正确计算 buffer 参数",
+          "d": "取 width/height/stride/format，用 stride × height × bytesPerPixel 算 size。写文件时头部附带这四个参数，方便后续还原。"
+        },
+        {
+          "t": "把 dump 出的原始数据转成图片",
+          "d": "用 ffmpeg 或自写脚本按 RGBA_8888 还原：ffmpeg -f rawvideo -pix_fmt rgba -s WxH -i dump.raw out.png。注意 stride 不等于 width×4 时要先裁掉填充。"
+        },
+        {
+          "t": "三类 dump 对比定位问题",
+          "d": "应用原始 buffer 正常、client target 异常 → GPU 合成问题；client target 正常、屏上异常 → HWC 叠加或送显问题。"
+        }
+      ],
+      "code": {
+        "title": "图层原始数据 dump 与三类对比",
+        "body": "=== dump 核心函数 ===\nstatic void dumpRawDataOfLayers2file(const sp<GraphicBuffer>& buffer) {\n    if (buffer.get() == nullptr) return;\n\n    uint32_t width  = buffer->getWidth();\n    uint32_t height = buffer->getHeight();\n    uint32_t stride = buffer->getStride();          // 特别注意：不是 width\n    int32_t  format = buffer->getPixelFormat();\n    uint32_t size   = stride * height * bytesPerPixel(format);\n\n    ALOGE(\"buffer info: width:%u height:%u stride:%u fmt:%d size:%u\",\n          width, height, stride, format, size);\n\n    // 打开文件 -> 从 buffer 取虚拟地址 -> 写入 size 字节\n    // 注意 lock/unlock 要配对，lock 时的 usage 用 SW_READ_OFTEN\n}\n\n=== 还原成 PNG ===\nffmpeg -f rawvideo -pix_fmt rgba \\\n       -s 1920x1080 -i layer.raw layer.png\n// 若 stride != width*4，需先按行裁掉填充字节\n\n=== 三类 dump 对象 ===\n┌──────────────────────┬────────────────────┬──────────────────┐\n│ dump 对象            │ 是什么              │ 能定位什么问题    │\n├──────────────────────┼────────────────────┼──────────────────┤\n│ Layer 原始 buffer    │ 应用画出来的内容    │ 应用渲染/内容错   │\n│ client target buffer │ GPU 合层的结果      │ GPU 合成错        │\n│ Device 层 buffer     │ 硬件叠加的输入      │ 该层数据/同步错   │\n└──────────────────────┴────────────────────┴──────────────────┘\n\n=== HWC 官方最低能力要求 ===\n  1. 至少 4 个叠加层（状态栏/系统栏/应用/壁纸）\n  2. 叠加层可以大于显示屏（如壁纸）\n  3. 支持 per-pixel alpha 与 per-plane alpha\n  4. 受保护视频的硬件通路\n  5. 多种 RGBA packing / YUV 格式 / tiling / swizzling\n\n=== HWC 的省电优化 ===\n  若 SF 连续请求相同图层列表，HWC 可复用上次合成结果\n  -> 静态界面（待机、仪表常显）收益明显",
+        "note": "「stride 不是 width」这一条害过很多人。写出来的文件如果不带头部信息，你根本不知道自己算错了——只会看到一张斜着的图，还以为是渲染 bug。所以 dump 时一定要把 width/height/stride/format 四个数打进日志并写进文件名。这个习惯在小团队里往往是「能不能快速定位问题」的分水岭。"
+      },
+      "car": "车机上的图层 dump 有两个额外价值。① 交付验收：主机厂验收时会要求「画面异常的现场证据」，dump 出的原始帧比录屏更有说服力，因为它能排除「录屏链路本身的问题」。② 功耗分析：通过 dump 判断某界面有多少层走了硬件叠加，如果大量走 GPU，就能解释「为什么这个界面特别耗电」。所以量产项目里通常会做一个受属性控制的 dump 开关，出问题时让售后/测试现场打开抓一次。",
+      "pitfalls": [
+        "用 width 而不是 stride 算 buffer size，dump 出的图像斜切。",
+        "lock buffer 后忘记 unlock，导致后续合成拿不到 buffer，反而制造了新问题。",
+        "dump 埋在热路径上且无开关控制，量产系统被自己拖慢（某车型真实事故）。",
+        "把 Device 层的「输入 buffer」当成「最终显示画面」，误判叠加是否正确。",
+        "以为 HWC 一定比 GPU 高效，忽略透明混合与静态复用场景。",
+        "不知道 HWC 有叠加层数上限，界面层数超了还奇怪为什么掉帧。"
+      ],
+      "quiz": [
+        {
+          "q": "计算 buffer 大小时应该用哪个参数？",
+          "o": [
+            "width × height × bpp",
+            "stride × height × bpp",
+            "width × stride"
+          ],
+          "a": 1,
+          "w": "stride 是一行实际占的字节数，可能因对齐大于 width×bpp。用 width 算会截断数据，图像斜切。"
+        },
+        {
+          "q": "要判断「GPU 合成是否做错了」，应该 dump 哪个对象？",
+          "o": [
+            "应用的原始 buffer",
+            "client target buffer（GPU 合层结果）",
+            "HWC 的寄存器"
+          ],
+          "a": 1,
+          "w": "client target 是 GPU 合成的输出。把它与各层原始 buffer 对比，就能判断合成过程是否出错。"
+        },
+        {
+          "q": "HWC 官方要求的最低叠加层数是多少？",
+          "o": [
+            "2 个",
+            "4 个（状态栏/系统栏/应用/壁纸）",
+            "8 个"
+          ],
+          "a": 1,
+          "w": "官方要求至少 4 个叠加层，且叠加层可大于显示屏、支持两种 alpha 混合、提供受保护视频通路等。"
+        }
+      ],
+      "task": "在 SF 里加一个受属性控制的 dump 开关（property_set 触发），把某个 Layer 的原始 buffer 与 client target 都 dump 下来，用 ffmpeg 还原成 PNG 对比。验证 stride 与 width 是否一致，如果不一致，写出裁掉填充字节的处理方式。",
+      "recap": [
+        "HWC 的价值是省 GPU：SF 交全量 Layer 列表，HWC 按硬件能力决定合成方式。",
+        "dump 算 size 必须用 stride × height × bpp；三类 dump 对象分别定位应用渲染、GPU 合成、硬件叠加的问题。",
+        "HWC 最低 4 层叠加能力；静态界面可复用上次合成结果以省电。"
+      ]
+    },
+    {
+      "id": "s15-17",
+      "title": "异屏同显：MediaProjection 把屏幕变成一路视频流（两讲合并）",
+      "from": [
+        26,
+        27
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "「异屏同显」（把 A 设备的画面实时显示到 B 设备）在 Android 上最短的实现路径只有四步：MediaProjection 拿屏幕流 → 建虚拟屏 → HEVC 编码 → WebSocket 推出去。资料里那套 ScreenProjection 工程就是这么干的，全部代码不到 200 行。",
+      "scene": "你以为投屏要写驱动、改系统。实际上普通 App 用 MediaProjection 就能拿到整屏画面，代价是每个会话需要用户授权一次。第一次看到「一个 Service 加一个虚拟屏就把屏幕录下来了」，会颠覆你对 Android 权限模型的认知。",
+      "analogy": "MediaProjection 像「在系统里申请装一面镜子」：你不动原来的画面，系统另外给你一面镜子（虚拟屏），让你能看到并转播。镜子是系统装的，所以需要用户点头（授权弹窗）。你拿到镜子里的画面后，怎么编码、怎么传、传到哪，全是你自己的事。",
+      "goal": "能写出 MediaProjection 的完整授权与启动流程（requestScreenCapture → onActivityResult → getMediaProjection → Foreground Service）；能解释「必须先起前台 Service」这个硬性要求的原因；能画出「虚拟屏 → 编码器输入 Surface → 编码输出 → 网络」的数据流。",
+      "terms": [
+        {
+          "k": "MediaProjectionManager",
+          "v": "通过 MEDIA_PROJECTION_SERVICE 获取，负责创建授权 Intent 与根据结果生成 MediaProjection。"
+        },
+        {
+          "k": "createScreenCaptureIntent",
+          "v": "发起屏幕捕获授权。用户确认后返回 resultCode 与 data，必须原样传给 getMediaProjection。"
+        },
+        {
+          "k": "MediaProjection",
+          "v": "屏幕捕获会话对象。用它 createVirtualDisplay 把屏幕内容接到你提供的 Surface。"
+        },
+        {
+          "k": "createVirtualDisplay",
+          "v": "创建一个与真实屏同尺寸的虚拟屏，输出到指定 Surface。VIRTUAL_DISPLAY_FLAG_PUBLIC 表示可被其它组件使用。"
+        },
+        {
+          "k": "前台 Service",
+          "v": "Android 10+ 要求 MediaProjection 会话必须在带通知的前台服务中进行，否则会被系统中断。"
+        },
+        {
+          "k": "FLAG_IMMUTABLE",
+          "v": "Android 12+ 要求 PendingIntent 必须显式指定可变性，通知里的 contentIntent 要用它。"
+        },
+        {
+          "k": "授权不可复用",
+          "v": "每次会话都要重新请求授权（部分版本允许短时复用），不能把 resultData 存下来永久用。"
+        }
+      ],
+      "points": [
+        "整条链路是「虚拟屏 → 编码器输入 Surface → 编码输出 → 网络」。MediaProjection.createVirtualDisplay 把屏幕内容画进一块 Surface，这块 Surface 来自 MediaCodec.createInputSurface——于是屏幕画面直接进入编码器的硬件通路，全程不经过 CPU 拷贝。这是它效率高的根本原因。",
+        "「必须先起前台 Service」不是建议而是硬要求。Android 10 起，MediaProjection 会话绑定前台服务；如果服务退到后台或没有通知，系统会中断会话（表现为画面突然停止、onStop 回调被调用）。这也是为什么真实的投屏应用总有一条常驻通知。",
+        "授权不能存下来复用。resultCode 与 resultData 是一次性的，重连或重启后必须重新弹授权框。想「开机自动投屏」在普通 App 权限模型下做不到，只能靠系统签名应用或设备管理特权。这一点在需求评审时要提前讲清，否则会被当成「实现问题」。",
+        "分辨率与密度要显式指定，不要照抄屏幕物理值。1080×1920 是资料工程里的写法，但真实场景应按目标屏比例设置，并用 VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR（或 PUBLIC）决定行为。设错会出现拉伸、黑边或编码器初始化失败。",
+        "拿到画面只是第一步，编码参数才是体验的关键。码率、帧率、I 帧间隔三者共同决定「清晰度 / 流畅度 / 延迟 / 带宽」。资料工程用 bitRate = width×height（约 2Mbps）、30fps、2 秒一个 I 帧，属于「能看」的配置；要做到可用的投屏，码率通常要 4~8Mbps，I 帧间隔 1 秒以内以便快速恢复。"
+      ],
+      "steps": [
+        {
+          "t": "先申请屏幕捕获授权",
+          "d": "MediaProjectionManager.createScreenCaptureIntent() → startActivityForResult。用户同意后拿到 resultCode + data，两个都要保存（data 是一次性 Intent）。"
+        },
+        {
+          "t": "起前台 Service 并携带授权结果",
+          "d": "把 resultCode 与 data 通过 Intent 传给 Service，Service 里 startForeground（带通知）后再 getMediaProjection。顺序反了会被系统拒绝。"
+        },
+        {
+          "t": "创建编码器与输入 Surface",
+          "d": "MediaCodec.createEncoderByType(MIMETYPE_VIDEO_HEVC) → configure（format 里带 COLOR_FormatSurface）→ createInputSurface。"
+        },
+        {
+          "t": "创建虚拟屏接到输入 Surface",
+          "d": "projection.createVirtualDisplay(\"screen\", w, h, dpi, VIRTUAL_DISPLAY_FLAG_PUBLIC, inputSurface, null, null)。这一步之后屏幕画面就往编码器里流。"
+        },
+        {
+          "t": "读编码输出并推流",
+          "d": "dequeueOutputBuffer 循环取编码帧，按需补 VPS/SPS/PPS 到 I 帧前，通过 WebSocket/TCP 发出。注意发送要独立线程，别阻塞编码循环。"
+        },
+        {
+          "t": "在 onDestroy 里严格收尾",
+          "d": "stopEncode → codec.release → projection.stop → 关 socket → stopForeground。漏掉 projection.stop 会导致「屏幕一直被录」的安全提示长期存在。"
+        }
+      ],
+      "code": {
+        "title": "MediaProjection 授权 + 虚拟屏 + 编码推流（资料工程精简版）",
+        "body": "// ===== 1. 申请授权（Activity）=====\nMediaProjectionManager mpm = (MediaProjectionManager)\n        getSystemService(MEDIA_PROJECTION_SERVICE);\nstartActivityForResult(mpm.createScreenCaptureIntent(), REQ);\n\n// ===== 2. 起前台 Service =====\npublic class ScreenService extends Service {\n    @Override public int onStartCommand(Intent it, int f, int id) {\n        int code = it.getIntExtra(\"code\", -1);\n        Intent data = it.getParcelableExtra(\"data\");\n        createNotificationChannel();      // 必须先 startForeground\n        startProject(code, data);\n        return super.onStartCommand(it, f, id);\n    }\n    private void startProject(int code, Intent data) {\n        MediaProjection mp = mpm.getMediaProjection(code, data);\n        if (mp == null) return;\n        mSocketManager = new SocketManager();\n        mSocketManager.start(mp);        // 起 socket + 编码器\n    }\n}\n\n// ===== 3. 编码器 + 虚拟屏 =====\nMediaFormat fmt = MediaFormat.createVideoFormat(\n        MediaFormat.MIMETYPE_VIDEO_HEVC, 1080, 1920);\nfmt.setInteger(MediaFormat.KEY_BIT_RATE, 1080 * 1920);   // ~2Mbps\nfmt.setInteger(MediaFormat.KEY_FRAME_RATE, 30);\nfmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);     // 2 秒\nfmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,\n        MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);\n\nMediaCodec codec = MediaCodec.createEncoderByType(\n        MediaFormat.MIMETYPE_VIDEO_HEVC);\ncodec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);\nSurface input = codec.createInputSurface();\n\n// 屏幕画面直接进编码器硬件通路，不经过 CPU 拷贝\nmp.createVirtualDisplay(\"screen\", 1080, 1920, 1,\n        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC,\n        input, null, null);\n\n// ===== 4. 读输出 + 推流 =====\ncodec.start();\nMediaCodec.BufferInfo info = new MediaCodec.BufferInfo();\nwhile (playing) {\n    int idx = codec.dequeueOutputBuffer(info, 10_000);\n    if (idx >= 0) {\n        ByteBuffer out = codec.getOutputBuffer(idx);\n        encodeData(out, info);        // 补 VPS/SPS/PPS 后发送\n        codec.releaseOutputBuffer(idx, false);\n    }\n}\n\n// ===== 5. 收尾 =====\n// codec.release(); mp.stop(); socket.stop(); stopForeground(true);",
+        "note": "注意 createVirtualDisplay 的第四个参数（dpi）在资料工程里传了 1。这在部分机型上会导致虚拟屏按极大逻辑尺寸渲染，进而让某些布局错乱——虽然对「整屏镜像」影响不大，但只要切换到「录某个应用窗口」就会暴露。工程上应该传真实 densityDpi。这类「看起来能跑但埋了雷」的参数，是接手二手项目时最该检查的地方。"
+      },
+      "car": "车机上「异屏同显」的需求很常见：把中控画面投到后排屏、把手机画面投到中控、把中控画面录下来做售后取证。三类需求的权限模型完全不同：① 车机内部两屏之间投，理想做法是走系统层（VirtualDisplay 直接接第二个物理屏），不需要 MediaProjection 也不需要用户授权；② 手机投到车机，走的是手机侧的 MediaProjection + 车机做接收端；③ 售后取证录制，用 MediaProjection 但需要用户知情。把这三类混为一谈，就会做出「每次投屏都弹授权框」的糟糕体验——那是手机方案硬套到车机内部场景的错误。",
+      "pitfalls": [
+        "不起前台 Service 就用 MediaProjection，Android 10+ 上会话被系统中断。",
+        "把 resultCode/resultData 存起来复用，重连时授权失效。",
+        "createVirtualDisplay 的 dpi 传 1 或 0，部分机型布局错乱。",
+        "在编码输出循环里做阻塞的网络发送，导致编码积压、延迟越来越大。",
+        "忘记调用 projection.stop()，屏幕上一直有「正在录制」提示，且耗电。",
+        "以为「开机自动投屏」能用普通权限实现，需求评估阶段就埋了坑。"
+      ],
+      "quiz": [
+        {
+          "q": "MediaProjection 会话在 Android 10+ 必须满足什么条件？",
+          "o": [
+            "必须在主线程运行",
+            "必须在带通知的前台 Service 中运行",
+            "必须 root"
+          ],
+          "a": 1,
+          "w": "系统要求会话绑定前台服务，否则会中断会话。所以投屏类应用总有一条常驻通知。"
+        },
+        {
+          "q": "createVirtualDisplay 的输出 Surface 通常来自哪里？",
+          "o": [
+            "SurfaceView 的 holder",
+            "MediaCodec.createInputSurface（编码器输入）",
+            "ImageReader"
+          ],
+          "a": 1,
+          "w": "把虚拟屏直接接到编码器输入 Surface，画面就进入硬件编码通路，无需 CPU 拷贝，效率最高。"
+        },
+        {
+          "q": "为什么「开机自动投屏」用普通 App 权限做不到？",
+          "o": [
+            "因为屏幕捕获授权是一次性的，需要用户每次确认",
+            "因为系统不允许后台服务",
+            "因为编码器需要 root"
+          ],
+          "a": 0,
+          "w": "resultCode 与 resultData 不可持久复用，每次会话都要用户授权。要自动化只能靠系统签名或设备管理特权。"
+        }
+      ],
+      "task": "跑通资料里的 ScreenProjection 工程（服务端 + 客户端两个模块），把屏幕投到另一台设备上。然后做三个对比实验：① 帧率 30 vs 15；② 码率 2M vs 6M；③ I 帧间隔 2s vs 1s。分别记录画质、延迟、带宽占用，写下你的取舍结论。",
+      "recap": [
+        "链路是「虚拟屏 → 编码器输入 Surface → 编码输出 → 网络」，全程硬件通路不落 CPU。",
+        "MediaProjection 必须在带通知的前台 Service 中使用；授权不可持久复用。",
+        "码率/帧率/I 帧间隔共同决定清晰度、延迟与带宽；分辨率与 dpi 要按真实屏设置。"
+      ]
+    },
+    {
+      "id": "s15-18",
+      "title": "接收端解码：把码流重新画到 Surface 上",
+      "from": [
+        28
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "接收端看起来比发送端简单得多：收字节、喂解码器、解码器自己画到 Surface 上。但资料工程里那段解码代码有一个致命的循环条件错误（`> 0` 应该是 `>= 0`），会让最后一帧永远得不到释放——这类 bug 在「看着能跑」的 Demo 里极其常见。",
+      "scene": "你照抄了一份解码代码，画面能出来但过一会儿就卡住，Logcat 里没有任何异常。查了两天发现是 dequeueOutputBuffer 的循环条件写错，导致 output buffer 没被全部释放，解码器内部队列耗尽后就不再出帧。",
+      "analogy": "解码像「流水线上拆包裹」：进来一个压缩包（码流），拆开（解码），把里面的东西放到货架（Surface）上，然后必须把空箱子还回去（releaseOutputBuffer）。如果只拆不还箱子，箱子很快就用完了，流水线就停了。",
+      "goal": "能写出正确的 MediaCodec 解码循环（输入喂数据 + 输出释放 buffer）；能指出资料工程里 `while (outputBufferIndex > 0)` 这个 bug 及后果；能解释「配置解码器时传 Surface」与「不传 Surface 自己拿 ByteBuffer」的区别与各自适用场景。",
+      "terms": [
+        {
+          "k": "createDecoderByType",
+          "v": "按 MIME 类型创建解码器（audio/video/avc/hevc）。必须与码流的实际格式一致。"
+        },
+        {
+          "k": "configure(format, surface, null, 0)",
+          "v": "传 surface 表示「解码结果直接画到这块 Surface」，不传则输出 ByteBuffer 由你处理。"
+        },
+        {
+          "k": "dequeueInputBuffer",
+          "v": "取一个空的输入缓冲索引，把码流填进去，再 queueInputBuffer 提交。"
+        },
+        {
+          "k": "dequeueOutputBuffer",
+          "v": "取一个已解码的输出缓冲索引。返回 >= 0 才是有效索引；-1 表示暂无数据；-2 表示格式变化；-3 表示输出缓冲已切换。"
+        },
+        {
+          "k": "releaseOutputBuffer(idx, render)",
+          "v": "释放输出缓冲。第二个参数 true 表示「渲染到 Surface」，false 表示「不渲染只释放」。"
+        },
+        {
+          "k": "INFO_OUTPUT_FORMAT_CHANGED",
+          "v": "返回 -2。表示解码器输出格式变了（分辨率/SPS 变化），要重新读 getOutputFormat。"
+        },
+        {
+          "k": "Surface 直出 vs ByteBuffer",
+          "v": "前者省一次拷贝、可硬件直通；后者可做二次处理（滤镜、截图、识别）但更耗 CPU/内存。"
+        }
+      ],
+      "points": [
+        "解码循环的正确结构是「两段式」：先 dequeueInputBuffer 把码流喂进去，再循环 dequeueOutputBuffer 把所有可用输出都取出来并释放。重点是输出那段必须循环到返回负数为止，否则输出缓冲会积压。资料工程写成 while (outputBufferIndex > 0) 是错的——索引 0 是合法的，用 > 0 会漏掉索引 0 的那一帧，且循环退出后仍有缓冲未释放。",
+        "返回值的语义必须记牢：>=0 有效索引；-1 = INFO_TRY_AGAIN_LATER（暂无数据，正常）；-2 = INFO_OUTPUT_FORMAT_CHANGED（格式变了，要 getOutputFormat 重新配置）；-3 = INFO_OUTPUT_BUFFERS_CHANGED（老 API，可忽略但要重取缓冲数组）。把 -1 当错误处理会导致频繁误报，把 -2 当错误会导致换分辨率后花屏。",
+        "「传 Surface 还是不传」决定了整个架构。传 Surface：解码器直接把 YUV 转 RGB 后画到 Surface，走硬件合成，最省资源，适合「只显示」的场景。不传 Surface：输出 ByteBuffer（通常是 YUV420），你要自己转格式或做处理，适合「识别人脸/加滤镜/截图」的场景，但 CPU 与内存开销大得多。资料工程的接收端传了 Surface，所以画面直接上屏。",
+        "解码器配置里的 width/height 必须与码流实际分辨率一致，但更稳的做法是「配置时给个合理值，实际值从输出格式里读」。因为发送端可能中途改分辨率，或者你并不知道对端的真实尺寸。用 INFO_OUTPUT_FORMAT_CHANGED 时读到的 width/height 才是准的。",
+        "收尾同样重要。stopDecode 里要 stop + release 解码器，要 release Surface（如果是自己创建的），要断开 WebSocket。漏了会出现「退出应用后解码器仍占用硬件」「再次进入时创建解码器失败」。这类问题在低端芯片上特别明显，因为硬件解码器实例是稀缺资源。"
+      ],
+      "steps": [
+        {
+          "t": "先确认码流格式",
+          "d": "HEVC 还是 AVC、分辨率多少、有没有带 VPS/SPS/PPS。格式不匹配会 configure 失败或黑屏。资料工程用 HEVC，发送端会在 I 帧前补 VPS/SPS/PPS，接收端才能正常解码。"
+        },
+        {
+          "t": "把解码器绑到目标 Surface",
+          "d": "接收端的 Surface 来自 SurfaceView 的 holder（surfaceCreated 回调里拿到）。configure 时传进去，之后解码结果自动画到这块 Surface。"
+        },
+        {
+          "t": "写好输入喂数据的循环",
+          "d": "每收到一包码流就 dequeueInputBuffer，取出 buffer put 进去，queueInputBuffer 提交。注意 buffer 不够时要等（返回 -1 就稍后重试）。"
+        },
+        {
+          "t": "写好输出释放的循环",
+          "d": "while ((idx = dequeueOutputBuffer(info, timeout)) >= 0) { releaseOutputBuffer(idx, true); } —— 注意是 >= 0，且要循环到负数。"
+        },
+        {
+          "t": "处理格式变化与错误",
+          "d": "遇到 -2 时重新 getOutputFormat 并更新宽高；遇到 configure/start 抛异常要给出可读的错误信息，而不是只打堆栈。"
+        },
+        {
+          "t": "严格收尾",
+          "d": "stop → release 解码器；释放 Surface；关闭 socket。低端芯片上硬件解码实例稀缺，不收尾会导致下次无法创建。"
+        }
+      ],
+      "code": {
+        "title": "接收端解码：正确写法与资料工程的 bug",
+        "body": "// ===== 资料工程原文（有 bug）=====\nint outputBufferIndex = mMediaCodec.dequeueOutputBuffer(bufferInfo, 10000);\nwhile (outputBufferIndex > 0) {          // <-- 错误：0 也是合法索引\n    mMediaCodec.releaseOutputBuffer(outputBufferIndex, true);\n    outputBufferIndex = mMediaCodec.dequeueOutputBuffer(bufferInfo, 0);\n}\n// 后果：索引 0 的帧不释放 -> 输出缓冲耗尽 -> 解码器停止出帧\n//       表现为「画面能出来，播一会儿就卡住，无异常日志」\n\n// ===== 正确写法 =====\nint idx;\nwhile ((idx = mMediaCodec.dequeueOutputBuffer(info, 0)) >= 0) {\n    mMediaCodec.releaseOutputBuffer(idx, true);   // true = 渲染到 Surface\n}\n// 返回 -1: 暂无数据（正常，稍后再试）\n// 返回 -2: 输出格式变了，需 getOutputFormat() 重新读宽高\n// 返回 -3: 输出缓冲数组变了（老 API）\n\n// ===== 完整解码器配置 =====\nMediaFormat fmt = MediaFormat.createVideoFormat(\n        MediaFormat.MIMETYPE_VIDEO_HEVC, 1080, 1920);\nfmt.setInteger(MediaFormat.KEY_BIT_RATE, 1080 * 1920);\nfmt.setInteger(MediaFormat.KEY_FRAME_RATE, 30);\nfmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);\n\nmMediaCodec = MediaCodec.createDecoderByType(\n        MediaFormat.MIMETYPE_VIDEO_HEVC);\nmMediaCodec.configure(fmt, surface, null, 0);   // 传 surface = 直出\nmMediaCodec.start();\n\n// ===== 喂码流 =====\nint in = mMediaCodec.dequeueInputBuffer(10000);\nif (in >= 0) {\n    ByteBuffer buf = mMediaCodec.getInputBuffer(in);\n    buf.clear();\n    buf.put(data, 0, data.length);\n    mMediaCodec.queueInputBuffer(in, 0, data.length,\n            System.currentTimeMillis(), 0);\n}\n\n// ===== 两种输出模式对比 =====\n//  传 Surface : 解码器直出上屏，零拷贝，最省资源（只显示）\n//  不传 Surface: 输出 YUV ByteBuffer，可做滤镜/识别/截图，开销大",
+        "note": "这个 `> 0` 的 bug 特别值得单独讲，因为它是「Demo 能跑、产品会崩」的典型。原因很微妙：索引 0 的那帧不被释放，累积几次后输出缓冲池耗尽，dequeueOutputBuffer 就一直返回 -1，循环体再也不执行，画面停住而没有任何异常。更麻烦的是它取决于「哪一帧拿到索引 0」，所以在不同设备/不同分辨率下表现不一致——有人测十分钟没事，有人三十秒就卡。这种 bug 靠 code review 抓，靠测试抓不到。"
+      },
+      "car": "车机上做「投屏接收端」有一个特殊考虑：接收端可能有多块屏（中控、后排），你需要决定解码结果画到哪块屏的哪块 Surface 上。如果只是 SurfaceView 在某个 Activity 里，那就天然跟着 Activity 走；但如果要做成「后排常驻显示中控画面」，就得用 setLaunchDisplayId 把接收端 Activity 启动到后排屏，或者用独立 Surface + 系统层投送。另外延迟是硬指标：接收端要尽量「收到就解、解完就显示」，不要在中间加缓冲队列，否则延迟会叠加到几百毫秒，用户一眼看出不同步。",
+      "pitfalls": [
+        "dequeueOutputBuffer 的循环条件写成 > 0，漏掉索引 0 的帧，最终卡死。",
+        "把 -1（暂无数据）当错误处理，日志刷屏且频繁重建解码器。",
+        "不处理 -2（输出格式变化），发送端换分辨率后花屏。",
+        "configure 时的宽高与实际码流不符，导致黑屏或拉伸。",
+        "收尾时只 stop 不 release，硬件解码实例泄漏，下次创建失败。",
+        "在接收端加缓冲队列「防止卡顿」，结果延迟大幅增加，反而体验更差。"
+      ],
+      "quiz": [
+        {
+          "q": "资料工程解码循环 `while (idx > 0)` 的 bug 后果是什么？",
+          "o": [
+            "会崩",
+            "索引 0 的帧不被释放，输出缓冲耗尽后解码器停止出帧，画面卡住但无异常",
+            "解码速度变慢"
+          ],
+          "a": 1,
+          "w": "索引 0 是合法索引。漏掉它会导致缓冲池逐渐耗尽，之后 dequeueOutputBuffer 一直返回 -1，循环不再执行。"
+        },
+        {
+          "q": "dequeueOutputBuffer 返回 -2 表示什么？",
+          "o": [
+            "出错",
+            "输出格式发生变化（INFO_OUTPUT_FORMAT_CHANGED），需重新读格式",
+            "暂无数据"
+          ],
+          "a": 1,
+          "w": "-1 是暂无数据，-2 是格式变化，-3 是缓冲数组变化。把 -2 当错误会导致换分辨率后花屏。"
+        },
+        {
+          "q": "configure 时传 Surface 与不传 Surface 的主要差别是？",
+          "o": [
+            "性能一样",
+            "传 Surface 可直出上屏（零拷贝省资源）；不传则输出 YUV ByteBuffer 供二次处理",
+            "不传 Surface 更省内存"
+          ],
+          "a": 1,
+          "w": "传 Surface 走硬件直出，适合只显示；不传则拿到原始 YUV 数据，可做滤镜/识别，但 CPU 与内存开销更大。"
+        }
+      ],
+      "task": "跑通 ScreenProjection 的接收端，先用原始代码（> 0）播放 2 分钟，记录画面何时卡住；改成 >= 0 后再播 2 分钟，对比表现。然后把 dequeueOutputBuffer 的 timeout 从 10000 改为 0，观察延迟与 CPU 占用的变化。",
+      "recap": [
+        "解码循环必须「输入喂数据 + 输出循环释放」，输出条件用 >= 0 并循环到负数。",
+        "返回值语义：-1 暂无数据、-2 格式变化、-3 缓冲数组变化，处理方式各不同。",
+        "传 Surface 直出最省资源，不传则拿 YUV 做二次处理；收尾必须 stop + release。"
+      ]
+    },
+    {
+      "id": "s15-19",
+      "title": "Fence：为什么 buffer 的「所有权」和「使用权」要分开",
+      "from": [
+        29
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "BufferSlot 的状态（DEQUEUED/QUEUED/ACQUIRED）只说明「这块 buffer 归谁」，却完全不说明「能不能用」。因为决定「能不能用」的是 GPU，而 GPU 是异步的——你把命令交给它，它什么时候做完你不知道。Fence 就是用来回答这个问题的。",
+      "scene": "你写了个自定义渲染管线，把 buffer 交了就去改，结果偶发花屏。因为「交了」只是 CPU 层面完成了归属转移，GPU 可能还在读那块内存。你缺的不是锁，是一个「GPU 用完了」的信号。",
+      "analogy": "所有权与使用权分开，像「房子的产权与租约」：房子过户给你了（所有权），但里面还住着租客，租约没到期（使用权没到）你不能进去装修。Fence 就是「租客搬走的通知」。你不能因为拿到了产权证就直接砸墙。",
+      "goal": "能解释 BufferSlot 三个状态各自表示什么、以及它们为什么不等于「可用」；能说清「为什么不用 glFinish 而用 Fence」的性能原因；能列出 Fence 的软硬件实现（sync driver / sw_sync）与 Android 的三层封装（kernel / libsync / Fence 类）。",
+      "terms": [
+        {
+          "k": "DEQUEUED",
+          "v": "生产者已从队列取出 buffer，归生产者所有。但要等 release fence 触发后才能改写内容。"
+        },
+        {
+          "k": "QUEUED",
+          "v": "生产者已填好并入队，归 BufferQueue 所有。消费者要等 acquire fence 触发后才能读取内容。"
+        },
+        {
+          "k": "ACQUIRED",
+          "v": "消费者已取走，归消费者所有。同样要等 acquire fence 触发后才能访问数据。"
+        },
+        {
+          "k": "Fence",
+          "v": "同步原语。表示「某个时间点到了」或「某批 GPU 命令执行完了」，可跨进程传递（以 fd 形式）。"
+        },
+        {
+          "k": "glFinish",
+          "v": "阻塞式等待 GPU 命令全部完成。简单但会让 CPU 干等，破坏并行。"
+        },
+        {
+          "k": "sw_sync",
+          "v": "内核里的软件 Fence 实现（/drivers/base/sw_sync.c），可在没有硬件支持时模拟。"
+        },
+        {
+          "k": "libsync",
+          "v": "/system/core/libsync/sync.c，对 sync driver 的 C 封装，提供 sync_wait 等接口。"
+        },
+        {
+          "k": "KHR_fence_sync",
+          "v": "EGL 扩展，提供 eglCreateSyncKHR / eglClientWaitSyncKHR，把 GL 命令队列的完成状态变成同步对象。"
+        }
+      ],
+      "points": [
+        "核心矛盾是「CPU 与 GPU 异步」。CPU 调用 GL 命令只是把命令放进命令缓冲，GPU 什么时候执行完 CPU 不知道。如果此时 CPU 认为 buffer 可以复用，就会与 GPU 的读操作冲突——画面花屏、上一帧残留、偶发崩溃。Fence 的作用就是把「GPU 做完了」这个事实变成可等待的对象。",
+        "「所有权」与「使用权」分开，本质是「临界资源的懒传递（lazy passing）」。传统做法是交出 buffer 时调 glFinish 等 GPU 完成，这样两权一并转移，无需 Fence——但 CPU 在等待期间完全不能工作。用 Fence 则可以「先交出所有权，等真正要用时再阻塞」，这中间的 CPU/GPU 并行时间就被省下来了。这是 BLE、USB 那类「同步等待」思路之外的另一种范式。",
+        "Fence 有三种实现来源，安全性/性能不同。① 硬件 Fence：由 GPU 驱动产生，最精确、开销最低；② 软件 Fence（sw_sync）：内核里用时间线模拟，适合没有硬件支持的场景；③ EGL 同步对象（KHR_fence_sync + ANDROID_native_fence_sync）：把 GL 命令队列的完成点转成 fd，从而可以跨进程传。",
+        "「能跨进程传」是 Fence 能力的关键。通过 ANDROID_native_fence_sync 扩展，一个同步对象可以变成文件描述符（fd），而 fd 可以随 Binder 传给另一个进程。于是「应用进程的 GPU 工作完成」这个事实，能传到 SurfaceFlinger 进程去等待。没有这个扩展，跨进程同步就只能靠轮询或超时，既不准又费电。",
+        "Android 的 Fence 软件栈分三层：内核 sync driver（真正的实现）、libsync（C 封装，sync_wait/sync_merge）、Fence 类（C++ 封装，位于 libs/ui/Fence.cpp）。Fence 对象会作为 GraphicBuffer 的附属，跟着 buffer 在生产者与消费者之间传递——所以「buffer 到了」不等于「数据可用」，「fence 也到了」才算。"
+      ],
+      "steps": [
+        {
+          "t": "先分清你面对的是 owner 问题还是 usage 问题",
+          "d": "如果 buffer 被别人拿走了，是 owner 问题（查队列状态）；如果 buffer 在你手上但内容是旧的/花的，是 usage 问题（查 fence 有没有等）。这两类问题的修法完全不同。"
+        },
+        {
+          "t": "确认你的代码里有没有等待 fence",
+          "d": "画之前有没有 wait 上一个使用者的 release fence？读之前有没有 wait acquire fence？少了任何一处，都会出现偶发花屏。"
+        },
+        {
+          "t": "优先用 Fence，不要用 glFinish",
+          "d": "glFinish 会让 CPU 空转，破坏并行。除非是一次性收尾（退出、截图），否则一律用 fence 等待。"
+        },
+        {
+          "t": "理解 fd 语义与生命周期",
+          "d": "Fence 以 fd 形式跨进程传递时，接收方要么 dup 一份，要么接管所有权。搞错会出现 double close 或泄漏 fd（表现为「打开文件过多」）。"
+        },
+        {
+          "t": "用 dumpsys 与 trace 验证",
+          "d": "dumpsys SurfaceFlinger 里能看到 Layer 的 buffer 与 fence 状态；perfetto 里能看到 fence 等待的时长。两者结合能判断「是等太久还是没等」。"
+        }
+      ],
+      "code": {
+        "title": "三态语义与 Fence 的三层封装",
+        "body": "=== BufferSlot 三态（BufferSlot.h 注释原文要点）===\nDEQUEUED : 生产者已取出，未入队。归生产者所有。\n           但要等 release fence 触发后才能改写内容。\nQUEUED   : 生产者已填好入队。归 BufferQueue 所有。\n           消费者要等 acquire fence 触发后才能访问内容。\nACQUIRED : 消费者已取走。归消费者所有。\n           同样要等 acquire fence 触发后才能访问内容。\n\n=> 三态只表达「归谁」，不表达「能不能用」\n\n=== 为什么不用 glFinish ===\n  生产者交出 buffer 时：\n    glFinish()  -> CPU 阻塞等 GPU 完成 -> 所有权与使用权一起转移\n                   缺点：CPU 空转，GPU 与 CPU 无法并行\n    Fence       -> 先转移所有权，等真正要用时再等 -> lazy passing\n                   优点：交出后 CPU 立刻可以干别的\n\n=== Fence 的三种实现 ===\n  1. 硬件 Fence : GPU 驱动产生（最精确）\n  2. sw_sync     : 内核软件模拟（/drivers/base/sw_sync.c）\n  3. EGL sync    : KHR_fence_sync + ANDROID_native_fence_sync\n                   eglCreateSyncKHR      创建同步对象\n                   eglDupNativeFenceFDANDROID  转成 fd（可跨进程）\n                   eglClientWaitSyncKHR  阻塞等待\n\n=== Android 三层软件栈 ===\n  内核    : sync driver（真正的实现）\n  libsync : /system/core/libsync/sync.c\n            sync_wait / sync_merge / sync_inc\n  C++     : /frameworks/native/libs/ui/Fence.cpp\n            Fence::wait / Fence::merge / Fence::NO_FENCE\n\n=== 能力查询 ===\n  /frameworks/native/libs/gui/SyncFeatures.cpp\n  // 查询系统是否支持某类同步机制\n\n=== 一句话记忆 ===\n  buffer 到了 != 数据可用；fence 到了才算。",
+        "note": "「buffer 到了 != 数据可用」这句要当成口诀。它解释了为什么很多「偶发花屏、上一帧残留、半张新半张旧」的问题无法靠加锁解决——问题不在并发访问，而在「没有等待正确的信号」。加锁只能防 CPU 线程之间的竞争，防不了 CPU 与 GPU 的竞争；后者只能用 fence。"
+      },
+      "car": "车机上「倒车影像花屏」这类问题经常最终查到 fence 上。链路是：摄像头 HAL 产出帧 → 编码/直接送显 → SurfaceFlinger 合成 → 显示。中间每一跳都有 fence。如果某一跳的 release fence 没被正确等待，就会出现「新帧叠在旧帧上」的花屏。而且因为时序敏感，实验室很难复现，量产批里才零星出现。所以做车载影像类功能，fence 的正确传递是代码评审的必查项，而不是「跑起来没问题就行」。",
+      "pitfalls": [
+        "以为 BufferSlot 的状态就代表「可用」，忽略 fence 是另一回事。",
+        "用 glFinish 代替 fence 等待，CPU/GPU 无法并行，性能大幅下降。",
+        "只在自己进程内等 fence，忘了跨进程传递时 fd 的所有权语义，导致 double close。",
+        "把「偶发花屏」当并发 bug 加锁，实际是缺 fence 等待。",
+        "忘记 sw_sync 这类软件实现的存在，在没有硬件同步支持的平台上以为做不到。",
+        "泄漏 fence fd，长时间运行后「打开文件过多」，表现为随机崩溃。"
+      ],
+      "quiz": [
+        {
+          "q": "BufferSlot 的 QUEUED 状态表示什么？",
+          "o": [
+            "buffer 内容已可被消费者读取",
+            "buffer 已入队且归 BufferQueue 所有，但消费者仍须等 acquire fence 才能读",
+            "buffer 已被消费完"
+          ],
+          "a": 1,
+          "w": "QUEUED 只表示归属转移到队列，内容可能还在被 GPU 改写。必须等 acquire fence 触发才能安全读取。"
+        },
+        {
+          "q": "为什么用 Fence 而不是 glFinish？",
+          "o": [
+            "Fence 更简单",
+            "glFinish 会让 CPU 阻塞空转，Fence 允许先转移所有权、用时再等，实现 CPU/GPU 并行",
+            "Fence 不需要硬件支持"
+          ],
+          "a": 1,
+          "w": "glFinish 是同步阻塞，浪费并行机会。Fence 把等待推迟到真正需要时，期间 CPU 可以继续工作，这叫 lazy passing。"
+        },
+        {
+          "q": "Fence 能跨进程传递的关键是？",
+          "o": [
+            "Binder 直接传对象",
+            "ANDROID_native_fence_sync 扩展可以把同步对象转成 fd，fd 可随 Binder 传递",
+            "共享内存"
+          ],
+          "a": 1,
+          "w": "同步对象本身不能跨进程，转成文件描述符后就可以。这也是为什么 Android 要在 EGL 同步之上再加 native fence 扩展。"
+        }
+      ],
+      "task": "用 sw_sync 写一个小实验：在进程 A 创建一个软件 fence 并把 fd 传给进程 B，B 用 sync_wait 阻塞等待，A 延迟 2 秒后 sync_inc 触发。测量 B 的等待时长，验证这条跨进程同步通路。",
+      "recap": [
+        "BufferSlot 三态只表示「归谁」，不表示「可用」；可用性由 fence 决定。",
+        "Fence 的本质是「懒传递」：先交所有权，用时再等，从而让 CPU 与 GPU 并行。",
+        "Fence 可转成 fd 跨进程传递；Android 用「内核 sync + libsync + Fence 类」三层封装。"
+      ]
+    },
+    {
+      "id": "s15-20",
+      "title": "acquireFence：生产者说「我画完了」的那张凭证",
+      "from": [
+        30
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "应用调 queueBuffer 的时候，除了交 buffer，还交了一个 fence。这个 fence 的意思是「我这边 GPU 还没画完，画完会通知你」。SurfaceFlinger 拿到 buffer 后不能立刻用，必须先等这张凭证兑现——这就是 acquireFence。",
+      "scene": "你在 trace 里看到 latchBuffer 反复重试，每次几毫秒，一帧要好几十毫秒才合成出来。原因就是 acquireFence 迟迟不 signal：应用侧 GPU 还没画完，SF 却在催。优化方向立刻就明确了——不是改 SF，是改应用侧渲染耗时。",
+      "analogy": "acquireFence 像「快递的签收凭证」：包裹（buffer）已经放到你门口了（queueBuffer），但快递员说「里面还有一件在车上，等我拿来你再拆」（fence 未兑现）。你不能拆，只能等第二趟。等到了（fence signal），才能打开用。",
+      "goal": "能说出 acquireFence 的产生点（Surface::queueBuffer 传入 fenceFd）与消费点（SF 的 latchBuffer）；能画出从 queueBuffer 到 setLayerBuffer 中间 fence 的传递路径；能解释 latchBuffer 里 `!fenceHasSignaled()` 的返回策略与它对帧率的影响。",
+      "terms": [
+        {
+          "k": "queueBuffer",
+          "v": "生产者提交 buffer 到 BufferQueue。第二个参数 fenceFd 就是「我什么时候画完」的凭证。"
+        },
+        {
+          "k": "BLASTBufferQueue",
+          "v": "现代 Android 的 BufferQueue 门面（替代旧的 BufferQueue 直连），负责 acquire 后把 buffer 与 fence 通过事务交给 SF。"
+        },
+        {
+          "k": "setAcquireFence",
+          "v": "Layer 的接口，把 acquireFence 记录到该 Layer 的待绘制状态里。"
+        },
+        {
+          "k": "mDrawingState",
+          "v": "Layer 的绘制状态快照，保存 buffer 与 acquireFence，供合成阶段使用。"
+        },
+        {
+          "k": "latchBuffer",
+          "v": "把新 buffer「扣」到 Layer 上。内部先检查 acquireFence 是否已 signal。"
+        },
+        {
+          "k": "fenceHasSignaled",
+          "v": "检查当前 buffer 的 acquireFence 是否已触发。未触发则不能碰数据。"
+        },
+        {
+          "k": "signalLayerUpdate",
+          "v": "未就绪时重新触发 invalidate，让 SF 下一轮再来试。"
+        }
+      ],
+      "points": [
+        "acquireFence 的产生点很明确：Surface::queueBuffer(buffer, fenceFd)。这个 fenceFd 由生产者的渲染后端（GL/Vulkan/CPU）在提交时产生，表示「GPU 完成绘制的时刻」。所以「应用画得快不快」直接体现在这个 fence 的 signal 时间上。",
+        "传递路径是四跳：queueBuffer → BLASTBufferQueue::processNextBufferLocked（acquireBuffer 取出 bufferItem 与其 mFence）→ 通过 Transaction 的 setAcquireFence 交给 SF → SurfaceFlinger::setClientStateLocked 把 fence 落到 Layer 的 mDrawingState。每一跳都要保证 fence 被 dup 一份而不是移动所有权，否则会在某一跳被提前关闭。",
+        "latchBuffer 里的处理是「等不到就下轮再来」。代码是 if (!fenceHasSignaled()) { signalLayerUpdate(); return false; }。这个策略的代价是「这一帧被推迟」，但好处是绝不读到未完成的数据。所以 trace 里看到 latchBuffer 反复重试，不是 bug，是「应用画得慢」的直接表现。",
+        "对 DEVICE 合成的层，acquireFence 还要继续往下传。因为 HWC 直接用这块 buffer 做硬件叠加，它也必须知道「什么时候可以用」。所以 ComposerHal::setLayerBuffer 的参数里带 acquireFence，HWC 在合成前要等这些 fence 全部触发。这是「同步责任跟着数据走」的典型体现。",
+        "对 CLIENT 合成的层，HWC 不需要这些层的 fence——因为它只需要和「合成结果」同步，也就是 client target 的 acquireFence。这条区分很重要：很多人以为所有层的 fence 都要传给 HWC，其实只有 DEVICE 层需要。理解这点，才能解释为什么「CLIENT 层多时，fence 传递反而简单」。"
+      ],
+      "steps": [
+        {
+          "t": "先在应用侧确认 fence 产生时机",
+          "d": "在 queueBuffer 前后打点，记录 fenceFd 的传入时刻。如果这个时刻离「开始绘制」很远，说明应用侧渲染本身耗时。"
+        },
+        {
+          "t": "在 SF 侧确认 fence 等待时长",
+          "d": "trace 里看 latchBuffer 的重复次数与 fenceHasSignaled 的等待时长。这个数字直接等于「应用让 SF 等了多久」。"
+        },
+        {
+          "t": "区分「等 fence」与「等 VSync」",
+          "d": "等 fence 是被动的（应用慢），等 VSync 是主动的（时间没到）。两者在 trace 上的位置不同，别混。"
+        },
+        {
+          "t": "DEVICE 层要确认 fence 传到了 HWC",
+          "d": "看 setLayerBuffer 的调用是否带 acquireFence。若传了 0/-1 而实际有 fence，HWC 会在 buffer 未就绪时就开始叠加，出现花屏。"
+        },
+        {
+          "t": "CLIENT 层不要重复等待",
+          "d": "CLIENT 层的 fence 由 SF 在 latch 时已等待，合成结果再通过 client target 的 fence 传给 HWC。重复等待只会增加延迟。"
+        }
+      ],
+      "code": {
+        "title": "acquireFence 的完整传递路径（真实代码轨迹）",
+        "body": "=== [1] 生产端 queueBuffer 传入 fence ===\n[/frameworks/native/libs/gui/Surface.cpp]\nint Surface::queueBuffer(android_native_buffer_t* buffer, int fenceFd) {\n    // fenceFd 由渲染后端产生，表示「我画完了会通知你」\n    getQueueBufferInputLocked(buffer, fenceFd, mTimestamp, &input);\n    status_t err = mGraphicBufferProducer->queueBuffer(i, input, &output);\n}\n\n=== [2] 消费端 acquireBuffer 连带取出 fence ===\n[/frameworks/native/libs/gui/BLASTBufferQueue.cpp]\nvoid BLASTBufferQueue::processNextBufferLocked(bool useNextTransaction) {\n    BufferItem bufferItem;\n    mBufferItemConsumer->acquireBuffer(&bufferItem, 0, false);\n\n    t->setBuffer(mSurfaceControl, buffer, releaseCallbackId,\n                 releaseBufferCallback);\n    t->setAcquireFence(mSurfaceControl,          // fence 交给 SF\n            bufferItem.mFence ? new Fence(bufferItem.mFence->dup())\n                              : Fence::NO_FENCE);\n    // 注意 dup()：不抢所有权，避免提前关闭 fd\n}\n\n=== [3] SF 把 fence 落到 Layer ===\n[/frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp]\nuint32_t SurfaceFlinger::setClientStateLocked(...) {\n    if (what & layer_state_t::eAcquireFenceChanged) {\n        if (layer->setAcquireFence(s.acquireFence))\n            flags |= eTraversalNeeded;\n    }\n    if (layer->setBuffer(buffer, s.acquireFence, postTime, ...)) {\n        flags |= eTraversalNeeded;\n    }\n}\n\n=== [4] Layer 保存到绘制状态 ===\nmDrawingState.buffer       = buffer;\nmDrawingState.acquireFence = fence;\n\n=== [5] 合成前等待 fence ===\n[/frameworks/native/services/surfaceflinger/BufferLayer.cpp]\nBufferLayer::latchBuffer() {\n    // If the head buffer's acquire fence hasn't signaled yet,\n    // return and try again later\n    if (!fenceHasSignaled()) {\n        mFlinger->signalLayerUpdate();   // 下轮再来\n        return false;\n    }\n    ...  // 到这里才真正 updateTexImage / updateActiveBuffer\n}\n\n=== [6] DEVICE 层还要把 fence 传给 HWC ===\n[/frameworks/native/services/surfaceflinger/DisplayHardware/ComposerHal.cpp]\nError Composer::setLayerBuffer(Display display, Layer layer,\n        uint32_t slot, const sp<GraphicBuffer>& buffer, int acquireFence) {\n    mWriter.setLayerBuffer(slot, handle, acquireFence);\n}\n// CLIENT 层不需要：HWC 只需与 client target 的 fence 同步",
+        "note": "第 [2] 步的 `mFence->dup()` 是个值得注意的细节。fence 以 fd 形式存在，复制时如果直接赋值就会有两个对象持有同一个 fd，谁先析构谁把它关掉，另一个就拿到无效 fd。dup() 让新 Fence 拥有独立的 fd，各自管理生命周期。这类「fd 所有权」问题在图形系统里到处都是，也是内存/句柄泄漏的常见来源。"
+      },
+      "car": "车机上「界面偶发卡一帧」的一种典型原因是应用侧的 acquireFence 迟到。比如某个车控 HMI 界面在 onDraw 里读了车辆信号（跨进程），偶发阻塞导致 GPU 提交延迟、fence 迟迟不 signal，SF 的 latchBuffer 就只能重试。用户看到的现象是「这个界面偶尔顿一下」，日志里什么都没有。查法就是 trace 里看 latchBuffer 重试次数与 fence 等待时间——这个指标能直接把「应用慢」从「系统慢」里分出来。",
+      "pitfalls": [
+        "以为 queueBuffer 之后 buffer 就可用，实际要等 acquireFence signal。",
+        "传递 fence 时 dup 写错或漏掉，导致 fd 提前关闭或泄漏。",
+        "latchBuffer 重试时以为是 SF 的 bug，其实是应用渲染慢。",
+        "CLIENT 层的 fence 重复等待，白白增加延迟。",
+        "DEVICE 层传 fence 时传了空值，HWC 在 buffer 未就绪时开始叠加，出现花屏。",
+        "把「等 fence」与「等 VSync」混为一谈，排查方向错。"
+      ],
+      "quiz": [
+        {
+          "q": "acquireFence 的原始产生点是？",
+          "o": [
+            "HWC present 之后",
+            "Surface::queueBuffer 的 fenceFd 参数（渲染后端提供）",
+            "SurfaceFlinger::init"
+          ],
+          "a": 1,
+          "w": "生产者提交 buffer 时把「我画完了会通知你」的凭证一并传入，这就是 acquireFence 的来源。"
+        },
+        {
+          "q": "latchBuffer 里 fence 未 signal 时的处理是？",
+          "o": [
+            "强行使旧 buffer",
+            "返回并发起 signalLayerUpdate，下一轮再试",
+            "丢弃这一帧"
+          ],
+          "a": 1,
+          "w": "不能碰未就绪的数据，所以只能下轮再来。表现为该帧推迟，本质是应用侧渲染慢。"
+        },
+        {
+          "q": "CLIENT 合成的层需要把 acquireFence 传给 HWC 吗？",
+          "o": [
+            "需要",
+            "不需要，HWC 只需与 client target 的 acquireFence 同步",
+            "只传部分"
+          ],
+          "a": 1,
+          "w": "CLIENT 层由 GPU 消费并画进 client target，HWC 只消费合层结果。所以只需 client target 的 fence，不需要每层的。"
+        }
+      ],
+      "task": "用 perfetto 抓一段「应用滑动 + SF 合成」的 trace，找到 latchBuffer 的 slice，数出重复次数并量出每次重试的间隔。然后对比「静止界面」与「快速滑动」两种场景，说明重试次数变化的原因。",
+      "recap": [
+        "acquireFence 由生产者在 queueBuffer 时给出，经 BLASTBufferQueue → Transaction → Layer 一路传到合成阶段。",
+        "latchBuffer 遇到未 signal 的 fence 只能下轮再试，表现为该帧推迟——根因在应用侧渲染耗时。",
+        "DEVICE 层要把 fence 传给 HWC；CLIENT 层只需 client target 的 fence。"
+      ]
+    },
+    {
+      "id": "s15-21",
+      "title": "releaseFence：消费者说「我用完了」以及 Fence 的实现细节",
+      "from": [
+        31
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "如果 acquireFence 是「画完了」，那 releaseFence 就是「用完了」。生产者要复用一块 buffer，必须等这个信号——否则它会在消费者还在读的时候覆写内容。BUS 上这两条 fence 一前一后，构成完整的环形保护。",
+      "scene": "你的应用连续申请 buffer 时偶发卡住，dequeueBuffer 一直阻塞。查下来是 releaseFence 迟迟不回：HWC 侧有积压，导致上一帧的 buffer 一直没被宣布「用完」，生产者拿不到可用的 slot。",
+      "analogy": "两条 fence 像「共享单车的借还记录」：借出（acquire）时记录「你什么时候能用」，归还（release）时记录「你什么时候用完」。没有归还记录，别人就不能再用这辆车——车就「卡在」你名下，系统可用车数越来越少，最后谁都借不到。",
+      "goal": "能说清 DEVICE 层与 CLIENT 层的 releaseFence 来源不同（前者来自 HWC，后者来自 client target 的 acquireFence）；能描述 presentAndGetFrameFences → onLayerDisplayed → releaseBuffer 的回收链；能说出 Fence 的 C++/C/内核三层分工与 sw_sync 的用途。",
+      "terms": [
+        {
+          "k": "presentAndGetFrameFences",
+          "v": "HWC present 之后取回 presentFence 与每个 Layer 的 releaseFence。"
+        },
+        {
+          "k": "Fence::merge",
+          "v": "把多个 fence 合成一个：全部 signal 后新的才 signal。用于 Client 层合并 HWC fence 与 clientTargetAcquireFence。"
+        },
+        {
+          "k": "onLayerDisplayed",
+          "v": "把 releaseFence 通知给 Layer，进而通过回调传回 BLASTBufferQueue。"
+        },
+        {
+          "k": "releaseBufferCallback",
+          "v": "BLASTBufferQueue 在 setBuffer 时注册的回调，收到 releaseFence 后执行 releaseBuffer。"
+        },
+        {
+          "k": "onFrameCommitted",
+          "v": "FramebufferSurface 的提交完成回调，取 presentFence 并释放上一块 buffer。"
+        },
+        {
+          "k": "sync_wait",
+          "v": "libsync 提供的阻塞等待接口，直到 fence 被 signal 或超时。"
+        },
+        {
+          "k": "sw_sync",
+          "v": "内核软件 fence 实现，用时间线（timeline）模拟同步点，常用于测试与无硬件支持场景。"
+        }
+      ],
+      "points": [
+        "releaseFence 的来源按合成方式分两类，这是本课最核心的知识点。DEVICE 层由 HWC 直接消费 buffer，所以 releaseFence 来自 HWC（它知道扫描完的时刻）；CLIENT 层由 GPU 消费并画进 client target，GPU 画完就意味着这些层的 buffer 可以释放，所以用 client target 的 acquireFence 充当 releaseFence。",
+        "Client 层的 fence 还要 merge。因为这一帧可能既有 HWC 侧的 fence（client target 送显），又有 client target 的 acquireFence（GPU 画完）。两者都 signal 才算真正「用完」，所以用 Fence::merge 合成一个。代码里能看到 releaseFence = Fence::merge(\"LayerRelease\", releaseFence, frame.clientTargetAcquireFence)。",
+        "回收链是三跳：Output::postFramebuffer → presentAndGetFrameFences（拿 fence）→ 对每个层调 onLayerDisplayed(releaseFence) → 经 Binder 回调到 BLASTBufferQueue 的 releaseBufferCallback → releaseBuffer 把 slot 还给队列。生产者下一次 dequeueBuffer 才能拿到它。任何一跳断了，buffer 就「卡住」。",
+        "FramebufferSurface 自己也有 release 逻辑。它作为消费者持有上一块 buffer，在 onFrameCommitted 里取 presentFence、addReleaseFence、releaseBufferLocked。这样 FramebufferSurface 的 buffer 也能回到队列，供 RenderEngine 下次 dequeue。注意这里用的是 presentFence（真正上屏完成的时刻），不是 acquireFence。",
+        "Fence 的三层实现分工要清楚：内核 sync driver 是唯一真正做事的地方；libsync 是 C 封装（sync_wait / sync_merge / sync_inc）；Fence 类是 C++ 封装（构造时接管 fd，析构时关闭）。sw_sync 是内核里的软件实现，用「时间线 + 计数器」模拟同步点，非常适合做单元测试与无硬件同步的嵌入式平台。"
+      ],
+      "steps": [
+        {
+          "t": "先判断是哪一类层的 releaseFence 出问题",
+          "d": "DEVICE 层查 HWC 是否返回了 fence（getReleaseFences）；CLIENT 层查 client target 的 acquireFence 是否 signal。两类查法不同。"
+        },
+        {
+          "t": "确认回收链是否走完",
+          "d": "从 postFramebuffer 一路看到 releaseBuffer，看哪一跳没执行。常见是 onLayerDisplayed 之后 Binder 回调丢失。"
+        },
+        {
+          "t": "验证 dequeueBuffer 阻塞是否由 fence 引起",
+          "d": "trace 里看 dequeueBuffer 的等待时长与此时队列中可用 slot 数。slot 都处于 ACQUIRED 且 fence 未回，就是 releaseFence 堵了。"
+        },
+        {
+          "t": "检查 fence merge 是否被跳过",
+          "d": "Client 层的 merge 少了 clientTargetAcquireFence，会导致「buffer 提前被宣布用完」，表现为花屏而不是卡顿。两个方向都要查。"
+        },
+        {
+          "t": "用 libsync 写单测验证同步语义",
+          "d": "用 sw_sync 创建时间线，模拟「生产-消费-释放」时序，验证你的等待逻辑在 timeout、提前 signal、重复 signal 下的行为。"
+        }
+      ],
+      "code": {
+        "title": "releaseFence 的两类来源与回收链",
+        "body": "=== postFramebuffer：取 fence 并回传 ===\n[/frameworks/native/services/surfaceflinger/CompositionEngine/src/Output.cpp]\nvoid Output::postFramebuffer() {\n    mRenderSurface->flip();\n    auto frame = presentAndGetFrameFences();   // 关键：present + 取 fence\n    mRenderSurface->onPresentDisplayCompleted();\n\n    for (auto* layer : getOutputLayersOrderedByZ()) {\n        sp<Fence> releaseFence = Fence::NO_FENCE;\n\n        // [A] DEVICE 层：fence 来自 HWC\n        if (auto hwcLayer = layer->getHwcLayer()) {\n            if (auto f = frame.layerFences.find(hwcLayer);\n                    f != frame.layerFences.end()) {\n                releaseFence = f->second;\n            }\n        }\n\n        // [B] 有 CLIENT 合成时，还要与 client target 的 acquire fence 合并\n        if (outputState.usesClientComposition) {\n            releaseFence = Fence::merge(\"LayerRelease\",\n                    releaseFence, frame.clientTargetAcquireFence);\n        }\n\n        layer->getLayerFE().onLayerDisplayed(releaseFence);\n    }\n}\n\n=== releaseFence 回传到生产者 ===\nBufferStateLayer::onLayerDisplayed(releaseFence)\n    -> mPreviousReleaseFence = releaseFence\n    -> Binder 回调 releaseBufferCallback\n    -> BLASTBufferQueue::releaseBuffer\n    -> slot 归还队列 -> 生产者可 dequeueBuffer\n\n=== FramebufferSurface 自己的回收 ===\nvoid FramebufferSurface::onFrameCommitted() {\n    if (mHasPendingRelease) {\n        sp<Fence> fence = mHwc.getPresentFence(mDisplayId);\n        addReleaseFence(mPreviousBufferSlot, mPreviousBuffer, fence);\n        releaseBufferLocked(mPreviousBufferSlot, mPreviousBuffer);\n    }\n}\n\n=== 两类来源对照 ===\n  DEVICE 层: releaseFence = HWC 给的 layerFence\n  CLIENT 层: releaseFence = merge(HWC fence, clientTargetAcquireFence)\n\n=== Fence 三层实现 ===\n  内核    sync driver / sw_sync  <- 唯一真正执行同步的地方\n  libsync sync_wait / sync_merge / sync_inc\n  Fence   Fence::wait / Fence::merge（C++ 封装，析构关 fd）",
+        "note": "代码里那句注释很关键：\"The layer buffer from the previous frame (if any) is released by HWC only when the release fence from this frame (if any) is signaled.\" 注意是「上一帧的 buffer」由「这一帧的 fence」来释放——因为 HWC 在合成第 N 帧时还在用第 N-1 帧的 buffer，只有第 N 帧完成后第 N-1 帧才真正安全。这个「隔一帧释放」的时序搞错，就会出现「同一块 buffer 同时被两帧使用」，是花屏的高频原因。"
+      },
+      "car": "多屏车机上 releaseFence 的一个真实陷阱是「慢屏拖累快屏」。假设主屏 60Hz、副屏 30Hz，如果两块屏共享某些 buffer（比如同一个应用同时显示在两屏上），慢屏的 releaseFence 会晚到，导致生产者拿不到 buffer，反过来拖慢快屏的帧率。解法是「跨屏共享内容时用拷贝而不是共享 buffer」，或者保证两个屏的消费节奏匹配。这类问题在「中控与副驾屏显示同一个视频」的场景里很典型。",
+      "pitfalls": [
+        "以为所有层的 releaseFence 都来自 HWC，漏掉 CLIENT 层的 merge 逻辑。",
+        "把「这一帧的 fence 释放这一帧的 buffer」当正常，实际是释放上一帧的。",
+        "dequeueBuffer 阻塞时只查应用代码，不看队列里 slot 是否都被 ACQUIRED。",
+        "merge 顺序或参数写错，导致 fence 永远不 signal（buffer 永久卡住）。",
+        "Fence 类析构时机不当，提前关闭 fd，另一端拿到无效句柄。",
+        "在无硬件同步支持的平台上不知道用 sw_sync，误以为功能做不了。"
+      ],
+      "quiz": [
+        {
+          "q": "CLIENT 合成层的 releaseFence 由什么组成？",
+          "o": [
+            "只有 HWC 的 layerFence",
+            "merge(HWC fence, clientTargetAcquireFence)",
+            "只有应用给的 fence"
+          ],
+          "a": 1,
+          "w": "CLIENT 层的 buffer 由 GPU 消费，GPU 画完即可释放；同时 client target 还要送显。两者都完成才真正用完，所以要 merge。"
+        },
+        {
+          "q": "HWC 合成第 N 帧时，它的 releaseFence 释放的是哪一帧的 buffer？",
+          "o": [
+            "第 N 帧",
+            "第 N-1 帧（上一帧）",
+            "第 N+1 帧"
+          ],
+          "a": 1,
+          "w": "HWC 合成第 N 帧时仍在用第 N-1 帧的 buffer，只有第 N 帧完成后上一帧才真正安全可释放。"
+        },
+        {
+          "q": "Fence 真正执行同步的层次是？",
+          "o": [
+            "Java 层",
+            "内核 sync driver（含 sw_sync 软件实现）",
+            "应用进程"
+          ],
+          "a": 1,
+          "w": "libsync 与 Fence 类都只是封装，真正的同步在内核驱动里完成。sw_sync 是内核内的软件实现。"
+        }
+      ],
+      "task": "写一个基于 sw_sync 的小实验：创建时间线，生产者 wait release fence 后才覆写 buffer，消费者 wait acquire fence 后才读取。故意让消费者延迟 500ms 再 signal，观察生产者的阻塞时长，并验证「不等 release fence 就覆写」会导致内容错乱。",
+      "recap": [
+        "DEVICE 层 releaseFence 来自 HWC；CLIENT 层是 merge(HWC fence, clientTargetAcquireFence)。",
+        "回收链：postFramebuffer → onLayerDisplayed → Binder 回调 → releaseBuffer → slot 归还。",
+        "HWC 用「这一帧的 fence」释放「上一帧的 buffer」；Fence 真正实现在内核，libsync 与 Fence 类是封装。"
+      ]
+    },
+    {
+      "id": "s15-22",
+      "title": "Gralloc 架构：图形内存到底由谁分配",
+      "from": [
+        32
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "应用要一块图形内存，最终是向 Gralloc HAL 申请。Gralloc 分两个接口：allocator 负责「申请和释放」，mapper 负责「锁定、读写、解锁」。这套分工是 Android 图形内存管理的骨架。",
+      "scene": "你要在 native 层给解码器直接分配一块输出缓冲，却发现不知道走哪条路：GraphicBufferAllocator？AHardwareBuffer_allocate？还是直接用 gralloc 的 IMapper？三条路都能通，但它们的生命周期与跨进程语义不同。",
+      "analogy": "Gralloc 像「物业的水电开户」：allocator 是「开户/销户」窗口（申请与释放），mapper 是「抄表/维修」窗口（访问与操作）。你不能拿着开户单直接去抄表——两个窗口各管一段。而 native_handle 就是那张「房号+表号」的凭证，谁拿着都能找到对应的表。",
+      "goal": "能说出 allocator 与 mapper 两个 HAL 接口各自的职责边界；能解释 native_handle_t 里 numFds / numInts / data 三段结构的意义；能区分 AHardwareBuffer（上层稳定 API）与 GraphicBuffer（native 内部类）的关系。",
+      "terms": [
+        {
+          "k": "Gralloc",
+          "v": "Graphics Memory Allocator，图形内存分配器。HAL 层模块，通常由 SoC 厂商实现（如 Mali gralloc）。"
+        },
+        {
+          "k": "IAllocator",
+          "v": "gralloc allocator HAL 接口。提供 allocate / freeBuffer，负责图形内存的申请与释放。"
+        },
+        {
+          "k": "IMapper",
+          "v": "gralloc mapper HAL 接口。提供 importBuffer / lock / unlock / freeBuffer，负责访问与操作。"
+        },
+        {
+          "k": "native_handle_t",
+          "v": "跨进程传递的句柄结构：numFds（文件描述符个数）、numInts（整数属性个数）、data[]（混合数组）。"
+        },
+        {
+          "k": "buffer_handle_t",
+          "v": "指向 native_handle_t 的指针，是 Android 图形系统里「一块 buffer」的通用标识。"
+        },
+        {
+          "k": "AHardwareBuffer",
+          "v": "面向应用的稳定 API（NDK），封装了 GraphicBuffer 的能力，跨进程/跨版本更可靠。"
+        },
+        {
+          "k": "usage bits",
+          "v": "用途标志位（GRALLOC_USAGE_HW_RENDER / HW_TEXTURE / HW_COMPOSER / HW_FB 等），决定内存放在哪类内存池、如何布局。"
+        }
+      ],
+      "points": [
+        "两个接口的分工是「生命周期」与「访问操作」的分工。allocator 只在「生」与「死」两个时刻被调用（allocate / freeBuffer）；mapper 在中间所有时刻被调用（importBuffer / lock / unlock）。分开的原因是它们可能跑在不同进程：生产进程用 allocator 分配，消费进程用 mapper 映射访问。",
+        "native_handle_t 的结构是跨进程共享的关键。numFds 个文件描述符存在 data 前部，numInts 个整数属性存在后面。文件描述符就是那块 dma-buf 的句柄，整数里装 stride、format、宽高等元信息。跨进程传时，fd 会被 Binder 转成接收进程能用的 fd（指向同一块物理内存），整数原样拷贝。",
+        "GraphicBuffer 与 AHardwareBuffer 是「内部类」与「稳定 API」的关系。GraphicBuffer 在 frameworks/native 内部使用，接口不稳定；AHardwareBuffer 是对外（NDK）的稳定封装，底层仍落到 GraphicBuffer/Gralloc。新代码（尤其是跨版本、跨厂商的分层组件）应优先用 AHardwareBuffer，避免被内部接口变动打中。",
+        "usage bits 直接决定「这块内存在哪」。HW_RENDER 表示要给 GPU 渲染（可能在 GPU 本地内存）；HW_TEXTURE 表示要被 GPU 采样；HW_COMPOSER 表示要给显示控制器合成；HW_FB 表示要当帧缓冲。设错会带来性能灾难——比如本该 HW_RENDER 的设成 CPU 可读，就从显存挪到了系统内存，GPU 访问要过 PCIe/总线。",
+        "跨进程共享的本质是「传句柄，不传数据」。Binder 只传 native_handle 的属性（宽高、stride、format）与 fd；真正的显存是共享的物理内存。所以「GraphicBuffer 很大，Binder 传不动」这个担心是多余的——传的只有几十个字节。理解这一点，也就理解了为什么 buffer 一多就慢：慢的不是传输，是分配与映射。"
+      ],
+      "steps": [
+        {
+          "t": "先确认你要「分配」还是「访问」",
+          "d": "要新内存 → allocator（或 GraphicBuffer 构造）；要操作已有的 → mapper（lock / importBuffer）。别拿着 allocator 接口去做访问。"
+        },
+        {
+          "t": "确认 usage bits 与 format",
+          "d": "按真实用途设：GPU 渲染用 HW_RENDER，GPU 采样用 HW_TEXTURE，送显用 HW_COMPOSER。format 常用 RGBA_8888 / RGB_565 / YUV_420_888。"
+        },
+        {
+          "t": "确认 stride 与 size 的算法",
+          "d": "size = stride × height × bytesPerPixel，不是 width × height × bpp。stride 由 allocator 按对齐规则决定，构造后必须读回来。"
+        },
+        {
+          "t": "确认跨进程语义",
+          "d": "传给别的进程时用 flatten/unflatten（或 AHardwareBuffer 的 sendHandle），不要直接传指针。"
+        },
+        {
+          "t": "确认释放责任",
+          "d": "allocator 分配的由 allocator 释放；import 进来的由 mapper 释放引用。搞错会泄漏或二次释放。"
+        }
+      ],
+      "code": {
+        "title": "Gralloc 的两接口分工与三层抽象",
+        "body": "=== 两个 HAL 接口 ===\nIAllocator（生与死）\n    allocate(descriptor) -> buffer_handle_t\n    freeBuffer(buffer_handle_t)\n\nIMapper（中间所有访问）\n    importBuffer(handle, descriptor) -> buffer\n    lock(buffer, args) -> address\n    unlock(buffer)\n    freeBuffer(buffer)\n\n=== native_handle_t 结构 ===\nstruct native_handle_t {\n    int version;      // 结构版本\n    int numFds;       // 后跟多少个 fd\n    int numInts;      // 后跟多少个 int\n    int data[];       // 前 numFds 个是 fd，后面是 int 属性\n};\n//   data[0..numFds-1]  : dma-buf 的 fd（指向真实显存）\n//   data[numFds..]     : stride / format / width / height 等元信息\n\n=== 三层抽象 ===\n  AHardwareBuffer   面向 NDK 的稳定 API\n        |  内部封装\n  GraphicBuffer     frameworks/native 内部类（接口不稳定）\n        |  调用\n  Gralloc HAL       IAllocator + IMapper（厂商实现）\n\n=== 常用 usage bits ===\n  GRALLOC_USAGE_HW_RENDER     GPU 渲染目标\n  GRALLOC_USAGE_HW_TEXTURE    GPU 采样源\n  GRALLOC_USAGE_HW_COMPOSER   HWC 合成用\n  GRALLOC_USAGE_HW_FB         作为帧缓冲\n  GRALLOC_USAGE_SW_READ_OFTEN CPU 频繁读（会离开显存）\n\n=== size 算法（最易错）===\n  size = stride * height * bytesPerPixel(format)\n  // 不是 width * height * bpp！\n  // stride 由 allocator 按对齐决定，必须读回",
+        "note": "「传句柄不传数据」这一条要牢。很多人第一次做跨进程传图像时，会想着「把 2MB 的像素数组塞进 Binder」——那既慢又会撞上 Binder 事务大小限制（1MB 左右）。正确做法是分配一块 GraphicBuffer/AHardwareBuffer，把 native_handle 传过去，两端共享同一块物理内存。这也是 Camera、解码器、显示链路全都能「零拷贝」串起来的原因。"
+      },
+      "car": "车机上 Gralloc 的重要性被放大。因为整车可能有多个显示与摄像头通路，用错 usage bits 会导致「画面被迫走 CPU 拷贝」，功耗和延迟同时上升。比如倒车影像的 buffer 如果没设 HW_TEXTURE，GPU 采样时就要先把数据从系统内存搬到显存，多出几十毫秒——这在倒车场景里是可感知的。所以车载项目的图形内存配置，通常由系统团队与 SoC 厂商一起定，应用层不要自己乱设。",
+      "pitfalls": [
+        "把 allocator 当访问接口用，拿不到锁就无法读写。",
+        "用 width 而不是 stride 算 buffer 大小，图像斜切或越界。",
+        "usage bits 设错导致内存放在错误的内存池，性能暴跌。",
+        "跨进程直接传指针，崩溃或读到错误数据。",
+        "以为 GraphicBuffer 是稳定接口，跨版本升级时被打中。",
+        "释放责任搞错：allocator 分配的用 mapper 释放，或反之，导致泄漏/二次释放。"
+      ],
+      "quiz": [
+        {
+          "q": "Gralloc 中 allocator 与 mapper 的分工是？",
+          "o": [
+            "两者功能完全一样",
+            "allocator 管申请/释放（生与死），mapper 管导入/锁定/解锁（中间访问）",
+            "allocator 管读，mapper 管写"
+          ],
+          "a": 1,
+          "w": "按生命周期分：生与死归 allocator，中间所有访问归 mapper。这样生产者与消费者可以在不同进程各用各的接口。"
+        },
+        {
+          "q": "跨进程共享 GraphicBuffer 时，Binder 实际传的是什么？",
+          "o": [
+            "整块像素数据",
+            "native_handle 的属性（numFds/numInts/data 里的 fd 与元信息）",
+            "文件路径"
+          ],
+          "a": 1,
+          "w": "传的是句柄与少量属性，fd 指向同一块物理显存。像素数据不经过 Binder，所以大 buffer 也能高效共享。"
+        },
+        {
+          "q": "AHardwareBuffer 与 GraphicBuffer 的关系是？",
+          "o": [
+            "互不相关",
+            "AHardwareBuffer 是面向 NDK 的稳定封装，底层仍落到 GraphicBuffer/Gralloc",
+            "GraphicBuffer 是 AHardwareBuffer 的封装"
+          ],
+          "a": 1,
+          "w": "AHardwareBuffer 提供稳定 API，避免上层被 frameworks/native 内部接口变动影响。跨版本组件应优先用它。"
+        }
+      ],
+      "task": "用 NDK 的 AHardwareBuffer_allocate 分配三块 buffer：① RGBA_8888 + HW_RENDER；② RGBA_8888 + CPU_READ_OFTEN；③ YUV 格式。分别用 AHardwareBuffer_lock 访问并测读写 1080p 一次的耗时，对比三者的性能差异并解释原因。",
+      "recap": [
+        "Gralloc 分 allocator（申请/释放）与 mapper（导入/锁定/解锁）两个 HAL 接口。",
+        "native_handle_t = numFds + numInts + data[]，跨进程传的是句柄与属性，不是像素。",
+        "AHardwareBuffer 是稳定 API；usage bits 决定内存落在哪，设错代价很大。"
+      ]
+    },
+    {
+      "id": "s15-23",
+      "title": "GraphicBuffer 的创建与跨进程共享（两讲合并）",
+      "from": [
+        33,
+        34
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "GraphicBuffer 的跨进程共享看起来神奇，其实只有四步：flatten 序列化属性 → Binder 传 buffer 与 fds → unflatten 在消费进程重建 → importBuffer 映射。理解这四步，你就明白为什么「共享一块 8MB 的图」只需要传几十个字节。",
+      "scene": "你在排查「为什么消费进程拿到的图是花的」，dump 出 native_handle 后发现 stride 比预期大 32 字节——flatten 时宽度传对了，但消费端按 width 算 size，把对齐填充当成了像素。因为共享的是同一块内存，两端算 size 的规则必须一致。",
+      "analogy": "flatten/unflatten 像「寄一张取件单」：你把「仓库位置（fd）+ 箱子尺寸（宽高 stride format）」写在单子上寄出去（Binder），对方拿着单子去同一个仓库取货（映射同一块物理内存）。货没动过，动的只有单子。所以「单子上的尺寸」必须写准——写错了对方就会取错量。",
+      "goal": "能写出 GraphicBuffer::flatten 里 buf[0..12] 各字段的含义；能解释为什么 fd 与 int 要放在两个数组里传；能说出 unflatten 时的两个安全校验（版本字与数量上限）及其防的是什么攻击。",
+      "terms": [
+        {
+          "k": "flatten",
+          "v": "把 GraphicBuffer 的关键属性序列化到 buffer（int 数组）与 fds（fd 数组），供 Binder 传输。"
+        },
+        {
+          "k": "unflatten",
+          "v": "在接收进程按 buffer 与 fds 重建 ANativeWindowBuffer，关键是重建 handle。"
+        },
+        {
+          "k": "GB01 / GBFR",
+          "v": "版本魔数。GB01 是 64 位 usage（13 个 int），GBFR 是老的 32 位 usage（12 个 int）。"
+        },
+        {
+          "k": "mTransportNumFds / mTransportNumInts",
+          "v": "该 handle 需要传输的 fd 数与 int 数，由 Gralloc 决定。"
+        },
+        {
+          "k": "getFlattenedSize",
+          "v": "计算序列化后需要的字节数：(13 + mTransportNumInts) × sizeof(int)。"
+        },
+        {
+          "k": "importBuffer",
+          "v": "在接收进程把 handle 导入 mapper，才能真正 lock 访问。"
+        },
+        {
+          "k": "数量上限校验",
+          "v": "unflatten 里限制 numFds/numInts < 4096，防止恶意/损坏的 handle 造成越界与溢出。"
+        }
+      ],
+      "points": [
+        "flatten 的输出分两部分：buffer（int 数组）装元信息，fds（fd 数组）装文件描述符。分成两个数组是 Binder 的要求——fd 需要特殊处理（内核要把它转换成接收进程可用的 fd），不能和普通数据混在一起。所以你在代码里看到 memcpy(fds, handle->data, numFds*4) 与 memcpy(buf+13, handle->data+numFds, numInts*4) 两段。",
+        "buf 的前 13 个 int 有固定含义：buf[0] = 版本魔数（GB01/GBFR）、buf[1..4] = width/height/stride/format、buf[5] = layerCount、buf[6] 与 buf[12] = usage 的低/高 32 位、buf[7..8] = mId 的高/低 32 位、buf[9] = generationNumber、buf[10..11] = numFds 与 numInts。理解这个布局，你就能手工解析任何一段 flatten 数据。",
+        "版本魔数是向前兼容的关键。老版本用 GBFR（usage 只有 32 位，共 12 个 int），新版本用 GB01（usage 64 位，共 13 个 int）。unflatten 时先读 buf[0] 判断版本，再决定 flattenWordCount 是 12 还是 13。这解释了为什么「同一个系统里新旧组件混跑」还能工作。",
+        "安全校验不是可选项。unflatten 里限制了 numFds 与 numInts 必须小于 4096，且 size 不能小于最小长度。这两个检查防的是「构造一个恶意 handle 让接收进程越界读写」——因为 handle 来自另一个进程（可能不可信），必须当成不可信输入处理。历史上这类漏洞在图形子系统里出过多次。",
+        "共享完成后还有一步：importBuffer。unflatten 只重建了 handle 结构，真正能 lock/读写要调 mapper 的 importBuffer。这一步会做实际的 mmap。所以完整链路是 flatten → Binder → unflatten → importBuffer → lock → 读写 → unlock → freeBuffer。少最后几步，你只是「拿到了门牌号，还没进屋」。"
+      ],
+      "steps": [
+        {
+          "t": "先确认传输方向与进程",
+          "d": "谁分配（生产进程，用 allocator）、谁使用（消费进程，用 mapper）。跨进程时只能传 handle，不能传指针。"
+        },
+        {
+          "t": "用 flatten 序列化",
+          "d": "按 getFlattenedSize 与 getFdCount 准备好 buffer 与 fds 数组，调 flatten。注意它会推进两个指针，不要复用原指针。"
+        },
+        {
+          "t": "通过 Binder 传两个数组",
+          "d": "Parcel 里写 buffer 数组与 fds 数组。接收端读出后传给 unflatten。"
+        },
+        {
+          "t": "unflatten 后立刻 importBuffer",
+          "d": "unflatten 只重建结构，必须 importBuffer 才能真正访问。忘了这步会在 lock 时失败。"
+        },
+        {
+          "t": "两端统一按 stride 算尺寸",
+          "d": "接收端必须用 unflatten 得到的 stride，不能自己按 width 算。算错就是「花屏、斜切、越界」三连。"
+        },
+        {
+          "t": "用完释放引用",
+          "d": "mapper 的 freeBuffer 释放引用；分配端由 allocator 释放。引用计数归零时内存才真正回收。"
+        }
+      ],
+      "code": {
+        "title": "flatten / unflatten 的字段布局与安全校验",
+        "body": "=== flatten：元信息进 buffer，fd 进 fds ===\nsize_t GraphicBuffer::getFlattenedSize() const {\n    return (13 + (handle ? mTransportNumInts : 0)) * sizeof(int);\n}\nsize_t GraphicBuffer::getFdCount() const {\n    return handle ? mTransportNumFds : 0;\n}\n\nstatus_t GraphicBuffer::flatten(void*& buffer, size_t& size,\n                                 int*& fds, size_t& count) const {\n    int32_t* buf = static_cast<int32_t*>(buffer);\n    buf[0]  = 'GB01';              // 版本魔数（64 位 usage）\n    buf[1]  = width;\n    buf[2]  = height;\n    buf[3]  = stride;\n    buf[4]  = format;\n    buf[5]  = layerCount;\n    buf[6]  = int(usage);           // usage 低 32 位\n    buf[7]  = int32_t(mId >> 32);   // id 高 32 位\n    buf[8]  = int32_t(mId & 0xFFFFFFFF);\n    buf[9]  = mGenerationNumber;\n    buf[10] = mTransportNumFds;     // fd 个数\n    buf[11] = mTransportNumInts;    // int 个数\n    buf[12] = int(usage >> 32);     // usage 高 32 位\n\n    if (handle) {\n        memcpy(fds, handle->data,\n               mTransportNumFds * sizeof(int));       // fd 段\n        memcpy(buf + 13, handle->data + handle->numFds,\n               mTransportNumInts * sizeof(int));      // int 段\n    }\n    buffer = (uint8_t*)buffer + sizeNeeded;\n    size  -= sizeNeeded;\n    fds   += mTransportNumFds;\n    count -= mTransportNumFds;\n}\n\n=== unflatten：判版本 + 安全校验 ===\nuint32_t flattenWordCount;\nif (buf[0] == 'GB01')      flattenWordCount = 13;  // 64 位 usage\nelse if (buf[0] == 'GBFR') flattenWordCount = 12;  // 老版本\nelse return BAD_TYPE;\n\nconst size_t numFds  = buf[10];\nconst size_t numInts = buf[11];\nconst size_t maxNumber = 4096;\nif (numFds >= maxNumber ||\n        numInts >= (maxNumber - flattenWordCount)) {\n    // 防御恶意/损坏 handle：清空状态并返回错误\n    return BAD_VALUE;\n}\n\n=== 完整链路 ===\n  flatten  ->  Binder(buffer + fds)  ->  unflatten\n        ->  mapper->importBuffer(handle)   // 真正 mmap\n        ->  lock -> 读写 -> unlock -> freeBuffer\n\n=== 为什么只需传几十字节 ===\n  Binder 传的: 13 个 int (~52B) + numInts*4 + numFds*4\n  实际显存: 由 fd 指向的共享物理内存（8MB 也不影响传输量）",
+        "note": "「13 个 int + 少量 fd」这个规模值得记住，它解释了 Android 图形系统的高效来源。但也别忘了代价在别处：分配一块新 buffer（allocator allocate）与映射一块 buffer（importBuffer）都不便宜。所以高性能场景要「复用 buffer 池」而不是每帧新分配——这正是 BufferQueue 存在的意义之一。"
+      },
+      "car": "车机上跨进程传图像非常常见（摄像头 → 感知 → 显示 → 编码），每一跳都是 flatten/unflatten/import。这意味着「跨进程跳数」直接决定延迟与 CPU 占用。所以好的车载架构会尽量减少跳数：能用一块 buffer 从头传到尾就别中间拷贝一次。这也是为什么「零拷贝」在车载影像方案里是核心卖点——它不是营销词，是实打实的几十毫秒延迟与几十个百分点 CPU。",
+      "pitfalls": [
+        "以为 Binder 会传像素数据，担心「大图传不动」。实际只传句柄与属性。",
+        "unflatten 后忘记 importBuffer，lock 时失败。",
+        "接收端按 width 算 size 而不是用 stride，花屏/斜切。",
+        "忽略版本魔数，把 GBFR（12 int）按 GB01（13 int）解析，字段全错位。",
+        "不校验 numFds/numInts 上限，接收恶意 handle 时越界。",
+        "每帧新分配 GraphicBuffer 而不是复用池，性能被分配开销拖住。"
+      ],
+      "quiz": [
+        {
+          "q": "flatten 把什么放进 fds 数组？",
+          "o": [
+            "像素数据",
+            "native_handle 里的文件描述符（指向 dma-buf）",
+            "宽高属性"
+          ],
+          "a": 1,
+          "w": "fd 需要 Binder 特殊处理才能跨进程，所以单独放一个数组；宽高等属性放在 int 数组里。"
+        },
+        {
+          "q": "unflatten 时为什么要读 buf[0] 的魔数？",
+          "o": [
+            "为了校验文件完整性",
+            "为了区分 GB01（13 个 int，64 位 usage）与 GBFR（12 个 int，老版本）",
+            "为了解密"
+          ],
+          "a": 1,
+          "w": "不同版本的 flatten 布局不同，必须先判版本再决定字段偏移，否则整套字段错位。这是向前兼容的关键。"
+        },
+        {
+          "q": "unflatten 完成后还需要做什么才能访问数据？",
+          "o": [
+            "什么都不用做",
+            "调用 mapper 的 importBuffer 完成映射",
+            "调用 allocator 重新分配"
+          ],
+          "a": 1,
+          "w": "unflatten 只重建 handle 结构，真正访问要 importBuffer 做 mmap。少了这步 lock 会失败。"
+        }
+      ],
+      "task": "写一个小程序：在 native 层创建一个 GraphicBuffer，flatten 到一个字节数组里，打印出 13 个 int 的值并标注每个字段含义。然后故意把 buf[0] 改成错误值再 unflatten，观察返回的错误码，验证版本校验生效。",
+      "recap": [
+        "flatten 把元信息写 int 数组、fd 写单独数组；buf[0..12] 有固定含义，buf[0] 是版本魔数。",
+        "unflatten 先判版本再解析，并限制 numFds/numInts < 4096 防越界。",
+        "完整链路是 flatten → Binder → unflatten → importBuffer → lock/读写/unlock → freeBuffer。"
+      ]
+    },
+    {
+      "id": "s15-24",
+      "title": "GraphicBuffer 的释放与 Allocator/Mapper 服务的获取（两讲合并）",
+      "from": [
+        35,
+        36
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "最后一块拼图是「谁负责释放」和「服务怎么拿到」。GraphicBuffer 用引用计数释放；allocator 与 mapper 两个 HAL 服务通过不同的方式获取（Binderized 或 Passthrough）。这两件事搞错，就会出现「内存泄漏」与「初始化失败」两类经典问题。",
+      "scene": "某个车机应用跑久了就 OOM，dump 显示 GraphicBuffer 数量一直涨。查下来是把 GraphicBuffer 存进了一个静态 Map 做缓存，从不清理——引用计数永远不归零。因为图形内存不计入 Java heap，Java 的 GC 完全看不到它。",
+      "analogy": "GraphicBuffer 的释放像「合租房退租」：只有所有室友（引用者）都搬走，房子才真正空出来。你一个人搬走不等于房子能重新分配。而「把 buffer 存静态 Map」相当于「一直有人占着房但不来住」——资源被永久占用。",
+      "goal": "能说清 GraphicBuffer 的引用计数释放机制与「不计入 Java heap」这个关键事实；能区分 Binderized HAL 与 Passthrough HAL 的差异与各自适用场景；能说出 GraphicBufferMapper/Allocator 各自是通过哪个服务、哪条路径拿到的。",
+      "terms": [
+        {
+          "k": "引用计数",
+          "v": "GraphicBuffer 继承 RefBase（或使用 shared_ptr 语义），最后一个引用释放时才真正 freeBuffer。"
+        },
+        {
+          "k": "不计入 Java heap",
+          "v": "图形内存分配在 native 侧，Java GC 看不到。必须显式释放（close/置空引用）。"
+        },
+        {
+          "k": "Binderized HAL",
+          "v": "HAL 实现跑在独立进程，通过 hwbinder 提供服务。灵活但多一次 IPC 开销。"
+        },
+        {
+          "k": "Passthrough HAL",
+          "v": "HAL 实现被加载进调用方进程（dlopen 方式），无 IPC 开销，适合高频小操作。"
+        },
+        {
+          "k": "android.hardware.graphics.allocator",
+          "v": "allocator HAL 服务名。提供 IAllocator 接口。"
+        },
+        {
+          "k": "android.hardware.graphics.mapper",
+          "v": "mapper HAL 服务名。提供 IMapper 接口。"
+        },
+        {
+          "k": "Gralloc4Allocator",
+          "v": "allocator 的客户端封装，内部通过 service 或 passthrough 获得 IAllocator。"
+        }
+      ],
+      "points": [
+        "释放靠引用计数，最后一个引用消失才真正归还。这条机制干净但有陷阱：因为图形内存不在 Java heap 里，Java 的 GC 完全感知不到它。所以「把 Bitmap/GraphicBuffer 存进静态集合做缓存」是最典型的泄漏写法——Java 侧看不出任何内存增长，native 侧却一直涨。",
+        "Binderized 与 Passthrough 的取舍是「隔离性 vs 性能」。Binderized 把 HAL 放到独立进程，崩溃不会带崩调用方，也能做权限隔离；但每次调用都过 hwbinder，高频小操作开销明显。Passthrough 直接 dlopen 进调用方进程，零 IPC，但 HAL 崩了调用方也崩。所以高性能图形路径常倾向 passthrough，关键服务倾向 binderized。",
+        "allocator 与 mapper 可以分别选择模式，不要求一致。实际系统里常见组合是「allocator 走 binderized（因为分配频率低、需要隔离），mapper 走 passthrough（因为 lock/unlock 频率高、要性能）」。理解这个组合思路，比记「哪个是哪种模式」有用得多。",
+        "客户端封装的价值是「屏蔽模式差异」。Gralloc4Allocator、GraphicBufferMapper 这些类内部会根据系统配置决定走 service 还是 dlopen，上层代码不用关心。所以应用/框架代码应该用封装类，而不是自己去 getService 拿 IAllocator——后者会把模式耦合进你的代码。",
+        "释放路径有两个容易混淆的点：① allocator 的 freeBuffer 才是真正释放内存；② mapper 的 freeBuffer 只是「释放在 mapper 侧的引用/映射」。如果一块 buffer 是 import 进来的，你在 mapper 侧释放后，分配端仍持有内存，直到它也释放。搞错这两个语义，就会出现「以为释放了其实没释放」或「二次释放崩溃」。"
+      ],
+      "steps": [
+        {
+          "t": "先确认 buffer 是谁分配的",
+          "d": "自己 allocate 的由自己负责到底；别人传进来的只负责释放自己的引用。这个归属决定了你调哪个 freeBuffer。"
+        },
+        {
+          "t": "检查有没有「长期持有」的地方",
+          "d": "静态 Map、单例字段、缓存都是泄漏高发点。用 refcount/弱引用，或加容量上限与淘汰策略。"
+        },
+        {
+          "t": "确认服务获取方式是否被硬编码",
+          "d": "不要自己拼 service name 去 getService。用 Gralloc4Allocator / GraphicBufferMapper 这类封装，让系统决定模式。"
+        },
+        {
+          "t": "用 dumpsys 与内存工具验证",
+          "d": "dumpsys SurfaceFlinger 能看到 buffer 数量；native 侧可用 heapprofd 或 malloc_debug 观察。数量持续增长基本可判定泄漏。"
+        },
+        {
+          "t": "确认释放顺序",
+          "d": "先 unlock（如果 lock 过），再释放 mapper 引用，最后（如果是自己分配的）由分配端释放。顺序错会崩溃或泄漏。"
+        }
+      ],
+      "code": {
+        "title": "释放机制与两种 HAL 模式",
+        "body": "=== 释放：引用计数 ===\n// GraphicBuffer 用引用计数，最后一个引用释放才真正 freeBuffer\nsp<GraphicBuffer> buf = new GraphicBuffer(w, h, fmt, usage);\n// ... 使用\nbuf.clear();          // 引用 -1，归零时触发释放\n\n// 危险写法（经典泄漏）\nstatic std::map<int, sp<GraphicBuffer>> sCache;\nsCache[id] = buf;     // 永远不删 -> 引用永不归零 -> 内存只涨不降\n// 注意：这部分内存不在 Java heap，Java GC 完全看不到\n\n=== 两个 freeBuffer 的语义差异 ===\nIAllocator::freeBuffer(handle)\n    -> 真正释放这块图形内存（分配端职责）\nIMapper::freeBuffer(buffer)\n    -> 释放 mapper 侧的映射/引用（消费端职责）\n    -> 分配端不释放，内存仍存在\n\n=== 两种 HAL 模式 ===\n┌────────────────┬──────────────────────┬─────────────────────┐\n│                │ Binderized HAL       │ Passthrough HAL     │\n├────────────────┼──────────────────────┼─────────────────────┤\n│ 实现位置       │ 独立进程             │ 调用方进程内(dlopen)│\n│ 通信           │ hwbinder             │ 直接函数调用        │\n│ 开销           │ 有一次 IPC           │ 几乎为零            │\n│ 隔离性         │ 好（崩溃不传染）     │ 差（一起崩）        │\n│ 适用           │ 分配等低频操作       │ lock/unlock 等高频  │\n└────────────────┴──────────────────────┴─────────────────────┘\n\n=== 服务名 ===\n  android.hardware.graphics.allocator@4.0::IAllocator\n  android.hardware.graphics.mapper@4.0::IMapper\n\n=== 客户端封装（屏蔽模式差异）===\n  Gralloc4Allocator      -> 内部拿到 IAllocator\n  GraphicBufferMapper    -> 内部拿到 IMapper\n// 上层代码用封装，不要自己 getService（会把模式耦合进业务）\n\n=== 常见组合 ===\n  allocator : binderized（低频、需隔离）\n  mapper    : passthrough（高频、要性能）\n  // 两者可以不一致，分别按各自特点选",
+        "note": "「Java GC 看不到图形内存」这条在实战中造成的 bug 特别多，而且很难查——因为 Java 侧的 memory profiler 一切正常，只有 native 侧内存在涨。判断方法很简单：如果「应用越用越卡、被杀后恢复正常」，且 Java heap 稳定，就高度怀疑 native 图形内存泄漏。查的时候重点看静态集合、单例缓存、以及未注销的回调持有的 buffer 引用。"
+      },
+      "car": "车机是长时运行设备（一次上电可能跑几天），所以 native 侧的图形内存泄漏比手机更致命。手机用户会重启，车机可能一周不重启。所以车载项目通常会在测试阶段跑「72 小时连续运行」压测，专门盯 GraphicBuffer 数量曲线。这条曲线如果呈锯齿状（涨了又落）是正常的；如果单调上升，就是泄漏，必须在上线前解决——因为量产车没法要求用户重启。",
+      "pitfalls": [
+        "把 GraphicBuffer 存进静态集合做缓存，引用永不归零，泄漏且 Java 侧看不出来。",
+        "以为 Java GC 会回收图形内存，不做显式释放。",
+        "把 mapper 的 freeBuffer 当成真正释放内存，导致分配端一直占着。",
+        "在业务代码里硬编码 service name 拿 IAllocator，模式一变就挂。",
+        "lock 之后没 unlock 就释放，引发崩溃或内存状态损坏。",
+        "长时运行的设备不做 native 内存压测，问题在量产车才暴露。"
+      ],
+      "quiz": [
+        {
+          "q": "GraphicBuffer 什么时候真正释放？",
+          "o": [
+            "Java GC 时",
+            "最后一个引用消失、引用计数归零时",
+            "调用 unlock 时"
+          ],
+          "a": 1,
+          "w": "它用引用计数管理生命周期。而且这部分内存在 native 侧，Java GC 完全看不到，所以必须显式释放引用。"
+        },
+        {
+          "q": "Passthrough HAL 的特点是？",
+          "o": [
+            "跑在独立进程，通过 hwbinder 通信",
+            "被加载进调用方进程，无 IPC 开销，但崩溃会传染",
+            "不支持图形"
+          ],
+          "a": 1,
+          "w": "Passthrough 用 dlopen 把 HAL 加载进调用方进程，调用是本地函数调用，性能好但隔离性差。适合高频操作。"
+        },
+        {
+          "q": "allocator 与 mapper 的 freeBuffer 语义差别是？",
+          "o": [
+            "完全一样",
+            "allocator 真正释放内存，mapper 只释放映射/引用",
+            "mapper 才真正释放"
+          ],
+          "a": 1,
+          "w": "分配端负责内存生死，消费端只负责自己的映射引用。搞错会出现「以为释放了其实还在」或二次释放。"
+        }
+      ],
+      "task": "写一个压测小程序：循环创建 100 个 GraphicBuffer 并存进静态列表，每秒打印一次当前列表大小与进程 native 内存（adb shell dumpsys meminfo 的 Native Heap）。然后把存列表改成用完立即释放，再跑一遍，对比两条内存曲线。",
+      "recap": [
+        "GraphicBuffer 靠引用计数释放，且内存不在 Java heap，Java GC 看不到——静态缓存是最典型的泄漏写法。",
+        "Binderized（独立进程、有 IPC、隔离好）与 Passthrough（进程内、零 IPC、隔离差）各有适用，可分别选择。",
+        "allocator 的 freeBuffer 真正释放内存，mapper 的 freeBuffer 只释放映射引用；上层应使用封装类而非自己取服务。"
+      ]
+    }
+  ]
+}

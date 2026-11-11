@@ -116,7 +116,7 @@
   /* ---------- 首页 ---------- */
   function renderHome() {
     var st = meta.stats;
-    document.getElementById('crumb').innerHTML = '<strong>课程总览</strong> · 按截图目录顺序组织';
+    document.getElementById('crumb').innerHTML = '<strong>课程总览</strong> · 按原目录顺序组织';
     document.getElementById('pager').innerHTML = '';
     content.innerHTML =
       '<div class="hero">' +
@@ -124,8 +124,8 @@
         '<h1>' + esc(meta.headline) + '</h1>' +
         '<p class="lede">' + esc(meta.subtitle) + '</p>' +
         '<div class="hero-note"><strong>这是什么：</strong>' + esc(meta.intro) +
-          '<br><strong>关于「汽车」：</strong>截图里的目录名多为「Android 手机大厂…」「高级架构师系列」，是 AOSP 通用基础专题；车机 Framework 正是建立在这套机制之上，CarService / Vehicle HAL 属于上层扩展。因此本教程保留原课程顺序，并给每一课补上「车机视角」，告诉你它在真实座舱里对应什么。' +
-          '<br><strong>本次范围：</strong>先完成这 4 张截图覆盖的 4 个专题；后续新增截图只需新增一个阶段数据文件，页面会自动扩展。' +
+          '<br><strong>关于「汽车」：</strong>原目录名多为「Android 手机大厂…」「高级架构师系列」，是 AOSP 通用基础专题；车机 Framework 正是建立在这套机制之上，CarService / Vehicle HAL 属于上层扩展。因此本教程保留原课程顺序，并给每一课补上「车机视角」，告诉你它在真实座舱里对应什么。' +
+          '<br><strong>本次范围：</strong>原目录 ' + st.rawSessions + ' 讲已全部覆盖，合并为 ' + st.lessons + ' 课、共 ' + st.stages + ' 个阶段（前 9 个阶段是 AOSP 通用机制与项目线，后 6 个阶段补上编译预置、Car Launcher、USB、SOA、蓝牙 BLE、多屏显示）。后续新增资料只需再加一个阶段数据文件，页面会自动扩展。' +
         '</div>' +
         '<div class="stat-grid">' +
           '<div class="stat"><b>' + st.stages + '</b><span>阶段</span></div>' +

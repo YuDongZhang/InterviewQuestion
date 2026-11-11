@@ -1,0 +1,2360 @@
+{
+  "id": "s12",
+  "no": 12,
+  "title": "车载外设通信 USB 实战",
+  "subtitle": "USB 协议 / 描述符与枚举 / Bulk-Only / CBW-CSW / FAT32 逐字节解析",
+  "source": "本机资料：E://BaiduNetdiskDownload//00.资料//7-8章 车载外设通信，USB通信实战（含 1、USB开发准备.md、2、USB通信.md、3、U盘实战.md 与 40+ 张协议结构图、bushound/winhex 工具、libaums 开源库、AOA 协议文档）",
+  "why": "车机不是一块孤立的屏：U 盘听歌、USB 摄像头倒车影像、手机互联投屏、诊断设备读取故障码，全都走 USB 这一根总线。这个专题从电气层怎么「发现」一个设备讲起，穿过描述符枚举、权限申请、四种传输方式，最后落到用 Bulk-Only 协议一个字节一个字节地把 U 盘的 FAT32 文件系统读出来。学完你手里有两样东西：一是能自己写一个不依赖第三方库的 U 盘读取器；二是一套「从协议文档到能跑的代码」的方法——这套方法换成蓝牙 GATT、换成 CAN 报文，同样适用。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "USB 开发准备：车载外设通信到底在做什么"
+    },
+    {
+      "no": 2,
+      "title": "Genymotion + VirtualBox：把真实 USB 设备转进模拟器"
+    },
+    {
+      "no": 3,
+      "title": "USB 是什么：主从结构、OTG 与版本命名"
+    },
+    {
+      "no": 4,
+      "title": "传输速率与物理接口：A / B / C 型与 Mini、Micro"
+    },
+    {
+      "no": 5,
+      "title": "USB 通信全景：连接检测、枚举、传输、关闭四步"
+    },
+    {
+      "no": 6,
+      "title": "连接检测：15K 下拉与 1.5K 上拉如何报出设备速度"
+    },
+    {
+      "no": 7,
+      "title": "枚举的核心：四类描述符与它们的层级关系"
+    },
+    {
+      "no": 8,
+      "title": "两种枚举方式：Intent 过滤器与 getDeviceList"
+    },
+    {
+      "no": 9,
+      "title": "拿到权限才能通信：requestPermission 与广播回执"
+    },
+    {
+      "no": 10,
+      "title": "通信前的自检：接口类、子类、协议与端点方向"
+    },
+    {
+      "no": 11,
+      "title": "四种传输方式：控制、中断、批量、等时"
+    },
+    {
+      "no": 12,
+      "title": "Bulk-Only 协议：GET MAX LUN 与 Mass Storage Reset"
+    },
+    {
+      "no": 13,
+      "title": "CBW 与 CSW：31 字节与 13 字节的报文结构"
+    },
+    {
+      "no": 14,
+      "title": "实战 INQUIRY：命令、数据、状态三阶段"
+    },
+    {
+      "no": 15,
+      "title": "UFI 与 SCSI 命令集：READ CAPACITY 与 READ(10)"
+    },
+    {
+      "no": 16,
+      "title": "FAT32 全景：MBR、DBR、FAT 表与数据区"
+    },
+    {
+      "no": 17,
+      "title": "从 MBR 分区表定位 DBR"
+    },
+    {
+      "no": 18,
+      "title": "DBR 与簇：FAT 表如何记录链式存储"
+    },
+    {
+      "no": 19,
+      "title": "定位根目录并解析簇链"
+    },
+    {
+      "no": 20,
+      "title": "长文件名目录项与短文件名目录项"
+    },
+    {
+      "no": 21,
+      "title": "读取文件内容：把簇号变成字节流"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s12-01",
+      "title": "USB 开发准备：车载外设通信到底在做什么",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 25,
+      "hook": "车机上那些「插上就能用」的东西——U 盘、倒车摄像头、诊断仪、手机互联——全部走同一根 USB 总线，而 Android 给你的只有一个 UsbManager 和两个传输函数。",
+      "scene": "你接手一个需求：插 U 盘自动扫描里面的 MP3 并显示在媒体列表里。你想「这不就是读文件吗，File API 一把梭」，结果发现 getExternalStorageDirectory 里根本没有 U 盘——因为 U 盘是 USB 大容量存储设备，系统没挂载它的时候，你只能自己按协议一个扇区一个扇区地读。",
+      "analogy": "把 USB 想成一条「通用的快递通道」。快递通道本身只负责运箱子，不管箱子里装的是文件、音频流还是控制命令。所以「读 U 盘」这件事不是「读文件」，而是「你亲自去仓库（U 盘）按它的目录规则（FAT32）一箱一箱搬，搬之前还要先跟仓库管理员核对身份（枚举 + 权限）」。",
+      "goal": "学完你知道车机上 USB 承担了哪些真实场景；明白为什么 Android 的 UsbManager 只提供「端点级」的裸通道，文件系统要自己做；能说清整个专题的技术地图（电气检测 → 枚举 → 权限 → 传输 → 协议 → 文件系统），知道每一步在解决什么问题。",
+      "terms": [
+        {
+          "k": "UsbManager",
+          "v": "Android 的 USB 总入口。getSystemService(Context.USB_SERVICE) 拿到，负责枚举设备（getDeviceList）、申请权限（requestPermission）、打开设备（openDevice）。"
+        },
+        {
+          "k": "UsbDevice",
+          "v": "一个 USB 设备的抽象。能拿到 vid/pid、接口数量、每个接口的类/子类/协议、每个接口下的端点。设备层次的「身份证」。"
+        },
+        {
+          "k": "UsbDeviceConnection",
+          "v": "真正打开设备后的连接句柄。只有它才有 bulkTransfer / controlTransfer 两个传输方法，是数据的唯一出口。"
+        },
+        {
+          "k": "大容量存储设备",
+          "v": "USB 规范里的一类设备（Mass Storage）。接口类 0x08、子类 0x06（U 盘几乎都是）、协议 0x50（Bulk-Only）。看到这三个数就知道该怎么跟它说话。"
+        },
+        {
+          "k": "Bulk-Only 协议",
+          "v": "大容量存储设备专用的块存储协议。所有命令都打包成 CBW 用批量传输发出去，数据单独一段，最后用 CSW 收结果。"
+        },
+        {
+          "k": "FAT32",
+          "v": "U 盘出厂预装的文件系统。要读文件内容，就必须自己解析 MBR → DBR → FAT 表 → 目录项这一整套结构。"
+        }
+      ],
+      "points": [
+        "Android 的 USB API 是「裸通道」级别，不是「文件」级别。它给你 UsbDevice（有什么接口端点）、UsbDeviceConnection（能发字节）、bulkTransfer/controlTransfer（怎么发字节），但完全不理解字节的含义。U 盘里那些字节是 SCSI 命令还是 FAT 目录项，得你自己按协议解。这就是为什么这个专题一半在讲 USB、一半在讲文件系统。",
+        "USB 通信从来不是「一条命令一个结果」，而是「三阶段事务」。以读 U 盘为例：先发 CBW 告诉设备「我要读第 N 个扇区」；再单独一段接收数据；最后收一个 13 字节的 CSW 看成功没有。三个阶段都走批量传输，任何一个阶段漏掉，下一个命令就会错位。这是新手最常踩的坑：只发了命令就去读数据，结果读回来全是上一次的残留。",
+        "权限是一个独立且必须过的关。即使你能枚举到设备、能拿到 UsbDevice 对象，没有权限时 openDevice 会返回 null。而权限只能靠系统弹窗让用户点「允许」，回调通过你注册的 PendingIntent 广播回来——这是 Android 的安全模型，绕不过去（除非是系统应用预置在白名单里，车机上常见）。",
+        "这个专题的技术地图是有严格先后顺序的：电气层检测到设备 → 枚举拿到描述符 → 申请权限 → 打开设备并锁定接口 → 用控制传输发 Bulk-Only 的两个特殊请求 → 用批量传输走 CBW/数据/CSW 三阶段 → 用 SCSI 命令读出扇区 → 用 FAT32 规则解析出文件。任何一步跳过去，后面都跑不通，而且报错往往很隐晦（比如「读回来全是 0」其实是 CBW 的长度字段错了）。",
+        "为什么车机项目特别需要这块能力：车厂的 U 盘音乐、行车记录仪导出、OTA 离线升级包、售后诊断，全都依赖 USB 外设；而这些场景往往要求「不挂载也能读」（比如升级包要在系统挂载前读出来校验），所以必须自己实现协议栈。会写这套东西的人，在车厂属于「能把需求落地」的那一档。"
+      ],
+      "steps": [
+        {
+          "t": "先搞清楚外设类型",
+          "d": "拿到需求先判断：是 U 盘（大容量存储）、是摄像头（UVC）、还是手机互联（AOA/投屏）？三类设备的协议栈完全不同，走错方向会白读一堆文档。"
+        },
+        {
+          "t": "搭一个能插真实设备的模拟器",
+          "d": "普通 Android 模拟器看不到宿主机的 USB 设备。用 Genymotion + VirtualBox 把 USB 设备透传进模拟器，才能在电脑上做 USB 开发调试。"
+        },
+        {
+          "t": "把 USB 基础概念补齐",
+          "d": "主从结构、OTG、版本与速率、A/B/C 型接口。这些不是背诵题——它们决定你遇到「为什么这个设备插上不识别」时能不能快速定位是供电、速率还是接口问题。"
+        },
+        {
+          "t": "搞懂枚举与描述符",
+          "d": "四类描述符（设备/配置/接口/端点）是「设备自述说明书」。你要判断一个设备能不能被你的程序处理，靠的就是读接口的类、子类、协议这三个字段。"
+        },
+        {
+          "t": "打通权限与连接",
+          "d": "requestPermission 弹窗 → 广播回执 → openDevice → claimInterface。这一串是固定套路，写成模板代码复用。"
+        },
+        {
+          "t": "最后才进协议层",
+          "d": "前五步都通了，再去读 Bulk-Only 与 FAT32。前面没通就啃协议，会出现「代码看起来对但永远读不到数据」，无法调试。"
+        }
+      ],
+      "code": {
+        "title": "整个专题的调用骨架（后面每一课都在填这里的空）",
+        "body": "// ══ 0. 拿到总入口 ══\nUsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);\n\n// ══ 1. 枚举：哪些设备连着 ══\nMap<String, UsbDevice> deviceList = usbManager.getDeviceList();\nfor (UsbDevice device : deviceList.values()) {\n    // 2. 自检：这个接口是不是 U 盘？\n    for (int i = 0; i < device.getInterfaceCount(); i++) {\n        UsbInterface itf = device.getInterface(i);\n        if (itf.getInterfaceClass() == UsbConstants.USB_CLASS_MASS_STORAGE  // 0x08\n                && itf.getInterfaceSubclass() == 0x06                        // U 盘常见\n                && itf.getInterfaceProtocol() == 0x50) {                     // Bulk-Only\n            // 3. 权限：没有就弹窗申请，结果走广播\n            if (!usbManager.hasPermission(device)) {\n                usbManager.requestPermission(device, permissionPendingIntent);\n                return; // 等广播回来再继续\n            }\n            // 4. 打开并锁定接口（同时只允许一处使用）\n            UsbDeviceConnection conn = usbManager.openDevice(device);\n            conn.claimInterface(itf, true);\n\n            // 5. 控制传输：Bulk-Only 的两个特殊请求（GET MAX LUN / Reset）\n            byte[] maxLun = new byte[1];\n            conn.controlTransfer(0xA1, 0xFE, 0, itf.getId(), maxLun, 1, 5000);\n\n            // 6. 批量传输：CBW → 数据 → CSW 三阶段\n            //    这里以 INQUIRY 为例，最终目标是 READ(10) 读扇区\n            // 7. 拿到扇区字节后，用 FAT32 规则解析 MBR / DBR / FAT / 目录项\n\n            // 8. 收尾：释放接口、关闭连接\n            conn.releaseInterface(itf);\n            conn.close();\n        }\n    }\n}",
+        "note": "注意第 3 步的 return：权限申请是异步的，代码不能在原地等。正确写法是把第 4 步之后的所有逻辑搬到广播接收器里，或者用一个状态机（pendingDevice）记录「我正在等谁的权限」。新手写成同步等待，结果就是「弹了窗但后面的代码已经执行完了，openDevice 拿到 null」。"
+      },
+      "car": "车机上的 USB 场景比手机复杂得多，因为常常要求「系统还没准备好就要能用」：OTA 升级包插上 U 盘要立刻校验、行车记录仪导出视频要能边录边读、售后诊断仪要在开机动画阶段就开始通信。这些都不是 MediaStore 能cover 的，必须自己走协议栈。还有一个车厂特色的坑：车机 USB 口往往有多个（中控、扶手箱、后排），每个口可能是不同的 host 控制器，插同一个 U 盘枚举出来的设备路径不一样，代码不能写死 deviceName。",
+      "pitfalls": [
+        "以为 U 盘就是「一个挂载点」，直接 File API 读。未挂载时根本没有路径，必须自己走 Bulk-Only。",
+        "在普通 Android 模拟器上做 USB 开发。模拟器看不到宿主机 USB 设备，会误判「代码有问题」。",
+        "权限申请写成同步等待。requestPermission 是异步的，结果通过广播回来。",
+        "跳过 claimInterface 直接传输。接口没锁定，传输会失败或数据错乱。",
+        "发完 CBW 不读 CSW 就发下一条命令。三阶段事务必须完整走完，否则后续全部错位。"
+      ],
+      "quiz": [
+        {
+          "q": "Android 的 UsbManager 提供的能力属于哪一层？",
+          "o": [
+            "文件系统层，直接读写 U 盘文件",
+            "裸通道层，只能按端点收发字节，协议含义要自己解析",
+            "驱动层，能直接操作 USB 控制器寄存器"
+          ],
+          "a": 1,
+          "w": "它只给 UsbDevice（描述信息）、UsbDeviceConnection（连接）、bulkTransfer/controlTransfer（收发字节）。字节代表什么，应用层自己按协议解释。"
+        },
+        {
+          "q": "判断一个设备是不是 U 盘，要看接口的哪些字段？",
+          "o": [
+            "vid 和 pid",
+            "接口类 0x08、子类 0x06、协议 0x50",
+            "设备名称里的字符串"
+          ],
+          "a": 1,
+          "w": "这三个字段就是「大容量存储 + U 盘常用子类 + Bulk-Only 协议」的身份证。vid/pid 是厂商自定义的，不能用来判断设备类型。"
+        },
+        {
+          "q": "为什么读 U 盘必须走「CBW → 数据 → CSW」三阶段，不能只发命令？",
+          "o": [
+            "因为协议规定要发三次才算一次通信",
+            "因为设备需要主机来取数据、并回报执行结果，漏掉任一阶段后续命令会错位",
+            "因为 Android 强制要求"
+          ],
+          "a": 1,
+          "w": "Bulk-Only 是严格的三阶段事务：命令告诉设备做什么、数据段真正传内容、CSW 回报成功失败与残差。少一段设备状态就不一致，下一条命令必然错。"
+        }
+      ],
+      "task": "先不动代码，做一件更值钱的事：把「插 U 盘 → 桌面出现 U 盘图标 → 播放里面一首歌」这个过程，按你自己的理解拆成至少 8 个技术步骤，写成一张流程图。写不出来的地方就是你要重点学的。写完再对照本专题的课程目录打勾，你会发现进度一目了然。",
+      "recap": [
+        "车机 USB 承担 U 盘、摄像头、诊断、互联等场景，而 Android 只给端点级裸通道，协议与文件系统都要自己做。",
+        "技术地图有严格顺序：检测 → 枚举 → 权限 → 打开锁接口 → 控制传输 → 批量传输三阶段 → 协议解析 → 文件系统解析。",
+        "U 盘的身份证是接口类 0x08 / 子类 0x06 / 协议 0x50；权限申请是异步的，必须靠广播回执继续流程。"
+      ]
+    },
+    {
+      "id": "s12-02",
+      "title": "Genymotion + VirtualBox：把真实 USB 设备转进模拟器",
+      "from": [
+        2
+      ],
+      "level": "入门",
+      "minutes": 20,
+      "hook": "官方 AVD 模拟器看不到你电脑上插的 U 盘——想在电脑上调试 USB 代码，必须用一套能把宿主机 USB 设备「透传」进虚拟机的环境。",
+      "scene": "你写了枚举代码，跑在官方模拟器上，getDeviceList() 永远是空 Map。你以为代码错了，改了三天；换到真车上就通了。真相是：官方模拟器根本没有 USB 设备透传能力，你的代码一直是对的，环境在骗你。",
+      "analogy": "虚拟机像一个隔音房间，宿主机上的 USB 设备在房间外面。VirtualBox 的 USB 配置就是「在墙上开一个洞，把某根线接进房间里」。不开洞，房间里的人当然什么都听不到。",
+      "goal": "能在 20 分钟内搭好一套可调试 USB 的环境；理解「USB 透传」的原理与它的限制（不是所有设备都能透传、透传后宿主机就用不了了）；知道改完配置必须重新拔插设备才能生效。",
+      "terms": [
+        {
+          "k": "Genymotion",
+          "v": "基于 VirtualBox 的第三方 Android 模拟器。相比官方 AVD，它的优势是启动快、且 VirtualBox 层可以直接配置 USB 设备透传。"
+        },
+        {
+          "k": "VirtualBox",
+          "v": "Genymotion 的虚拟化底座。USB 设备的启用/禁用、设备筛选器都在 VirtualBox 的设备设置里配置，不在 Genymotion 界面里。"
+        },
+        {
+          "k": "USB 透传",
+          "v": "把宿主机上的物理 USB 设备整根「接管」给虚拟机。透传期间宿主机自己用不了这个设备，拔插会重新分配。"
+        },
+        {
+          "k": "设备筛选器",
+          "v": "VirtualBox 里按 VID/PID 指定「哪些 USB 设备自动接到虚拟机」。不设筛选器时设备默认留在宿主机。"
+        },
+        {
+          "k": "重新拔插",
+          "v": "改完 USB 配置后必须把设备拔下再插上，虚拟机的 USB 控制器才会重新枚举它。不拔插会以为配置没生效。"
+        }
+      ],
+      "points": [
+        "官方 AVD 不支持 USB 透传，这是硬限制，不是你配置错了。所以任何涉及真实 USB 设备的开发（U 盘、串口、摄像头、诊断仪），要么用 Genymotion + VirtualBox，要么直接用真机/真实车机。这条经验能帮你省下好几天自我怀疑。",
+        "USB 配置在 VirtualBox 里，不在 Genymotion 里。很多人装了 Genymotion 就到处找「USB 设置」，找不到就以为不支持。正确路径是打开 Oracle VM VirtualBox → 选中那台虚拟机 → 设置 → USB → 启用 USB 控制器并添加设备筛选器。",
+        "模拟器启动前后都可以改配置，但改完必须重新拔插 USB 设备。因为设备的「归属」是在枚举那一刻决定的，配置只影响下一次枚举。这一条不看文档会浪费很多时间。",
+        "透传是「独占」的。设备接进虚拟机后，宿主机（Windows）自己就看不到它了，所以你不能一边在 Windows 上用 WinHex 看 U 盘、一边在模拟器里读同一个 U 盘。实际工作中的做法是：先截图/导出宿主机数据做对照，再做模拟器实验。",
+        "如果透传一直失败，先怀疑三件事：VirtualBox Extension Pack 没装（USB 2.0/3.0 支持需要它）、USB 控制器版本选得太高（有些设备只兼容 1.1）、宿主机上已有驱动占用了设备。这三条能解决 90% 的「设备列表里看不到」问题。"
+      ],
+      "steps": [
+        {
+          "t": "装带 VirtualBox 的版本",
+          "d": "从 genymotion.com 下载「Genymotion with VirtualBox」而不是单独的 Genymotion。分开装容易出现版本不匹配，USB 面板直接不可用。"
+        },
+        {
+          "t": "创建一台模拟器",
+          "d": "选一个 Android 版本（做 USB 开发选 API 28/29 兼容性最好），创建后先不启动也行——配置可以在关机状态下做。"
+        },
+        {
+          "t": "打开 VirtualBox 的设备设置",
+          "d": "启动 Oracle VM VirtualBox，找到 Genymotion 创建的那台虚拟机，右键设置 → USB，勾选「启用 USB 控制器」。"
+        },
+        {
+          "t": "加设备筛选器",
+          "d": "点右侧的「添加」按钮，从列表里选中你要透传的 U 盘（按厂商/产品名区分）。没有筛选器时设备不会自动进虚拟机。"
+        },
+        {
+          "t": "启动模拟器并拔插设备",
+          "d": "启动 Genymotion，然后把 U 盘拔下再插入。这时 VirtualBox 右下角的 USB 图标会显示设备已连接。"
+        },
+        {
+          "t": "在模拟器里验证枚举",
+          "d": "adb shell 进去跑一段枚举代码，或直接在你的 App 里打印 getDeviceList()。能看到设备就说明透传成功，可以开始写协议了。"
+        }
+      ],
+      "code": {
+        "title": "验证透传是否成功的两条命令 + 一段枚举代码",
+        "body": "# ══ 命令行验证（adb 连上 Genymotion 后执行）══\n# 方法 1：看系统 USB 设备列表（需要 root 或 userdebug）\nadb shell ls -l /dev/bus/usb/\n\n# 方法 2：看内核日志里有没有枚举记录\nadb shell dmesg | tail -50\n# 透传成功时能看到类似：usb 1-1: new high-speed USB device number 2 using xhci_hcd\n\n# ══ 代码验证：打印所有已连接设备 ══\nUsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);\nMap<String, UsbDevice> deviceList = manager.getDeviceList();\nLog.i(\"USB\", \"设备数量: \" + deviceList.size());\nfor (Map.Entry<String, UsbDevice> entry : deviceList.entrySet()) {\n    UsbDevice d = entry.getValue();\n    Log.i(\"USB\", \"name=\" + entry.getKey()\n            + \" vid=0x\" + Integer.toHexString(d.getVendorId())\n            + \" pid=0x\" + Integer.toHexString(d.getProductId())\n            + \" 接口数=\" + d.getInterfaceCount());\n    for (int i = 0; i < d.getInterfaceCount(); i++) {\n        UsbInterface itf = d.getInterface(i);\n        Log.i(\"USB\", \"  接口\" + i\n                + \" class=0x\" + Integer.toHexString(itf.getInterfaceClass())\n                + \" subclass=0x\" + Integer.toHexString(itf.getInterfaceSubclass())\n                + \" protocol=0x\" + Integer.toHexString(itf.getInterfaceProtocol())\n                + \" 端点数=\" + itf.getEndpointCount());\n    }\n}\n\n# ══ 常见失败现象对照 ══\n# deviceList.size() == 0 且 dmesg 无记录 → 筛选器没加 / 没拔插\n# dmesg 有 \"device descriptor read error\" → 供电不足，用带外接电源的 HUB\n# 设备在 dmesg 里出现又消失 → USB 控制器版本不兼容，降到 1.1 试",
+        "note": "枚举打印的时候一定要把 class/subclass/protocol 三个值一起打出来。因为后面写「判断是不是 U 盘」的代码，靠的就是这三个十六进制数。先在你手头这个 U 盘上把它们记下来（大概率是 08 / 06 / 50），写代码时心里就有底，不用每次都翻协议。"
+      },
+      "car": "真实车机开发中这套环境依然有用：车机上的 USB 口往往不方便频繁插拔（拆中控台），先在模拟器里把协议逻辑调通，最后只在真车上做一次联调，效率高得多。但要注意一个差异：车机的 USB 往往挂在特定的 host 控制器上，且可能有电源管理策略（熄屏后断电）。模拟器不会模拟这些，所以「模拟器能读、真车读不到」的情况，第一怀疑对象是供电与电源管理，不是你的协议代码。",
+      "pitfalls": [
+        "在官方 AVD 上折腾 USB 透传。它不支持，怎么配都没用。",
+        "在 Genymotion 界面里找 USB 设置。配置在 VirtualBox 里，不在 Genymotion 里。",
+        "加完筛选器不拔插设备。设备的归属在枚举时决定，配置改完必须重新枚举。",
+        "没装 VirtualBox Extension Pack。USB 2.0/3.0 控制器不可用，只能跑 1.1。",
+        "想在宿主机和模拟器里同时访问同一个 U 盘。透传是独占的，做不到。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么官方 Android 模拟器做不了 USB 开发？",
+          "o": [
+            "因为没有 USB 权限",
+            "因为它不支持把宿主机的物理 USB 设备透传进模拟器",
+            "因为它的 Android 版本太低"
+          ],
+          "a": 1,
+          "w": "官方 AVD 没有 USB 透传能力，getDeviceList() 永远是空。这是能力缺失，不是配置问题。"
+        },
+        {
+          "q": "USB 设备筛选器要在哪里配置？",
+          "o": [
+            "Genymotion 的设置界面",
+            "Oracle VM VirtualBox 里那台虚拟机的设置 → USB",
+            "Android 系统的开发者选项"
+          ],
+          "a": 1,
+          "w": "透传是虚拟化层的功能，所以在 VirtualBox 里配。Genymotion 只是 VirtualBox 之上的一层界面。"
+        },
+        {
+          "q": "配置完 USB 后为什么必须拔插设备？",
+          "o": [
+            "为了让驱动重新加载到 Windows",
+            "因为设备的归属在枚举那一刻确定，配置只影响下一次枚举",
+            "为了刷新 Android 的缓存"
+          ],
+          "a": 1,
+          "w": "USB 设备的「接给谁」是枚举时决定的。改完配置不重新枚举，设备还挂在原来的位置上。"
+        }
+      ],
+      "task": "按上面六步把环境搭好，然后用打印代码确认能看到你手头 U 盘的 vid/pid 与接口三元组。把这三个十六进制数抄在笔记里——后面判断设备类型、写 CBW 的 LUN 字段时都要用。如果透传失败，按「Extension Pack → 控制器版本 → 驱动占用」这个顺序排查，别乱试。",
+      "recap": [
+        "官方 AVD 不支持 USB 透传，做 USB 开发要用 Genymotion + VirtualBox 或真机。",
+        "USB 配置在 VirtualBox 的虚拟机设置里，加设备筛选器后必须重新拔插设备。",
+        "透传是独占的，宿主机与模拟器不能同时用一个 U 盘；失败先查 Extension Pack 与控制器版本。"
+      ]
+    },
+    {
+      "id": "s12-03",
+      "title": "USB 是什么：主从结构、OTG 与版本命名",
+      "from": [
+        3
+      ],
+      "level": "入门",
+      "minutes": 20,
+      "hook": "USB 是一条「只能有一个主人」的总线：任何时刻必须有一个 Host 说了算，Device（从机）只能被问才答。理解这一点，后面所有「为什么不能这样」的问题都自动有了答案。",
+      "scene": "你想把两台车机用 USB 线连起来互传文件，插上之后什么都没发生。你以为是线坏了，换了几根还是一样。真相是：USB 是主从结构，两个 Host 之间根本不能互连——这不是线的问题，是协议的设计前提。",
+      "analogy": "USB 总线像一场「老师提问、学生回答」的课堂。老师（Host）决定谁发言、什么时候发言；学生（Device）只能举手等点名，不能自己抢话筒。两个老师在同一间教室就乱套了，所以两台 Host 不能直连。OTG 相当于「这个教室里的人可以临时当老师」——同一个设备在不同场合能切换身份。",
+      "goal": "能说清 Host / Device / OTG 三者的关系，以及为什么两台主机不能直连；不被 USB 1.0/1.1/2.0/3.x 与 Low/Full/High/SuperSpeed 两套命名搞晕；知道 Android 既能当 Host 也能当 Device，这两种角色在 API 层是完全不同的两套东西。",
+      "terms": [
+        {
+          "k": "Host（主机）",
+          "v": "总线的主导者。负责供电、发起所有传输、轮询设备。电脑、车机的中控主机通常都是 Host。"
+        },
+        {
+          "k": "Device（从机 / 配件）",
+          "v": "被动的设备。不能主动发数据，只能等主机来问。U 盘、鼠标、键盘都是 Device。"
+        },
+        {
+          "k": "OTG（On-The-Go）",
+          "v": "让同一个设备能在 Host 与 Device 之间切换的规范。靠 ID 引脚（或 Type-C 的 CC 引脚）判断「我该当哪一头」。"
+        },
+        {
+          "k": "主机模式 / 配件模式",
+          "v": "Android 的两种角色。主机模式（Host）用 UsbManager 枚举外设；配件模式（Accessory）被电脑当外设用，走 AOA 协议，两套 API 完全不同。"
+        },
+        {
+          "k": "AOA（Android Open Accessory）",
+          "v": "Android 开放配件协议。让 Android 设备以 Device 身份被外部主机（如车机、无人机遥控器）控制，资料里单独有一篇 AOA 入门文档。"
+        },
+        {
+          "k": "总线供电",
+          "v": "Host 通过 VBUS 给 Device 供电。标准 5V/500mA（USB2.0），供电不足会导致设备反复掉线，是「插上识别不了」的头号原因。"
+        }
+      ],
+      "points": [
+        "USB 是严格的主从结构，Host 轮询、Device 应答。所以「两台主机用 USB 线直连」在协议层就不成立——必须有一头变成 Device（这就是 OTG 要解决的问题，也是 USB 传输线/桥接芯片存在的原因）。理解了这条，你就不会在「车机连车机」这种需求上浪费时间。",
+        "OTG 的核心是「身份可切换」，判断依据是物理层的 ID 引脚（Micro-USB）或 CC 引脚（Type-C）。插上 OTG 转接头，设备读到 ID 接地就当 Host；插普通数据线就当 Device。所以同一个 Type-C 口，既能插 U 盘（当 Host）又能连电脑（当 Device）。",
+        "Android 有两种 USB 角色，API 完全不同：主机模式用 UsbManager / UsbDevice / UsbDeviceConnection（本专题讲的就是这套）；配件模式走 AOA，用 UsbAccessory，是被别人控制。做车机项目时，车机内部设备互联多走前者，手机与车机互联（投屏）多走后者或更上层的协议。",
+        "版本命名有两套并行说法，别被绕晕：USB 2.0 这一代里，低速（Low Speed，1.5Mbps）、全速（Full Speed，12Mbps）、高速（High Speed，480Mbps）都叫 USB 2.0；USB 3.0 之后改口叫 SuperSpeed。所以「USB 2.0 全速」和「USB 2.0 高速」差 40 倍，看规格书时必须看速率而不是看版本号。",
+        "总线供电能力是个真实的工程约束。标准的 5V/500mA 对于 U 盘够用，但对 2.5 寸移动硬盘、USB 摄像头就不够，表现为「插上转两下就掉」。车机上的解法是加外接供电 HUB 或选低功耗器件——这不是软件能修的，但你必须能判断出来，否则会一直在代码里找 bug。"
+      ],
+      "steps": [
+        {
+          "t": "先判断谁是 Host",
+          "d": "拿到需求第一件事：我的设备是主导方还是被动方？车机读 U 盘 = 车机是 Host；手机被车机投屏 = 手机是 Device。角色定错，整条技术路线都会走偏。"
+        },
+        {
+          "t": "确认物理接口能否承载这个角色",
+          "d": "看车机上那个 USB 口是 A 型（天生 Host）、还是 Type-C（可能是 OTG 双角色）。Type-C 口还要看 CC 逻辑有没有做，做了才能自动切换。"
+        },
+        {
+          "t": "按角色选 API 面",
+          "d": "Host 走 UsbManager 那一套；Device 走 AOA/UsbAccessory。两套不要混，混了会出现「类存在但方法调不通」。"
+        },
+        {
+          "t": "核对速率需求",
+          "d": "算一下你的场景需要多少带宽：读 MP3（几 MB/s 足够全速）、传行车记录仪视频（要高速）、接摄像头（可能要等时传输 + 高速）。速率不够会表现为卡顿、丢帧，不是功能不通。"
+        },
+        {
+          "t": "评估供电",
+          "d": "设备是总线供电还是自带电源？总线供电的要看电流需求是否超过 500mA。超了就一定要外接供电，不要试图靠软件解决。"
+        }
+      ],
+      "code": {
+        "title": "判断当前设备是 Host 还是 Device（以及有没有 OTG 支持）",
+        "body": "// ══ 方式 1：看系统有没有 USB Host 特性 ══\nPackageManager pm = getPackageManager();\nboolean isHostSupported =\n        pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST);      // 能当主机\nboolean isAccessorySupported =\n        pm.hasSystemFeature(PackageManager.FEATURE_USB_ACCESSORY); // 能当配件\nLog.i(\"USB\", \"Host=\" + isHostSupported + \" Accessory=\" + isAccessorySupported);\n\n// ══ 方式 2：看有没有枚举到任何设备（能枚举 = 至少此刻在当 Host）══\nUsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);\nLog.i(\"USB\", \"当前设备数=\" + manager.getDeviceList().size());\n\n// ══ 方式 3：命令行看硬件与驱动 ══\n// adb shell pm list features | grep usb\n//   feature:android.hardware.usb.host      → 支持主机模式\n//   feature:android.hardware.usb.accessory → 支持配件模式\n//\n// adb shell ls /sys/bus/usb/devices/       → 看当前挂载的 USB 设备树\n// adb shell dumpsys usb                    → 看 USB 服务状态与端口角色\n\n// ══ 车机上常见的角色：中控主机是 Host ══\n// 中控  ──(A 型口 / Type-C Host)──>  U 盘、摄像头、诊断仪\n// 中控  ──(Type-C Device)────────>  手机（投屏时手机也可能反过来当 Host，看协议）\n\n// ══ 注意：不要用 vid/pid 判断角色，那是设备身份 ══\n// 角色由「端口 + 谁发起枚举」决定，与设备型号无关",
+        "note": "FEATURE_USB_HOST 只是「硬件支持」，不代表「此刻是 Host」。Type-C 双角色口在插上电脑时就会变成 Device，此时 getDeviceList() 是空的、但 hasSystemFeature 依然是 true。所以要判断实际状态，用 dumpsys usb 或直接看能不能枚举到设备，别只看 feature。"
+      },
+      "car": "车机的 USB 拓扑比手机复杂：中控主机通常是 Host，但后排娱乐屏、扶手箱口可能是另一个 Host（甚至另一颗 SoC），手机互联口又常常要能当 Device。所以做车机 USB 需求时，第一件事是拿到「接口-角色」的对照表，别假设所有口都一样。踩过的经典坑：同一个 App 在中控口能读 U 盘，插到扶手箱口就读不到——因为那个口是接后排屏 Host 的，中控这边只是个充电口。",
+      "pitfalls": [
+        "想用一根 USB 线直连两台主机传数据。主从结构不允许，必须有桥接芯片或一方切到 Device。",
+        "用 vid/pid 判断设备角色。vid/pid 是设备身份，角色由端口与枚举方向决定。",
+        "把 FEATURE_USB_HOST 当成「现在是 Host」。Type-C 双角色切换后 feature 不变，但行为变了。",
+        "忽略供电。总线 500mA 撑不住移动硬盘与摄像头，表现为「识别后马上掉线」。",
+        "版本号当速率看。USB 2.0 既可能是 12Mbps 也可能是 480Mbps，差 40 倍。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么两台电脑不能用普通 USB 线直连传文件？",
+          "o": [
+            "因为线材不同",
+            "因为 USB 是主从结构，两端都当 Host 时没有一方负责轮询与供电，协议上不成立",
+            "因为操作系统不支持"
+          ],
+          "a": 1,
+          "w": "USB 总线必须有一个 Host 主导传输。两端都是 Host 就没有主导方，物理层与协议层都不成立，所以才需要 OTG 或专用桥接。"
+        },
+        {
+          "q": "OTG 解决的核心问题是？",
+          "o": [
+            "提高传输速率",
+            "让同一个设备在不同场合下能在 Host 与 Device 之间切换",
+            "增加供电能力"
+          ],
+          "a": 1,
+          "w": "OTG（On-The-Go）就是「身份可切换」：通过 ID/CC 引脚判断该当主机还是从机，所以一个 Type-C 口既能插 U 盘又能连电脑。"
+        },
+        {
+          "q": "「USB 2.0 全速」与「USB 2.0 高速」的速率分别约是？",
+          "o": [
+            "都是 480Mbps",
+            "全速 12Mbps，高速 480Mbps",
+            "全速 1.5Mbps，高速 12Mbps"
+          ],
+          "a": 1,
+          "w": "USB 2.0 这一代包含 Low Speed 1.5Mbps、Full Speed 12Mbps、High Speed 480Mbps。看规格书一定要看速率而不是版本号。"
+        }
+      ],
+      "task": "在你手边找三种 USB 设备（U 盘、鼠标、手机），分别插到同一台电脑的同一个口上，用设备管理器或 `lsusb`（Linux/Mac）看它们的速率与接口类型。然后把「低速/全速/高速」对应的实际数值记下来。这个动作能把「版本号 vs 速率」这个最容易混的点一次性钉死。",
+      "recap": [
+        "USB 是主从结构，Host 主导、Device 应答，所以两台主机不能直连；OTG 让设备能切换身份。",
+        "Android 有两种 USB 角色，主机模式走 UsbManager，配件模式走 AOA/UsbAccessory，API 完全不同。",
+        "版本号不等于速率，USB 2.0 内部就分 1.5 / 12 / 480 Mbps 三档；供电能力 500mA 是真实工程约束。"
+      ]
+    },
+    {
+      "id": "s12-04",
+      "title": "传输速率与物理接口：A / B / C 型与 Mini、Micro",
+      "from": [
+        4
+      ],
+      "level": "入门",
+      "minutes": 20,
+      "hook": "USB 用「不同的插头形状」在物理上强制你「主机插主机口、设备插设备口」——接口形状本身就是一份协议约束。",
+      "scene": "车机上有个方方的 USB 口，你拿普通 U 盘插不进去，以为是特殊接口，翻资料才发现那是 B 型（或者更老的 Mini-B）。而车机售后告诉你：那个口是给诊断设备用的，USB 口在另一个位置。接口形状不同，代表的角色也不同。",
+      "analogy": "接口形状就像钥匙与锁的机械防错设计。你想把 A 型插头塞进 B 型插座——形状不允许。USB-IF 就是用这种「物理上插不进去」的方式，替你做了一次「角色校验」，防止用户把两个 Host 接在一起。",
+      "goal": "能认出 A/B/C 型与 Mini/Micro 各自用在哪、代表什么角色；能根据速率需求反推该选哪种接口与线材；知道 Type-C 只是「形状」而不是「速率」，同一个 Type-C 口能跑 USB 2.0 也能跑 USB4。",
+      "terms": [
+        {
+          "k": "A 型",
+          "v": "最常见的主机侧接口（电脑上的方口 USB）。插头在 Host 端，插座在 Host 端，天生用来接外设。"
+        },
+        {
+          "k": "B 型",
+          "v": "设备侧接口（打印机、扫描仪上那种方口）。体积大，用在固定不动的外设上。"
+        },
+        {
+          "k": "Mini / Micro USB",
+          "v": "OTG 出现后为便携设备增加的两种小接口。Micro-USB 在 2007 年被 OMTP 定为统一手机充电接口，是车机上很常见的一代接口。"
+        },
+        {
+          "k": "Type-C",
+          "v": "2014 年后的新接口。正反可插、支持双角色（靠 CC 引脚协商）、能承载 USB 2.0 到 USB4 与 PD 供电。形状统一，速率看协议实现。"
+        },
+        {
+          "k": "SuperSpeed",
+          "v": "USB 3.0 起的命名。相比 High Speed 增加了独立的收发差分对（所以 3.0 线比 2.0 线粗），速率 5Gbps 起。"
+        },
+        {
+          "k": "PD（Power Delivery）",
+          "v": "Type-C 上的供电协商协议。车机快充就是 PD：通过 CC 线协商电压电流，最高可到 100W。"
+        }
+      ],
+      "points": [
+        "接口形状在物理上做了一次角色防错。A 型插头只能插 A 型插座（Host 侧），B 型只能插 B 型（Device 侧）。所以「客户说这个口插不进去」时，先判断形状是否本来就该匹配，而不是怀疑设备坏了。",
+        "Mini / Micro 是 OTG 时代的产物。Mini 更早、更厚；Micro 更薄、寿命更长，2007 年被定为统一手机充电接口。车机上这两代接口仍然大量存在（尤其老平台的诊断口、行车记录仪接口）。",
+        "Type-C 只规定「形状与部分电气」，不规定速率。同一个 Type-C 口可能只接了 USB 2.0 的两根差分线（480Mbps），也可能接了完整的 SuperSpeed 差分对（10Gbps+）。所以看到 Type-C 千万别默认它快——这是选型时最常见的误解。",
+        "速率不是「越快越好」，而是要和场景匹配。读 U 盘里的 MP3 用全速（12Mbps）都嫌浪费；传行车记录仪 4K 视频就必须高速以上；USB 摄像头还要考虑等时传输的带宽保证。选错档位，要么成本浪费，要么用起来卡。",
+        "车机接口还有个额外维度：防水与耐久。车内温度范围大（-40~85℃）、震动、可能受潮，Type-C 的舌片结构比 A 型更脆弱。所以很多车厂的中控还是保留 A 型口给用户插 U 盘，Type-C 只用于充电与手机互联。"
+      ],
+      "steps": [
+        {
+          "t": "先数清车上有几个 USB 口",
+          "d": "把中控、扶手箱、后排、诊断口全部列出来，标上形状（A/B/C/Micro）与角色（Host/充电/Device）。这张表是后面所有需求的起点。"
+        },
+        {
+          "t": "按角色排除不可能的口",
+          "d": "只有 Host 口才能读 U 盘。纯充电口（只有 VBUS 与 GND 接通）物理上就没有数据线，插什么都没反应。"
+        },
+        {
+          "t": "按场景定速率",
+          "d": "音频播放：全速足够；文件传输/视频导出：高速起步；摄像头/采集：看是否需要等时传输与带宽预留。"
+        },
+        {
+          "t": "核对线材是否支持目标速率",
+          "d": "USB 2.0 线只有一对差分线，插在 3.0 口上只能跑 480Mbps。很多「怎么这么慢」的问题，根因是线材。"
+        },
+        {
+          "t": "最后才看协议层",
+          "d": "接口与速率都确认了，再写枚举与传输代码。顺序反了会在「硬件不支持」上浪费大量调试时间。"
+        }
+      ],
+      "code": {
+        "title": "从代码侧确认速率与接口能力",
+        "body": "// ══ 1. 拿到设备后，可以读到它协商出来的速率 ══\n// UsbDevice 本身不直接给速率，但可以从系统节点看：\n// adb shell cat /sys/bus/usb/devices/*/speed\n//   1.5   → Low Speed\n//   12    → Full Speed\n//   480   → High Speed\n//   5000  → SuperSpeed (USB 3.0)\n//   10000 → SuperSpeed+ (USB 3.1/3.2)\n\n// ══ 2. 从 UsbDevice 能拿到的接口信息 ══\nUsbDevice device = ...;\nLog.i(\"USB\", \"接口数=\" + device.getInterfaceCount());\nfor (int i = 0; i < device.getInterfaceCount(); i++) {\n    UsbInterface itf = device.getInterface(i);\n    for (int j = 0; j < itf.getEndpointCount(); j++) {\n        UsbEndpoint ep = itf.getEndpoint(j);\n        Log.i(\"USB\", \"端点\" + j\n                + \" 地址=0x\" + Integer.toHexString(ep.getAddress())\n                + \" 方向=\" + (ep.getDirection() == UsbConstants.USB_DIR_IN ? \"IN\" : \"OUT\")\n                + \" 类型=\" + ep.getType()\n                + \" 最大包长=\" + ep.getMaxPacketSize());\n    }\n}\n// ep.getMaxPacketSize() 是关键参数：\n//   批量传输 High Speed 下最大 512 字节/包\n//   Full Speed 下最大 64 字节/包\n// 你一次 bulkTransfer 传的数据会被拆成若干个这样的包，写协议时要按这个上限切分。\n\n// ══ 3. 判断是否支持 USB Host ══\nboolean host = getPackageManager()\n        .hasSystemFeature(PackageManager.FEATURE_USB_HOST);",
+        "note": "getMaxPacketSize() 这个值在写 Bulk-Only 时非常关键：虽然 Android 的 bulkTransfer 允许你一次传 31 字节（CBW）或几 KB（数据段），但底层是按端点最大包长切包发送的。如果你在协议里手工拼包（少见，但某些高吞吐场景会做），就必须按这个上限对齐，否则设备侧会收到错位的数据。"
+      },
+      "car": "车机的接口选型是「用户体验」与「可靠性」的博弈。用户希望像手机一样一根 Type-C 搞定充电 + 数据 + 投屏；工程上则担心 Type-C 舌片在车内高低温与震动下寿命不够，以及多口之间供电分配（多个口同时快充时总功率不够）。实际车厂的常见方案是：中控保留 A 型口给 U 盘与售后诊断（结实、通用），另配 Type-C 用于充电与手机互联，两套并存。你以后做需求评审，听到「能不能都换成 Type-C」，就该想到这几个约束。",
+      "pitfalls": [
+        "看到 Type-C 就以为支持高速。Type-C 只是形状，内部可能只接了 USB 2.0 的两根差分线。",
+        "拿 USB 2.0 的线接 3.0 的口还期待高速。线材只有一对差分对，上限就是 480Mbps。",
+        "在纯充电口上调试数据通信。那种口物理上没接数据线，怎么调都没用。",
+        "忽略端点 maxPacketSize。写高吞吐传输时不按包长对齐，会出现偶发的数据错位。",
+        "把 Mini 与 Micro 混为一谈。两者不通用，插不进也插不坏，但会让人觉得「设备接口不标准」。"
+      ],
+      "quiz": [
+        {
+          "q": "Type-C 接口代表什么？",
+          "o": [
+            "一定是高速传输",
+            "只是一种物理接口形状，支持双角色与 PD，但速率取决于内部实现",
+            "一定是 USB 3.2"
+          ],
+          "a": 1,
+          "w": "Type-C 规定形状与部分电气特性（正反插、CC 协商），速率可以是 USB 2.0 也可以到 USB4。看规格必须看速率。"
+        },
+        {
+          "q": "为什么接口形状要区分 A 型和 B 型？",
+          "o": [
+            "为了美观",
+            "用物理形状强制区分 Host 侧与 Device 侧，防止错误连接",
+            "为了区分速率"
+          ],
+          "a": 1,
+          "w": "A 型是 Host 侧、B 型是 Device 侧，形状不同让「主机插主机」在物理上就做不到，这是一层机械防错。"
+        },
+        {
+          "q": "端点描述符里的 maxPacketSize 在开发中影响什么？",
+          "o": [
+            "决定 App 的内存占用",
+            "决定底层每次能传的最大包长，写高吞吐传输时要按它对齐切分",
+            "决定设备的 vid/pid"
+          ],
+          "a": 1,
+          "w": "USB 传输按包进行，批量传输在 High Speed 下最大 512 字节、Full Speed 下 64 字节。手工拼包时必须按这个上限对齐。"
+        }
+      ],
+      "task": "把车机（或电脑）上所有 USB 口列成一张表：形状、颜色、旁边印的标识（比如闪电=充电、SS=SuperSpeed）、实际角色。然后用一个 U 盘挨个试，看哪些口能枚举到设备。这张表做完，你对「接口形状 = 角色约束」这件事就有体感了，以后看车厂的接口定义文档也不会懵。",
+      "recap": [
+        "接口形状是物理层的角色防错：A 型 Host 侧、B 型 Device 侧、Mini/Micro 是 OTG 时代产物、Type-C 支持双角色。",
+        "Type-C 只是形状不锁速率，还要看内部接线与线材；USB 2.0 线接 3.0 口也只能跑 480Mbps。",
+        "速率要和场景匹配；端点的 maxPacketSize 决定底层单包上限，高吞吐时按它对齐。"
+      ]
+    },
+    {
+      "id": "s12-05",
+      "title": "USB 通信全景：连接检测、枚举、传输、关闭四步",
+      "from": [
+        5
+      ],
+      "level": "入门",
+      "minutes": 25,
+      "hook": "一次完整的 USB 通信只有四步：发现设备、问清身份、开始搬数据、用完关门。所有复杂的协议细节，都是这四步里的某个格子被放大了。",
+      "scene": "你打开一份几百页的 USB 规范，从头读，读到第 30 页就迷失了。真正高效的方式是先建立四步骨架，再按需要往下钻——因为你在工作中遇到的 90% 问题，都落在「枚举」或「传输」这两个格子里。",
+      "analogy": "USB 通信像去一家陌生公司办事：先在门口登记（连接检测）、再出示证件让对方核实身份并告诉你「你该去几楼几号窗口」（枚举）、然后在窗口递交材料收结果（传输）、办完离开（关闭）。四步里任何一步没走完，你都拿不到结果。",
+      "goal": "能在脑子里画出 USB 主机侧的完整四步流程，并知道每步由谁负责（硬件/系统/你的代码）；能说出每步失败时的典型现象，从而在调试时快速定位卡在哪一格。",
+      "terms": [
+        {
+          "k": "连接检测",
+          "v": "电气层检测。主机通过 D+/D- 上的电平变化判断「有设备插入了」，并据此判断设备是低速还是全速/高速。软件不用管。"
+        },
+        {
+          "k": "枚举",
+          "v": "主机向设备索取描述符（设备/配置/接口/端点），据此了解设备能力、加载对应驱动、分配地址。Android 已经把这一步封装成 UsbDevice 对象给你。"
+        },
+        {
+          "k": "传输",
+          "v": "在选定的端点（endpoint）上双向收发数据。Android 只开放批量（bulkTransfer）与控制（controlTransfer）两种。"
+        },
+        {
+          "k": "关闭",
+          "v": "releaseInterface 释放接口、close 关闭连接。不释放会让接口一直被占用，下次 openDevice 可能失败。"
+        },
+        {
+          "k": "端点（Endpoint）",
+          "v": "设备上的数据出入口，有方向（IN 设备→主机 / OUT 主机→设备）与类型（控制/中断/批量/等时）。通信最终都落到某个端点上。"
+        },
+        {
+          "k": "设备地址 + 端点地址",
+          "v": "光有设备地址只能找到设备，找到端点才能收发数据。两个地址合起来才能精确定位一次传输。"
+        }
+      ],
+      "points": [
+        "四步的分工很清楚：连接检测是硬件/电气工程师的事，枚举由系统（USB 服务 + 内核驱动）完成并封装成 UsbDevice，传输才是你写代码的地方，关闭也归你。搞清楚这个分工，你就不会去研究「D+ 上拉电阻多少欧」这种对你无用的细节，也不会把「枚举不到」误判成自己代码的问题。",
+        "枚举这一步在 Android 上被高度封装了，但它的结果对你是完全透明的——UsbDevice 里的 interfaceCount、每个接口的 class/subclass/protocol、每个端点的 direction/type 全部来自描述符。所以「枚举」虽然不用你实现，但你必须会读它的结果，否则后面根本不知道往哪个端点发数据。",
+        "传输是唯一需要你真正动手的环节，而 Android 只给了两个方法：bulkTransfer（批量，适合大块无实时要求的数据，比如读 U 盘）和 controlTransfer（控制，适合小数据量的命令与配置，比如 Bulk-Only 的两个特殊请求）。中断传输与等时传输在 Java 层没有开放，需要 JNI 调 libusb。",
+        "关闭容易被忽略，但它决定程序能不能反复用同一个设备。releaseInterface 不调用时，接口一直被你的进程占着，下次 claimInterface 会失败，表现为「第二次插 U 盘就读不到了，重启 App 才行」。这在车机上尤其致命，因为车机不重启。",
+        "四步之外还有一个横切的第五步：权限。它夹在枚举与传输之间，是 Android 特有的（Linux 桌面没有）。所以真实流程是「检测 → 枚举 → 权限 → 打开锁接口 → 传输 → 关闭」。漏掉权限，openDevice 返回 null，后面的传输必然失败。"
+      ],
+      "steps": [
+        {
+          "t": "第一步：等设备插上",
+          "d": "两种方式拿到 UsbDevice——注册 android.hardware.usb.action.USB_DEVICE_ATTACHED 的 Intent 过滤器（插入时自动拉起你的界面），或用 getDeviceList() 主动轮询。软件层不参与电气检测。"
+        },
+        {
+          "t": "第二步：读描述符信息",
+          "d": "从 UsbDevice 读接口数量、每个接口的 class/subclass/protocol、每个端点的方向与类型。这一步决定「我能不能处理这个设备」以及「数据从哪个端点走」。"
+        },
+        {
+          "t": "第三步：拿权限并打开",
+          "d": "hasPermission 为 false 就 requestPermission（异步，结果走广播）；拿到权限后 openDevice 得到 UsbDeviceConnection，再 claimInterface 锁定你要用的接口。"
+        },
+        {
+          "t": "第四步：在端点上传输",
+          "d": "命令类小数据走 controlTransfer；大块数据走 bulkTransfer。注意方向：OUT 端点发送、IN 端点接收，切错方向会一直返回 -1。"
+        },
+        {
+          "t": "第五步：用完关闭",
+          "d": "releaseInterface(itf) 释放接口，conn.close() 关闭连接。建议放在 finally 或 onDestroy，保证异常时也能释放。"
+        },
+        {
+          "t": "随时监听拔出",
+          "d": "注册 ACTION_USB_DEVICE_DETACHED 广播，收到后立刻释放资源并把状态置为「未连接」。不监听的话，拔线后继续传输会抛异常或卡死。"
+        }
+      ],
+      "code": {
+        "title": "四步骨架的完整可运行版本",
+        "body": "// ══ ① 检测 + ② 枚举：拿到设备并判断类型 ══\nUsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);\nUsbDevice target = null;\nUsbInterface targetInterface = null;\nUsbEndpoint epIn = null, epOut = null;\n\nfor (UsbDevice device : manager.getDeviceList().values()) {\n    for (int i = 0; i < device.getInterfaceCount(); i++) {\n        UsbInterface itf = device.getInterface(i);\n        // 大容量存储：0x08 / 0x06 / 0x50\n        if (itf.getInterfaceClass() == UsbConstants.USB_CLASS_MASS_STORAGE\n                && itf.getInterfaceSubclass() == 0x06\n                && itf.getInterfaceProtocol() == 0x50) {\n            target = device;\n            targetInterface = itf;\n            // 每个存储设备一定有两个批量端点：一 IN 一 OUT\n            for (int j = 0; j < itf.getEndpointCount(); j++) {\n                UsbEndpoint ep = itf.getEndpoint(j);\n                if (ep.getType() == UsbConstants.USB_ENDPOINT_XFER_BULK) {\n                    if (ep.getDirection() == UsbConstants.USB_DIR_IN) epIn = ep;\n                    else epOut = ep;\n                }\n            }\n        }\n    }\n}\nif (target == null) { Log.w(\"USB\", \"没有找到 U 盘\"); return; }\n\n// ══ ③ 权限：没有就异步申请，结果会打到广播里 ══\nif (!manager.hasPermission(target)) {\n    manager.requestPermission(target,\n            PendingIntent.getBroadcast(this, 0,\n                    new Intent(ACTION_USB_PERMISSION),\n                    PendingIntent.FLAG_IMMUTABLE));\n    return; // 等广播回调再继续，不要在这里死等\n}\n\n// ══ ④ 打开 + 锁接口 → 传输 → 关闭 ══\nUsbDeviceConnection conn = manager.openDevice(target);\nif (conn == null) { Log.e(\"USB\", \"openDevice 失败（权限或设备已拔出）\"); return; }\ntry {\n    if (!conn.claimInterface(targetInterface, true)) {\n        Log.e(\"USB\", \"claimInterface 失败（接口被占用）\");\n        return;\n    }\n\n    // ——— 控制传输示例：GET MAX LUN ———\n    byte[] maxLun = new byte[1];\n    int r = conn.controlTransfer(0xA1, 0xFE, 0, targetInterface.getId(),\n            maxLun, 1, 5000);\n    Log.i(\"USB\", \"GET MAX LUN 返回 \" + r + \" 字节，LUN 数=\" + (maxLun[0] + 1));\n\n    // ——— 批量传输示例：往 OUT 端点发 31 字节 CBW ———\n    byte[] cbw = buildInquiryCbw(); // 下一课详讲\n    int sent = conn.bulkTransfer(epOut, cbw, cbw.length, 5000);\n    Log.i(\"USB\", \"CBW 已发送 \" + sent + \" 字节\");\n\n    // ——— 批量传输：从 IN 端点读 36 字节数据 ———\n    byte[] data = new byte[36];\n    int recv = conn.bulkTransfer(epIn, data, data.length, 5000);\n    Log.i(\"USB\", \"数据阶段收到 \" + recv + \" 字节\");\n\n    // ——— 批量传输：从 IN 端点读 13 字节 CSW ———\n    byte[] csw = new byte[13];\n    conn.bulkTransfer(epIn, csw, csw.length, 5000);\n\n} finally {\n    // ══ ⑤ 关闭：一定要放在 finally ══\n    conn.releaseInterface(targetInterface);\n    conn.close();\n}",
+        "note": "注意 bulkTransfer 的返回值：成功时返回实际传输字节数，失败返回负数（常见 -1 表示 timeout 或端点方向反了）。写代码时一定判返回值，不要假设「调用就等于成功」。代码里所有「永远读不到数据」的 bug，八成都在这个返回值被忽略上——因为失败是静默的，后续读到的只是上一次的残留缓冲。"
+      },
+      "car": "车机上这四步会被反复执行：用户可能一天插拔 U 盘十几次，每次上车熄火再点火也相当于一次设备断开重连。所以四步里的「关闭」和「拔出监听」在车机上比在手机上重要得多——手机用户很少一天插拔十次 U 盘，车机用户会。这也是为什么车厂的 USB 音乐功能经常被投诉「插拔几次就不能用了」：多半是 releaseInterface 没做，接口句柄泄漏，几次之后系统就没得给了。",
+      "pitfalls": [
+        "忽略 bulkTransfer 的返回值。失败返回 -1 是静默的，后续读到的全是旧缓冲，会让你误判「协议解析错了」。",
+        "把权限申请写成同步等待。requestPermission 是异步的，必须靠广播回执继续。",
+        "不判断端点方向。把 IN 端点拿去做发送，永远返回 -1。",
+        "releaseInterface / close 不放在 finally。一旦中途抛异常，接口就被永久占用。",
+        "不监听 ACTION_USB_DEVICE_DETACHED。拔线后仍在读，会出现异常、卡死或读到脏数据。"
+      ],
+      "quiz": [
+        {
+          "q": "USB 主机侧的四步流程是？",
+          "o": [
+            "枚举 → 检测 → 传输 → 关闭",
+            "连接检测 → 枚举 → 传输 → 关闭",
+            "检测 → 传输 → 枚举 → 关闭"
+          ],
+          "a": 1,
+          "w": "先电气检测发现设备，再枚举问清身份，然后在端点上传输数据，最后释放接口关闭连接。顺序不能颠倒。"
+        },
+        {
+          "q": "Android 的 Java 层直接开放了哪两种传输方式？",
+          "o": [
+            "中断传输与等时传输",
+            "批量传输与中断传输",
+            "批量传输与控制传输"
+          ],
+          "a": 2,
+          "w": "只有 bulkTransfer（批量）与 controlTransfer（控制）。中断与等时需要 JNI 调 libusb，Java 层没有 API。"
+        },
+        {
+          "q": "为什么 releaseInterface / close 必须放 finally？",
+          "o": [
+            "因为不放在 finally 编译不通过",
+            "因为中途抛异常时接口会被永久占用，导致下次 claimInterface 失败",
+            "因为这样速度快"
+          ],
+          "a": 1,
+          "w": "接口句柄是独占资源。异常路径不释放，你的进程就一直占着，后续打开同一设备会失败。车机上表现为「插拔几次后就读不到了」。"
+        }
+      ],
+      "task": "把这四步写成一张「现象—原因」对照表：现象写「getDeviceList 为空」「openDevice 返回 null」「claimInterface 返回 false」「bulkTransfer 返回 -1」「读回来全是 0」，各写至少一个可能原因。这张表贴在显示器旁边，以后调试 USB 时按表查，比乱猜快得多。",
+      "recap": [
+        "完整流程是「检测 → 枚举 → 权限 → 打开锁接口 → 传输 → 关闭」，前两步软件不实现但必须会读结果。",
+        "Android Java 层只给 bulkTransfer 与 controlTransfer，中断/等时需要 JNI + libusb。",
+        "每一步都要判返回值并保证释放：接口句柄是独占资源，泄漏会导致「插拔几次就读不到」。"
+      ]
+    },
+    {
+      "id": "s12-06",
+      "title": "连接检测：15K 下拉与 1.5K 上拉如何报出设备速度",
+      "from": [
+        6
+      ],
+      "level": "基础",
+      "minutes": 25,
+      "hook": "设备插上的一瞬间，USB 用两个电阻的分压就把「我是低速设备」这件事告诉了主机——整个过程不到 2 毫秒，而且完全不用软件参与。",
+      "scene": "面试官问「USB 主机怎么知道插进来的是低速设备还是高速设备」。你答「靠描述符里的字段」。他摇头：描述符是后面枚举才读的，插上的头 2 毫秒主机就得知道速率，靠的是 D+/D- 上的电阻分压。这一问就分出了「背过八股」和「真读过协议」。",
+      "analogy": "主机在 D+ 和 D- 两根线上各挂了一个 15K 的「秤砣」（下拉电阻），把两根线都压到 0V。设备如果想自报身份，就在某一根线上顶一个 1.5K 的「气球」（上拉电阻）。气球顶在哪根线上、顶不顶得动秤砣，主机一看电压就知道「来了个什么速度的家伙」。",
+      "goal": "能讲清 15K 下拉 + 1.5K 上拉的分压原理，以及为什么不同速度上拉在 D+ 还是 D-；能算出分压后的电压为什么是「3V 左右」（而不是 5V 或 1.65V）；知道这套检测只在插入瞬间发生，之后进入枚举，速率还可能被重新协商。",
+      "terms": [
+        {
+          "k": "D+ / D-",
+          "v": "USB 的两根数据线（差分对）。USB 2.0 用它们做半双工差分传输；低速与全速设备就是靠「上拉在哪根线上」区分的。"
+        },
+        {
+          "k": "15K 下拉电阻",
+          "v": "主机侧在 D+ 与 D- 上各接一个 15KΩ 到地。没有设备时两根线都被拉到接近 0V。"
+        },
+        {
+          "k": "1.5K 上拉电阻",
+          "v": "设备侧接一个 1.5KΩ 到 3.3V。低速设备接在 D- 上，全速设备接在 D+ 上。"
+        },
+        {
+          "k": "分压",
+          "v": "1.5K 与 15K 串联分压：V = 3.3 × 15/(15+1.5) ≈ 3.0V。所以插入后那根线会从 0V 跳到 3V 左右。"
+        },
+        {
+          "k": "2ms 判定窗口",
+          "v": "主机检测到电压持续 2ms 以上，才认定「有设备插入」。这个时间去抖，防止插头接触抖动被误判成设备。"
+        },
+        {
+          "k": "高速握手（Chirp）",
+          "v": "全速设备插入后，主机在复位阶段发 Chirp K 信号，设备若支持高速则回 Chirp K/J，双方再切到高速。所以「上拉只报全速」，高速是后续协商出来的。"
+        }
+      ],
+      "points": [
+        "电阻分压是「设备自报速度」的全部机制。主机默认把 D+ 与 D- 都用 15K 下拉到地（0V）；设备在 D- 上挂 1.5K 上拉表示「我是低速」，在 D+ 上挂 1.5K 表示「我是全速/高速」。主机读哪根线被拉高，就知道设备类型。",
+        "电压为什么是 3V 而不是 3.3V 或 1.65V？因为 1.5K 与 15K 串联分压：设备端 3.3V 经过 1.5K 再经 15K 到地，被拉高那根线上的电压是 3.3 × 15/16.5 ≈ 3.0V。这个值落在 USB 规范的 VIH（高电平输入门限 2.0V）之上，能被可靠识别为「高」。",
+        "「全速」与「高速」在上拉阶段无法区分，都是 D+ 上拉。区分发生在复位后的 Chirp 握手：主机发 Chirp K，设备若支持高速就回 Chirp K/J 序列，双方切高速；不回就是全速。所以严格说：上拉只报「低速 / 非低速（全速或高速）」，高速是协商结果。",
+        "2ms 判定窗口是去抖，不是随便定的。插头插入时机械触点会抖动几十微秒到几毫秒，如果没有时间窗口，一次插入会被识别成好几次。这也是为什么「插到一半松手」经常识别不到——电压没维持够 2ms。",
+        "这部分是电气工程师的活，软件开发者不用实现，但必须知道它的存在与边界。因为线上问题经常出在这里：U 盘插上没反应，可能是上拉没建立（设备供电不足）、可能是接触不良（电压不稳）、可能是主机侧下拉失效。知道原理，你就能和硬件同事用同一套语言对话，而不是只会说「读不到」。"
+      ],
+      "steps": [
+        {
+          "t": "记住默认状态",
+          "d": "无设备时：D+ 和 D- 都被主机的 15K 下拉到接近 0V。所以「两根线都是 0V」= 没有设备。"
+        },
+        {
+          "t": "看哪根线被拉高",
+          "d": "D- 被拉高到约 3V → 低速设备（1.5Mbps，常见于老鼠标键盘）。D+ 被拉高到约 3V → 全速或高速设备。"
+        },
+        {
+          "t": "等 2ms 确认",
+          "d": "电压要维持 2ms 以上才算有效插入。所以调试时「插上立刻拔」可能什么都看不到。"
+        },
+        {
+          "t": "进入枚举，读描述符",
+          "d": "主机复位设备、分配地址、读设备描述符。这一步开始软件才参与（Android 已经把结果封装成 UsbDevice）。"
+        },
+        {
+          "t": "高速则补一次 Chirp 握手",
+          "d": "如果设备支持高速，在复位阶段用 Chirp K/J 序列协商，成功后双方切到 480Mbps。失败就退回全速 12Mbps。"
+        },
+        {
+          "t": "排错时先看内核日志",
+          "d": "adb shell dmesg | tail 能看到 new low-speed / full-speed / high-speed USB device 这样的行，它直接告诉你硬件层识别成了什么速度。"
+        }
+      ],
+      "code": {
+        "title": "从系统侧观测「硬件到底识别成了什么速度」",
+        "body": "# ══ 1. 内核日志：插入瞬间的识别结果 ══\nadb shell dmesg | tail -30\n# 典型输出：\n#   usb 1-1: new low-speed USB device number 3 using xhci_hcd\n#   usb 1-1: new full-speed USB device number 4 using xhci_hcd\n#   usb 1-1: new high-speed USB device number 5 using xhci_hcd\n# 注意：这里的 low/full/high 就是主机根据上拉 + Chirp 判定出来的结果。\n\n# ══ 2. 协商后的实际速率（sysfs）══\nadb shell cat /sys/bus/usb/devices/*/speed\n#   1.5 / 12 / 480 / 5000 / 10000\n\n# ══ 3. 看设备的电气参数（如果能读到）══\nadb shell cat /sys/bus/usb/devices/*/bMaxPower\n#   单位是 mA/2，比如 250 表示 500mA\nadb shell cat /sys/bus/usb/devices/*/idVendor\nadb shell cat /sys/bus/usb/devices/*/idProduct\n\n# ══ 4. 应用层的对应信息 ══\nUsbDevice device = ...;\nLog.i(\"USB\", \"vid=0x\" + Integer.toHexString(device.getVendorId())\n        + \" pid=0x\" + Integer.toHexString(device.getProductId()));\n// 注意：UsbDevice 不暴露「速度」字段，\n// 所以判断速率只能靠 sysfs/dmesg，或从端点 maxPacketSize 反推：\n//   批量端点 maxPacketSize == 512 → 大概率运行在 High Speed\n//   批量端点 maxPacketSize == 64  → 运行在 Full Speed\nfor (int i = 0; i < device.getInterfaceCount(); i++) {\n    UsbInterface itf = device.getInterface(i);\n    for (int j = 0; j < itf.getEndpointCount(); j++) {\n        Log.i(\"USB\", \"maxPacket=\" + itf.getEndpoint(j).getMaxPacketSize());\n    }\n}\n\n# ══ 5. 现象 → 硬件层原因 对照 ══\n# dmesg 完全没有输出        → 上拉没建立：供电没到 / 线断了 / 口是纯充电口\n# dmesg 报 device descriptor read error → 供电不足或信号质量差\n# 反复出现 new ... device number N  → 接触不良，插头松动\n# 显示 full-speed 但设备号称高速 → Chirp 握手失败，线材或主机控制器不支持",
+        "note": "「UsbDevice 拿不到速度」这件事很值得记住：Android 的 USB API 把「速率」这个信息吞掉了。所以当你的传输性能异常（比如读 U 盘只有 1MB/s）时，不能只看代码，必须去 sysfs 或 dmesg 确认「到底跑在什么速度」。很多性能问题根因是根本没跑到高速，而不是代码写得差。"
+      },
+      "car": "车机上这套电气检测会遇到两个特有挑战。第一是温度：车内 -40~85℃ 的温区会让电阻值漂移、触点氧化，导致「冬天早上第一次插 U 盘识别不到，插第二次就好了」。第二是震动：行驶中的震动会让插头微动，电压反复跨越门限，主机可能反复枚举同一个设备（dmesg 里 device number 一直涨）。这两个问题软件层只能缓解（重试、去抖、容忍重复枚举），根因要靠硬件选型（带锁扣的连接器、车规级器件）。",
+      "pitfalls": [
+        "以为速度是靠描述符里的字段判断的。描述符是枚举之后才读的，速度在上拉阶段就定了。",
+        "以为上拉能区分「全速」和「高速」。上拉只能区分低速与非低速，高速靠 Chirp 握手协商。",
+        "忽略 2ms 判定窗口。插上立刻拔可能完全检测不到。",
+        "用 UsbDevice 找速度字段。Android 没暴露，只能看 sysfs/dmesg 或从 maxPacketSize 反推。",
+        "把「识别不到」全归给软件。上拉没建立、供电不足、接触不良都会表现为「代码读不到设备」。"
+      ],
+      "quiz": [
+        {
+          "q": "主机如何知道插入的是低速设备？",
+          "o": [
+            "读设备描述符里的 bcdUSB 字段",
+            "看 D- 上的 1.5K 上拉是否把电压拉到约 3V，并维持 2ms",
+            "通过 USB 版本号"
+          ],
+          "a": 1,
+          "w": "低速设备在 D- 上挂 1.5K 上拉，与主机 15K 下拉分压出约 3V。主机检测到 D- 为高、D+ 为低且维持 2ms 就判定为低速设备。"
+        },
+        {
+          "q": "分压后的电压为什么约为 3V？",
+          "o": [
+            "因为 USB 供电是 5V",
+            "因为 3.3V 经 1.5K 与 15K 串联分压：3.3 × 15/16.5 ≈ 3.0V",
+            "因为规范写死了 3V"
+          ],
+          "a": 1,
+          "w": "设备侧 3.3V 通过 1.5K 上拉，主机侧 15K 下拉到地，两者分压得到约 3V，高于 VIH 门限能被可靠识别为高电平。"
+        },
+        {
+          "q": "「全速」和「高速」是怎么区分的？",
+          "o": [
+            "看 D+ 还是 D- 被上拉",
+            "都在 D+ 上拉，靠复位阶段的 Chirp K/J 握手协商",
+            "看设备描述符里的速率字段"
+          ],
+          "a": 1,
+          "w": "全速与高速都是 D+ 上拉，上拉阶段无法区分。复位时主机发 Chirp K，设备回 Chirp K/J 则切高速，否则保持全速。"
+        }
+      ],
+      "task": "插一个 U 盘到电脑上，立刻执行 `dmesg | tail -20`（Linux/Mac）或看 Windows 事件查看器，找到那一行 new high-speed USB device。然后把线换成一根很长的劣质延长线再插一次，看是否退化成 full-speed。这个实验能让你亲眼看到「硬件层协商」的存在——它的结果直接决定你的代码能跑多快。",
+      "recap": [
+        "速度靠电阻分压自报：主机 15K 下拉到地，设备 1.5K 上拉；D- 上拉=低速，D+ 上拉=全速或高速，电压约 3V，需维持 2ms。",
+        "上拉区分不了全速与高速，高速要在复位阶段靠 Chirp K/J 握手协商出来。",
+        "Android 的 UsbDevice 不暴露速度，要看 sysfs/dmesg 或从端点 maxPacketSize（512 vs 64）反推。"
+      ]
+    },
+    {
+      "id": "s12-07",
+      "title": "枚举的核心：四类描述符与它们的层级关系",
+      "from": [
+        7
+      ],
+      "level": "基础",
+      "minutes": 30,
+      "hook": "USB 设备插上后，主机对它一无所知——设备必须用「描述符」把自己是什么、能干什么、从哪个门进出，一份一份讲清楚。这就是枚举。",
+      "scene": "你拿一个 U 盘，想找出「读写数据的那个通道」。文档告诉你「用批量端点」，但 U 盘上有好几个接口、每个接口好几个端点，到底哪个是读、哪个是写？答案全在描述符里，而描述符是树形结构——你必须先读懂层级，才能定位那个端点。",
+      "analogy": "描述符像一栋楼的说明文件。设备描述符是「这是哪栋楼、谁盖的、门牌号是多少」；配置描述符是「这栋楼的使用方案（供电、耗电）」；接口描述符是「楼里有哪些房间，每个房间干什么用」；端点描述符是「每个房间的门，门是只进、只出、还是双向」。你要寄快递，最终送到的必须是某个「门」，而不是「整栋楼」。",
+      "goal": "能画出设备→配置→接口→端点的层级关系；能说出每类描述符里哪几个字段对写代码真正有用；能解释「为什么光有设备地址不够，还要端点地址」；能在拿到 UsbDevice 后准确说出「数据该从哪个端点走」。",
+      "terms": [
+        {
+          "k": "设备描述符",
+          "v": "一个设备只有一个，固定 18 字节。含 USB 协议版本、设备类、VID（厂商 ID）、PID（产品 ID）、配置数量。是设备的「身份证」。"
+        },
+        {
+          "k": "配置描述符",
+          "v": "描述一种「工作配置」：包含几个接口、配置编号、供电方式（自供电/总线供电）、最大电流。一个设备可以有多个配置，但同一时刻只能启用一个。"
+        },
+        {
+          "k": "接口描述符",
+          "v": "描述一个「功能单元」：接口编号、端点数量、接口类 / 子类 / 协议。这三元组就是判断「这是什么设备」的关键（U 盘 = 0x08 / 0x06 / 0x50）。"
+        },
+        {
+          "k": "端点描述符",
+          "v": "描述一个数据出入口：端点地址（含方向位）、传输类型（控制/中断/批量/等时）、最大包长、轮询间隔。数据最终都从这里进出。"
+        },
+        {
+          "k": "VID / PID",
+          "v": "厂商 ID / 产品 ID。VID 由 USB-IF 分配，PID 由厂商自定义。用来精确匹配「我要处理的那一款设备」，但不能用来判断设备类别。"
+        },
+        {
+          "k": "端点地址",
+          "v": "8 位值：最高位是方向（0=OUT 主机→设备，1=IN 设备→主机），低 4 位是端点号。所以 0x81 表示「1 号端点，IN 方向」。"
+        }
+      ],
+      "points": [
+        "四类描述符是严格的父子关系：设备 → 配置 → 接口 → 端点。一层可以有很多孩子（一个设备多个配置、一个配置多个接口、一个接口多个端点），但每个孩子只有一个父亲。所以「找到一个端点」的正确路径是「设备 → 选定配置 → 找到目标接口 → 遍历它的端点」，跳过任何一层都会找错。",
+        "接口的三元组（class / subclass / protocol）是判断设备类型的关键，不是 VID/PID。U 盘是 0x08 / 0x06 / 0x50，键盘是 0x03 / 0x01 / 0x01，UVC 摄像头是 0x0E / 0x01 / 0x00。用 VID/PID 判断类型的代码，遇到同厂新型号就挂；用三元组判断的代码，换任何品牌的 U 盘都能跑。",
+        "为什么光有设备地址不够？因为设备内部有多个「门」（端点）。设备地址只能把数据送到「这栋楼」，端点地址才能送到「具体哪个房间的门」。所以一次传输的完整定位是「设备地址 + 端点地址」，两者缺一不可。这个类比在 TCP/IP 里就是「IP 地址 + 端口号」，理解成本为零。",
+        "接口是「可以被抢占的单位」，不是端点也不是设备。claimInterface 锁的是接口，所以同一个设备的不同接口可以被不同进程/驱动分别占用（比如一个复合设备，音频接口给音频服务、存储接口给你的 App）。锁错层级（锁设备）会让整个设备不能再用，锁太细（锁端点）USB 协议里没有这个概念。",
+        "端点方向在描述符里就写死了，不能改。IN 端点只能收（设备→主机），OUT 端点只能发（主机→设备）。所以「U 盘一定有一对批量端点」，读数据用 IN、发命令用 OUT。把 IN 拿去做发送，bulkTransfer 永远返回 -1——这不是权限问题，是物理上不成立。"
+      ],
+      "steps": [
+        {
+          "t": "先看设备有几个接口",
+          "d": "device.getInterfaceCount()。复合设备（比如带 SD 卡槽的读卡器 + 音频）会有多个接口，每个接口是一个独立功能。"
+        },
+        {
+          "t": "逐个接口读三元组",
+          "d": "getInterfaceClass / getInterfaceSubclass / getInterfaceProtocol。这三个值决定「这个接口我能处理吗」。U 盘认 0x08 / 0x06 / 0x50。"
+        },
+        {
+          "t": "在目标接口里找端点",
+          "d": "遍历 getEndpointCount()，用 getType() 过滤出批量端点（USB_ENDPOINT_XFER_BULK），再用 getDirection() 分出 IN 与 OUT。"
+        },
+        {
+          "t": "记下端点地址与包长",
+          "d": "getAddress()（含方向位，如 0x81）、getMaxPacketSize()（高速 512 / 全速 64）。这两个值后面所有传输都要用。"
+        },
+        {
+          "t": "确认配置与供电",
+          "d": "虽然 Android 不直接暴露配置描述符对象，但要意识到「设备已经按某个配置工作了」。如果设备需要 500mA 而你只给了 100mA，会出现「枚举成功但一传数据就掉」。"
+        },
+        {
+          "t": "把结果打印成一张表",
+          "d": "把「接口编号 / 三元组 / 端点数 / 每个端点的地址-方向-类型-包长」全部打出来。这张表就是你后面写协议的「地图」，没有它必然走错门。"
+        }
+      ],
+      "code": {
+        "title": "枚举一个真实设备并打印完整描述符树",
+        "body": "UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);\nfor (UsbDevice device : manager.getDeviceList().values()) {\n    // ══ 设备描述符层：18 字节里的关键字段 ══\n    Log.i(\"USB\", \"═══ 设备 \" + device.getDeviceName() + \" ═══\");\n    Log.i(\"USB\", \"VID=0x\" + Integer.toHexString(device.getVendorId())\n            + \" PID=0x\" + Integer.toHexString(device.getProductId())\n            + \" 设备类=\" + device.getDeviceClass()\n            + \" 配置数=\" + device.getConfigurationCount()\n            + \" 接口数=\" + device.getInterfaceCount());\n\n    // ══ 接口描述符层：三元组决定「这是什么功能」══\n    for (int i = 0; i < device.getInterfaceCount(); i++) {\n        UsbInterface itf = device.getInterface(i);\n        Log.i(\"USB\", \" ├─ 接口\" + i\n                + \" id=\" + itf.getId()\n                + \" class=0x\" + Integer.toHexString(itf.getInterfaceClass())\n                + \" subclass=0x\" + Integer.toHexString(itf.getInterfaceSubclass())\n                + \" protocol=0x\" + Integer.toHexString(itf.getInterfaceProtocol())\n                + \" 端点数=\" + itf.getEndpointCount());\n\n        // ══ 端点描述符层：数据真正的出入口 ══\n        for (int j = 0; j < itf.getEndpointCount(); j++) {\n            UsbEndpoint ep = itf.getEndpoint(j);\n            String dir = ep.getDirection() == UsbConstants.USB_DIR_IN ? \"IN(设备→主机)\"\n                                                                      : \"OUT(主机→设备)\";\n            String type;\n            switch (ep.getType()) {\n                case UsbConstants.USB_ENDPOINT_XFER_CONTROL: type = \"控制\"; break;\n                case UsbConstants.USB_ENDPOINT_XFER_ISOC:    type = \"等时\"; break;\n                case UsbConstants.USB_ENDPOINT_XFER_BULK:    type = \"批量\"; break;\n                case UsbConstants.USB_ENDPOINT_XFER_INT:     type = \"中断\"; break;\n                default: type = \"未知\";\n            }\n            Log.i(\"USB\", \" │   └─ 端点\" + j\n                    + \" addr=0x\" + Integer.toHexString(ep.getAddress())\n                    + \" \" + dir + \" \" + type\n                    + \" maxPacket=\" + ep.getMaxPacketSize());\n        }\n    }\n}\n\n// ══ 典型 U 盘的输出长这样 ══\n// VID=0x781 pid=0x5567 设备类=0 配置数=1 接口数=1\n//  ├─ 接口0 id=0 class=0x8 subclass=0x6 protocol=0x50 端点数=2\n//  │   └─ 端点0 addr=0x1 OUT(主机→设备) 批量 maxPacket=512\n//  │   └─ 端点1 addr=0x81 IN(设备→主机) 批量 maxPacket=512\n// 其中 0x81 = 方向位(1=IN) | 端点号 1；0x01 = 方向位(0=OUT) | 端点号 1\n\n// ══ 判断「这是不是 U 盘」的正确写法 ══\nboolean isMassStorage = itf.getInterfaceClass() == UsbConstants.USB_CLASS_MASS_STORAGE // 0x08\n        && itf.getInterfaceSubclass() == 0x06   // SCSI 透明命令集，U 盘通用\n        && itf.getInterfaceProtocol() == 0x50;  // Bulk-Only 传输",
+        "note": "注意输出里 设备类=0 这件事：U 盘在「设备描述符」层的类字段通常是 0（由接口来定义），而不是 0x08。所以「用 device.getDeviceClass() == 0x08 判断 U 盘」是错的，必须看接口层。这个坑非常常见，因为很多教程抄来抄去都写错。正确姿势永远是：设备层字段只当作参考，判断功能一律看接口三元组。"
+      },
+      "car": "车机做 USB 外设兼容时，描述符的层级理解直接决定你能不能写「万能判断」。比如车厂要求「插任何 U 盘都要能读」——如果你的判断条件里带了 VID/PID 白名单，那就只能支持测试过的那几款。正确做法是「接口三元组 + 端点能力」判断：只要它是 0x08/0x06/0x50 且有成对的批量端点，就按标准 Bulk-Only 流程走。这样连十年后的新型号也能支持。车上还有个特殊情况：有些车规 U 盘会额外带一个 HID 接口（比如加密狗功能），那就是复合设备，你必须遍历所有接口找存储那一个，不能只取第 0 个。",
+      "pitfalls": [
+        "用 device.getDeviceClass() == 0x08 判断 U 盘。设备层类字段常为 0，必须看接口三元组。",
+        "只取 getInterface(0)。复合设备（带 HID 的加密 U 盘、带音频的读卡器）存储接口不一定在 0 号位。",
+        "把端点地址当成端点号。地址含方向位，0x81 不是「128 号端点」。",
+        "认为「有设备地址就能通信」。必须再加上端点地址，否则数据送不到具体出入口。",
+        "用 VID/PID 白名单做兼容判断。换一款设备就失效，可维护性极差。"
+      ],
+      "quiz": [
+        {
+          "q": "描述符的层级关系是？",
+          "o": [
+            "设备 → 接口 → 配置 → 端点",
+            "设备 → 配置 → 接口 → 端点",
+            "配置 → 设备 → 端点 → 接口"
+          ],
+          "a": 1,
+          "w": "一个设备可有多配置，一个配置可有多接口，一个接口可有多端点。数据最终落在某个端点，但找端点必须先经配置与接口。"
+        },
+        {
+          "q": "判断一个接口是不是 U 盘，看哪些字段？",
+          "o": [
+            "设备层的 deviceClass",
+            "接口层 class=0x08、subclass=0x06、protocol=0x50",
+            "端点的 maxPacketSize"
+          ],
+          "a": 1,
+          "w": "0x08 表示大容量存储，0x06 是 U 盘常用的 SCSI 透明命令集子类，0x50 是 Bulk-Only 协议。设备层类字段常为 0。"
+        },
+        {
+          "q": "端点地址 0x81 表示什么？",
+          "o": [
+            "第 81 号端点，方向 OUT",
+            "第 1 号端点，方向 IN（设备→主机）",
+            "第 8 号端点，方向 IN"
+          ],
+          "a": 1,
+          "w": "端点地址最高位是方向位（1=IN），低 4 位是端点号。0x81 = 0x80 | 0x01，即 1 号端点、IN 方向。"
+        }
+      ],
+      "task": "插上你的 U 盘，跑一遍上面的打印代码，把输出整理成一张表（接口编号 / 三元组 / 端点地址 / 方向 / 类型 / 包长）。然后换一个不同类型的设备（鼠标或键盘）再跑一遍，对比三元组有什么不同。做完这两次，描述符层级对你来说就不再是抽象概念了——你会真正「看见」它。",
+      "recap": [
+        "描述符是设备→配置→接口→端点的树，找数据通道必须逐层下钻，不能跳层。",
+        "判断设备类型看接口三元组（U 盘 = 0x08/0x06/0x50），不要看设备层 deviceClass 或 VID/PID。",
+        "端点地址含方向位（0x81 = 1 号端点 IN）；传输定位需要「设备地址 + 端点地址」，接口才是能锁定的单位。"
+      ]
+    },
+    {
+      "id": "s12-08",
+      "title": "两种枚举方式与权限：从 Intent 到广播回执（两讲合并）",
+      "from": [
+        8,
+        9
+      ],
+      "level": "基础",
+      "minutes": 30,
+      "hook": "Android 给你两条路发现设备：「设备插我」的 Intent 过滤器和「我去找设备」的 getDeviceList；而无论哪条路，最后都要过一道系统弹窗的权限关。",
+      "scene": "你写好了枚举代码，插上 U 盘，getDeviceList() 能看到设备，openDevice() 却返回 null。你查了半天以为是设备坏了，其实只是没申请权限——而权限申请的弹窗在你的 App 后台时根本不会出现，代码静默失败了。",
+      "analogy": "Intent 过滤器像「快递到了给你打电话」——设备一插上，系统主动来敲你的门；getDeviceList 像「你自己去快递站翻货架」。而权限像门卫：不管货怎么来的，你要把它搬走，都得先去门卫那里登记领通行证，通行证是门卫打电话通知你（广播），不是当场给你。",
+      "goal": "能根据场景选择「Intent 过滤器」还是「getDeviceList」；能完整写出权限申请链路（hasPermission → requestPermission → PendingIntent → 广播 → 校验 EXTRA_PERMISSION_GRANTED → 继续流程）；知道 Intent 过滤器方式为什么「自动有权」而主动枚举必须手动申请。",
+      "terms": [
+        {
+          "k": "ACTION_USB_DEVICE_ATTACHED",
+          "v": "设备插入的系统广播 action。在 Manifest 里注册它，设备插入时会拉起你的 Activity 并通过 EXTRA_DEVICE 带上 UsbDevice。"
+        },
+        {
+          "k": "device_filter.xml",
+          "v": "res/xml 下的设备筛选资源。用 usb-device 标签按 vendor-id / product-id / class 过滤，只有匹配的设备才会拉起你的界面。"
+        },
+        {
+          "k": "getDeviceList()",
+          "v": "主动枚举。返回「设备名 → UsbDevice」的 Map，包含当前所有已连接设备，不受 Intent 过滤器影响。"
+        },
+        {
+          "k": "requestPermission()",
+          "v": "申请设备访问权限。弹系统对话框让用户确认，结果通过你传入的 PendingIntent 以广播形式返回。是异步的。"
+        },
+        {
+          "k": "EXTRA_PERMISSION_GRANTED",
+          "v": "权限广播里的 boolean 结果。true=用户点了允许，false=拒绝。必须判它，不能假设「收到广播就等于拿到权限」。"
+        },
+        {
+          "k": "隐式授权",
+          "v": "通过 Intent 过滤器被拉起的场景，用户「允许打开你的界面」这个动作本身即被视为授权。主动枚举没有这个动作，所以必须手动申请。"
+        }
+      ],
+      "points": [
+        "两种枚举方式的本质区别是「谁主动」。Intent 过滤器适合「插上就该弹出我的界面」的独占型应用（比如 U 盘播放器、诊断工具）；getDeviceList 适合「用户在我的界面里点扫描」的场景（比如文件管理器里的 U 盘入口）。做产品选择时，选错了体验会很怪——插个鼠标就弹出你的 App 是很糟糕的体验。",
+        "Intent 过滤器需要两部分配合：Manifest 里声明 action，再用 meta-data 指向 res/xml/device_filter.xml。少了 meta-data 这一半，你的 App 会在任何 USB 设备插入时都被拉起（因为没有过滤条件），用户会卸载你。device_filter 里写 <usb-device />（无属性）就是「所有设备都感兴趣」，是很危险的做法。",
+        "「自动有权」是有条件的，而且很容易误判。只有「用户通过点击你声明的 Intent 过滤器打开了你的界面」这个过程才带来隐式授权。如果你的 Activity 已经在栈里、系统只是复用它并回调 onNewIntent，或者用户从桌面主动打开你的 App，权限都是没有的。所以稳妥做法是：不管从哪条路进来，都先 hasPermission 判一次。",
+        "权限申请是异步的，这是必须接受的架构约束。requestPermission 只是「发起」，结果通过 PendingIntent 指定的广播返回。所以你的流程要被切成两段：「申请前」和「广播回来后」。常见错误是在 requestPermission 之后直接写 openDevice——那一刻权限还没给，必然返回 null。",
+        "PendingIntent 的 flag 和 Intent 的 action 都有讲究。action 用自定义字符串（如 com.enjoy.usb.USB_PERMISSION）避免和别人冲突；flag 在新版本必须带 FLAG_IMMUTABLE（Android 12+ 强制要求，否则直接崩）。Android 14 起 targetSdk 高的应用还需要显式注册接收器或用 RECEIVER_NOT_EXPORTED，否则广播收不到。"
+      ],
+      "steps": [
+        {
+          "t": "先决定用哪条路",
+          "d": "「插上就弹界面」用 Intent 过滤器；「用户点扫描」用 getDeviceList。也可以两条都用，但要注意不要重复处理同一个设备。"
+        },
+        {
+          "t": "Manifest 声明 action 与 filter",
+          "d": "activity 里加 intent-filter（action=android.hardware.usb.action.USB_DEVICE_ATTACHED）+ meta-data 指向 @xml/device_filter。"
+        },
+        {
+          "t": "写 device_filter.xml",
+          "d": "按 vid/pid 或 class 精确过滤。想只接 U 盘就写 <usb-device class=\"8\" subclass=\"6\" protocol=\"80\" />，不要图省事写空的 usb-device。"
+        },
+        {
+          "t": "Activity 里接住设备",
+          "d": "onCreate 与 onNewIntent 里都要从 getIntent().getParcelableExtra(UsbManager.EXTRA_DEVICE) 取 UsbDevice。只写 onCreate 会导致「App 已在运行时插入设备拿不到」。"
+        },
+        {
+          "t": "判权限，没有就申请",
+          "d": "if (!manager.hasPermission(device)) 则 manager.requestPermission(device, pendingIntent)，然后立即 return，等广播。"
+        },
+        {
+          "t": "广播里接住结果并继续",
+          "d": "onReceive 里先判 action 是否是你自定义的那个，再判 EXTRA_PERMISSION_GRANTED，为 true 才继续 openDevice。把后续流程封装成一个方法，广播和「已有权限」两条路都调它。"
+        },
+        {
+          "t": "把这条链路收成一个工具类",
+          "d": "写成「请求权限（带回调）」的形式，内部管 PendingIntent 与广播注册/反注册。否则每个用到 USB 的界面都要抄一遍这段样板代码，还容易漏反注册。"
+        }
+      ],
+      "code": {
+        "title": "Intent 过滤器 + 主动枚举 + 权限回执的完整写法",
+        "body": "<!-- ══ ① Manifest：声明对 U 盘感兴趣 ══ -->\n<activity android:name=\".MainActivity\" android:exported=\"true\">\n    <intent-filter>\n        <action android:name=\"android.hardware.usb.action.USB_DEVICE_ATTACHED\" />\n    </intent-filter>\n    <meta-data android:name=\"android.hardware.usb.action.USB_DEVICE_ATTACHED\"\n               android:resource=\"@xml/device_filter\" />\n</activity>\n\n<!-- res/xml/device_filter.xml：只接大容量存储设备 -->\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <usb-device class=\"8\" subclass=\"6\" protocol=\"80\" />\n    <!-- protocol 用十进制写：0x50 = 80 -->\n</resources>\n\n// ══ ② Activity：两条路都收敛到同一个 handleDevice ══\nprivate static final String ACTION_USB_PERMISSION = \"com.enjoy.usb.USB_PERMISSION\";\nprivate UsbManager mManager;\nprivate UsbDevice mPendingDevice;\n\n@Override\nprotected void onCreate(Bundle savedInstanceState) {\n    super.onCreate(savedInstanceState);\n    mManager = (UsbManager) getSystemService(Context.USB_SERVICE);\n\n    // 路径 A：Intent 过滤器把设备递进来\n    UsbDevice device = getIntent().getParcelableExtra(UsbManager.EXTRA_DEVICE);\n    if (device != null) handleDevice(device);\n\n    // 路径 B：用户点按钮主动扫描\n    findViewById(R.id.btn_scan).setOnClickListener(v -> {\n        for (UsbDevice d : mManager.getDeviceList().values()) handleDevice(d);\n    });\n\n    // 注册权限回执广播（Android 14+ 需显式 NOT_EXPORTED）\n    IntentFilter filter = new IntentFilter(ACTION_USB_PERMISSION);\n    ContextCompat.registerReceiver(this, mPermissionReceiver, filter,\n            ContextCompat.RECEIVER_NOT_EXPORTED);\n}\n\n@Override\nprotected void onNewIntent(Intent intent) {\n    super.onNewIntent(intent);\n    setIntent(intent);\n    // 关键：App 已在运行时插入设备走这里，不写它就「第一次插不弹、第二次才弹」\n    UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);\n    if (device != null) handleDevice(device);\n}\n\n// ══ ③ 统一入口：判权限 → （有）打开 /（没有）申请 ══\nprivate void handleDevice(UsbDevice device) {\n    if (!isMassStorage(device)) return;          // 先过滤类型\n    if (mManager.hasPermission(device)) {\n        openAndDo(device);                        // 已有权限，直接干活\n        return;\n    }\n    mPendingDevice = device;\n    PendingIntent pi = PendingIntent.getBroadcast(this, 0,\n            new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName()),\n            PendingIntent.FLAG_IMMUTABLE);         // Android 12+ 必须 IMMUTABLE\n    mManager.requestPermission(device, pi);       // 异步！立刻返回\n}\n\n// ══ ④ 权限广播：拿到结果再继续 ══\nprivate final BroadcastReceiver mPermissionReceiver = new BroadcastReceiver() {\n    @Override public void onReceive(Context context, Intent intent) {\n        if (!ACTION_USB_PERMISSION.equals(intent.getAction())) return;\n        UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);\n        boolean granted = intent.getBooleanExtra(\n                UsbManager.EXTRA_PERMISSION_GRANTED, false);\n        Log.i(\"USB\", \"权限结果 granted=\" + granted);\n        if (granted && device != null) {\n            openAndDo(device);                    // 真正开始通信\n        } else {\n            Toast.makeText(context, \"用户拒绝了 USB 权限\", Toast.LENGTH_SHORT).show();\n        }\n        mPendingDevice = null;\n    }\n};\n\nprivate boolean isMassStorage(UsbDevice d) {\n    for (int i = 0; i < d.getInterfaceCount(); i++) {\n        UsbInterface itf = d.getInterface(i);\n        if (itf.getInterfaceClass() == UsbConstants.USB_CLASS_MASS_STORAGE\n                && itf.getInterfaceSubclass() == 0x06\n                && itf.getInterfaceProtocol() == 0x50) return true;\n    }\n    return false;\n}",
+        "note": "两个容易漏的细节：① PendingIntent 里的 Intent 加了 setPackage(getPackageName())，这样这个广播只发给自己的包，避免被别的应用抢到（虽然自定义 action 已经降低了风险，但显式限定更稳）。② 一定要在 onDestroy 里 unregisterReceiver，否则用户反复进出页面会泄漏接收器，Android 会抛「Receiver leaked」警告甚至崩溃。"
+      },
+      "car": "车机上的 USB 权限有个特殊现实：如果是预置的 priv-app 系统应用，很多车厂会直接把设备加到 usb 白名单里（config_usbHostDenyList / 类似机制），这种情况下 hasPermission 一直为 true，用户永远不会看到弹窗。你自己开发调试时看到「每次都弹窗」，上车后变成「不弹了」，不是代码变了，是签名与预置位置变了。反过来说，写业务代码时不要假设「一定会弹窗」，也不要假设「一定不弹」——两种都走 hasPermission 判断，才能两边都对。",
+      "pitfalls": [
+        "只写 onCreate 不写 onNewIntent。App 已在运行时插入设备收不到，表现为「第二次插才有效」。",
+        "declare 了 intent-filter 但忘了 meta-data。任何 USB 设备插入都会拉起你的 App，用户会卸载。",
+        "device_filter.xml 写成空的 <usb-device />。等于对所有设备感兴趣，同样会被用户投诉。",
+        "requestPermission 之后直接 openDevice。权限是异步批的，那一刻必然返回 null。",
+        "PendingIntent 不带 FLAG_IMMUTABLE。Android 12+ 直接抛异常。",
+        "广播里不判 EXTRA_PERMISSION_GRANTED。用户点了「拒绝」，你依然往下走。"
+      ],
+      "quiz": [
+        {
+          "q": "Intent 过滤器方式为什么「自动有权」，而 getDeviceList 必须手动申请？",
+          "o": [
+            "因为过滤器方式用了系统权限",
+            "因为用户「允许打开你的界面」这个动作本身构成隐式授权，主动枚举没有这个动作",
+            "因为 getDeviceList 是危险 API"
+          ],
+          "a": 1,
+          "w": "隐式授权来自用户通过你声明的过滤器主动打开界面的行为。主动枚举没有用户授权动作，所以必须走 requestPermission。"
+        },
+        {
+          "q": "requestPermission 的结果从哪里拿到？",
+          "o": [
+            "函数返回值",
+            "你传入的 PendingIntent 所指向的广播，通过 EXTRA_PERMISSION_GRANTED 读取",
+            "从 SharedPreferences 读"
+          ],
+          "a": 1,
+          "w": "它是异步的，返回值不代表结果。真实结果通过 PendingIntent 的广播回来，用 EXTRA_PERMISSION_GRANTED 判断是否授权。"
+        },
+        {
+          "q": "只写 onCreate 取 EXTRA_DEVICE 会有什么问题？",
+          "o": [
+            "编译报错",
+            "App 已在运行时插入设备走 onNewIntent，取不到设备，表现为「第二次插才生效」",
+            "会造成内存泄漏"
+          ],
+          "a": 1,
+          "w": "Activity 复用时不重新 onCreate，只回调 onNewIntent。必须两处都取，并调用 setIntent 更新。"
+        }
+      ],
+      "task": "写一个最小 Demo：Manifest 里声明过滤器只接大容量存储设备，界面上放一个「扫描」按钮走 getDeviceList，两条路径都收敛到 handleDevice。然后做三个实验：① 先打开 App 再插 U 盘（验证 onNewIntent）；② 先插 U 盘再点扫描（验证主动枚举）；③ 在权限弹窗里点「拒绝」，看是否走了拒绝分支。三个都通过，这条链路才算真的掌握。",
+      "recap": [
+        "Intent 过滤器适合「插上就弹界面」，getDeviceList 适合「用户主动扫描」；两者都要靠 hasPermission 兜底判断。",
+        "权限申请是异步的：requestPermission → PendingIntent 广播 → EXTRA_PERMISSION_GRANTED → 再 openDevice。",
+        "onCreate 与 onNewIntent 都要取 EXTRA_DEVICE；PendingIntent 必须 FLAG_IMMUTABLE，广播接收器要记得反注册。"
+      ]
+    },
+    {
+      "id": "s12-09",
+      "title": "通信前的自检：接口类、子类、协议与端点方向",
+      "from": [
+        10
+      ],
+      "level": "基础",
+      "minutes": 25,
+      "hook": "拿到 UsbDevice 不等于能通信——你必须先问三个问题：它是哪类设备？它的数据门在哪？门是只进还是只出？这就是「通信前自检」。",
+      "scene": "你写了一段读 U 盘的代码，插上一个读卡器就不工作了。查了半天发现：那个读卡器的存储接口在 1 号位（0 号位是 HID 加密芯片），而你的代码写死了 getInterface(0)。自检的逻辑没写全，兼容性就崩了。",
+      "analogy": "自检像出国前的证件核对：签证类型对不对（接口三元组）、登机口是哪个（端点）、登机口是「只下客」还是「只上客」（端点方向）。三样都对才能上飞机。少核一样，你会站在错误的门口等到误机。",
+      "goal": "能写出一段健壮的自检代码：遍历所有接口找匹配项、在匹配接口里找成对的批量端点、明确记录 IN/OUT 两个端点；能说清为什么不能写死接口索引、为什么必须同时要求两个方向；知道不匹配时该「安静退出」而不是崩溃。",
+      "terms": [
+        {
+          "k": "接口类 / 子类 / 协议",
+          "v": "判断设备功能的三元组。U 盘 = 0x08（大容量存储）/ 0x06（SCSI 透明命令集）/ 0x50（Bulk-Only）。"
+        },
+        {
+          "k": "复合设备",
+          "v": "一个 USB 设备里有多个接口，各自实现不同功能（如读卡器 = 存储 + HID 加密）。必须遍历所有接口，不能假设只有一个。"
+        },
+        {
+          "k": "成对批量端点",
+          "v": "大容量存储设备必然有一对批量端点：一个 IN（设备→主机，读数据）一个 OUT（主机→设备，发命令）。缺一不可。"
+        },
+        {
+          "k": "USB_ENDPOINT_XFER_BULK",
+          "v": "端点类型常量，表示批量传输。U 盘的命令与数据都走批量传输，不是控制传输（控制传输只用于两个特殊请求）。"
+        },
+        {
+          "k": "USB_DIR_IN / USB_DIR_OUT",
+          "v": "端点方向常量。IN=设备到主机（读），OUT=主机到设备（写）。方向由硬件决定，代码不能改。"
+        },
+        {
+          "k": "优雅降级",
+          "v": "自检不通过时打日志并返回，不抛异常、不崩溃。因为 USB 设备是外部输入，什么奇怪设备都可能插进来。"
+        }
+      ],
+      "points": [
+        "自检的第一个原则是「遍历所有接口」，不是「取第 0 个」。复合设备在车里很常见（带加密的 U 盘、带音频的读卡器、带 HID 的诊断仪），存储接口可能在任意位置。写 getInterface(0) 的代码在开发机上跑得好好的，换个设备就崩，是最典型的「测试通过但线上挂」。",
+        "第二个原则是「必须同时找到 IN 和 OUT 两个批量端点」。只找到一个也不算通过——说明这个接口不是标准的大容量存储，或者描述符有问题。很多新手只取第一个批量端点就开始用，结果发命令和读数据用了同一个方向，自然全错。正确做法是把两个都填上，任一个为 null 就判定自检失败。",
+        "第三是要「先过滤类型再要权限」。顺序反了会有很差的体验：用户插个鼠标，你的 App 弹权限框，用户不知道你在干什么。所以流程应该是「枚举 → 自检通过 → 才申请权限 → 才打开」。这也是为什么自检代码要放在权限之前。",
+        "第四是「不匹配就安静退出」。USB 端口是公共资源，任何设备都可能插进来。你的代码要做的是「不是我认识的设备就忽略」，而不是抛异常或弹 Toast 骚扰用户。日志里打一句「忽略非存储设备 vid=0x.. pid=0x..」就够了，这是专业与业余的分界线。",
+        "最后一点容易被忽略：自检要「缓存结果」。设备插上后描述符不会变，所以不必每次传输前都重新遍历。把「设备 + 接口 + IN 端点 + OUT 端点」打包成一个对象（比如 UsbMassStorage 类）持有，后面所有操作都用它。这样代码清晰，也避免「每次重新遍历导致拿到不同接口」的诡异问题。"
+      ],
+      "steps": [
+        {
+          "t": "遍历设备的所有接口",
+          "d": "for (i in 0 until device.interfaceCount)，每个接口单独判三元组。不要用 break 提前退出之前先确认已经找到了端点对。"
+        },
+        {
+          "t": "判三元组是否匹配",
+          "d": "class == USB_CLASS_MASS_STORAGE(0x08) 且 subclass == 0x06 且 protocol == 0x50。三个条件与在一起，不能只判 class。"
+        },
+        {
+          "t": "在该接口里过滤批量端点",
+          "d": "遍历 endpointCount，先判 getType() == USB_ENDPOINT_XFER_BULK，把非批量的（控制/中断/等时）全部排除。"
+        },
+        {
+          "t": "按方向分成 IN 与 OUT",
+          "d": "getDirection() == USB_DIR_IN 的存到 epIn，== USB_DIR_OUT 的存到 epOut。两个都非 null 才算成功。"
+        },
+        {
+          "t": "打包成结果对象",
+          "d": "new MassStorageInfo(device, itf, epIn, epOut)，后续所有方法都传它。避免「到处重新枚举」的散乱代码。"
+        },
+        {
+          "t": "不匹配时安静退出",
+          "d": "打一条 debug 日志就 return null，不要 Toast、不要抛异常。让调用方自己决定要不要提示用户。"
+        }
+      ],
+      "code": {
+        "title": "一段可直接复用的自检代码",
+        "body": "/** 自检结果：把「设备 + 接口 + 一对批量端点」打包 */\npublic static final class MassStorage {\n    public final UsbDevice device;\n    public final UsbInterface itf;\n    public final UsbEndpoint epIn;   // 设备 → 主机，读数据\n    public final UsbEndpoint epOut;  // 主机 → 设备，发命令\n    MassStorage(UsbDevice d, UsbInterface i, UsbEndpoint in, UsbEndpoint out) {\n        device = d; itf = i; epIn = in; epOut = out;\n    }\n}\n\n/** 从设备里找出可用的 Bulk-Only 存储接口；找不到返回 null */\npublic static MassStorage pickMassStorage(UsbDevice device) {\n    for (int i = 0; i < device.getInterfaceCount(); i++) {\n        UsbInterface itf = device.getInterface(i);\n\n        // ══ 条件 1：三个字段全匹配 ══\n        if (itf.getInterfaceClass() != UsbConstants.USB_CLASS_MASS_STORAGE  // 0x08\n                || itf.getInterfaceSubclass() != 0x06                      // U 盘常用\n                || itf.getInterfaceProtocol() != 0x50) {                   // Bulk-Only\n            continue;   // 不匹配就换下一个接口（复合设备常见）\n        }\n\n        // ══ 条件 2：找成对的批量端点 ══\n        UsbEndpoint in = null, out = null;\n        for (int j = 0; j < itf.getEndpointCount(); j++) {\n            UsbEndpoint ep = itf.getEndpoint(j);\n            if (ep.getType() != UsbConstants.USB_ENDPOINT_XFER_BULK) continue;\n            if (ep.getDirection() == UsbConstants.USB_DIR_IN) in = ep;\n            else out = ep;\n        }\n\n        // ══ 条件 3：两个方向都必须有 ══\n        if (in != null && out != null) {\n            Log.i(\"USB\", \"选中接口\" + i + \" IN=0x\" + Integer.toHexString(in.getAddress())\n                    + \" OUT=0x\" + Integer.toHexString(out.getAddress()));\n            return new MassStorage(device, itf, in, out);\n        } else {\n            Log.w(\"USB\", \"接口\" + i + \" 三元组匹配但端点不成对，跳过\");\n        }\n    }\n    // ══ 条件 4：安静退出 ══\n    Log.d(\"USB\", \"忽略非 Bulk-Only 存储设备 vid=0x\"\n            + Integer.toHexString(device.getVendorId()));\n    return null;\n}\n\n// ══ 调用方的正确顺序：先自检，再要权限 ══\nMassStorage ms = pickMassStorage(device);\nif (ms == null) return;                       // 不是我要的设备，什么都不做\nif (!manager.hasPermission(device)) {         // 确认是我的设备后才打扰用户\n    manager.requestPermission(device, pendingIntent);\n    return;\n}\nUsbDeviceConnection conn = manager.openDevice(device);\nconn.claimInterface(ms.itf, true);\n// 之后所有传输都用 ms.epOut / ms.epIn",
+        "note": "注意 subclass 判 0x06 这个细节：0x06 是「SCSI 透明命令集」，是 U 盘的事实标准；但也有设备用 0x02（SFF-8020i，老 CD-ROM）、0x05（SFF-8070i，老软驱）。如果你的需求是「支持一切存储设备」，应该判 protocol == 0x50（Bulk-Only）为主，subclass 放宽。资料里的示例用 0x06 是因为要支持 U 盘这一种，实际项目中可以按需求放宽——但要知道放宽的代价是可能匹配到不该处理的接口。"
+      },
+      "car": "车机做「U 盘音乐」这类通用功能时，自检代码的宽容度直接决定用户投诉率。太严（vid/pid 白名单）→ 用户新买的 U 盘不认；太松（只判 0x08）→ 可能匹配到某些车载诊断设备，误操作。车厂通常的做法是「以 protocol == 0x50 为主判据 + 记录失败日志上报」，让灰度阶段能收集到「哪些设备不支持」的真实清单，下一版再决定要不要兼容。这比在代码里猜要靠谱得多。",
+      "pitfalls": [
+        "写死 getInterface(0)。复合设备的存储接口可能在别的索引上。",
+        "只判 class == 0x08。这会匹配到 CD-ROM、软驱等所有大容量存储子类，不一定能用 Bulk-Only 流程。",
+        "只取一个批量端点就开始用。命令和数据方向不同，必须两个都要。",
+        "自检失败抛异常。会因一个陌生设备导致整个 App 崩溃，属于稳定性事故。",
+        "先申请权限再自检。用户插个鼠标也弹你的权限框，体验极差。"
+      ],
+      "quiz": [
+        {
+          "q": "U 盘的接口三元组是？",
+          "o": [
+            "0x03 / 0x01 / 0x01",
+            "0x08 / 0x06 / 0x50",
+            "0x0E / 0x01 / 0x00"
+          ],
+          "a": 1,
+          "w": "0x08 大容量存储、0x06 SCSI 透明命令集、0x50 Bulk-Only。0x03/0x01/0x01 是键盘，0x0E 是 UVC 视频类。"
+        },
+        {
+          "q": "为什么自检必须同时找到 IN 和 OUT 两个批量端点？",
+          "o": [
+            "因为协议要求两个端点对称",
+            "因为发命令用 OUT、读数据用 IN，方向由硬件决定，缺一个就做不成完整事务",
+            "为了提高速度"
+          ],
+          "a": 1,
+          "w": "CBW 要从 OUT 端点发出去，数据与 CSW 要从 IN 端点读回来。只有一个端点无法完成三阶段事务。"
+        },
+        {
+          "q": "自检不通过时正确的处理是？",
+          "o": [
+            "抛异常让上层知道",
+            "打日志并安静返回，不打扰用户",
+            "弹 Toast 提示用户设备不支持"
+          ],
+          "a": 1,
+          "w": "USB 口是公共的，任何设备都可能插入。忽略不认识设备是正常行为，弹提示会被视为骚扰。是否提示应由调用方按场景决定。"
+        }
+      ],
+      "task": "把 pickMassStorage 写成工具方法，然后用至少三个不同品牌的 U 盘（或读卡器、移动硬盘）各跑一次，把「接口索引 / 端点地址 / maxPacket」记录下来。你会发现有些设备的存储接口不在 0 号位、有些只有 64 字节包长（说明跑在全速）。这张实测表比任何文档都可靠，也是你以后排查兼容问题的基线。",
+      "recap": [
+        "自检四条件：遍历所有接口、三元组全匹配（0x08/0x06/0x50）、成对批量端点、找不到就安静退出。",
+        "不能写死接口索引，复合设备存储接口可能在任意位；IN 与 OUT 必须同时存在，方向由硬件决定。",
+        "顺序必须是「先自检再要权限」，并把结果打包成对象复用，避免每次重新枚举。"
+      ]
+    },
+    {
+      "id": "s12-10",
+      "title": "四种传输方式：控制、中断、批量、等时",
+      "from": [
+        11
+      ],
+      "level": "基础",
+      "minutes": 25,
+      "hook": "USB 只有一条总线，却要同时伺候键盘、U 盘、摄像头三种节奏完全不同的设备——解法是把数据分成四种「传输类型」，各带各的优先级与保证。",
+      "scene": "你写读 U 盘的代码，发现 Android 只给了 bulkTransfer 和 controlTransfer 两个方法。你想用「中断传输」读一个 HID 传感器，API 里却找不到。原因不是 Android 阉割了，而是这四种传输在 Java 层只开放了两种，另外两种要 JNI 调 libusb。",
+      "analogy": "USB 总线像一条只有一车道的路，四种传输是四种车辆：控制传输是「警车开道」（必须优先、绝不丢失、但只载几个人）；中断传输是「定时班车」（固定间隔必来一趟，载客少但不迟到）；批量传输是「货运卡车」（能装很多，但堵车就让路，不保证时间）；等时传输是「直播转播车」（必须连续、不允许重传，丢一点可以但不能卡）。",
+      "goal": "能按「数据量 × 时间敏感性 × 是否允许重传」三个维度为场景选出正确的传输类型；知道 Android 的 Java 层只开放批量与控制，另两种要走 JNI；能解释 U 盘为什么必须用批量传输，以及控制传输在 Bulk-Only 里扮演什么角色。",
+      "terms": [
+        {
+          "k": "控制传输（Control）",
+          "v": "所有设备必须支持。数据量小、可靠性最高、带确认重传。用于获取描述符、配置设备、发标准/类请求。Android 用 controlTransfer。"
+        },
+        {
+          "k": "中断传输（Interrupt）",
+          "v": "保证轮询频率。主机承诺在「不大于 bInterval」的间隔内查一次。用于键盘、鼠标、HID 传感器等小数据 + 强时间要求场景。"
+        },
+        {
+          "k": "批量传输（Bulk）",
+          "v": "传大量但对时间无要求的数据。占用空闲带宽，出错会重传。U 盘读写、打印机走这类。Android 用 bulkTransfer。"
+        },
+        {
+          "k": "等时传输（Isochronous）",
+          "v": "保证带宽与时间，但不保证送达（出错不重传）。用于 USB 摄像头、USB 音频这类必须连续的流媒体。"
+        },
+        {
+          "k": "bmRequestType",
+          "v": "控制传输的第一个参数，一个字节编码三件事：方向（0=写/1=读）、请求类型（标准/类/厂商）、接收者（设备/接口/端点）。"
+        },
+        {
+          "k": "libusb",
+          "v": "跨平台的用户态 USB 库。Android 上通过 JNI 调用可以补上中断传输与等时传输的能力，代价是要自己编译 so 并处理权限。"
+        }
+      ],
+      "points": [
+        "选型只需要问三个问题：数据量大不大？时间敏不敏感？丢一包能不能接受？U 盘读写量大、不敏感、不能丢 → 批量；键盘数据小、敏感、不能丢 → 中断；摄像头数据量大、敏感、能丢一点但不能卡 → 等时；设备配置数据小、不敏感、绝不能丢 → 控制。回答完这三个问题，类型自然就定了。",
+        "控制传输是「设备管理通道」，不是数据通道。它有三个固定阶段：Setup（8 字节请求头）、Data（可选）、Status（确认）。正因为结构固定且所有设备都支持，Bulk-Only 协议才把两个特殊请求（GET MAX LUN、Reset）放在控制传输里发——这是唯一能在「还没建立起块协议」时就能用的通道。",
+        "批量传输没有时间保证，这是它的定义不是缺陷。它用的是「空闲带宽」：总线上没人用时才传。所以同一根 USB 上如果有个等时设备（摄像头）在传流，你的 U 盘读速会明显下降——不是 U 盘坏了，是带宽被抢了。车机上「插着摄像头时 U 盘变慢」就是这个原因。",
+        "Android Java 层只有 bulkTransfer 与 controlTransfer，中断与等时需要 JNI + libusb。这个限制是真实存在的，做需求评估时必须算进去：如果你的需求是「读 HID 传感器」，要么用系统的 Input 框架（走标准 HID 驱动），要么自己上 JNI。别在 Java 层里找不存在的 API。",
+        "controlTransfer 的 8 个参数看着吓人，其实是固定套路。前两个（requestType、request）决定「做什么」，中间两个（value、index）是参数，然后是数据缓冲、长度、超时。写错其中任何一个都表现为「返回值 -1」，所以调这类接口时一定要把参数逐个和协议文档对齐，不要凭记忆。"
+      ],
+      "steps": [
+        {
+          "t": "先判断能不能用现成框架",
+          "d": "键盘鼠标走 Input 框架、摄像头走 Camera2/UVC 库、音频走 AudioManager。能用系统框架就别自己写协议——省下的时间远大于「自己实现更可控」的收益。"
+        },
+        {
+          "t": "剩下的才用 UsbManager",
+          "d": "只有在系统没有对应框架时才自己走端点。这时选型基本落在批量（存储/打印）或控制（设备配置）。"
+        },
+        {
+          "t": "控制传输对齐协议文档",
+          "d": "把 bmRequestType / bRequest / wValue / wIndex / wLength 五个字段从文档抄下来，逐个填。不要「猜」任何一个。"
+        },
+        {
+          "t": "批量传输注意分包与超时",
+          "d": "一次传的数据会被拆成 maxPacketSize 大小的包。大块数据要循环传；超时值按实际带宽给（读 4KB 给 5 秒够，读 1MB 要给更长）。"
+        },
+        {
+          "t": "需要中断/等时时评估 JNI 方案",
+          "d": "libusb 有现成的 Android 移植（资料里 libaums 一类项目就是这套思路），但要自己处理权限与 so 打包。先算工作量再决定。"
+        }
+      ],
+      "code": {
+        "title": "两种可用传输的完整参数对照",
+        "body": "// ══ 一、控制传输 controlTransfer ══\n// controlTransfer(requestType, request, value, index, buffer, length, timeout)\n//\n// requestType 一个字节编码三件事：\n//    bit7    方向：0=主机→设备(写)  1=设备→主机(读)\n//    bit6-5  类型：0=标准 1=类 2=厂商 3=保留\n//    bit4-0  接收者：0=设备 1=接口 2=端点 3=其它\n//\n// 例：GET MAX LUN（Bulk-Only 类请求，读 1 字节，接收者=接口）\n//   bit7=1(读) bit6-5=01(类) bit4-0=00001(接口) → 0b10100001 = 0xA1\nbyte[] maxLun = new byte[1];\nint r = conn.controlTransfer(\n        0xA1,                    // requestType: 读 + 类 + 接口\n        0xFE,                    // request: GET MAX LUN\n        0,                       // value: 无\n        itf.getId(),             // index: 接口号\n        maxLun,                  // buffer\n        1,                       // length: 1 字节\n        5000);                   // timeout: 5 秒\n// 返回实际传输字节数，负数是失败\n\n// 例：Bulk-Only Mass Storage Reset（写，无数据）\n//   bit7=0(写) bit6-5=01(类) bit4-0=00001(接口) → 0b00100001 = 0x21\nint r2 = conn.controlTransfer(0x21, 0xFF, 0, itf.getId(), null, 0, 5000);\n\n\n// ══ 二、批量传输 bulkTransfer ══\n// 发送（OUT 端点：主机→设备）\nbyte[] cbw = new byte[31];   // 后面课程详讲\nint sent = conn.bulkTransfer(epOut, cbw, cbw.length, 5000);\nif (sent < 0) Log.e(\"USB\", \"发送失败：\" + sent);\n\n// 接收（IN 端点：设备→主机）\nbyte[] data = new byte[36];\nint recv = conn.bulkTransfer(epIn, data, data.length, 5000);\nif (recv < 0) {\n    Log.e(\"USB\", \"接收失败：\" + recv);   // -1 通常是超时或方向反了\n}\n\n// ══ 大数据分块（读 1MB 扇区数据）══\nint total = 1024 * 1024;\nint chunk = epIn.getMaxPacketSize() * 32;   // 按包长整数倍切，效率更高\nbyte[] buf = new byte[chunk];\nint done = 0;\nwhile (done < total) {\n    int want = Math.min(chunk, total - done);\n    int n = conn.bulkTransfer(epIn, buf, want, 10000);\n    if (n <= 0) { Log.e(\"USB\", \"读中断于 \" + done); break; }\n    done += n;\n}\n\n// ══ 三、对照表 ══\n// 类型  数据量  时间保证  丢包容忍  Android API      典型设备\n// 控制   小      必须      不允许    controlTransfer  一切设备（枚举/配置）\n// 中断   小      强        不允许    ✗ 需 libusb     键盘、鼠标、HID 传感器\n// 批量   大      无        不允许    bulkTransfer     U 盘、打印机\n// 等时   大      强        允许      ✗ 需 libusb     摄像头、USB 音频",
+        "note": "bmRequestType 这个字节建议直接背下来三段的划分方式，因为它是所有控制传输的入口。一旦你能自己算出 0xA1 和 0x21 的来源，就再也不会「照抄文档抄错一个字符」导致调不通了。这也是判断一个人是否真懂 USB 的小标志：能不能现场推导 requestType。"
+      },
+      "car": "车机上四种传输都会遇到，而且往往同时存在：U 盘（批量）、触摸屏与方向盘按键（中断/HID）、倒车摄像头（等时）、以及各种 ECU 诊断（控制 + 批量）。这就带来真实的带宽竞争：倒车影像一开，U 盘读取速度会掉，因为等时传输要预留带宽。所以车厂在做 USB 音乐时会有「倒车时暂停预读」这类优化——不是产品经理拍脑袋，是总线物理限制决定的。理解传输类型，你才能在评审时说清「这不是优化，这是必须」。",
+      "pitfalls": [
+        "在 Java 层找中断传输的 API。没有，必须 JNI + libusb，或用系统框架代替。",
+        "以为批量传输有速度保证。它用空闲带宽，遇到等时设备会明显变慢。",
+        "bmRequestType 抄错一位。表现是返回值 -1，且没有任何提示，极难排查。",
+        "大块数据传输不分块，一次要几 MB。超时或内存压力导致失败。",
+        "把 U 盘命令也走控制传输。Bulk-Only 只有两个特殊请求走控制，其余全部走批量。"
+      ],
+      "quiz": [
+        {
+          "q": "U 盘的命令与数据用哪种传输？",
+          "o": [
+            "控制传输",
+            "批量传输（除 GET MAX LUN 与 Reset 两个特殊请求走控制）",
+            "等时传输"
+          ],
+          "a": 1,
+          "w": "Bulk-Only 协议规定 CBW/数据/CSW 三阶段全走批量传输；只有 GET MAX LUN 与 Mass Storage Reset 这两个「建立协议前」的请求走控制传输。"
+        },
+        {
+          "q": "Android Java 层直接开放了哪两种传输？",
+          "o": [
+            "中断与等时",
+            "批量与控制",
+            "全部四种"
+          ],
+          "a": 1,
+          "w": "只有 bulkTransfer 与 controlTransfer。中断与等时需要通过 JNI 调 libusb，或者改用系统上层框架。"
+        },
+        {
+          "q": "bmRequestType = 0xA1 表示什么？",
+          "o": [
+            "写、标准、设备",
+            "读、类请求、接口接收者",
+            "写、厂商、端点"
+          ],
+          "a": 1,
+          "w": "0xA1 = 0b1010_0001：bit7=1 读，bit6-5=01 类请求，bit4-0=00001 接口接收者。GET MAX LUN 就是这个组合。"
+        }
+      ],
+      "task": "把资料里那张「USB 传输方式」图找出来对照着看一遍，然后自己画一张表：四种传输 × 三列（数据量、时间保证、能否丢包）× 一列（Android 有没有 API）。画完之后拿你的车机项目里每一个 USB 需求往表里填，你会立刻发现哪些需求是「系统框架能解决」的、哪些必须自己啃协议。",
+      "recap": [
+        "四种传输按「数据量 / 时间敏感性 / 能否丢包」选型：控制管配置、中断管小数据强实时、批量管大块不敏感、等时管流媒体。",
+        "Android Java 层只有 bulkTransfer 与 controlTransfer，中断与等时需要 JNI + libusb 或改用系统框架。",
+        "Bulk-Only 只有 GET MAX LUN（0xA1/0xFE）与 Reset（0x21/0xFF）走控制传输，其余全部走批量。"
+      ]
+    },
+    {
+      "id": "s12-11",
+      "title": "Bulk-Only 协议：GET MAX LUN 与 Mass Storage Reset",
+      "from": [
+        12
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "在能发块读写命令之前，你必须先问设备两个问题：你有几个逻辑单元？要不要我先把你重置一下？这两个问题都用控制传输问。",
+      "scene": "你照着别人的代码拼出 CBW 发了出去，设备毫无反应。查了三小时才发现：对方代码在发 CBW 之前先做了 GET MAX LUN 与 Reset，而你直接跳过了。对某些 U 盘来说，不做 Reset 它就一直停在「上一次异常状态」里，根本不理会新命令。",
+      "analogy": "Bulk-Only 协议像跟一个仓库管理员打交道。正式下单（CBW）之前，你得先问清「你这有几个货架」（GET MAX LUN），再拍一下他的肩膀说「刚才的单子作废，我们从新的开始」（Reset）。跳过这两步，管理员可能还在处理上一个人的单子，你说什么他都当噪音。",
+      "goal": "能说清 GET MAX LUN 与 Reset 两个请求的参数（requestType / request / value / index / length）；知道 LUN 是什么、为什么返回值要 +1；明白为什么必须先 Reset 再发 CBW；能写出健壮的重置+查询初始化代码。",
+      "terms": [
+        {
+          "k": "Bulk-Only 协议",
+          "v": "USB 组织为大容量存储设备制定的块存储协议。几乎所有的 U 盘、读卡器、移动硬盘都遵循它，文档是 usbmassbulk_10.pdf。"
+        },
+        {
+          "k": "LUN（逻辑单元号）",
+          "v": "Logical Unit Number。一个物理设备里可以有多个逻辑单元（比如多卡槽读卡器，每个槽一个 LUN）。U 盘通常只有 1 个，即 LUN 0。"
+        },
+        {
+          "k": "GET MAX LUN",
+          "v": "控制传输请求（0xA1/0xFE）。返回 1 字节，值为「最大 LUN 索引」（从 0 开始计数），所以实际逻辑单元数 = 返回值 + 1。"
+        },
+        {
+          "k": "Mass Storage Reset",
+          "v": "控制传输请求（0x21/0xFF）。让设备清空内部状态、准备接收主机的新 CBW。不返回数据（length=0）。"
+        },
+        {
+          "k": "wIndex",
+          "v": "这两个请求的 wIndex 都要填「接口号」（UsbInterface.getId()），因为接收者是接口而不是设备。填错会返回 -1。"
+        },
+        {
+          "k": "bCSWStatus",
+          "v": "状态包里的执行结果：0x00 成功、0x01 命令失败、0x02 阶段错误。Reset 之后第一条命令若返回 0x02，说明重置不彻底。"
+        }
+      ],
+      "points": [
+        "这两个请求都属于「类请求（Class Request）」，不是标准请求。所以 bmRequestType 的 bit6-5 是 01（类），这是 0xA1 与 0x21 的来源。理解这一点你就不用背数字：读=LUN 查询（bit7=1）、写=Reset（bit7=0），接收者都是接口（bit4-0=1）。",
+        "GET MAX LUN 的返回值是「最大索引」而不是「数量」。U 盘返回 0，表示只有 LUN 0 这一个逻辑单元；多卡槽读卡器返回 1，表示有 LUN 0 和 LUN 1 两个。所以代码里要 +1 才是数量。这个细节在资料里专门强调了，因为写成「返回值即数量」会少处理一个单元。",
+        "Reset 不是可选项。USB 设备可能因为上一次异常（比如主机进程被杀、线被拔）停留在中间状态，此时它等待的是一个未完成的 CSW。你直接发新 CBW，它会认为是非法序列而静默丢弃。所以「打开设备后的第一件事是 Reset」应该成为肌肉记忆。",
+        "这两个请求都用控制传输，因为此时「块协议还没建立」。批量传输的语义需要 CBW 来定义，而 CBW 本身需要设备处于干净状态——鸡生蛋问题，只能用控制传输这个「万能通道」破局。这是协议设计的经典手法，蓝牙、CAN 里都有类似结构。",
+        "Reset 之后要「等一小会儿」再发 CBW。严格说协议要求主机在 Reset 后至少等 1ms 让设备恢复；实践中有不少廉价 U 盘需要更长（10~50ms）。如果你的代码「第一次读总是失败、第二次就好」，八成是这里缺了延时。这是那种「文档不会写、但踩过就知道」的经验。"
+      ],
+      "steps": [
+        {
+          "t": "先确保接口已锁定",
+          "d": "这两个请求的接收者是接口，所以必须先 claimInterface(itf, true)，否则返回 -1。顺序：openDevice → claimInterface → Reset → GET MAX LUN。"
+        },
+        {
+          "t": "发 Reset 清空设备状态",
+          "d": "controlTransfer(0x21, 0xFF, 0, itf.getId(), null, 0, 5000)。没有数据阶段，length 传 0、buffer 传 null。返回 0 表示成功。"
+        },
+        {
+          "t": "等一小会儿",
+          "d": "Thread.sleep(50) 或至少 10ms。让设备内部状态机复位完成。省这一行会带来「第一次总是失败」的玄学问题。"
+        },
+        {
+          "t": "查 LUN 数量",
+          "d": "controlTransfer(0xA1, 0xFE, 0, itf.getId(), maxLun, 1, 5000)，返回 1 表示读到 1 字节，maxLun[0] 是最大索引。"
+        },
+        {
+          "t": "算出真实数量并记录",
+          "d": "int lunCount = (maxLun[0] & 0xFF) + 1。注意 & 0xFF，否则 0x80 以上的值会被当成负数。U 盘一般为 1。"
+        },
+        {
+          "t": "后续 CBW 都带上这个 LUN",
+          "d": "CBW 的第 13 字节是 LUN 字段。只有一个 LUN 就填 0；多 LUN 设备要按需填对应索引，并在读容量/读数据时保持一致。"
+        }
+      ],
+      "code": {
+        "title": "初始化序列：Reset → 延时 → GET MAX LUN",
+        "body": "private static final int TIMEOUT = 5000;\n\n/**\n * Bulk-Only 设备初始化。必须在 claimInterface 成功后调用。\n * @return 逻辑单元数量（至少 1）；失败返回 -1\n */\nprivate int initBulkOnly(UsbDeviceConnection conn, UsbInterface itf) {\n    int ifaceId = itf.getId();\n\n    // ══ 第 1 步：Reset，让设备清空上次残留状态 ══\n    // requestType=0x21（写 + 类请求 + 接口接收者）\n    // request=0xFF（Bulk-Only Mass Storage Reset）\n    // value=0, index=接口号, 无数据阶段\n    int resetRet = conn.controlTransfer(0x21, 0xFF, 0, ifaceId, null, 0, TIMEOUT);\n    Log.i(\"USB\", \"Reset 返回 \" + resetRet);   // 0 表示成功，负数失败\n    if (resetRet < 0) {\n        Log.e(\"USB\", \"Reset 失败，设备可能不支持 Bulk-Only\");\n        return -1;\n    }\n\n    // ══ 第 2 步：等设备状态机复位（廉价 U 盘需要更久）══\n    try { Thread.sleep(50); } catch (InterruptedException ignored) { }\n\n    // ══ 第 3 步：GET MAX LUN ══\n    // requestType=0xA1（读 + 类请求 + 接口接收者）\n    // request=0xFE, length=1\n    byte[] maxLun = new byte[1];\n    int readRet = conn.controlTransfer(0xA1, 0xFE, 0, ifaceId, maxLun, 1, TIMEOUT);\n    Log.i(\"USB\", \"GET MAX LUN 返回 \" + readRet + \" 字节\");\n    if (readRet < 0) {\n        Log.e(\"USB\", \"GET MAX LUN 失败\");\n        return -1;\n    }\n\n    // ══ 第 4 步：返回值是「最大索引」，数量要 +1 ══\n    int lunCount = (maxLun[0] & 0xFF) + 1;   // & 0xFF 防止负数\n    Log.i(\"USB\", \"逻辑单元数量 = \" + lunCount);\n    return lunCount;\n}\n\n// ══ 调用顺序（不能颠倒）══\nUsbDeviceConnection conn = manager.openDevice(device);\nconn.claimInterface(itf, true);              // ① 先锁接口\nint luns = initBulkOnly(conn, itf);          // ② 再初始化协议\nif (luns <= 0) { conn.releaseInterface(itf); conn.close(); return; }\n// ③ 之后才能发 CBW，且 LUN 字段填 0（单 LUN 设备）\n\n// ══ 常见返回值含义 ══\n// controlTransfer 返回 -1：通常是参数错（index 不是接口号）、接口未锁定、设备已拔出\n// 返回 0（Reset）：成功，无数据阶段\n// 返回 1（GET MAX LUN）：成功读到 1 字节\n// 返回其它正数：不符合协议，设备固件可能有问题",
+        "note": "注意 Reset 用的是 0x21（写方向），GET MAX LUN 用的是 0xA1（读方向），两者只差最高位。这样记：我要「问」设备一个问题就是读（bit7=1，0xA1），我要「命令」设备做一件事就是写（bit7=0，0x21）。永远不要死记两个十六进制数，要记住推导方法。"
+      },
+      "car": "车机上这两个请求的「可靠性」比桌面上更重要，因为车内环境会导致频繁的异常中断（震动、供电波动、熄火重启）。一个真实案例：某车厂 U 盘音乐在「车辆启动瞬间」经常失败，因为启动时 12V 电压跌落导致 USB 短暂掉线又恢复，此时设备内部状态是「等待一个未完成的 CSW」，而应用没做 Reset 就直接发 CBW。修法就是在每次（重新）连接后先 Reset。这类问题的特点是「实验室复现不了、路上天天出」，只有理解协议状态机才能定位。",
+      "pitfalls": [
+        "跳过 Reset 直接发 CBW。设备停在异常状态时完全无视你的命令，且没有任何错误提示。",
+        "Reset 后立即发 CBW 不延时。「第一次总是失败，第二次就好」的元凶。",
+        "把 GET MAX LUN 返回值当数量。它返回的是最大索引，U 盘返回 0 但实际有 1 个逻辑单元。",
+        "wIndex 填 0 而不是接口号。接收者是接口，填错返回 -1。",
+        "忘了 & 0xFF。某些设备返回 0x80 以上时会被当成负数，导致 LUN 数量算出 0 或负值。",
+        "在 claimInterface 之前发这两个请求。接口没锁，控制传输直接被拒。"
+      ],
+      "quiz": [
+        {
+          "q": "GET MAX LUN 返回 0 表示什么？",
+          "o": [
+            "设备不支持",
+            "有一个逻辑单元（LUN 0），数量 = 返回值 + 1",
+            "有零个逻辑单元"
+          ],
+          "a": 1,
+          "w": "返回值是最大 LUN 索引（从 0 开始），所以数量 = 返回值 + 1。返回 0 表示只有 LUN 0 一个逻辑单元，这是 U 盘的常态。"
+        },
+        {
+          "q": "为什么 Reset 必须在发 CBW 之前做？",
+          "o": [
+            "因为协议规定顺序",
+            "因为设备可能停在上次未完成的事务里，不重置会把新 CBW 当非法序列丢弃",
+            "为了提高速度"
+          ],
+          "a": 1,
+          "w": "设备内部有状态机，异常中断后可能还在等一个未完成的 CSW。Reset 就是让它回到「准备好接收新命令」的初始状态。"
+        },
+        {
+          "q": "这两个请求用控制传输而不是批量传输的原因是？",
+          "o": [
+            "控制传输更快",
+            "因为此时块协议还没建立，批量传输的语义需要 CBW 定义，而 CBW 又依赖设备处于干净状态",
+            "因为批量传输不支持写"
+          ],
+          "a": 1,
+          "w": "这是典型的先有鸡还是先有蛋：块协议要用 CBW，CBW 要用干净状态，而重置状态本身不能靠块协议。控制传输是所有设备必支持的万能通道。"
+        }
+      ],
+      "task": "写一个最小程序：插上 U 盘 → 自检 → 锁接口 → Reset（打印返回值）→ 延时 50ms → GET MAX LUN（打印字节）。跑通之后，故意把 wIndex 改成 0 再跑一次，观察返回值变化；再把 Reset 注释掉直接发 CBW，看现象。这两个「故意弄坏」的实验，比看十遍文档更能让你记住参数与顺序的意义。",
+      "recap": [
+        "Bulk-Only 用两个控制传输请求做初始化：Reset（0x21/0xFF，无数据）与 GET MAX LUN（0xA1/0xFE，读 1 字节）。",
+        "GET MAX LUN 返回的是最大索引，逻辑单元数 = 返回值 + 1；wIndex 必须填接口号，否则返回 -1。",
+        "顺序是 claimInterface → Reset → 延时 → GET MAX LUN → CBW；跳过 Reset 或延时会导致「第一次总失败」。"
+      ]
+    },
+    {
+      "id": "s12-12",
+      "title": "CBW 与 CSW：31 字节与 13 字节的报文结构",
+      "from": [
+        13
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "Bulk-Only 的全部通信就是两个固定长度的结构体：31 字节的「命令信封」和 13 字节的「回执单」，字段顺序一个字节都不能错。",
+      "scene": "你照着图拼出 CBW 发出去，设备返回的 CSW 里 bCSWStatus 是 0x01（失败）。你反复检查命令码没写错、长度没写错，最后发现问题在「字节序」——数据段长度字段你用了大端写，而 CBW 要求小端。一个字节序，卡了一整天。",
+      "analogy": "CBW 像一张固定格式的快递单：31 个格子，第 0-3 格必须是「SF 速递」的标识（签名），第 4-7 格是单号，8-11 格是包裹重量，第 12 格是寄/收方向…填错格子，快递系统扫不出来。CSW 是回执单，13 个格子，告诉你「签收了没有、差多少、为什么失败」。",
+      "goal": "能凭记忆说出 CBW 的 31 字节里每段的偏移与含义；知道为什么签名必须是 0x43425355、为什么 Tag 要回传；能读懂 CSW 的 13 字节并据此判断失败原因；记住「CBW/CSW 用小端，SCSI 命令参数用大端」这个关键区别。",
+      "terms": [
+        {
+          "k": "CBW（Command Block Wrapper）",
+          "v": "命令块封包，固定 31 字节，主机发往设备（OUT 端点）。封装了「要执行什么命令、数据往哪个方向、多少字节」。"
+        },
+        {
+          "k": "CSW（Command Status Wrapper）",
+          "v": "命令状态封包，固定 13 字节，设备发往主机（IN 端点）。包含签名、Tag、数据残差、执行状态。"
+        },
+        {
+          "k": "dCBWSignature",
+          "v": "固定值 0x43425355，ASCII 是「USBC」，小端存储时字节序列为 55 53 42 43。设备用它识别「这是一个 CBW 而不是垃圾数据」。"
+        },
+        {
+          "k": "dCBWTag",
+          "v": "主机自定义的请求 ID。设备必须在 CSW 里原样回传这个值，用来配对「这条回执对应哪条命令」。多命令并发时必须靠它区分。"
+        },
+        {
+          "k": "dCBWDataTransferLength",
+          "v": "数据阶段期望传输的字节数。设备据此知道该准备多少数据；CSW 里的 DataResidue 会告诉你「实际差了多少」。"
+        },
+        {
+          "k": "bmCBWFlags",
+          "v": "bit7 表示数据方向：0x80 = 设备→主机（IN，读），0x00 = 主机→设备（OUT，写）。这个字段决定数据阶段用哪个端点。"
+        },
+        {
+          "k": "CBWCB",
+          "v": "CBW 里第 15-30 字节共 16 字节，用来装真正的 SCSI 命令（如 INQUIRY 的 6 字节、READ(10) 的 10 字节）。不足 16 补 0。"
+        }
+      ],
+      "points": [
+        "CBW 31 字节的布局必须记牢：0-3 签名、4-7 Tag、8-11 数据长度、12 方向标志、13 LUN、14 CBWCB 长度、15-30 命令本体。这七个字段的顺序是协议定死的，任何一位错位都会让设备「看不懂」而静默失败——这是最难受的失败方式，因为它不报错。",
+        "签名 0x43425355 不是随意的：ASCII 是「USBC」，小端写入数组后字节序是 55 53 42 43。设备靠这四字节判断「收到的是 CBS，不是上一轮残留的数据」。所以这个值绝不能写错，也绝不能省略。",
+        "Tag 的意义在多命令场景才显现，但必须从一开始就正确实现。设备会把 Tag 原样回传在 CSW 里；如果你一次只发一条命令、收完再发，Tag 随便填也能跑。但一旦做预读优化（发多条命令排队），就必须靠 Tag 配对，否则 CSW 会串。养成「每次 +1」的习惯，比后期改造便宜得多。",
+        "字节序是最容易踩的坑，而且是「两套并存」：CBW 与 CSW 的所有多字节字段都是小端；但 CBWCB 里装的 SCSI 命令参数（如 READ(10) 的扇区地址）是大端。同一个 31 字节缓冲区里混着两种字节序，这是 USB 大容量存储最反直觉的一点，也是资料里专门标注「命令中多字节数据均为大端模式」的原因。",
+        "CSW 的 dCSWDataResidue 是最有用的诊断字段。它表示「主机期望传输量 - 设备实际传输量」。比如你要读 36 字节但只收到 0 字节，Residue 就是 36。所以「CSW 里 status=0 但 residue 很大」说明命令成功了但数据没取全——这比单纯的 status 更能定位问题在「数据阶段」而不是「命令阶段」。"
+      ],
+      "steps": [
+        {
+          "t": "分配 31 字节并设小端",
+          "d": "ByteBuffer.allocate(31).order(ByteOrder.LITTLE_ENDIAN)。一定要显式设小端，Java 默认是大端，不设必错。"
+        },
+        {
+          "t": "填签名与 Tag",
+          "d": "putInt(0x43425355) 签名；putInt(tag) 请求 ID（建议用递增计数器，从 1 开始）。"
+        },
+        {
+          "t": "填数据长度与方向",
+          "d": "putInt(期望数据字节数)；put((byte)0x80) 表示 IN（设备→主机），put((byte)0x00) 表示 OUT。长度填 0 表示没有数据阶段。"
+        },
+        {
+          "t": "填 LUN 与命令长度",
+          "d": "put((byte) lun)（U 盘填 0）；put((byte) cbwcbLength)（命令实际字节数，如 INQUIRY 是 6、READ(10) 是 10）。"
+        },
+        {
+          "t": "填命令本体",
+          "d": "把 SCSI 命令的字节数组 put 进去。注意命令内部的参数是大端，要单独用大端写（不要用同一个 buffer 的 putInt）。"
+        },
+        {
+          "t": "从 OUT 端点发出",
+          "d": "conn.bulkTransfer(epOut, cbw, 31, timeout)。第一次会碰到「设备返回 -1」，先怀疑没做 Reset 或接口没锁。"
+        },
+        {
+          "t": "按方向走数据阶段",
+          "d": "CBW 标志是 0x80 就用 epIn 读期望长度；是 0x00 就用 epOut 写。这一步方向必须与 CBW 里声明的一致，否则设备会一直等。"
+        },
+        {
+          "t": "从 IN 端点读 13 字节 CSW",
+          "d": "小端解析：签名 4 字节、Tag 4 字节、Residue 4 字节、Status 1 字节。先校验签名是否等于 0x53425355，再校验 Tag 是否匹配。"
+        }
+      ],
+      "code": {
+        "title": "CBW 与 CSW 的完整构造与解析",
+        "body": "private static final int CBW_SIGNATURE = 0x43425355;  // 'USBC'（小端字节序 55 53 42 43）\nprivate static final int CSW_SIGNATURE = 0x53425355;  // 'USBS'\nprivate static final int CBW_LENGTH = 31;\nprivate static final int CSW_LENGTH = 13;\nprivate int mTag = 1;\n\n/**\n * 构造 CBW\n * @param scsiCmd  SCSI 命令本体（如 INQUIRY 6 字节 / READ(10) 10 字节）\n * @param dataLen  数据阶段期望字节数（0 表示无数据阶段）\n * @param dirIn    true = 设备→主机(0x80)，false = 主机→设备(0x00)\n * @param lun      逻辑单元号（U 盘填 0）\n */\nprivate byte[] buildCbw(byte[] scsiCmd, int dataLen, boolean dirIn, int lun) {\n    ByteBuffer b = ByteBuffer.allocate(CBW_LENGTH);\n    b.order(ByteOrder.LITTLE_ENDIAN);          // ★ CBW 全部小端\n\n    b.putInt(CBW_SIGNATURE);                   // 0-3   签名 0x43425355\n    b.putInt(mTag++);                          // 4-7   请求 ID，设备会在 CSW 里回传\n    b.putInt(dataLen);                         // 8-11  数据阶段字节数\n    b.put((byte) (dirIn ? 0x80 : 0x00));       // 12    方向标志\n    b.put((byte) lun);                         // 13    LUN\n    b.put((byte) scsiCmd.length);              // 14    命令长度（最大 16）\n    b.put(scsiCmd);                            // 15-30 命令本体\n    // 命令不足 16 字节时 ByteBuffer 自动补 0，不用手动补\n    return b.array();\n}\n\n/** 解析 CSW，返回 true 表示执行成功 */\nprivate boolean parseCsw(byte[] csw, int expectedTag) {\n    ByteBuffer b = ByteBuffer.wrap(csw).order(ByteOrder.LITTLE_ENDIAN);\n    int signature = b.getInt();       // 0-3  签名，应为 0x53425355\n    int tag       = b.getInt();       // 4-7  Tag，应与发出的 CBW 匹配\n    int residue   = b.getInt();       // 8-11 残差 = 期望 - 实际\n    byte status   = b.get();          // 12   0=成功 1=失败 2=阶段错误\n\n    if (signature != CSW_SIGNATURE) {\n        Log.e(\"USB\", \"CSW 签名错误 0x\" + Integer.toHexString(signature));\n        return false;\n    }\n    if (tag != expectedTag) {\n        Log.e(\"USB\", \"CSW Tag 不匹配 期望=\" + expectedTag + \" 实际=\" + tag);\n        return false;\n    }\n    Log.i(\"USB\", \"CSW tag=\" + tag + \" residue=\" + residue\n            + \" status=0x\" + Integer.toHexString(status & 0xFF));\n    if (status != 0x00) {\n        // 0x01 命令失败（多为 SCSI 命令参数不合法）\n        // 0x02 阶段错误（多为没做 Reset 或数据阶段方向/长度不对）\n        return false;\n    }\n    if (residue != 0) {\n        Log.w(\"USB\", \"命令成功但数据未取全，残差 \" + residue + \" 字节\");\n        // 仍返回 true（命令本身成功了），但调用方要按实际收到的字节数解析\n    }\n    return true;\n}\n\n// ══ 三阶段完整调用（以读 36 字节为例）══\nbyte[] cmd = new byte[]{0x12, 0, 0, 0, 0x24, 0};          // INQUIRY\nint tag = mTag;                                           // 记住这次用的 Tag\nbyte[] cbw = buildCbw(cmd, 36, true, 0);\nconn.bulkTransfer(epOut, cbw, CBW_LENGTH, 5000);          // ① 命令阶段\nbyte[] data = new byte[36];\nint n = conn.bulkTransfer(epIn, data, 36, 5000);          // ② 数据阶段\nbyte[] csw = new byte[CSW_LENGTH];\nconn.bulkTransfer(epIn, csw, CSW_LENGTH, 5000);           // ③ 状态阶段\nparseCsw(csw, tag);\n\n// ══ CBW 字节布局速查（偏移 / 长度 / 含义）══\n// 0  / 4 / dCBWSignature        0x43425355\n// 4  / 4 / dCBWTag              请求 ID\n// 8  / 4 / dCBWDataTransferLen  数据阶段字节数\n// 12 / 1 / bmCBWFlags           0x80=IN / 0x00=OUT\n// 13 / 1 / bCBWLUN              逻辑单元号\n// 14 / 1 / bCBWCBLength         CBWCB 有效长度（1-16）\n// 15 / 16/ CBWCB                SCSI 命令本体\n\n// ══ CSW 字节布局速查 ══\n// 0  / 4 / dCSWSignature        0x53425355\n// 4  / 4 / dCSWTag              与 CBW 的 Tag 相同\n// 8  / 4 / dCSWDataResidue      期望 - 实际\n// 12 / 1 / bCSWStatus           0x00 成功 / 0x01 失败 / 0x02 阶段错误",
+        "note": "buildCbw 里 mTag++ 有个隐患：tag 在「构造 CBW」时就自增了，而 parseCsw 需要「这一次用的 tag」。所以示例里先存 int tag = mTag 再调用 buildCbw。更稳的做法是把 tag 作为参数传进去、由调用方管理，避免这种顺序依赖导致的隐蔽 bug——尤其是在你把收/发拆到两个线程之后。"
+      },
+      "car": "CBW/CSW 这类「定长二进制结构」是车机中间件里最常见的报文形态（CAN 帧、SOME/IP 头、UDS 诊断报文都是这个套路）。所以这一课的价值不止于 USB：它训练的是「看字段表 → 写序列化代码 → 校验签名与序号 → 用残差/状态码定位失败」这套工作方法。以后你去写诊断协议（UDS 的 0x22/0x2E 服务）或者 SOME/IP 的序列化，思路完全一样，只是字段名不同。",
+      "pitfalls": [
+        "不设 ByteOrder.LITTLE_ENDIAN。Java 默认大端，CBW 会整个反过来，设备只当是垃圾数据。",
+        "签名写成 0x55534243。那是「按字节读出来的样子」，putInt 时应该用 0x43425355。",
+        "bmCBWFlags 填了 0x80 但数据阶段用了 epOut。方向不一致设备会一直等，最后超时。",
+        "bCBWCBLength 填 16（固定值）而不是命令实际长度。有些设备会因此多读几个字节当参数，行为异常。",
+        "SCSI 命令参数也用 putInt 小端写。命令内部是大端，必须单独用 ByteBuffer 大端构造。",
+        "CSW 只判 status 不判签名与 Tag。收到上一次残留的 CSW 也会被当成成功。"
+      ],
+      "quiz": [
+        {
+          "q": "CBW 的长度与签名分别是？",
+          "o": [
+            "13 字节 / 0x53425355",
+            "31 字节 / 0x43425355",
+            "16 字节 / 0x43425355"
+          ],
+          "a": 1,
+          "w": "CBW 固定 31 字节，签名 0x43425355（ASCII 'USBC'）；CSW 固定 13 字节，签名 0x53425355。"
+        },
+        {
+          "q": "dCBWDataTransferLength 与 CSW 的 dCSWDataResidue 是什么关系？",
+          "o": [
+            "Residue 就是实际传输的字节数，两者相等才算正常",
+            "Residue = CBW 里声明的长度 - 设备实际传输的长度，用来诊断数据阶段是否完整",
+            "Residue 是命令长度"
+          ],
+          "a": 1,
+          "w": "CBW 声明「期望多少字节」，CSW 用 Residue 回报「还差多少」。Residue 非 0 说明数据阶段没传完。"
+        },
+        {
+          "q": "CBW 与其中的 SCSI 命令参数，字节序分别是什么？",
+          "o": [
+            "都是小端",
+            "CBW 是小端，SCSI 命令参数是大端",
+            "都是大端"
+          ],
+          "a": 1,
+          "w": "这是最容易错的一点：同一个缓冲区里混着两种字节序。CBW/CSW 结构字段小端，CBWCB 里的 SCSI 参数大端。"
+        }
+      ],
+      "task": "不看代码，手写一遍 31 字节 CBW 的字段表（偏移、长度、字段名、填什么），写完再对照本课速查表改错。然后用调试工具（bushound 或 Wireshark+usbmon）抓一次真实的 INQUIRY 事务，在抓包里找到 CBW 与 CSW 的原始字节，逐个字段核对。这「手写 + 抓包」的组合，是掌握二进制协议最快的方式。",
+      "recap": [
+        "CBW 固定 31 字节（签名/Tag/长度/方向/LUN/命令长度/命令本体），CSW 固定 13 字节（签名/Tag/残差/状态）。",
+        "CBW 与 CSW 用小端，CBWCB 里的 SCSI 参数用大端——同一个缓冲区混两种字节序，是最容易踩的坑。",
+        "CSW 要同时校验签名、Tag、status 三者；Residue ≠ 0 说明数据阶段没传完，是比 status 更细的诊断信号。"
+      ]
+    },
+    {
+      "id": "s12-13",
+      "title": "实战 INQUIRY：命令、数据、状态三阶段",
+      "from": [
+        14
+      ],
+      "level": "实战",
+      "minutes": 35,
+      "hook": "INQUIRY 是你能对 U 盘发出的第一条真实命令——它不要数据、不带参数，只要 36 字节的自我介绍。跑通它，整个 Bulk-Only 链条就通了。",
+      "scene": "你写完了 CBW 构造与 CSW 解析，信心满满地跑，结果 CSW 里 status=0x01（失败）。你以为是 CBW 拼错了，改了两小时。真正的问题是：你没做 Reset，设备还停在上次的错误状态——所以它连「你是谁」这种最简单的问题都不回答。",
+      "analogy": "INQUIRY 像新员工入职时的「自我介绍表」：姓名字段（厂商）、部门（产品）、工号（版本）。它是所有 SCSI 设备必须支持、参数最少的命令，所以最适合用来验证「协议栈通了没有」。如果连自我介绍都填不出来，后面的实际工作（读写扇区）就别提了。",
+      "goal": "能完整走通一次 INQUIRY 事务（CBW 31 字节 → 数据 36 字节 → CSW 13 字节）；能把 36 字节按字段解析出厂商、型号、版本；理解「为什么用 INQUIRY 做冒烟测试」以及它失败时的排查顺序。",
+      "terms": [
+        {
+          "k": "INQUIRY（0x12）",
+          "v": "SCSI 命令，请求设备返回 36 字节的自我描述。命令码 0x12，参数只有 4 字节有效（EVPD、PageCode、分配长度）。"
+        },
+        {
+          "k": "分配长度",
+          "v": "INQUIRY 命令第 4 字节。告诉设备「我准备了多大的缓冲区」，通常填 36（0x24）。填小了设备会截断返回。"
+        },
+        {
+          "k": "EVPD",
+          "v": "Enable Vital Product Data。INQUIRY 命令第 1 字节。填 0 表示请求标准数据（36 字节的厂商/型号/版本）；填 1 表示请求特定的 VPD 页。"
+        },
+        {
+          "k": "8+16+4 字段",
+          "v": "INQUIRY 返回数据里的三段字符串：厂商 8 字节、产品型号 16 字节、产品版本 4 字节。都是 ASCII，尾部用空格补满。"
+        },
+        {
+          "k": "Peripheral Device Type",
+          "v": "返回数据第 0 字节。0x00 表示直接访问块设备（磁盘/U 盘），0x05 表示 CD-ROM，0x1F 表示无设备。"
+        },
+        {
+          "k": "RMB（可移除位）",
+          "v": "返回数据第 1 字节的最高位。0=不可移除（固定盘），1=可移除（U 盘、读卡器）。"
+        }
+      ],
+      "points": [
+        "INQUIRY 是天然的冒烟测试，因为它满足三个条件：所有 SCSI 设备必须支持、参数最少（几乎不可能填错）、返回定长 36 字节。所以调 USB 存储协议的正确顺序永远是「先跑通 INQUIRY，再跑 READ CAPACITY，最后才碰 READ(10)」。跳过前两步直接读扇区，一旦失败你根本不知道是协议问题还是文件系统问题。",
+        "三阶段的顺序不能乱也不能省。CBW 发出去后，必须先按 CBW 声明的方向（INQUIRY 是 0x80）把数据读掉，再去读 CSW。如果你跳过数据阶段直接读 CSW，读到的其实是数据段的前 13 字节，解析出的签名必然不对——这是新手最常见的「签名错误」原因。",
+        "数据阶段的长度要按 CBW 里声明的量读，不能「有多少读多少」。INQUIRY 声明 36 字节，就必须尝试读 36 字节；如果设备只返回了 32 字节（某些简化实现），CSW 的 residue 会是 4，你应该按实际收到的长度解析，而不是硬取 36 字节导致越界或补零。",
+        "36 字节里的字符串字段是「空格补满的定长 ASCII」，不是 C 字符串。厂商字段 8 字节，如果厂商名只有 3 个字符，后面 5 字节是空格（0x20），不是 0。所以拼接时要 trim() 掉尾部空格，不能靠找 0x00 判断结束。资料里也提到「这些信息 U 盘可能不按协议固定定义，存在乱定义的情况」，所以解析要能容忍脏数据。",
+        "失败时的排查顺序是固定的：① CSW 签名不对 → 数据阶段没读干净，读到了残留；② status=0x01 → 命令参数有问题（分配长度填错、CBWCBLength 填错）；③ status=0x02 → 阶段错误，几乎一定是没做 Reset 或者数据阶段方向错了；④ controlTransfer/bulkTransfer 返回 -1 → 参数或接口锁定问题，不是协议问题。按这个顺序查，不要乱改。"
+      ],
+      "steps": [
+        {
+          "t": "初始化协议",
+          "d": "claimInterface → Reset（0x21/0xFF）→ 延时 50ms → GET MAX LUN（0xA1/0xFE）。这四步是本课的前置条件，缺一不可。"
+        },
+        {
+          "t": "构造 INQUIRY 命令本体",
+          "d": "6 字节：0x12（命令码）、0x00（EVPD+LUN）、0x00（PageCode）、0x00（保留）、0x24（分配长度 36）、0x00（补位）。"
+        },
+        {
+          "t": "封装成 31 字节 CBW",
+          "d": "签名 0x43425355、Tag 递增、数据长度 36、方向 0x80（IN）、LUN 0、CBWCBLength 6（不是 16）、命令本体放 15-20 字节位置。"
+        },
+        {
+          "t": "命令阶段：从 OUT 端点发出",
+          "d": "bulkTransfer(epOut, cbw, 31, 5000)，返回 31 才算成功。返回 -1 先查接口是否已锁定、是否做过 Reset。"
+        },
+        {
+          "t": "数据阶段：从 IN 端点读 36 字节",
+          "d": "bulkTransfer(epIn, data, 36, 5000)。返回值为实际收到的字节数，后面按这个值解析，不要硬用 36。"
+        },
+        {
+          "t": "状态阶段：从 IN 端点读 13 字节 CSW",
+          "d": "bulkTransfer(epIn, csw, 13, 5000)，然后校验三件事：签名 0x53425355、Tag 与发出的相同、status==0x00。"
+        },
+        {
+          "t": "解析 36 字节",
+          "d": "第 0 字节外设类型（0x00=磁盘）、第 1 字节最高位可移除位、第 8-15 厂商、第 16-31 产品型号、第 32-35 版本号。全部 trim 掉尾部空格。"
+        }
+      ],
+      "code": {
+        "title": "INQUIRY 完整实现（可直接跑）",
+        "body": "private static final int TIMEOUT = 5000;\n\n/** 走完一次 INQUIRY 三阶段事务，成功返回 36 字节数据，失败返回 null */\npublic byte[] inquiry(UsbDeviceConnection conn, UsbEndpoint epIn, UsbEndpoint epOut) {\n    // ══ ① 命令本体（6 字节）══\n    byte[] cmd = new byte[]{\n            0x12,   // 命令码 INQUIRY\n            0x00,   // EVPD=0 | LUN\n            0x00,   // Page Code，EVPD=0 时无效\n            0x00,   // 保留\n            0x24,   // 分配长度 = 36（十进制 36 = 0x24）\n            0x00    // 控制字节，补位\n    };\n\n    // ══ ② 封装 CBW ══\n    int tag = mTag++;\n    ByteBuffer cbw = ByteBuffer.allocate(31).order(ByteOrder.LITTLE_ENDIAN);\n    cbw.putInt(0x43425355)   // dCBWSignature\n       .putInt(tag)          // dCBWTag\n       .putInt(36)           // dCBWDataTransferLength = 期望数据 36 字节\n       .put((byte) 0x80)     // bmCBWFlags：0x80 = 设备→主机(IN)\n       .put((byte) 0)        // bCBWLUN = 0\n       .put((byte) cmd.length) // bCBWCBLength = 6（命令实际长度）\n       .put(cmd);            // CBWCB，剩余 10 字节自动补 0\n\n    // ══ ③ 命令阶段 ══\n    int sent = conn.bulkTransfer(epOut, cbw.array(), 31, TIMEOUT);\n    if (sent != 31) {\n        Log.e(\"USB\", \"CBW 发送异常 sent=\" + sent);\n        return null;\n    }\n\n    // ══ ④ 数据阶段（方向必须与 CBW 的 0x80 一致）══\n    byte[] data = new byte[36];\n    int recv = conn.bulkTransfer(epIn, data, 36, TIMEOUT);\n    Log.i(\"USB\", \"数据阶段收到 \" + recv + \" 字节\");\n    if (recv <= 0) return null;\n\n    // ══ ⑤ 状态阶段 ══\n    byte[] csw = new byte[13];\n    int r = conn.bulkTransfer(epIn, csw, 13, TIMEOUT);\n    if (r != 13) { Log.e(\"USB\", \"CSW 读取异常 \" + r); return null; }\n\n    ByteBuffer c = ByteBuffer.wrap(csw).order(ByteOrder.LITTLE_ENDIAN);\n    int sig     = c.getInt();\n    int cswTag  = c.getInt();\n    int residue = c.getInt();\n    byte status = c.get();\n    if (sig != 0x53425355) { Log.e(\"USB\", \"CSW 签名错误（数据阶段没读干净？）\"); return null; }\n    if (cswTag != tag)     { Log.e(\"USB\", \"CSW Tag 不匹配\"); return null; }\n    if (status != 0x00)    { Log.e(\"USB\", \"命令失败 status=0x\" + Integer.toHexString(status & 0xFF)); return null; }\n    if (residue != 0)      Log.w(\"USB\", \"数据未取全，残差 \" + residue);\n\n    return data;\n}\n\n/** 解析 INQUIRY 的 36 字节 */\npublic void parseInquiry(byte[] data) {\n    ByteBuffer b = ByteBuffer.wrap(data);\n    byte type = b.get();                                  // 0  外设类型\n    byte rmb  = b.get();                                  // 1  最高位 = 可移除\n    b.position(8);                                        // 跳到厂商字段\n    byte[] manufacturer = new byte[8];  b.get(manufacturer);   // 8-15  厂商\n    byte[] product      = new byte[16]; b.get(product);        // 16-31 型号\n    byte[] version      = new byte[4];  b.get(version);        // 32-35 版本\n\n    Log.i(\"USB\", \"外设类型=0x\" + Integer.toHexString(type & 0xFF)\n            + \"（0x00=磁盘）\");\n    Log.i(\"USB\", \"可移除=\" + (((rmb & 0x80) != 0) ? \"是\" : \"否\"));\n    Log.i(\"USB\", \"厂商=\" + new String(manufacturer).trim());\n    Log.i(\"USB\", \"型号=\" + new String(product).trim());\n    Log.i(\"USB\", \"版本=\" + new String(version).trim());\n}\n\n// ══ 典型输出 ══\n// 数据阶段收到 36 字节\n// CSW tag=1 residue=0 status=0x0\n// 外设类型=0x0（0x00=磁盘）\n// 可移除=是\n// 厂商=SanDisk\n// 型号=Ultra USB 3.0\n// 版本=1.00",
+        "note": "代码里 cbw.put(cmd) 之后没有手动补 0，因为 ByteBuffer 分配时已经是全 0，put 只覆盖前 6 字节。但要注意：如果你复用一个 ByteBuffer（比如放进成员变量），必须先 clear() 或重新分配，否则上一次残留的命令字节会留在 21-30 位置。这种「复用未清零」是二进制协议开发里的经典脏 bug。"
+      },
+      "car": "为什么车厂很重视 INQUIRY 这步？因为它是「U 盘是否真的可用」最早能拿到确定性结论的地方。售后场景里，用户说「我的 U 盘在车上放不了歌」，工程师第一步就是跑 INQUIRY：如果连 36 字节自我介绍都拿不回来，说明是硬件/协议层问题（供电、接触、非标准设备）；如果 INQUIRY 正常但读扇区失败，说明是文件系统或分区问题（比如 U 盘是 exFAT，而你只实现了 FAT32）。这一步能把「玄学」变成「可分类的故障」，是排查效率的关键。",
+      "pitfalls": [
+        "跳过数据阶段直接读 CSW。读到的其实是数据段前 13 字节，签名必然不对。",
+        "CBWCBLength 填 16 而不是命令的实际长度 6。有些设备会按 16 字节去读命令参数，行为异常。",
+        "分配长度填成 0x36 或 36 的其它形式。协议里是字节值 0x24（十进制 36），填错设备返回的数据会不完整。",
+        "按 36 字节硬解析，不看 recv 返回值。设备实际返回少于 36 时越界或读到脏数据。",
+        "用 new String(bytes) 直接打印不 trim。厂商字段尾部全是空格，日志看起来很怪，也容易在字符串比较时出错。",
+        "把「INQUIRY 成功」当成「U 盘可读」。它只证明协议通了，文件系统还得另外验证。"
+      ],
+      "quiz": [
+        {
+          "q": "INQUIRY 三阶段的正确顺序是？",
+          "o": [
+            "读数据 → 发命令 → 读状态",
+            "发 CBW → 读 36 字节数据 → 读 13 字节 CSW",
+            "发 CBW → 读 CSW → 读数据"
+          ],
+          "a": 1,
+          "w": "数据阶段必须在状态阶段之前。CSW 是「事务结束」的回报，跳过数据直接读 CSW 会读到数据段的前 13 字节。"
+        },
+        {
+          "q": "CSW 的 status = 0x02 通常意味着？",
+          "o": [
+            "命令参数不合法",
+            "阶段错误，常见原因是没做 Reset 或数据阶段方向/长度不对",
+            "设备已拔出"
+          ],
+          "a": 1,
+          "w": "0x01 是命令失败（参数问题），0x02 是阶段错误（协议流程问题），最常见就是漏了 Reset 或数据方向与 bmCBWFlags 不一致。"
+        },
+        {
+          "q": "INQUIRY 返回的厂商字段该如何处理？",
+          "o": [
+            "按 0x00 截断取字符串",
+            "定长 8 字节 ASCII，空格补满，需要 trim 尾部空格",
+            "是 UTF-16 编码"
+          ],
+          "a": 1,
+          "w": "SCSI 的字符串字段是空格（0x20）补满的定长 ASCII，不是 C 字符串也没有 0 结尾，必须 trim 尾部空格。"
+        }
+      ],
+      "task": "跑通 INQUIRY，把厂商/型号/版本打印出来。然后做三个「故意弄坏」的实验：① 把分配长度改成 0x12（18 字节）看返回什么；② 把 CBW 的方向标志改成 0x00 看 CSW 报什么状态；③ 注释掉 Reset 再跑一次。三次现象都记下来，这就是你自己的「故障现象对照表」，比任何文档都实用。",
+      "recap": [
+        "INQUIRY 是最小可用的 SCSI 命令，用来做协议栈冒烟测试：CBW 31 字节 → 数据 36 字节 → CSW 13 字节，顺序不可乱。",
+        "CBWCBLength 填命令实际长度（INQUIRY 是 6），分配长度填 0x24（36），方向标志填 0x80 且数据阶段必须用 IN 端点。",
+        "CSW 的 status 与 residue 是最强诊断信号：0x01 查参数、0x02 查 Reset 与方向、residue≠0 说明数据没取全。"
+      ]
+    },
+    {
+      "id": "s12-14",
+      "title": "UFI 与 SCSI 命令集：READ CAPACITY 与 READ(10)",
+      "from": [
+        15
+      ],
+      "level": "实战",
+      "minutes": 35,
+      "hook": "INQUIRY 只是问「你是谁」。要真正读数据，你还需要两条命令：一条问「你有多大」，一条叫「把第 N 个扇区给我」。",
+      "scene": "你想读 U 盘的第一个扇区，直接发了 READ(10)，结果 CSW 报 status=0x01。改了半天扇区地址，最后发现是「传输长度字段在 7-8 字节，而你按 READ(12) 的 6-9 字节填的」——两条命令长得几乎一模一样，只有长度字段的位置不同。",
+      "analogy": "SCSI 命令集像一套标准化的办事表格。READ CAPACITY 是「查询容量表」，填完交上去，对方告诉你「一共有 N 个货架，每架放 M 件」。READ(10) 是「取货单」，你要在表格里写清「从第几个货架开始、取几个」。表格格式固定，格子填错一位就退件（status=0x01）。",
+      "goal": "能构造 READ CAPACITY 并解析返回的 8 字节（末扇区号 + 扇区大小）；能构造 READ(10) 并正确填扇区地址与传输长度；能算出 U 盘容量；知道 READ(10) 与 READ(12) 的字段差异；清楚「命令参数用大端」这条规则。",
+      "terms": [
+        {
+          "k": "READ CAPACITY（0x25）",
+          "v": "查询容量。返回 8 字节：前 4 字节是「最后一个扇区的编号」，后 4 字节是「每扇区字节数」。总容量 = (末扇区号+1) × 扇区大小。"
+        },
+        {
+          "k": "READ(10)（0x28）",
+          "v": "读取命令，10 字节。第 2-5 字节是扇区地址（LBA），第 7-8 字节是传输扇区数。适合读取量不大的场景。"
+        },
+        {
+          "k": "READ(12)（0xA8）",
+          "v": "读取命令，12 字节。与 READ(10) 的区别是：第 6-9 字节是传输长度（32 位，可读更大块），第 2-5 字节仍是扇区地址。"
+        },
+        {
+          "k": "LBA（逻辑块地址）",
+          "v": "扇区的线性编号，从 0 开始。第 512 个扇区的 LBA 是 511，不是 512——这个 off-by-one 是最常见的错。"
+        },
+        {
+          "k": "扇区（Sector）",
+          "v": "磁盘读写的最小单位，传统为 512 字节。READ CAPACITY 返回的第二个字段就是这个值（也有设备用 4096）。"
+        },
+        {
+          "k": "UFI",
+          "v": "USB Floppy Interface，针对 USB 移动存储的命令规范，基于 SCSI-2 精简而来。U 盘实际用的是「SCSI 透明命令集」子类，兼容 UFI 的常用命令。"
+        }
+      ],
+      "points": [
+        "READ CAPACITY 的返回是 8 字节，且是「大端」。前 4 字节是末扇区号（不是扇区总数！），后 4 字节是扇区大小。所以总容量 = (末扇区号 + 1) × 扇区大小。资料里实测末扇区读出来是 10、扇区大小 512，容量就是 11×512 字节——这说明测试用的是一个极小的模拟盘，真实的 8G U 盘末扇区号会是几百万。",
+        "READ(10) 与 READ(12) 的唯一实质区别是「传输长度字段的位置与宽度」。READ(10) 在 7-8 字节（16 位，最多 65535 个扇区 ≈ 32MB）；READ(12) 在 6-9 字节（32 位，理论无上限）。所以大批量读取（比如导出视频）应该用 READ(12)，否则一次最多 32MB。资料里明确指出了这个差异。",
+        "扇区地址是「从 0 开始的索引」，不是「第几个」。想读第 512 个扇区，LBA 填 511（0x000001FF）。这个 off-by-one 会导致你读到的内容整体偏移一个扇区，而症状是「解析出来的 MBR 签名不对」——看起来像文件系统问题，其实是地址算错。",
+        "SCSI 命令参数是大端，这与 CBW 结构本身的小端相反。所以构造 READ(10) 的命令本体时，扇区地址要用大端写入：LBA 511 写成 0x00 0x00 0x01 0xFF。如果你用 ByteBuffer 的 putInt（小端）写，会变成 0xFF 0x01 0x00 0x00，读出来的完全是另一个位置的数据。",
+        "读容量之前不需要读扇区，但读扇区之前强烈建议先读容量。原因很实际：你需要知道「这个盘有多少扇区」才能做边界检查。不检查的话，一次越界读取可能让某些廉价固件直接挂死，必须重新插拔才能恢复——这是真实存在的坑。"
+      ],
+      "steps": [
+        {
+          "t": "先读容量",
+          "d": "构造 READ CAPACITY：10 字节，只有第 0 字节 0x25 有值，其余全 0。CBW 里数据长度填 8、方向 0x80。"
+        },
+        {
+          "t": "解析 8 字节（大端）",
+          "d": "前 4 字节 int 末扇区号、后 4 字节 int 扇区大小。总字节数 = (末扇区 + 1) × 扇区大小。注意用 & 0xFFFFFFFFL 防溢出。"
+        },
+        {
+          "t": "算好要读的扇区地址",
+          "d": "如果要找 MBR 就读 LBA 0；要按 MBR 里的偏移找 DBR 就读那个 LBA。始终记住「LBA = 扇区序号 - 1」。"
+        },
+        {
+          "t": "构造 READ(10)",
+          "d": "10 字节：第 0 字节 0x28；第 2-5 字节大端扇区地址；第 7-8 字节大端传输扇区数（通常 1）；其余 0。"
+        },
+        {
+          "t": "CBW 里填对长度与方向",
+          "d": "数据长度 = 扇区数 × 512（读 1 个扇区就是 512）；方向 0x80（IN）；CBWCBLength = 10。"
+        },
+        {
+          "t": "读数据并校验 CSW",
+          "d": "从 epIn 读 512 字节，再读 13 字节 CSW。status=0 且 residue=0 才算完整拿到一个扇区。"
+        },
+        {
+          "t": "做边界检查",
+          "d": "读之前判 LBA + 扇区数 <= 末扇区号 + 1。越界会让部分设备固件挂死，必须拔插才能恢复。"
+        }
+      ],
+      "code": {
+        "title": "READ CAPACITY 与 READ(10) 的完整实现",
+        "body": "// ══ 一、READ CAPACITY：问「你有多大」══\npublic long[] readCapacity(UsbDeviceConnection conn,\n                           UsbEndpoint epIn, UsbEndpoint epOut) {\n    byte[] cmd = new byte[10];\n    cmd[0] = 0x25;                         // 命令码，其余全 0\n\n    int tag = mTag++;\n    ByteBuffer cbw = ByteBuffer.allocate(31).order(ByteOrder.LITTLE_ENDIAN);\n    cbw.putInt(0x43425355).putInt(tag).putInt(8)      // 期望返回 8 字节\n       .put((byte) 0x80).put((byte) 0).put((byte) 10) // IN / LUN0 / 命令长 10\n       .put(cmd);\n\n    conn.bulkTransfer(epOut, cbw.array(), 31, TIMEOUT);\n\n    byte[] data = new byte[8];\n    int recv = conn.bulkTransfer(epIn, data, 8, TIMEOUT);\n    byte[] csw = new byte[13];\n    conn.bulkTransfer(epIn, csw, 13, TIMEOUT);\n    if (recv != 8 || !parseCsw(csw, tag)) return null;\n\n    // ★ 返回数据是大端！\n    ByteBuffer b = ByteBuffer.wrap(data).order(ByteOrder.BIG_ENDIAN);\n    long lastLba   = b.getInt() & 0xFFFFFFFFL;    // 末扇区号\n    long sectorSize = b.getInt() & 0xFFFFFFFFL;   // 每扇区字节数\n    long totalBytes = (lastLba + 1) * sectorSize; // ★ 注意 +1\n\n    Log.i(\"USB\", \"末扇区号=\" + lastLba + \" 扇区大小=\" + sectorSize\n            + \" 总容量=\" + (totalBytes / 1024 / 1024) + \" MB\");\n    return new long[]{lastLba, sectorSize};\n}\n\n// ══ 二、READ(10)：读指定扇区 ══\npublic byte[] readSector(UsbDeviceConnection conn, UsbEndpoint epIn,\n                        UsbEndpoint epOut, long lba) {\n    byte[] cmd = new byte[10];\n    cmd[0] = 0x28;                              // READ(10)\n    cmd[1] = 0x00;\n    // ★ 扇区地址：第 2-5 字节，大端\n    cmd[2] = (byte) ((lba >> 24) & 0xFF);\n    cmd[3] = (byte) ((lba >> 16) & 0xFF);\n    cmd[4] = (byte) ((lba >> 8)  & 0xFF);\n    cmd[5] = (byte) ( lba        & 0xFF);\n    cmd[6] = 0x00;\n    // ★ 传输扇区数：第 7-8 字节，大端（读 1 个扇区 = 0x0001）\n    cmd[7] = 0x00;\n    cmd[8] = 0x01;\n    cmd[9] = 0x00;\n\n    int tag = mTag++;\n    ByteBuffer cbw = ByteBuffer.allocate(31).order(ByteOrder.LITTLE_ENDIAN);\n    cbw.putInt(0x43425355).putInt(tag)\n       .putInt(512)                              // 期望 512 字节 = 1 扇区\n       .put((byte) 0x80).put((byte) 0).put((byte) 10)\n       .put(cmd);\n\n    conn.bulkTransfer(epOut, cbw.array(), 31, TIMEOUT);\n\n    byte[] data = new byte[512];\n    int recv = conn.bulkTransfer(epIn, data, 512, TIMEOUT);\n    byte[] csw = new byte[13];\n    conn.bulkTransfer(epIn, csw, 13, TIMEOUT);\n    if (recv != 512 || !parseCsw(csw, tag)) return null;\n    return data;\n}\n\n// ══ 三、常用 LBA 换算与校验 ══\n// LBA 0        → MBR（如果存在）或 DBR\n// LBA 0 + 0xBE → MBR 分区表第 1 项的起始位置（16 字节一项）\n// MBR 分区项的 offset+8..+11 → DBR 的 LBA（大端）\n//\n// 读第 512 个扇区 → LBA = 511 = 0x000001FF\n//   cmd[2..5] = 0x00 0x00 0x01 0xFF\n//\n// ══ 四、READ(10) 与 READ(12) 的字段差异 ══\n// READ(10) 0x28：长度 10 字节\n//   [0]     命令码\n//   [2..5]  扇区地址（大端）\n//   [7..8]  传输扇区数（大端，16 位，最多 65535 扇区 ≈ 32MB）\n//\n// READ(12) 0xA8：长度 12 字节\n//   [0]     命令码\n//   [2..5]  扇区地址（大端）\n//   [6..9]  传输扇区数（大端，32 位，几乎无上限）\n//\n// 所以大批量读取用 READ(12)，小量用 READ(10) 更省心（字段少，不易错）\n\n// ══ 五、越界防护（重要）══\nvoid checkBound(long lba, long count, long lastLba) {\n    if (lba < 0 || count <= 0 || lba + count - 1 > lastLba) {\n        throw new IllegalArgumentException(\n                \"LBA 越界: \" + lba + \"+\" + count + \" > \" + (lastLba + 1));\n        // 某些廉价固件越界读会直接挂死，必须拔插 U 盘才能恢复\n    }\n}",
+        "note": "cmd[2..5] 用「移位 + 掩码」手工写大端，而不是用 ByteBuffer.putInt，是为了让「这是大端」这件事在代码里看得见。如果你用 ByteBuffer，必须单独 order(BIG_ENDIAN)，而那个 buffer 还要和 CBW 的小端 buffer 分开——一旦弄混就是这个专题最难查的 bug。手工移位虽然笨，但没有歧义。"
+      },
+      "car": "车机读 U 盘的实际路径是「MBR → DBR → FAT → 根目录 → 目标文件」，每一步都是一次 READ(10)，每次约 20-50ms（含三阶段往返）。所以「扫描 U 盘里的所有 MP3」如果朴素地一个文件一个扇区地读，会慢到不可接受。真实项目里的优化是：① 一次 READ(12) 读多个连续扇区（目录项是连续的）；② 缓存 FAT 表到内存（一张 FAT 表通常几百 KB，读一次全缓存）；③ 用后台线程 + 进度回调。这三招做完，扫描 8G U 盘能从几分钟降到几秒。这也是面试里「你怎么优化 U 盘扫描速度」的标准答案。",
+      "pitfalls": [
+        "把末扇区号当扇区总数。总容量要 (末扇区号 + 1) × 扇区大小，漏了 +1 少算一个扇区。",
+        "LBA 用「第几个扇区」而不是「从 0 开始的索引」。差 1 导致整个解析偏移。",
+        "用 putInt（小端）写扇区地址。SCSI 参数是大端，写反了读到的是完全不同的位置。",
+        "READ(10) 的长度字段填在 6-9 字节（那是 READ(12) 的位置）。多填两位会变成非法命令，status=0x01。",
+        "不做越界检查。某些廉价固件越界读会挂死，必须物理拔插才能恢复。",
+        "读容量后没做溢出保护。用 int 算 (末扇区+1)×512 在 8G 以上就溢出了，必须用 long。"
+      ],
+      "quiz": [
+        {
+          "q": "READ CAPACITY 返回的 8 字节，前 4 字节是什么？",
+          "o": [
+            "扇区总数",
+            "最后一个扇区的编号（末扇区号），总扇区数 = 它 + 1",
+            "扇区大小"
+          ],
+          "a": 1,
+          "w": "前 4 字节是末扇区号，后 4 字节是扇区大小。总容量 = (末扇区号 + 1) × 扇区大小，这个 +1 不能漏。"
+        },
+        {
+          "q": "READ(10) 与 READ(12) 的关键区别是？",
+          "o": [
+            "读写的设备类型不同",
+            "传输长度字段的位置与宽度不同（READ(10) 在 7-8 字节 16 位，READ(12) 在 6-9 字节 32 位）",
+            "READ(12) 不能读扇区"
+          ],
+          "a": 1,
+          "w": "两者扇区地址都在 2-5 字节，区别是长度字段位置与位宽。所以 READ(10) 单次上限约 32MB，大批量要用 READ(12)。"
+        },
+        {
+          "q": "SCSI 命令参数（如扇区地址）的字节序是？",
+          "o": [
+            "小端，和 CBW 一致",
+            "大端，与 CBW 结构字段相反",
+            "取决于设备"
+          ],
+          "a": 1,
+          "w": "CBW/CSW 结构字段是小端，但 CBWCB 里的 SCSI 命令参数是大端。同一个 31 字节缓冲区混着两种字节序。"
+        }
+      ],
+      "task": "写一个小工具：先 READ CAPACITY 打印末扇区号与扇区大小、算出容量，再读 LBA 0 并把前 16 字节以十六进制打印出来。正常的 U 盘在偏移 0x1FE 处应该是 0x55 0xAA（MBR 结束标志）；如果偏移 0 处是 0xEB 开头，说明这个盘没有 MBR、0 号扇区直接就是 DBR。这两种情况你都会遇到，认清它们才能继续往下走。",
+      "recap": [
+        "READ CAPACITY（0x25）返回 8 字节大端：末扇区号 + 扇区大小，总容量 = (末扇区号+1) × 扇区大小。",
+        "READ(10)（0x28）扇区地址在 2-5 字节、长度在 7-8 字节；READ(12)（0xA8）长度在 6-9 字节，大批量要用后者。",
+        "SCSI 参数是大端、CBW 结构是小端；LBA 从 0 开始（第 512 扇区 = LBA 511）；读之前必须做越界检查。"
+      ]
+    },
+    {
+      "id": "s12-15",
+      "title": "FAT32 全景与 MBR：先找到 DBR 才能谈文件（两讲合并）",
+      "from": [
+        16,
+        17
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "U 盘上的文件系统不是一个整体，而是「四个区 + 两张表」——而你要做的第一件事，是从最开头的 512 字节里算出「真正的文件系统从第几个扇区开始」。",
+      "scene": "你读了 LBA 0 的 512 字节，按文档去偏移 0x0D 找「每簇扇区数」，结果读到 0。查了半天才发现：这个 U 盘的 0 号扇区是 MBR，真正的 DBR 在另一个扇区，你把 MBR 当 DBR 解了。跳过 MBR 直接解 DBR，是最常见的第一步就错。",
+      "analogy": "FAT32 像一栋分成四段的仓库：门口有个「总索引牌」（MBR），告诉你「A 区在左边第 3 个门」；A 区门口挂着「分区说明」（DBR），写着「本区有几种货架、每架多少格」；接着是两张一模一样的「货位登记表」（FAT1/FAT2）；剩下的全是真正的货架（数据区）。你站在总索引牌前研究货架尺寸，当然什么都读不到。",
+      "goal": "能画出 FAT32 的四区结构（MBR / DBR / FAT 表区 / 数据区）并说出每区的入口怎么算；能从 MBR 的四个分区表项里正确找出活动分区并读出 DBR 的 LBA；能处理「没有 MBR、DBR 直接在 0 号扇区」这种特殊情况；能从 DBR 的 BPB 字段里读出保留扇区数、FAT 个数、每 FAT 扇区数、每簇扇区数、根目录簇号。",
+      "terms": [
+        {
+          "k": "MBR（主引导记录）",
+          "v": "0 号扇区。446 字节引导代码 + 4 个 16 字节分区表项（从 0x1BE 起）+ 结束标志 0x55AA。作用：告诉你去哪找分区。"
+        },
+        {
+          "k": "分区表项",
+          "v": "16 字节。第 0 字节 0x80 表示活动分区；第 4 字节是分区类型（0x0B/0x0C = FAT32）；第 8-11 字节是起始 LBA（大端）；第 12-15 字节是分区扇区数（大端）。"
+        },
+        {
+          "k": "DBR（DOS 引导记录）",
+          "v": "分区第一个扇区，也叫引导扇区。开头是 BPB（BIOS 参数块），记录文件系统的全部几何参数。解析 FAT32 的一切参数都从这里来。"
+        },
+        {
+          "k": "保留扇区数",
+          "v": "DBR 里偏移 0x0E（2 字节小端）。表示 DBR 所在位置开始，前面有多少个扇区是保留的（含 DBR 自己），FAT 表紧随其后。FAT32 通常为 32 或 38。"
+        },
+        {
+          "k": "每 FAT 扇区数",
+          "v": "DBR 偏移 0x24（4 字节小端）。一个 FAT 表占多少个扇区。FAT32 有两张 FAT，所以数据区要跳过 2 × 这个值。"
+        },
+        {
+          "k": "每簇扇区数",
+          "v": "DBR 偏移 0x0D（1 字节）。簇由多少个扇区组成，必须是 2 的幂（1/2/4/8/16/32/64/128）。"
+        },
+        {
+          "k": "根目录簇号",
+          "v": "DBR 偏移 0x2C（4 字节小端）。FAT32 的根目录当成普通文件存，起始簇号通常是 2，但也可能是别的。"
+        }
+      ],
+      "points": [
+        "FAT32 的地址计算链条只有三条公式，记住它们就掌握了一半：① FAT 表起始 LBA = DBR 起始 LBA + 保留扇区数；② 数据区起始 LBA = FAT 表起始 LBA + FAT 个数 × 每 FAT 扇区数；③ 某簇的起始 LBA = 数据区起始 LBA + (簇号 - 2) × 每簇扇区数。第三条里的「-2」是 FAT 规范的特殊约定：簇号从 2 开始编号，0 和 1 号簇被保留做标志位。",
+        "MBR 一定是 0 号扇区，但「0 号扇区一定是 MBR」是错的。资料里明确提到：大多数 U 盘可能没有 MBR，此时 0 号扇区直接就是 DBR。判断方法是看第 0 字节——如果等于 0xEB（x86 的 JMP 指令），说明这是 DBR 的引导代码，没有 MBR，DBR 就在 LBA 0。这个判断必须写在最前面，否则后面全错。",
+        "分区表项找活动分区有两种情况。标准做法是找第 0 字节为 0x80 的那一项（MBR 规定只有一个是活动分区）；但资料里实测发现「某些 U 盘所有分区表项的第 0 字节都不为 0x80」，此时约定俗成的做法是取第一个分区表类型为 0x0B 或 0x0C（FAT32）的项。所以代码要有两层：先按 0x80 找，找不到再按类型找。",
+        "分区表项里的字段是大端，而 DBR 里的 BPB 字段是小端。这又是一个「同一份数据两种字节序」的坑：MBR 的起始 LBA 和扇区数用大端读，DBR 的保留扇区数和每 FAT 扇区数用小端读。资料里专门标注「下文 U 盘数据多字节均为小端模式」就是在提醒这个切换。",
+        "别用「容量」来验证解析是否正确，要用「一致性」验证。比如你算出数据区起始 LBA 后，可以用它加上分区扇区数，看是否大致等于分区总长度；或者检查根目录簇号是否落在合理范围（2 到总簇数之间）。这些交叉检查能在写解析代码的早期就抓出「字段读错位置」的错误，比读出一堆乱码再回头找要快得多。"
+      ],
+      "steps": [
+        {
+          "t": "读 LBA 0",
+          "d": "READ(10) 读 512 字节。先看第 0 字节：等于 0xEB 则「无 MBR，DBR 在本扇区」直接跳到第 5 步；否则继续当 MBR 解。"
+        },
+        {
+          "t": "验证 MBR 结束标志",
+          "d": "看 0x1FE 与 0x1FF 是否为 0x55 0xAA。不是的话，可能这个盘用了特殊引导方式，或者你读错了扇区。"
+        },
+        {
+          "t": "遍历 4 个分区表项",
+          "d": "从 0x1BE 开始，每 16 字节一项。先找第 0 字节 == 0x80 的活动分区；找不到则找第 4 字节（类型）为 0x0B 或 0x0C 的项。"
+        },
+        {
+          "t": "读出 DBR 的 LBA",
+          "d": "分区表项偏移 +8 起 4 字节，大端读，就是 DBR 的起始 LBA（相对 U 盘开头）。同时读 +12 的 4 字节（大端）作为分区扇区数。"
+        },
+        {
+          "t": "读 DBR 并解析 BPB",
+          "d": "READ(10) 读 DBR 扇区。小端读：0x0D 每簇扇区数、0x0E 保留扇区数、0x10 FAT 个数、0x24 每 FAT 扇区数、0x2C 根目录簇号。"
+        },
+        {
+          "t": "算三个关键地址",
+          "d": "fatStart = dbrLba + reservedSectors；dataStart = fatStart + fatCount × sectorsPerFat；clusterLba(n) = dataStart + (n - 2) × sectorsPerCluster。"
+        },
+        {
+          "t": "交叉验证",
+          "d": "检查每簇扇区数是否为 2 的幂、根目录簇号是否 >= 2、dataStart 是否小于分区总扇区数。任一不成立就说明字段读错位置了。"
+        }
+      ],
+      "code": {
+        "title": "从 MBR 到 DBR 再到三个关键地址",
+        "body": "// ══ ① 读 LBA 0，判断是 MBR 还是 DBR ══\nbyte[] sector0 = readSector(conn, epIn, epOut, 0);\nByteBuffer b = ByteBuffer.wrap(sector0).order(ByteOrder.LITTLE_ENDIAN);\n\nlong dbrLba = 0;\nint firstByte = sector0[0] & 0xFF;\n\nif (firstByte == 0xEB) {\n    // 没有 MBR：0 号扇区直接就是 DBR\n    dbrLba = 0;\n    Log.i(\"FAT\", \"无 MBR，DBR 在 LBA 0\");\n} else {\n    // 是 MBR，先校验结束标志\n    if ((sector0[0x1FE] & 0xFF) != 0x55 || (sector0[0x1FF] & 0xFF) != 0xAA) {\n        Log.w(\"FAT\", \"MBR 结束标志不是 0x55AA，解析可能不可靠\");\n    }\n\n    // ══ ② 遍历 4 个分区表项（从 0x1BE 起，每项 16 字节）══\n    boolean found = false;\n    // 第一轮：找活动分区（第 0 字节 == 0x80）\n    for (int i = 0; i < 4; i++) {\n        int off = 0x1BE + i * 16;\n        if ((sector0[off] & 0xFF) == 0x80) {\n            dbrLba = readUInt32BE(sector0, off + 8);      // ★ 大端\n            long sectors = readUInt32BE(sector0, off + 12);\n            Log.i(\"FAT\", \"活动分区\" + i + \" DBR@\" + dbrLba + \" 扇区数=\" + sectors);\n            found = true;\n            break;\n        }\n    }\n    // 第二轮：某些 U 盘不标 0x80，按分区类型找 FAT32（0x0B / 0x0C）\n    if (!found) {\n        for (int i = 0; i < 4; i++) {\n            int off = 0x1BE + i * 16;\n            int type = sector0[off + 4] & 0xFF;\n            if (type == 0x0B || type == 0x0C) {\n                dbrLba = readUInt32BE(sector0, off + 8);\n                long sectors = readUInt32BE(sector0, off + 12);\n                Log.i(\"FAT\", \"按类型匹配到分区\" + i + \" DBR@\" + dbrLba);\n                found = true;\n                break;\n            }\n        }\n    }\n    if (!found) { Log.e(\"FAT\", \"未找到可用分区\"); return; }\n}\n\n// ══ ③ 读 DBR，解析 BPB（★ 小端）══\nbyte[] dbr = readSector(conn, epIn, epOut, dbrLba);\nByteBuffer d = ByteBuffer.wrap(dbr).order(ByteOrder.LITTLE_ENDIAN);\n\nint bytesPerSector   = d.getShort(0x0B) & 0xFFFF;   // 每扇区字节数（通常 512）\nint sectorsPerCluster = dbr[0x0D] & 0xFF;           // 每簇扇区数（2 的幂）\nint reservedSectors  = d.getShort(0x0E) & 0xFFFF;   // 保留扇区数（含 DBR）\nint fatCount         = dbr[0x10] & 0xFF;            // FAT 表个数（通常 2）\nlong sectorsPerFat   = d.getInt(0x24) & 0xFFFFFFFFL;// 每个 FAT 占用扇区数\nlong rootCluster     = d.getInt(0x2C) & 0xFFFFFFFFL;// 根目录起始簇号\n\nLog.i(\"FAT\", \"每扇区=\" + bytesPerSector + \" 每簇扇区=\" + sectorsPerCluster\n        + \" 保留扇区=\" + reservedSectors + \" FAT个数=\" + fatCount\n        + \" 每FAT扇区=\" + sectorsPerFat + \" 根目录簇=\" + rootCluster);\n\n// ══ ④ 三条地址公式 ══\nlong fatStart  = dbrLba + reservedSectors;                        // FAT 表起始\nlong dataStart = fatStart + (long) fatCount * sectorsPerFat;      // 数据区起始\n// 某簇的起始扇区：\n// long clusterLba(long cluster) { return dataStart + (cluster - 2) * sectorsPerCluster; }\n\n// ══ ⑤ 交叉验证（早发现字段错位）══\nif ((sectorsPerCluster & (sectorsPerCluster - 1)) != 0)\n    Log.w(\"FAT\", \"每簇扇区数不是 2 的幂，可能读错字段位置\");\nif (rootCluster < 2)\n    Log.w(\"FAT\", \"根目录簇号异常：\" + rootCluster);\n\n// ══ ⑥ 大端读 uint32 的小工具（MBR 分区表用）══\nprivate static long readUInt32BE(byte[] b, int off) {\n    return ((long)(b[off]     & 0xFF) << 24)\n         | ((long)(b[off + 1] & 0xFF) << 16)\n         | ((long)(b[off + 2] & 0xFF) << 8)\n         |  (long)(b[off + 3] & 0xFF);\n}",
+        "note": "注意 bytesPerSector 用 getShort(0x0B) 读——这个字段是 2 字节。很多人习惯性按 1 字节读，会把 512（0x0200）读成 0。类似地，sectorsPerFat 在 FAT16 里是 2 字节、在 FAT32 里是 4 字节，位置也不同（FAT16 在 0x16，FAT32 在 0x24）。所以「解析 BPB」这件事必须明确「我按 FAT32 还是 FAT16 解」，不能用一套偏移读所有盘。"
+      },
+      "car": "车机上 U 盘的「MBR 异常」比桌面上多得多。原因很现实：很多车规 U 盘是工厂量产时批量格式化，可能用了非标准的工具，导致分区表不规范（活动标志不写、类型码标错）。所以车厂的 U 盘解析代码通常要做「三层兜底」：① 找活动分区；② 按类型找 FAT32 分区；③ 如果 MBR 明显不合理（比如 0x55AA 都不对），直接假设 DBR 在 LBA 0。这三层兜底不是「过度设计」，是路上跑出来的经验——不做的话，用户投诉「我的 U 盘在电脑上好好的，在车上就是读不出来」，而你又复现不了。",
+      "pitfalls": [
+        "把 0 号扇区一律当 MBR。很多 U 盘没有 MBR，DBR 直接就在 LBA 0（判 0xEB）。",
+        "只找第 0 字节为 0x80 的活动分区。部分 U 盘不标活动标志，需要按类型 0x0B/0x0C 兜底。",
+        "MBR 分区表项按小端读。分区表的起始 LBA 与扇区数是大端，DBR 的 BPB 才是小端。",
+        "bytesPerSector 按 1 字节读。它是 2 字节字段（0x0B-0x0C），读成 1 字节会得到 0。",
+        "用 FAT16 的偏移读 FAT32 的每 FAT 扇区数。FAT16 在 0x16，FAT32 在 0x24。",
+        "簇地址计算忘了 -2。簇号从 2 开始，0 和 1 被保留，不减 2 会整体偏移两个簇。"
+      ],
+      "quiz": [
+        {
+          "q": "如何判断 0 号扇区是 MBR 还是 DBR？",
+          "o": [
+            "看 0x55AA 结束标志",
+            "看第 0 字节：0xEB 表示是 DBR（无 MBR），否则按 MBR 处理",
+            "看扇区大小"
+          ],
+          "a": 1,
+          "w": "0xEB 是 x86 的 JMP 短跳指令，是 DBR 引导代码的典型开头。MBR 通常以 0x33 或 0xFA 开头。所以先判第 0 字节最可靠。"
+        },
+        {
+          "q": "FAT 表起始 LBA 的计算公式是？",
+          "o": [
+            "DBR 起始 LBA + 保留扇区数",
+            "DBR 起始 LBA + 分区扇区数",
+            "MBR + 1"
+          ],
+          "a": 0,
+          "w": "保留扇区数包含了 DBR 自己以及它前面的扇区，FAT 表紧接其后。所以 fatStart = dbrLba + reservedSectors。"
+        },
+        {
+          "q": "某簇的起始 LBA 公式中为什么是 (簇号 - 2)？",
+          "o": [
+            "因为簇号从 2 开始编号，0 和 1 号簇被保留做标志位",
+            "因为要跳过 MBR 和 DBR",
+            "因为扇区从 2 开始"
+          ],
+          "a": 0,
+          "w": "FAT 规范里 0 号与 1 号 FAT 表项是系统保留的标志位，真实数据簇从 2 号开始。所以第一个数据簇（簇 2）对应 dataStart + 0。"
+        }
+      ],
+      "task": "写一个「U 盘结构体检」小工具，打印：① 是否有 MBR；② 分区表 4 项的原始 16 字节十六进制；③ DBR 的 LBA；④ BPB 的五个关键参数；⑤ 算出的 fatStart / dataStart。然后拿 WinHex 直接打开同一个 U 盘（宿主机上），逐字段对照。这一步做完，你会对「文件系统是可以用眼睛看懂的」这件事产生实感。",
+      "recap": [
+        "FAT32 四区结构：MBR → DBR → FAT 表区（两张）→ 数据区；三条公式串起全部地址计算。",
+        "0 号扇区不一定是 MBR（看第 0 字节是否 0xEB）；找分区先按 0x80 活动标志，找不到按类型 0x0B/0x0C 兜底。",
+        "MBR 分区表是大端、DBR 的 BPB 是小端；簇地址 = dataStart + (簇号-2) × 每簇扇区数。"
+      ]
+    },
+    {
+      "id": "s12-16",
+      "title": "DBR 与簇：FAT 表如何记录链式存储（两讲合并）",
+      "from": [
+        18,
+        19
+      ],
+      "level": "进阶",
+      "minutes": 35,
+      "hook": "一个 10MB 的文件并不占连续的空间——它被打散成若干个簇，散落在 U 盘各处，而「它到底用了哪几个簇」这件事，只有 FAT 表知道。",
+      "scene": "你按目录项里的起始簇号读了几个簇，把内容拼起来，发现文件是坏的。原因很简单：那个文件占了 5 个簇，而你只读了第一个——因为簇不一定连续，你必须顺着 FAT 表一项一项跳，直到读到 0x0FFFFFFF 才算结束。",
+      "analogy": "FAT 表像一本「接力棒交接记录」。文件的第一棒在 7 号簇，记录本上写着「7 号跑完交给 10 号」，10 号那格写着「交给 11 号」，11 号那格写着「到此为止」。你不看记录本，就只能拿到第一棒，后面全丢。",
+      "goal": "能解释「簇」为什么是文件系统的最小单元、簇大小怎么由 DBR 决定；能读懂 FAT 表的四项特殊值（结束/坏簇/未使用/下一簇）；能写出通用的「簇链解析」函数并定位根目录；知道为什么 FAT 表要缓存、以及缓存多少。",
+      "terms": [
+        {
+          "k": "簇（Cluster）",
+          "v": "文件系统分配空间的最小单位，由 2^n 个连续扇区组成。簇大小 = 每簇扇区数 × 512。一个文件至少占 1 个簇，哪怕只有 1 字节。"
+        },
+        {
+          "k": "FAT 表（File Allocation Table）",
+          "v": "一张 4 字节一项的数组，索引是簇号，值是该簇的「下一簇号」。形成链式结构。FAT32 有两张，互为备份。"
+        },
+        {
+          "k": "0x0FFFFFFF",
+          "v": "簇链结束标志。表示「这是文件的最后一个簇」。读到它才说明文件读完。"
+        },
+        {
+          "k": "0x0FFFFFF7",
+          "v": "坏簇标志。该簇物理损坏，不可使用。跳过或报错，不能当数据读。"
+        },
+        {
+          "k": "0x00000000",
+          "v": "未使用。表示该簇还没被分配给任何文件。"
+        },
+        {
+          "k": "保留簇（0 与 1）",
+          "v": "FAT 表项 0 号固定为 0x0FFFFFF8（介质标志），1 号固定为 0xFFFFFFFF。所以真实数据簇从 2 号开始。"
+        },
+        {
+          "k": "根目录簇号",
+          "v": "DBR 偏移 0x2C。FAT32 把根目录当普通文件存，通常起始簇号为 2。根目录也可能跨多个簇，要顺链读。"
+        }
+      ],
+      "points": [
+        "簇是「空间换管理成本」的产物。如果按扇区分配，一个 1000 字节的文件要占 2 个扇区、FAT 表项数量会是现在的 8 倍（假设簇=8 扇区）。所以文件系统用「簇」把若干个扇区打包，减少管理开销。代价是「内部碎片」：存 1KB 的文件在 4KB 簇上要浪费 3KB。资料里说「保存 1K 的文件需要 4K，保存 10K 的文件需要占用三个簇 12K」就是这个意思。",
+        "FAT 表是把「簇号」映射到「下一个簇号」的数组，本质是一条单链表。所以读一个大文件不是「从起始扇区连续读 N 字节」，而是「从起始簇开始，每次查表得到下一簇，直到读到 0x0FFFFFFF」。这一点是新手最大的认知障碍——直觉上文件应该连续，实际 FAT 设计里它完全可以碎成几十段。",
+        "FAT 表项是 4 字节，所以一个 512 字节的扇区里有 512/4 = 128 项。这个 128 是解析簇链时的关键常数：给定簇号 n，它所在的 FAT 扇区偏移 = n / 128，扇区内字节偏移 = (n % 128) × 4。资料里给出的算法用的是「当前簇号 / 每扇区项数」与「起始簇号 × 每扇区项数」两个中间量，本质相同。",
+        "根目录的定位方式是「三步走」：① 从 DBR 偏移 0x2C 读根目录簇号（通常 2）；② 顺 FAT 簇链确定根目录占几个簇（多数小 U 盘只占 1 个）；③ 根目录起始扇区 = dataStart + (根目录簇号 - 2) × 每簇扇区数。注意根目录也能跨簇，大 U 盘上文件多时可能占好几个簇，必须顺链读全，不能只读第一个簇。",
+        "FAT 表要缓存，理由是性能与可靠性。一张 FAT 表通常几百 KB 到几 MB，每次读一个簇都要查一次 FAT 表，如果不缓存，读一个 10MB 文件（假设 4KB 簇 = 2560 个簇）就要额外做 2560 次扇区读，速度会慢十倍以上。实际做法是「启动时把 FAT1 整张读到内存」（几百 KB 完全放得下），后续全部内存查表。这也解释了为什么初次扫描 U 盘要「卡一下」——那是在读 FAT 表。"
+      ],
+      "steps": [
+        {
+          "t": "算出簇大小",
+          "d": "clusterSize = sectorsPerCluster × bytesPerSector。常见 4KB（8 扇区）或 32KB。这个值决定你每次 READ(10) 要读几个扇区。"
+        },
+        {
+          "t": "算 FAT 表位置与大小",
+          "d": "fatStart = dbrLba + reservedSectors；fatSizeBytes = sectorsPerFat × bytesPerSector。把整张 FAT 表读进内存（ByteBuffer 或 int 数组）。"
+        },
+        {
+          "t": "写查表函数",
+          "d": "nextCluster(n) = fatBuffer.getInt(n × 4) & 0x0FFFFFFF。注意掩码：FAT32 只用低 28 位，高 4 位是保留位，不掩掉会得到 0xF0000000 之类的怪值。"
+        },
+        {
+          "t": "写簇链解析函数",
+          "d": "从起始簇开始，循环：记录当前簇 → 查下一个 → 直到读到 0x0FFFFFFF 或 0x0FFFFFF7（坏簇）→ 加个上限保护（防止 U 盘损坏导致死循环）。"
+        },
+        {
+          "t": "定位根目录",
+          "d": "rootCluster 来自 DBR 0x2C；用簇链函数取它的全部簇；每簇算出起始扇区，读出来后按 32 字节一项解析目录项。"
+        },
+        {
+          "t": "算出簇对应的扇区",
+          "d": "clusterLba(n) = dataStart + (n - 2) × sectorsPerCluster。读这一簇就是从这个 LBA 开始连续读 sectorsPerCluster 个扇区。"
+        },
+        {
+          "t": "加防御",
+          "d": "簇号必须 >= 2 且 <= 总簇数；链长度上限设为「总簇数」；遇到坏簇直接放弃该文件并打日志。U 盘是外部设备，什么脏数据都可能出现。"
+        }
+      ],
+      "code": {
+        "title": "FAT 表缓存 + 通用簇链解析",
+        "body": "private long mDataStart;          // 数据区起始 LBA\nprivate int  mSectorsPerCluster;  // 每簇扇区数\nprivate int  mBytesPerSector = 512;\nprivate long mTotalClusters;      // 总簇数（用于防御）\nprivate ByteBuffer mFat;          // 整张 FAT 表缓存\n\n/** 加载整张 FAT 表到内存（启动时调一次） */\nprivate void loadFat(UsbDeviceConnection conn, UsbEndpoint epIn, UsbEndpoint epOut,\n                     long fatStart, long sectorsPerFat) throws IOException {\n    int size = (int) (sectorsPerFat * mBytesPerSector);\n    Log.i(\"FAT\", \"开始加载 FAT 表，大小 \" + (size / 1024) + \" KB\");\n    mFat = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);\n\n    // 一次读多个扇区（用 READ(12) 更快；这里为简单起见用 READ(10) 循环）\n    byte[] buf = new byte[mBytesPerSector];\n    for (long i = 0; i < sectorsPerFat; i++) {\n        byte[] s = readSector(conn, epIn, epOut, fatStart + i);\n        if (s == null) throw new IOException(\"读 FAT 扇区失败 @\" + (fatStart + i));\n        mFat.put(s);\n    }\n    mFat.position(0);\n    mTotalClusters = size / 4L;\n    Log.i(\"FAT\", \"FAT 加载完成，共 \" + mTotalClusters + \" 个表项\");\n}\n\n/** 查一个簇的下一簇（★ 必须掩掉高 4 位） */\nprivate long nextCluster(long cluster) {\n    long v = mFat.getInt((int) (cluster * 4)) & 0xFFFFFFFFL;\n    return v & 0x0FFFFFFFL;      // FAT32 只用低 28 位\n}\n\n/** 簇号 → 起始扇区 LBA */\nprivate long clusterLba(long cluster) {\n    return mDataStart + (cluster - 2) * mSectorsPerCluster;\n}\n\n/**\n * 解析完整簇链。返回所有簇号，顺序与文件内容顺序一致。\n */\nprivate List<Long> resolveClusterChain(long startCluster) {\n    List<Long> chain = new ArrayList<>();\n    long cur = startCluster;\n    Set<Long> visited = new HashSet<>();     // 防环（损坏的 FAT 会形成环形链）\n\n    while (true) {\n        // ══ 防御 1：簇号边界 ══\n        if (cur < 2 || cur >= mTotalClusters) {\n            Log.w(\"FAT\", \"簇号越界 \" + cur + \"，终止解析\");\n            break;\n        }\n        // ══ 防御 2：环路检测 ══\n        if (!visited.add(cur)) {\n            Log.e(\"FAT\", \"簇链出现环，FAT 表可能损坏\");\n            break;\n        }\n\n        chain.add(cur);\n        long next = nextCluster(cur);\n\n        // ══ 三种终止/异常值 ══\n        if (next == 0x0FFFFFFFL) break;          // 正常结束\n        if (next == 0x0FFFFFF7L) {               // 坏簇\n            Log.w(\"FAT\", \"遇到坏簇 \" + cur);\n            break;\n        }\n        if (next == 0) {                         // 未分配，异常\n            Log.w(\"FAT\", \"遇到未分配簇，链提前结束\");\n            break;\n        }\n        cur = next;\n    }\n    Log.i(\"FAT\", \"从簇 \" + startCluster + \" 解析出 \" + chain.size() + \" 个簇\");\n    return chain;\n}\n\n// ══ 用法：定位根目录 ══\n// 1) rootCluster 来自 DBR 偏移 0x2C\n// 2) List<Long> rootChain = resolveClusterChain(rootCluster);\n// 3) 对每个簇：long lba = clusterLba(cluster);\n//    从 lba 开始连续读 mSectorsPerCluster 个扇区，得到该簇的 mSectorsPerCluster*512 字节\n// 4) 每 32 字节解析为一个目录项\n\n// ══ FAT 表项特殊值速查 ══\n// 0x00000000  未使用（簇可用）\n// 0x0FFFFFF7  坏簇（不可用）\n// 0x0FFFFFF8  0 号表项固定值，介质标志\n// 0x0FFFFFFF  文件/目录的最后一个簇\n// 其它值      → 指向下一簇的簇号\n\n// ══ 簇大小与容量的关系（交叉验证用）══\n// 总簇数 ≈ (分区扇区数 - 保留扇区数 - FAT个数*每FAT扇区数) / 每簇扇区数\n// 如果算出的总簇数与 FAT 表项数差太多，说明某个参数读错了",
+        "note": "nextCluster 里那个 & 0x0FFFFFFF 是最容易被省略、也最容易出事的一步。FAT32 的每个表项 32 位里只有低 28 位是簇号，高 4 位是保留位（某些系统会写非 0 值）。不掩码的话，你会拿到 0xF000000A 这种值，直接判成「越界」或「未使用」，表现为「文件读一半就断」。这个坑非常隐蔽，因为大部分 U 盘上高位确实是 0，你的代码在测试盘上跑得好好的，换个盘就挂。"
+      },
+      "car": "车机上「U 盘里几千首歌扫描慢」这个经典性能问题，答案就在这一课。朴素实现是「每个文件都重新顺一次 FAT 链 + 每次都 READ(10) 读单个扇区」，复杂度是 O(文件数 × 簇数 × 扇区往返)。而正确实现是「FAT 表一次全缓存（几百 KB）+ 目录区批量读 + 只对真正要显示的元数据解析」，能把 8G U 盘扫描时间从几十秒压到一两秒。这也是为什么成熟的车机媒体应用启动时会先阻塞读一次 FAT——用户感觉到的那一下卡顿，是换后面几年流畅的必要代价。",
+      "pitfalls": [
+        "以为文件在磁盘上连续存储。FAT 是链式结构，文件可以被拆散到任意位置。",
+        "只读起始簇就以为读完了文件。必须顺链读到 0x0FFFFFFF。",
+        "查表不掩 0x0FFFFFFF。高 4 位保留位非 0 时会得到荒谬的簇号。",
+        "不做环检测。FAT 表损坏形成环形链时，你的 while 循环永远不结束。",
+        "不判坏簇 0x0FFFFFF7。把它当正常簇去读，读到的是垃圾数据。",
+        "每次查表都去 READ(10) 读 FAT 扇区。性能差十倍以上，必须整表缓存。"
+      ],
+      "quiz": [
+        {
+          "q": "FAT 表里 0x0FFFFFFF 表示什么？",
+          "o": [
+            "坏簇",
+            "该簇是文件/目录的最后一个簇（链结束）",
+            "未使用的簇"
+          ],
+          "a": 1,
+          "w": "0x0FFFFFFF 是链结束标志；0x0FFFFFF7 是坏簇；0x00000000 是未使用。三者必须分开处理。"
+        },
+        {
+          "q": "给定簇号 n，它在 FAT 表里的字节偏移是？",
+          "o": [
+            "n × 4",
+            "n × 128",
+            "n × 512"
+          ],
+          "a": 0,
+          "w": "每个表项 4 字节，所以偏移是 n × 4。换算成扇区是 n / 128（每扇区 128 项）。"
+        },
+        {
+          "q": "为什么查 FAT 表项后要 & 0x0FFFFFFF？",
+          "o": [
+            "为了加快速度",
+            "因为 FAT32 只有低 28 位是簇号，高 4 位是保留位，不掩会得到错误簇号",
+            "为了兼容 FAT16"
+          ],
+          "a": 1,
+          "w": "FAT32 表项 32 位中高 4 位保留。某些系统/工具会写入非 0 值，不掩码就会拿到 0xF000000A 这类非法簇号。"
+        }
+      ],
+      "task": "拿一个真实 U 盘（最好里面放一个大于 10MB 的文件），手工做一次簇链追踪：从目录项拿到起始簇号 → 读 FAT 表对应项 → 记录下一个簇号 → 重复直到 0x0FFFFFFF。把簇号序列抄下来，数一下有几个簇，乘以簇大小，看是否约等于文件大小（文件大小可能不等于簇数×簇大小，因为最后一个簇有内部碎片）。这个手工过程做完，你对「链式存储」就再也不会混淆了。",
+      "recap": [
+        "簇是 2^n 个扇区的分配单元；簇地址 = dataStart + (簇号-2) × 每簇扇区数，簇号从 2 开始。",
+        "FAT 表是 4 字节一项的单链表：0x0FFFFFFF 结束、0x0FFFFFF7 坏簇、0 未使用，查表后必须 & 0x0FFFFFFF。",
+        "必须整表缓存 + 加环检测与边界防御；根目录也要顺链读（可能跨多簇）。"
+      ]
+    },
+    {
+      "id": "s12-17",
+      "title": "目录项：32 字节里塞下文件名、大小、时间与簇号",
+      "from": [
+        20
+      ],
+      "level": "实战",
+      "minutes": 40,
+      "hook": "FAT32 的目录不是一个「列表」，而是一堆 32 字节的条目：短名条目存所有实际信息，长名条目只存名字——而且长名条目是倒序存放的。",
+      "scene": "你解析出了文件名，发现中文文件名全是乱码。查了半天才知道：短文件名目录项里只有 8.3 格式的英文名（中文名会被写成 6 个波浪号），真正的中文名在它前面那几个「长文件名目录项」里，而且是 UTF-16LE 编码、按倒序排列。",
+      "analogy": "目录项像一排「寄存柜标签」。短名标签是每个柜子的正式登记卡（写清柜号、大小、时间，名字只能用 8 个字符）；长名标签是贴在登记卡前面的便利贴，一张便利贴只能写 13 个字符，名字太长就贴好几张，而且要倒着贴（最后一张贴在最前面）。你取柜子按正式登记卡，认名字要按便利贴的顺序拼。",
+      "goal": "能按 32 字节一项遍历目录并区分长名 / 短名条目；能正确解析长文件名的 UTF-16LE 三段拼接与序号排序；能从短名条目里读出起始簇号、文件大小、创建时间与日期；能处理已删除（0xE5）、当前目录（0x2E）、结束（0x00）这三种特殊标记。",
+      "terms": [
+        {
+          "k": "目录项",
+          "v": "目录区的固定单位，32 字节。分长文件名目录项（attr=0x0F）与短文件名目录项（其余）。"
+        },
+        {
+          "k": "短文件名（8.3 格式）",
+          "v": "8 字节主名 + 3 字节扩展名。中文等非 ASCII 字符会被替换成「下划线 + 序号」或波浪号形式，真正名字丢在长名条目里。"
+        },
+        {
+          "k": "长文件名目录项",
+          "v": "attr == 0x0F。存 13 个 UTF-16 字符，分三段存放（偏移 1-10、14-25、28-31）。第 0 字节低 5 位是序号，bit6 标记「这是最后一项（即倒序里的第一个）」。"
+        },
+        {
+          "k": "0xE5 / 0x2E / 0x00",
+          "v": "目录项第 0 字节的三种特殊值：0xE5 = 已删除；0x2E = 当前目录「.」（0x2E 0x2E = 上级目录「..」）；0x00 = 从这里往后都未使用，可停止遍历。"
+        },
+        {
+          "k": "大小写标志（0x0C）",
+          "v": "短名条目偏移 0x0C。0x18 = 全小写、0x10 = 名大写扩展名小写、0x08 = 名小写扩展名大写、0x00 = 全大写。"
+        },
+        {
+          "k": "起始簇号（高/低）",
+          "v": "短名条目偏移 0x14（2 字节，高 16 位）与 0x1A（2 字节，低 16 位）。合并成 32 位簇号：((high & 0xFFFF) << 16) | low。"
+        },
+        {
+          "k": "文件大小",
+          "v": "短名条目偏移 0x1C（4 字节小端）。单位是字节。目录也会占簇，但目录项的这个字段通常为 0。"
+        }
+      ],
+      "points": [
+        "长名与短名的关系是「多个长名条目 + 紧跟一个短名条目」。资料里也提到：理论上可以用 checkSum 校验配对，但实践中发现「不同文件名可能得出相同 checkSum」，而且「多个长名目录项后一定紧跟对应的短名条目」，所以更可靠的做法是「先把连续的长名条目收集起来，等读到短名条目时就认领它们」。这个实现细节比 checkSum 校验稳得多。",
+        "长名条目的顺序是倒序的，这是最容易搞错的一点。第 0 字节低 5 位是序号（1 开始），bit6（0x40）为 1 表示「这是长名序列的最后一项」——而它在物理上排在最前面。所以拼名字时必须按序号升序排，不能按物理顺序拼。资料里的代码用 Collections.sort(longDirectoryEntries) 让 LongDirctoryEntry 实现 Comparable，就是为了解决这个倒序问题。",
+        "长名的字符不是连续的，被拆成三段存在 32 字节里：偏移 1-10（5 个字符）、14-25（6 个字符）、28-31（2 个字符），一共 13 个字符 = 26 字节 UTF-16LE。为什么要拆成三段？因为中间要留出属性、校验和、簇号低位这些字段的位置，让长名条目在结构上与短名条目保持一致（同样是 32 字节）。这是典型的「格式兼容性妥协」。",
+        "短名条目里最关键的两个字段是「起始簇号」与「文件大小」。起始簇号分两处存：0x14 存高 16 位、0x1A 存低 16 位（这是 FAT32 相对 FAT16 的扩展）。很多教程只读 0x1A，结果在大于 2GB 的 U 盘上读到错误簇号——因为高 16 位丢了。合并时要注意 ((high & 0xFFFF) << 16) | low，两个都要 & 0xFFFF 防止符号扩展。",
+        "时间与日期是位域压缩的，而且年从 1980 开始。创建时间（0x0E，2 字节）：0-4 位是秒/2、5-10 位是分、11-15 位是时；创建日期（0x10，2 字节）：0-4 位是日、5-8 位是月、9-15 位是年（加 1980）。还有偏移 0x0D 存「创建时间的 10 毫秒位」，用来补秒的精度（秒字段只存到 2 秒粒度）。这个编码方式很老，但所有 FAT 实现都得兼容。"
+      ],
+      "steps": [
+        {
+          "t": "按 32 字节切分目录区",
+          "d": "一个扇区 512 字节 = 16 个目录项。读出一簇数据后，从 0 开始每 32 字节切一项，直到类型为 0x00 或簇数据读完。"
+        },
+        {
+          "t": "先判三种特殊首字节",
+          "d": "0x00 → 后面全未使用，直接结束遍历；0xE5 → 已删除，跳过；0x2E → 当前/上级目录，记录但可跳过。"
+        },
+        {
+          "t": "按属性分成长名与短名",
+          "d": "attr = entry[0x0B] & 0xFF。等于 0x0F 是长名条目（收集起来），否则是短名条目（触发一次完整解析）。"
+        },
+        {
+          "t": "解析长名条目",
+          "d": "序号 = entry[0] & 0x1F；isLast = (entry[0] & 0x40) != 0；按 1-10、14-25、28-31 三段拷出 26 字节，按 UTF-16LE 解码，遇到连续两个 0x00 截断。"
+        },
+        {
+          "t": "遇到短名条目时组装文件名",
+          "d": "若之前收集了长名条目：按序号升序排序后拼接，得到真实文件名；否则用短名的 8.3 名字（trim + 按 0x0C 调整大小写）。"
+        },
+        {
+          "t": "解析短名条目的元数据",
+          "d": "起始簇 = ((0x14 处 short & 0xFFFF) << 16) | (0x1A 处 short & 0xFFFF)；大小 = 0x1C 处 4 字节小端；时间日期按位域解。"
+        },
+        {
+          "t": "解析完一个条目就清空长名缓冲",
+          "d": "处理完短名条目后立刻 clear() 长名列表。否则下一个文件会把上一个文件的长名拼进去，表现为「文件名串在一起」。"
+        }
+      ],
+      "code": {
+        "title": "目录项解析完整实现（长名 + 短名 + 元数据）",
+        "body": "/** 长名条目：序号 + 是否最后一项 + 本段名字 */\nstatic class LongEntry implements Comparable<LongEntry> {\n    int ordinal; boolean isLast; String name;\n    LongEntry(int o, boolean l, String n) { ordinal = o; isLast = l; name = n; }\n    @Override public int compareTo(LongEntry o) { return Integer.compare(ordinal, o.ordinal); }\n}\n\n/** 解析一个目录簇（连续 sectorsPerCluster 个扇区的数据） */\nprivate List<FileEntry> parseDirectory(byte[] clusterData) {\n    List<FileEntry> result = new ArrayList<>();\n    List<LongEntry> longEntries = new ArrayList<>();\n    ByteBuffer buf = ByteBuffer.wrap(clusterData).order(ByteOrder.LITTLE_ENDIAN);\n\n    int count = clusterData.length / 32;          // 一簇里有几个目录项\n    for (int i = 0; i < count; i++) {\n        byte[] e = new byte[32];\n        buf.position(i * 32);\n        buf.get(e);\n\n        int first = e[0] & 0xFF;\n        // ══ 三种特殊首字节 ══\n        if (first == 0x00) break;                 // 后面全未使用\n        if (first == 0xE5) { longEntries.clear(); continue; }  // 已删除\n        if (first == 0x2E) continue;              // \".\" / \"..\" 跳过\n\n        int attr = e[0x0B] & 0xFF;\n\n        // ══ 长文件名目录项 ══\n        if (attr == 0x0F) {\n            int ordinal = first & 0x1F;           // 低 5 位 = 序号\n            boolean isLast = (first & 0x40) != 0; // bit6 = 最后一项（物理上排最前）\n            // 26 字节的 UTF-16LE 字符，分三段存放\n            byte[] raw = new byte[26];\n            System.arraycopy(e, 1,  raw, 0,  10);  // 偏移 1-10  → 5 个字符\n            System.arraycopy(e, 14, raw, 10, 12);  // 偏移 14-25 → 6 个字符\n            System.arraycopy(e, 28, raw, 22, 4);   // 偏移 28-31 → 2 个字符\n            // 遇到连续两个 0x00 就是名字结束（后面是填充）\n            int end = 0;\n            for (int k = 0; k < 13; k++) {\n                if (raw[2 * k] == 0 && raw[2 * k + 1] == 0) break;\n                end = 2 * (k + 1);\n            }\n            String seg = Charset.forName(\"UTF-16LE\")\n                    .decode(ByteBuffer.wrap(raw, 0, end)).toString();\n            longEntries.add(new LongEntry(ordinal, isLast, seg));\n            continue;\n        }\n\n        // ══ 短文件名目录项（到这里说明一个文件/目录的条目组结束）══\n        // 1) 组装长名（★ 按序号升序，因为它物理上是倒序的）\n        String name;\n        if (!longEntries.isEmpty()) {\n            Collections.sort(longEntries);\n            StringBuilder sb = new StringBuilder();\n            for (LongEntry le : longEntries) sb.append(le.name);\n            name = sb.toString();\n            longEntries.clear();                 // ★ 用完必须清，否则串到下一个文件\n        } else {\n            // 没有长名，用 8.3 短名\n            String base = new String(e, 0, 8).trim();\n            String ext  = new String(e, 8, 3).trim();\n            // 偏移 0x0C 的大小写标志\n            int nt = e[0x0C] & 0xFF;\n            if (nt == 0x18 || nt == 0x08) base = base.toLowerCase();\n            if (nt == 0x18 || nt == 0x10) ext  = ext.toLowerCase();\n            name = ext.isEmpty() ? base : base + \".\" + ext;\n        }\n\n        // 2) 起始簇号：高 16 位在 0x14，低 16 位在 0x1A\n        short high = buf.getShort(i * 32 + 0x14);\n        short low  = buf.getShort(i * 32 + 0x1A);\n        long cluster = ((high & 0xFFFFL) << 16) | (low & 0xFFFFL);\n\n        // 3) 文件大小（4 字节小端）\n        long size = buf.getInt(i * 32 + 0x1C) & 0xFFFFFFFFL;\n\n        // 4) 创建时间：0-4 秒(×2) / 5-10 分 / 11-15 时\n        int tenthMs = e[0x0D] & 0xFF;                     // 10 毫秒位\n        int cTime = buf.getShort(i * 32 + 0x0E) & 0xFFFF;\n        int sec  = (cTime & 0x1F) * 2 + (tenthMs * 10) / 1000;\n        int min  = (cTime >> 5) & 0x3F;\n        int hour = (cTime >> 11) & 0x1F;\n\n        // 5) 创建日期：0-4 日 / 5-8 月 / 9-15 年(从 1980 起)\n        int cDate = buf.getShort(i * 32 + 0x10) & 0xFFFF;\n        int day   = cDate & 0x1F;\n        int month = (cDate >> 5) & 0x0F;\n        int year  = ((cDate >> 9) & 0x7F) + 1980;\n\n        boolean isDir = (attr & 0x10) != 0;               // 目录位\n        result.add(new FileEntry(name, cluster, size, isDir,\n                year, month, day, hour, min, sec));\n        Log.i(\"FAT\", name + \" 簇=\" + cluster + \" 大小=\" + size\n                + \" \" + year + \"-\" + month + \"-\" + day);\n    }\n    return result;\n}\n\n// ══ 目录项字段偏移速查（32 字节）══\n// 0x00  1  文件名（首字节 0x00/0xE5/0x2E 有特殊含义）\n// 0x08  3  扩展名\n// 0x0B  1  属性：0x0F=长名 / 0x10=目录 / 0x0F 以下为普通文件\n// 0x0C  1  大小写标志\n// 0x0D  1  创建时间 10ms 位\n// 0x0E  2  创建时间（时分秒位域）\n// 0x10  2  创建日期（年月日位域）\n// 0x14  2  起始簇号高 16 位\n// 0x1A  2  起始簇号低 16 位\n// 0x1C  4  文件大小（字节）",
+        "note": "注意 longEntries.clear() 的位置有两处：已删除条目时清、短名条目解析完后清。少任何一个都会出现「文件名串号」——比如 A 的长名被拼到 B 的名字前面，变成「报告.docx合同.pdf」这种诡异结果。这个 bug 在测试时很容易漏过（因为测试文件少），一旦用户 U 盘里有上千个文件就会大量出现，所以是典型的「上线才炸」缺陷。"
+      },
+      "car": "车机做 U 盘音乐时，中文文件名解析是必过关卡——因为绝大多数车主的歌名都是中文。而中文名必然走长文件名路径（短名只能放 ASCII），所以「长名倒序拼接 + UTF-16LE 解码」这两步只要有一步错，用户看到的就是乱码或空名。行业里更麻烦的是「日文/韩文/emoji 混合文件名」，UTF-16LE 能覆盖，但某些老旧 U 盘用 GBK 编码存长名（不合规范但在市场上真实存在），这时需要「UTF-16LE 解码失败后回落 GBK 再试一次」的兜底。这类兼容处理没有文档可查，只能靠实车问题库积累。",
+      "pitfalls": [
+        "按物理顺序拼长名。长名条目是倒序存放的，必须按序号升序排。",
+        "只读 0x1A 的簇号低 16 位。大 U 盘上簇号超过 65535，必须合并 0x14 的高 16 位。",
+        "解析完短名不清空长名缓冲。文件名会串到下一个文件，测试时不易发现。",
+        "用 new String(bytes) 解长名。必须用 UTF-16LE，否则中文全是乱码。",
+        "长名字符串不截断。26 字节里后面是 0xFFFF 或 0x0000 填充，不截会带出乱码字符。",
+        "忽略 0x00 结束标记继续遍历。会把未使用区域当目录项，读出一堆垃圾「文件」。",
+        "把 0xE5 当成正常文件名首字符。那是已删除标记，应该跳过。"
+      ],
+      "quiz": [
+        {
+          "q": "长文件名目录项在磁盘上的排列顺序是？",
+          "o": [
+            "按序号 1、2、3 正序",
+            "倒序排列（序号最大的即标记 0x40 的排在最前面）",
+            "随机顺序"
+          ],
+          "a": 1,
+          "w": "带 0x40 标记的是长名序列的最后一段，物理上却排在最前面。拼名字时必须按序号升序重排，不能按物理顺序。"
+        },
+        {
+          "q": "短名条目里起始簇号存在哪里？",
+          "o": [
+            "0x1A 一处，2 字节",
+            "0x14 存高 16 位、0x1A 存低 16 位，需合并成 32 位",
+            "0x1C 一处，4 字节"
+          ],
+          "a": 1,
+          "w": "FAT32 把簇号拆成两处存（这是相对 FAT16 的扩展）。只读低 16 位会在簇号大于 65535 时出错。"
+        },
+        {
+          "q": "目录项第 0 字节为 0xE5 表示？",
+          "o": [
+            "这是一个正常文件名",
+            "该项已被删除，应跳过",
+            "目录结束"
+          ],
+          "a": 1,
+          "w": "0xE5 是删除标记；0x00 表示从此往后未使用（可结束遍历）；0x2E 是「.」或「..」目录项。"
+        }
+      ],
+      "task": "在 U 盘里放三个文件：一个纯英文短名（如 a.txt）、一个中文长名（如「行车记录仪导出视频.mp4」）、一个超长中文名（超过 13 个字符，会占两个长名条目）。然后跑解析代码，把每个文件的「长名条目数量、序号顺序、解析出的名字」都打出来。重点看超长名那个：你会发现它的长名条目序号是 2 在前、1 在后，而正确名字需要按 1→2 拼。这一步观察完，倒序这个坑你就永远记住了。",
+      "recap": [
+        "目录项固定 32 字节；attr=0x0F 是长名条目，其余是短名条目；0x00/0xE5/0x2E 三种首字节有特殊含义。",
+        "长名是「多个倒序长名条目 + 紧跟一个短名条目」，必须按序号升序拼接、UTF-16LE 解码、遇到双 0x00 截断。",
+        "起始簇号 = (0x14 高 16 位) | (0x1A 低 16 位)，大小在 0x1C；解析完一个条目必须清空长名缓冲。"
+      ]
+    },
+    {
+      "id": "s12-18",
+      "title": "读取文件内容：把簇号变成字节流",
+      "from": [
+        21
+      ],
+      "level": "实战",
+      "minutes": 35,
+      "hook": "到这里所有零件都齐了：CBW 会发了、容量会读了、目录会解了——最后一步是把「起始簇 + 簇链 + 簇大小 + 文件长度」合成一个真正的文件字节流。",
+      "scene": "你终于把文件名全解出来了，兴冲冲地想把一首 MP3 拷出来，结果写出来的文件大小对、但播放器说「文件损坏」。原因是你把最后一个簇的填充字节也写进去了——文件长度是 4.2MB，但你按「簇数 × 簇大小」写了 4.3MB，多出来的垃圾字节破坏了文件尾部结构。",
+      "analogy": "读文件像按提货单从多个货架上取货：提货单上写着「共 4.2 米长的货」（文件长度），货架按整箱计（簇）。你取最后一箱时，箱子里只有 0.2 米是有效货，其余是填充物。写出去的时候必须按 4.2 米截断，而不是 4.3 米连填充物一起写。",
+      "goal": "能完整实现「目录项 → 簇链 → 逐簇读取 → 按文件长度截断」的读取流程；理解为什么必须按文件长度截断而不能按簇数；能处理跨簇、空文件、大文件三种情况；知道如何做零拷贝/批量读优化把速度提上去。",
+      "terms": [
+        {
+          "k": "文件长度",
+          "v": "短名条目偏移 0x1C 的 4 字节。真实字节数。最后一簇的有效数据量 = 文件长度 % 簇大小（余数为 0 时整簇有效）。"
+        },
+        {
+          "k": "内部碎片",
+          "v": "文件占用空间（簇数 × 簇大小）大于文件实际长度的部分。FAT32 里这部分填充内容是不确定的（可能是旧数据）。"
+        },
+        {
+          "k": "READ(12)",
+          "v": "一次读多个连续扇区的命令（0xA8）。读一个大簇（如 32KB = 64 扇区）时用它一次读完，比循环 READ(10) 快得多。"
+        },
+        {
+          "k": "零拷贝读取",
+          "v": "把数据直接读到目标缓冲区，避免「设备→中间数组→副本→目标」的多次搬运。在大文件场景能显著降低 GC 与 CPU。"
+        },
+        {
+          "k": "空文件",
+          "v": "文件长度为 0 时起始簇号通常也为 0。不要拿簇号 0 去查 FAT 表（那是保留项），直接返回空内容。"
+        },
+        {
+          "k": "目录 vs 文件",
+          "v": "属性位 0x10 为 1 是目录。目录的「文件长度」字段为 0，要用簇链读到 0x0FFFFFFF 才知道多大。"
+        }
+      ],
+      "points": [
+        "读取的完整链条是五步：短名条目拿「起始簇 + 文件长度」→ 簇链解析出所有簇 → 每簇算出起始 LBA → 逐簇读出数据拼到缓冲区 → 按文件长度截断。任何一步偷懒都会出错，其中「按文件长度截断」是最容易被省略、也最容易被用户发现的一步。",
+        "为什么必须按文件长度截断？因为簇是分配单位、不是存储单位。一个 4200 字节的文件在 4096 字节簇上要占 2 个簇（8192 字节），后 3992 字节是分配出去的垃圾区，内容可能是上一个被删除文件的数据。你把它一起写出去，相当于给文件尾部拼了一堆随机字节——图片打不开、MP3 报损坏、APK 装不上，全是这个原因。",
+        "空文件要单独处理。长度为 0 的文件，起始簇号往往也是 0。而簇号 0 在 FAT 规范里是保留项（存介质标志），拿它去算 LBA 会得到 dataStart - 2×每簇扇区，读出的是 FAT 表甚至 DBR 的内容。所以第一件事就是判 size == 0 直接返回，这个判断不能省。",
+        "目录不能用文件长度读。目录的「文件长度」字段在 FAT32 里通常是 0（有些实现不维护），所以你不能按长度读目录，必须顺簇链一直读到 0x0FFFFFFF。这是目录与文件在读取逻辑上唯一的实质区别，代码里要靠 isDir 分支处理。",
+        "性能优化的关键是「一次读一簇而不是一次读一个扇区」。一个 4KB 簇 = 8 个扇区，如果循环 8 次 READ(10)，等于做了 8 次完整的三阶段事务（8 × 3 次 bulkTransfer），开销是 24 次往返；而用 READ(12) 一次读 8 个扇区只要 3 次往返。实测差距在 5~10 倍。所以「读性能差」的问题，八成是没做批量读。"
+      ],
+      "steps": [
+        {
+          "t": "先判空与类型",
+          "d": "size == 0 直接返回空数组；isDir 走目录遍历分支；起始簇号 < 2 视为异常数据，打日志放弃。"
+        },
+        {
+          "t": "解析簇链",
+          "d": "用上一课的 resolveClusterChain(startCluster) 拿到全部簇号。同时用文件长度反算「理论需要多少个簇」做交叉校验。"
+        },
+        {
+          "t": "按需分配输出缓冲",
+          "d": "new byte[(int) size]（注意大文件要分段处理，避免 OOM）。不要按「簇数 × 簇大小」分配，会浪费内存。"
+        },
+        {
+          "t": "逐簇读取并拷贝",
+          "d": "对每个簇：lba = clusterLba(cluster)，一次读出整簇（用 READ(12) 读 sectorsPerCluster 个扇区），再把「本簇有效字节数」拷到输出缓冲对应位置。"
+        },
+        {
+          "t": "算本簇有效字节",
+          "d": "remaining = size - written；本簇有效 = min(remaining, clusterSize)。这样最后一簇自然只剩有效部分，不用事后截断。"
+        },
+        {
+          "t": "读完校验",
+          "d": "written 必须等于 size。不等说明簇链解析有问题（遇到坏簇提前结束），应该报错而不是返回半截文件。"
+        },
+        {
+          "t": "大文件分段 + 进度回调",
+          "d": "超过几 MB 的文件按段读（比如每次 1MB），边读边回调进度或直接写目标文件流，避免一次性占满内存。"
+        }
+      ],
+      "code": {
+        "title": "从目录项到文件字节流的完整实现",
+        "body": "/** 按目录项读出一个文件的全部内容 */\npublic byte[] readFile(UsbDeviceConnection conn, UsbEndpoint epIn, UsbEndpoint epOut,\n                       FileEntry entry) throws IOException {\n    // ══ ① 空文件与目录先分流 ══\n    if (entry.size == 0) return new byte[0];\n    if (entry.isDir) return null;                  // 目录走 parseDirectory\n    if (entry.startCluster < 2) {\n        Log.e(\"FAT\", \"起始簇号异常：\" + entry.startCluster);\n        return null;\n    }\n\n    // ══ ② 解析簇链 ══\n    List<Long> chain = resolveClusterChain(entry.startCluster);\n    if (chain.isEmpty()) return null;\n\n    int clusterSize = mSectorsPerCluster * mBytesPerSector;\n    long expectedClusters = (entry.size + clusterSize - 1) / clusterSize;   // 向上取整\n    if (chain.size() < expectedClusters) {\n        Log.w(\"FAT\", \"簇链不足：有 \" + chain.size() + \" 个簇，文件需要 \"\n                + expectedClusters + \" 个（可能遇到坏簇）\");\n    }\n\n    // ══ ③ 按文件长度分配（不是按簇数 × 簇大小）══\n    byte[] out = new byte[(int) entry.size];\n    int written = 0;\n\n    // ══ ④ 逐簇读取，按有效长度拷贝 ══\n    byte[] clusterBuf = new byte[clusterSize];\n    for (int i = 0; i < chain.size() && written < entry.size; i++) {\n        long lba = clusterLba(chain.get(i));\n\n        // ★ 一次读整簇（8 个扇区 = 1 次三阶段事务），比循环读扇区快 5-10 倍\n        int got = readSectors(conn, epIn, epOut, lba, clusterBuf, mSectorsPerCluster);\n        if (got < 0) {\n            Log.e(\"FAT\", \"读簇 \" + chain.get(i) + \" 失败\");\n            break;\n        }\n\n        // ★ 关键：本簇只拷「还需要的」字节，最后一簇自动截断\n        int need = (int) Math.min(clusterSize, entry.size - written);\n        System.arraycopy(clusterBuf, 0, out, written, need);\n        written += need;\n    }\n\n    // ══ ⑤ 完整性校验 ══\n    if (written != entry.size) {\n        Log.e(\"FAT\", \"读取不完整：期望 \" + entry.size + \" 实际 \" + written);\n        return null;                              // 宁可失败，不要返回损坏的文件\n    }\n    return out;\n}\n\n/** 一次读多个连续扇区（内部用 READ(12) 或循环 READ(10)） */\nprivate int readSectors(UsbDeviceConnection conn, UsbEndpoint epIn, UsbEndpoint epOut,\n                        long lba, byte[] dst, int count) {\n    int perSector = mBytesPerSector;\n    byte[] cmd = new byte[12];\n    cmd[0] = (byte) 0xA8;                         // READ(12)\n    cmd[2] = (byte) ((lba >> 24) & 0xFF);         // 扇区地址，大端\n    cmd[3] = (byte) ((lba >> 16) & 0xFF);\n    cmd[4] = (byte) ((lba >> 8)  & 0xFF);\n    cmd[5] = (byte) ( lba        & 0xFF);\n    cmd[6] = (byte) ((count >> 24) & 0xFF);       // 传输扇区数，大端（READ(12) 在 6-9）\n    cmd[7] = (byte) ((count >> 16) & 0xFF);\n    cmd[8] = (byte) ((count >> 8)  & 0xFF);\n    cmd[9] = (byte) ( count        & 0xFF);\n\n    int tag = mTag++;\n    ByteBuffer cbw = ByteBuffer.allocate(31).order(ByteOrder.LITTLE_ENDIAN);\n    cbw.putInt(0x43425355).putInt(tag)\n       .putInt(count * perSector)                 // 期望字节数\n       .put((byte) 0x80).put((byte) 0).put((byte) 12)\n       .put(cmd);\n\n    if (conn.bulkTransfer(epOut, cbw.array(), 31, TIMEOUT) != 31) return -1;\n    int got = conn.bulkTransfer(epIn, dst, count * perSector, TIMEOUT);\n    byte[] csw = new byte[13];\n    conn.bulkTransfer(epIn, csw, 13, TIMEOUT);\n    return parseCsw(csw, tag) ? got : -1;\n}\n\n// ══ 关键数值举例（4KB 簇 = 8 扇区）══\n// 文件长度 4200 字节\n//   expectedClusters = (4200 + 4095) / 4096 = 2\n//   第 1 簇：need = min(4096, 4200 - 0)   = 4096 → written = 4096\n//   第 2 簇：need = min(4096, 4200 - 4096) = 104  → written = 4200 ✓\n// 如果偷懒按「2 簇 × 4096」写出去，就是 8192 字节，多出 3992 字节垃圾",
+        "note": "readFile 里「宁可失败也不返回半截文件」这个决定很重要。U 盘是外部设备，读到一半拔出、遇到坏簇都是常态。如果返回半截数据，上层会当成正常文件去解析——图片显示一半、音频播放到某个位置突然出错，用户完全无法理解。返回 null 并明确日志「读取不完整 期望 X 实际 Y」，能让上层给出「文件损坏，请重新插拔 U 盘」这种可理解的提示。错误处理的好坏，往往比功能本身更影响用户对产品可靠性的判断。"
+      },
+      "car": "车机上读 U 盘文件还有个额外约束：不能在主线程做。一次读 4MB 音乐文件（假设 1000 个簇）大约要几百毫秒到一两秒，这期间 UI 完全卡死，用户会以为车机死机。标准做法是「后台线程读 + 边读边推流」，配合「预读下一首」的策略，让播放器真正需要数据时已经在内存里。这也是为什么成熟车机音乐 App 会限制「同时预读的曲目数」——预读太多会占满内存并拖慢当前播放。你在做这类需求时，一定要在评审阶段就把「预读策略 + 内存上限 + 拔盘打断」这三件事写进方案，否则后面会被无穷的边界情况拖住。",
+      "pitfalls": [
+        "按「簇数 × 簇大小」写出文件。尾部填充垃圾，导致文件损坏（图片打不开、音频报错）。",
+        "不判空文件直接拿簇号 0 去查 FAT 表。簇 0 是保留项，会读出乱数据。",
+        "用文件长度去读目录。目录的 size 字段常为 0，必须顺链读到 0x0FFFFFFF。",
+        "一个扇区一次 READ(10) 循环。性能比整簇 READ(12) 差 5-10 倍。",
+        "读失败返回半截数据。上层当正常文件解析，产生难以理解的故障现象。",
+        "在主线程读大文件。UI 卡死几百毫秒，用户以为死机。",
+        "一次性分配几百 MB 缓冲。OOM 崩溃，应该分段读并推给目标流。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么写文件时必须按「文件长度」而不是「簇数 × 簇大小」？",
+          "o": [
+            "因为后者计算更慢",
+            "因为最后一簇的剩余部分是分配出去的垃圾区，内容不确定，会污染文件尾部",
+            "因为协议要求"
+          ],
+          "a": 1,
+          "w": "簇是分配单位不是存储单位，最后一簇常有内部碎片，其内容可能是已删除文件的残留。多写会破坏文件结构。"
+        },
+        {
+          "q": "读目录时为什么不能用文件长度字段？",
+          "o": [
+            "因为目录长度超过 4 字节",
+            "因为 FAT32 里目录的 size 字段通常为 0，必须顺簇链读到 0x0FFFFFFF",
+            "因为目录不能读"
+          ],
+          "a": 1,
+          "w": "目录被当普通文件存，但其 size 字段多数实现不维护。所以目录大小要靠「顺链读到结束标记」来确定。"
+        },
+        {
+          "q": "把逐扇区 READ(10) 改成整簇 READ(12) 能提速的原因是？",
+          "o": [
+            "因为 READ(12) 命令码更小",
+            "因为一次三阶段事务能传多个扇区，减少大量 bulkTransfer 往返",
+            "因为 READ(12) 优先级更高"
+          ],
+          "a": 1,
+          "w": "每次三阶段事务都要 3 次 bulkTransfer（CBW/数据/CSW）。整簇读把 8 扇区的 24 次往返压到 3 次，实测快 5-10 倍。"
+        }
+      ],
+      "task": "完整走通一次真实读取：插 U 盘 → 初始化协议 → 读 MBR/DBR → 加载 FAT 表 → 定位根目录 → 解析目录项 → 选一个 MP4 或 JPG → 读出来写到 App 私有目录 → 用系统播放器/图库打开它。能打开说明整条链路都对。然后再做一次「故意弄坏」：把 need 那行改成 Math.min 去掉（按整簇写），看写出来的文件是否损坏——这个对照实验是你对「内部碎片」最直观的认识。",
+      "recap": [
+        "读文件五步：目录项拿起始簇与长度 → 解析簇链 → 逐簇算 LBA → 整簇读 → 按文件长度截断（最后一簇只拷有效字节）。",
+        "空文件（size=0、簇号 0）与目录（size 常为 0，需顺链读到结束）必须单独分支；读取不完整时宁可返回失败。",
+        "性能关键是整簇批量读（READ(12)）+ 后台线程 + 分段推流，避免主线程卡顿与 OOM。"
+      ]
+    }
+  ]
+}

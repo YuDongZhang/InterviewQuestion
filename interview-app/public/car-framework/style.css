@@ -525,4 +525,9 @@ html[data-theme="dark"] pre { background: #0a1115; }
   .road-item { min-width: 132px; }
   .text-btn { display: none; }
   .lesson-head h1 { font-size: 22px; }
+  /* 分页：课名较长时一行放不下，让中间序号独占一行，两侧各占一半 */
+  .pager { flex-wrap: wrap; row-gap: 8px; }
+  .pager .pager-mid { flex: 1 0 100%; order: -1; text-align: center; }
+  .pager a { max-width: 48%; min-width: 0; }
+  .pager a strong { overflow-wrap: anywhere; }
 }
