@@ -1,0 +1,2390 @@
+{
+  "id": "s16",
+  "no": 16,
+  "title": "QNX 与一芯双系统（Hypervisor）座舱",
+  "subtitle": "QNX 微内核 / 消息传递与资源管理器 / Hypervisor 虚拟化 / 一芯双 VM 架构 / 显示音频仲裁 / 启动时序 / host-server 跨系统通信 / 功能安全 FFI",
+  "source": "本机资料：E://BaiduNetdiskDownload//00.资料//9-10章 车载系统通信，SOA架构通信设计 —— 其中 AOSP跨系统通信.md 的 QNX 与 Hypervisor 段落、三大OS/座舱/跨系统 三张架构图、fdbus-master.zip（server/CHostServer.cpp、server/CNameServer.cpp、fdbus-name-server.rc、common_defs.h）。QNX 微内核 API、shell 命令与 Hypervisor 原理资料中未覆盖，依据 QNX Neutrino / QNX Hypervisor 官方文档与 ARMv8 虚拟化架构补充编写；raw 中每条已用 [资料] / [QNX] / [Hypervisor] / [行业] 标注来源。",
+  "why": "这是车机 Android Framework 的最后一块拼图。Android 在座舱里从来不是单独运行的：它和 QNX 一起被装在同一颗芯片上。不懂 QNX，就不知道仪表为什么一秒都不能卡；不懂 Hypervisor，就不知道两个系统凭什么互不干扰；不懂 host-server，跨系统服务就永远调不通。补上这一层，前面 15 个阶段的知识才真正落到「一台车」上。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "[资料] 三大 OS 三足鼎立：QNX 安全不开放，Android 生态强但稳定性弱"
+    },
+    {
+      "no": 2,
+      "title": "[资料] ISO 26262：仪表与娱乐属不同安全等级，仪表选 RTOS QNX"
+    },
+    {
+      "no": 3,
+      "title": "[QNX] 微内核：内核只留调度/消息/中断，驱动与文件系统在用户态"
+    },
+    {
+      "no": 4,
+      "title": "[QNX] procnto 与进程/线程模型：优先级抢占与 pidin 视图"
+    },
+    {
+      "no": 5,
+      "title": "[QNX] 消息传递：MsgSend / MsgReceive / MsgReply 同步 IPC"
+    },
+    {
+      "no": 6,
+      "title": "[QNX] Pulse 与 Signal：异步事件与中断下半部"
+    },
+    {
+      "no": 7,
+      "title": "[QNX] 名字服务：name_attach / name_open，QNX 版 ServiceManager"
+    },
+    {
+      "no": 8,
+      "title": "[QNX] 资源管理器：resmgr_attach 把设备做成 /dev 下的路径"
+    },
+    {
+      "no": 9,
+      "title": "[QNX] 现场命令：pidin / slog2info / on -T 三板斧"
+    },
+    {
+      "no": 10,
+      "title": "[行业] 双系统四种形态：双 SOC、一芯虚拟化、单 SOC 双系统、容器"
+    },
+    {
+      "no": 11,
+      "title": "[Hypervisor] Type-1 原理：EL2、stage-2 页表、vCPU 与 vGIC"
+    },
+    {
+      "no": 12,
+      "title": "[资料] 座舱双 VM 架构：VM QNX 仪表 + VM Android 中控，底座是 Hypervisor 与 SOC"
+    },
+    {
+      "no": 13,
+      "title": "[Hypervisor] 虚拟设备与直通：vdev、virtio、SMMU 与 DMA 隔离"
+    },
+    {
+      "no": 14,
+      "title": "[行业] 显示与音频切分：CRTC 与图层归属、倒车影像快速路径、独立 PCM"
+    },
+    {
+      "no": 15,
+      "title": "[行业] 启动顺序：Hypervisor → QNX 仪表先亮 → Android 后起"
+    },
+    {
+      "no": 16,
+      "title": "[资料] 跨系统通信：一个 SOC 两个节点，各自一个 name-server"
+    },
+    {
+      "no": 17,
+      "title": "[资料/FDBus] host-server 打通两域：-u/-n/-o/-p/-l 与 60000 端口"
+    },
+    {
+      "no": 18,
+      "title": "[行业] 功能安全分配：ASIL 与 QM 的边界、FFI 四维度、独立看门狗"
+    },
+    {
+      "no": 19,
+      "title": "[行业] 双系统排查：时钟对齐、slog2info vs logcat、共享内存踩踏"
+    },
+    {
+      "no": 20,
+      "title": "[实战] 综合：QNX 温度服务被 Android 调用（五环链路）"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s16-01",
+      "title": "为什么仪表必须是 QNX：三大 OS 的取舍（两讲合并）",
+      "from": [
+        1,
+        2
+      ],
+      "level": "入门",
+      "minutes": 26,
+      "hook": "一块座舱芯片上，仪表跑 QNX，中控跑 Android。这不是技术偏好，是法规和生态一起逼出来的唯一解。",
+      "scene": "你是车机团队新人，评审会上有人说「Android 生态这么好，仪表也用 Android 算了，一套代码两端复用」。老工程师只回一句：仪表黑屏三秒是召回，中控卡三秒是重启。你需要在五分钟内把这两个系统的取舍边界讲清楚，而不是背结论。",
+      "analogy": "QNX 像飞机的机械仪表——功能少、反应确定、几十年不出错；Android 像手机——什么都能装、偶尔卡一下也没人追究。仪表要的是「绝不出错」，中控要的是「什么都有」。硬把手机塞进仪表盘，问题不在能不能跑，而在「万一卡了呢」。",
+      "goal": "能从实时性、认证成本、应用生态三个维度说明为什么仪表选 QNX、娱乐选 Android；能说清 ISO 26262 把两者分到不同安全等级后，对架构产生的直接影响——为什么要两个系统，而不是一个系统跑两个界面。",
+      "terms": [
+        {
+          "k": "QNX Neutrino",
+          "v": "QNX 的实时微内核操作系统。通过 ISO 26262 功能安全认证，是仪表域的主流选择。闭源，商用授权收费。"
+        },
+        {
+          "k": "RTOS",
+          "v": "实时操作系统。核心指标是「最坏情况下也能在期限内响应」，而不是「平均跑得快」。"
+        },
+        {
+          "k": "ISO 26262",
+          "v": "道路车辆功能安全标准。按危害程度把功能分成 ASIL A~D 四个等级，等级越高，对开发流程和证据链要求越严。"
+        },
+        {
+          "k": "ASIL",
+          "v": "Automotive Safety Integrity Level，功能安全完整性等级。D 最严，B 是仪表关键项的常见档位。"
+        },
+        {
+          "k": "QM",
+          "v": "Quality Management。危害可接受、无功能安全要求的那一档。车载娱乐系统通常落在 QM。"
+        },
+        {
+          "k": "IVI",
+          "v": "In-Vehicle Infotainment，车载信息娱乐系统。中控大屏、地图、音乐、语音助手都属于它。"
+        },
+        {
+          "k": "确定性",
+          "v": "同样输入下，响应时间的上界可预测。这是实时系统的立身之本，也是 Android 最难保证的东西。"
+        }
+      ],
+      "points": [
+        "仪表的硬约束是「期限」而不是「速度」。仪表刷新必须在确定的时间窗内完成，QNX 的调度延迟是微秒级且上界可证；Android 的 GC、后台任务、系统更新都会让上界不可控。",
+        "ISO 26262 按危害分级：车速、挡位、故障灯直接影响驾驶安全，通常要求 ASIL-B 及以上；导航、音乐落在 QM。等级不同，允许用的操作系统就不同。",
+        "QNX 卖的不只是内核，是「认证证据链」：经过认证的微内核、工具链、开发流程文档。Android 没有车规认证，只能用于 QM 档业务。",
+        "Android 的真正优势是生态：地图、音乐、语音、应用商店、海量开发者。这些恰好是 IVI 需要的，而仪表根本不需要。",
+        "所以行业主流不是二选一，而是「一颗 SOC 上同时跑两个系统」：隔开靠 Hypervisor，连起来靠跨系统通信中间件。这就是后面几课的主线。"
+      ],
+      "steps": [
+        {
+          "t": "先分清两块屏的职责",
+          "d": "仪表显示车速、挡位、故障灯、ADAS 状态，任何一次错误显示都可能影响驾驶判断；中控放地图、音乐、视频，出错最多是体验差。职责不同，验收标准就不同。"
+        },
+        {
+          "t": "再看实时性属于哪一档",
+          "d": "仪表要求「每一次刷新都在期限内」，属于硬实时；中控允许偶尔掉帧、允许后台加载，属于软实时甚至非实时。这一条就把 Android 挡在仪表门外。"
+        },
+        {
+          "t": "查标准给出的等级",
+          "d": "ISO 26262 要求先做危害分析与风险评估（HARA），得出 ASIL 等级。仪表关键项通常要 ASIL-B 及以上，意味着操作系统本身要有认证。"
+        },
+        {
+          "t": "掂量认证与人才成本",
+          "d": "QNX 提供已认证的微内核与工具链，能直接进证据链；Android 没有车规认证，只能落在 QM 档。代价是 QNX 闭源、开发者少、资料难查。"
+        },
+        {
+          "t": "最后看生态缺口",
+          "d": "中控需要导航、音乐、语音、应用商店，这些只有 Android 生态给得起；仪表只需要固定几个界面，生态完全不重要。用 Android 做仪表是浪费优势，用 QNX 做中控是自废武功。"
+        },
+        {
+          "t": "得出组合结论",
+          "d": "仪表 QNX + 中控 Android，用 Hypervisor 跑在同一颗 SOC 上，各自保留自己的调度与安全边界，中间用一条受控通道通信。这就是「一芯双系统」。"
+        }
+      ],
+      "code": {
+        "title": "资料里的车企底层 OS 清单（原表摘录）",
+        "body": "# 出处：9-10章 车载系统通信，SOA架构通信设计/资料/AOSP跨系统通信.md\n# 传统车企                     底层 OS\n奥迪    MMI            QNX + Android\n宝马    iDrive         QNX + Android\n沃尔沃  VolvoCars      QNX + Android\n大众    VM             QNX + Android\n福特    SYNC           QNX + Android\n比亚迪  DiLink         QNX + Android\n吉利    GKUI           QNX + Android\n奔驰    MB             Linux\n丰田    G-BOOK         Linux\n\n# 新能源车企                   底层 OS\n特斯拉       Version     Linux + QNX\n蔚来         NOMI        QNX + Android\n小鹏         Xmart       QNX + Android\n理想         Li          Linux + Android\n赛力斯(问界) 鸿蒙        Linux\n\n# 三大 OS 的定位（资料原图）\nQNX      安全性高、不开源、开发难度大、成本高、应用生态弱\nAndroid  应用生态强大、开源，但安全性和稳定性较弱\nLinux    开源、定制灵活、安全性较高，但应用生态不完善",
+        "note": "这张表出自本课资料（9-10 章「AOSP 跨系统通信」）。只看两列就能看出规律：绝大多数是 QNX + Android，少数是 Linux + QNX 或 Linux + Android。共同点永远是「一个实时系统 + 一个生态系统」。没有一家用纯 Android 做仪表，也没有一家用纯 QNX 做中控——这就是取舍的答案，不是偏好。"
+      },
+      "car": "在真实座舱项目里，这条结论直接决定团队分工：QNX 侧通常由 Tier1 或系统组负责仪表与安全监控，Android 侧由应用组负责中控。两边用同一份需求文档，但验收标准完全不同——仪表看的是「有没有在期限内刷新」，中控看的是「页面帧率和启动时间」。",
+      "pitfalls": [
+        "把「实时」理解成「快」。实时是可预测，QNX 的平均性能未必强过 Android，但它承诺最坏延迟有上界；Android 承诺不了，这才是差别。",
+        "以为 QNX 的成本主要是授权费。真正的成本是人才与工具链：QNX 开发者少、闭源、出问题查资料比 Android 难十倍，团队培养周期长。",
+        "以为「一套代码两端复用」能省钱。仪表与中控的 UI 框架、渲染管线、输入模型都不同，强行复用只会两头不讨好。"
+      ],
+      "quiz": [
+        {
+          "q": "仪表选 QNX 而不是 Android，最根本的原因是？",
+          "o": [
+            "QNX 跑得更快，帧率更高",
+            "QNX 的最坏响应时间有上界，能满足硬实时与功能安全要求",
+            "QNX 界面更好看"
+          ],
+          "a": 1,
+          "w": "关键在「可预测」而非「快」。硬实时要求每一次都在期限内完成，这需要可证的最坏延迟，Android 因为有 GC 和后台调度给不出这个保证。"
+        },
+        {
+          "q": "ISO 26262 里的 QM 指的是？",
+          "o": [
+            "质量管理的最高等级，比 ASIL-D 更严",
+            "无功能安全要求的那一档，车载娱乐通常落在这里",
+            "一种通信协议"
+          ],
+          "a": 1,
+          "w": "QM 是 Quality Management，表示危害可接受、不需要按 ASIL 做功能安全开发。中控娱乐系统一般属于 QM 档。"
+        },
+        {
+          "q": "既然一个系统装不下两种需求，行业主流做法是？",
+          "o": [
+            "一颗 SOC 上跑两个系统，用 Hypervisor 隔离",
+            "把仪表做成 Android 的一个全屏应用",
+            "仪表和中控各用一台独立电脑"
+          ],
+          "a": 0,
+          "w": "主流是一芯双系统：Hypervisor 把一颗 SOC 切给两个 VM，QNX 跑仪表、Android 跑中控，既省硬件又保住各自的安全边界。"
+        }
+      ],
+      "task": "打开你手上任意一台车机的配置表（或网上查一款主流座舱芯片方案），找出它用的是哪种 OS 组合，并写出「哪块屏跑哪个系统、为什么」。然后对照本课的车企清单，判断它属于哪一类组合。",
+      "recap": [
+        "仪表要的是「绝不出错」，中控要的是「什么都有」，两种诉求天然需要两个系统。",
+        "QNX 的价值不只是微内核，而是整套可进 ISO 26262 证据链的认证体系。",
+        "所以主流方案是一芯双系统：Hypervisor 隔离，中间件连通，各取所长。"
+      ]
+    },
+    {
+      "id": "s16-02",
+      "title": "微内核 vs 宏内核：把驱动赶出内核",
+      "from": [
+        3
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "一个显卡驱动崩了，Android 整机重启；QNX 上只死掉一个进程，仪表照常刷新。差别来自内核里到底装了什么。",
+      "scene": "线上反馈：某车型在特定路况下仪表偶发黑屏两秒。查到最后是一个 USB 摄像头的驱动在中断上下文里死循环，把内核态资源耗尽了。如果这个驱动跑在 Android 上，整个系统会 panic；在 QNX 上它只是一个用户态进程被干掉。你要能解释这个差异，并判断自己的模块该放在哪一侧。",
+      "analogy": "宏内核像一家「什么都自己干」的工厂：采购、生产、质检、发货全在一个车间，效率高，但任一工位着火整栋楼停产。微内核像一家只管调度的小总部：把车间都外包出去，某个外包厂着火，换一家继续干，总部不受影响。代价是每次沟通都要走正式流程（消息传递），单次开销更大。",
+      "goal": "能画出 Linux 宏内核与 QNX 微内核的边界差异，说清「驱动在核内还是核外」对稳定性与性能的具体影响；能判断一个新模块应该做成内核模块还是用户态服务，并说出理由。",
+      "terms": [
+        {
+          "k": "宏内核",
+          "v": "Monolithic Kernel。文件系统、驱动、网络栈、调度器全部编进内核地址空间，Linux 是典型代表。"
+        },
+        {
+          "k": "微内核",
+          "v": "Microkernel。内核只保留调度、消息传递、中断处理、地址空间管理，驱动与文件系统作为用户态进程运行。"
+        },
+        {
+          "k": "procnto",
+          "v": "QNX Neutrino 的内核镜像名，全称 process + kernel。系统起来后第一个进程就是它，pid 通常为 1。"
+        },
+        {
+          "k": "消息传递",
+          "v": "微内核里各服务之间唯一的通信方式。发送方 MsgSend 阻塞，接收方 MsgReceive 取走，处理完 MsgReply 回传。"
+        },
+        {
+          "k": "地址空间隔离",
+          "v": "每个进程有独立的虚拟地址空间，用户态进程崩溃不会污染内核，这是微内核稳定性的来源。"
+        },
+        {
+          "k": "上下文切换开销",
+          "v": "跨进程通信要切换地址空间与栈，比函数调用贵。微内核把这种开销前移到每次 IPC 上。"
+        },
+        {
+          "k": "io-pkt",
+          "v": "QNX 的网络协议栈进程（io-pkt-v6-hc 等）。网络栈在用户态，不在内核里。"
+        },
+        {
+          "k": "devc-*",
+          "v": "QNX 的字符设备驱动命名习惯，如 devc-ser8250 串口驱动，全都是独立的用户态进程。"
+        }
+      ],
+      "points": [
+        "Linux 把驱动、文件系统、网络栈都编进内核地址空间，任何一个空指针都可能拖垮整机。这是性能优先的设计，不是缺陷。",
+        "QNX 的 procnto 只做四件事：调度、消息传递、中断入口、内存映射。其余全部是用户态进程，崩了就重启那一个。",
+        "代价落在 IPC 上：微内核里每次服务调用都是一次消息传递，要做地址空间切换。所以 QNX 的设计哲学是「少调用、批量传」，而不是「多调用、细粒度」。",
+        "这种结构对车机特别合适：一个第三方 USB 设备驱动、一个不稳定的摄像头 HAL，崩掉不该影响仪表刷新。隔离本身就是功能安全的一部分。",
+        "判断标准很简单：这段代码崩溃会不会影响别人的安全？会 → 放到独立进程并加守护；不会 → 可以合进同一个服务进程减少 IPC。"
+      ],
+      "steps": [
+        {
+          "t": "看内核里装了什么",
+          "d": "Linux 的 vmlinux 包含调度、内存、文件系统、网络栈、大量驱动；QNX 的 procnto 只有几百 KB，只负责调度、消息、中断和地址空间。"
+        },
+        {
+          "t": "看驱动在哪里跑",
+          "d": "Linux 的驱动是内核模块，运行在 ring0，出错就是内核 oops 甚至 panic；QNX 的驱动是普通进程，出错只影响自己，pidin 里能看到它。"
+        },
+        {
+          "t": "看服务之间怎么说话",
+          "d": "Linux 内核内部是直接函数调用，零开销；QNX 各服务之间必须走 MsgSend/MsgReceive，要切换地址空间，单次成本高但边界清晰。"
+        },
+        {
+          "t": "算一笔稳定性账",
+          "d": "宏内核的故障域是整个系统，微内核的故障域是单个进程。车机上「仪表不能黑」比「少两次内存拷贝」重要得多，这笔账算得过来。"
+        },
+        {
+          "t": "再算一笔性能账",
+          "d": "微内核的 IPC 开销可以用批量传输、共享内存、Pulse 异步通知压下来。真正的高频路径（如图形合成）通常直接共享内存，不走消息。"
+        },
+        {
+          "t": "落到自己的模块",
+          "d": "问一句：它崩了会不会影响别人？会影响就拆成独立进程加守护重启；不会影响就合进现有服务，减少一次 IPC。"
+        }
+      ],
+      "code": {
+        "title": "同一个功能，在两侧分别住在哪（对照真实路径）",
+        "body": "# ── Linux / Android：几乎全在内核态 ──\n/kernel/drivers/usb/gadget/          USB  gadget 驱动（内核模块 .ko）\n/kernel/net/ipv4/                    TCP/IP 协议栈（内核内）\n/kernel/fs/ext4/                     文件系统（内核内）\n# 驱动出错 -> kernel oops / panic -> 整机重启\n\n# ── QNX Neutrino：几乎全在用户态 ──\n/proc/boot/procnto-*                 微内核本身（只有调度/消息/中断/内存）\n/dev/ser1                            串口，由 devc-ser8250 进程提供\n/dev/socket                          网络，由 io-pkt-v6-hc 进程提供\n/dev/io-usb-otg                      USB 栈，由独立的 io-usb 进程提供\n# 驱动出错 -> 该进程死掉 -> 被守护进程重启，系统照常运行\n\n# 在 QNX 上确认「谁在用户态」\npidin | grep -E \"devc|io-pkt|io-usb\"",
+        "note": "注意左边全是内核源码目录，右边全是 /dev 下的路径——这不是巧合，而是两种设计的直接体现：Linux 用「目录」表示内核子系统，QNX 用「设备节点」表示用户态服务。在 QNX 上 pidin 能看到 devc-ser8250、io-pkt-v6-hc 这些进程，说明驱动真的在用户态跑；在 Linux 上 ps 永远看不到网卡驱动，因为它在核心里。"
+      },
+      "car": "座舱项目里这条差异直接影响外设接入策略：USB 摄像头、DVR、胎压接收器这类第三方外设最容易出问题，在 QNX 侧接入时天然被隔离，崩了只死一个进程；在 Android 侧接入则要走 HAL 进程隔离（如 camera provider），否则一个野驱动就能把中控整机拖下去。",
+      "pitfalls": [
+        "以为微内核一定比宏内核「先进」。微内核牺牲了单次调用性能换取隔离性，在吞吐密集场景反而不划算，Linus 与 Tanenbaum 的经典争论就是这件事。",
+        "以为 QNX 没有内核态驱动。中断处理的第一跳仍在内核里，只是尽快转成 Pulse 交给用户态线程处理，重活不在核内。",
+        "把「进程隔离」当成万能药。隔离只保证不互相拖死，不保证数据正确；共享内存一上，隔离就只剩崩溃隔离，内存越界照样互相踩。"
+      ],
+      "quiz": [
+        {
+          "q": "QNX 号称微内核，最关键的「微」体现在？",
+          "o": [
+            "代码体积比 Linux 小",
+            "驱动、文件系统、网络栈都在用户态进程里，内核只留调度/消息/中断/内存",
+            "不支持多进程"
+          ],
+          "a": 1,
+          "w": "微内核的判断标准不是代码量，而是「什么必须在内核态」。QNX 把驱动和协议栈全部赶到用户态，内核只保留不可让渡的四件事。"
+        },
+        {
+          "q": "微内核架构付出的主要代价是？",
+          "o": [
+            "不能多任务",
+            "服务之间必须走消息传递，跨地址空间切换带来额外开销",
+            "无法支持网络"
+          ],
+          "a": 1,
+          "w": "隔离不是免费的。每次服务调用都要做一次 IPC，涉及地址空间切换和参数拷贝，所以微内核系统设计上倾向批量传输、共享内存来摊薄这笔开销。"
+        },
+        {
+          "q": "QNX 上 `pidin` 能看到 `io-pkt-v6-hc` 这个进程，说明什么？",
+          "o": [
+            "网络协议栈跑在用户态，是一个普通进程",
+            "网络功能被禁用了",
+            "这是内核线程的别名"
+          ],
+          "a": 0,
+          "w": "io-pkt 是 QNX 的用户态网络协议栈进程。它出现在进程列表里，正说明网络栈不在内核内，崩了可以被单独重启。"
+        }
+      ],
+      "task": "在 Android 设备上执行 `adb shell ps -A | grep -i camera`，记录 camera provider 的进程；再对照 `adb shell ls /dev` 看设备节点。然后回答：如果这个 camera 进程崩溃，中控会整机重启吗？为什么？把结论写成三句话。",
+      "recap": [
+        "宏内核把一切都装进内核地址空间，性能好但故障域等于整机；微内核只留调度与消息，驱动全部外置。",
+        "QNX 的稳定性来自「驱动是普通进程」，代价是每次服务调用都要走一次消息传递。",
+        "判断模块放哪里的标准只有一条：它崩了会不会影响别人的安全。"
+      ]
+    },
+    {
+      "id": "s16-03",
+      "title": "procnto 与进程模型：一个 pid 1 撑起整个系统",
+      "from": [
+        4
+      ],
+      "level": "进阶",
+      "minutes": 28,
+      "hook": "QNX 系统启动后，进程列表里 pid 1 叫 procnto。它不是 init，它本身就是内核。",
+      "scene": "你在 QNX 侧定位一个「仪表偶发卡顿」的问题。同事说「可能是内核调度问题」，也有人说「大概某个服务占满了 CPU」。你需要用 pidin 直接看出是哪个进程、哪个线程、什么优先级在抢 CPU，而不是靠猜。前提是你得先搞清 QNX 的进程与线程到底长什么样。",
+      "analogy": "procnto 像一家公司的总经理办公室：它不管生产细节，只管「谁什么时候用哪条产线」（调度）、「部门之间怎么传话」（消息）、「外人来了先拦一下」（中断入口）。真正的生产部门（驱动、文件系统、应用）都是独立部门，各有自己的办公室（地址空间）。",
+      "goal": "能说清 procnto 在 QNX 里的角色，以及它和 Linux 的 init/systemd 本质区别；能用 pidin 读出进程、线程、优先级、状态四列，并据此判断卡顿是「谁在抢 CPU」还是「谁在等消息」。",
+      "terms": [
+        {
+          "k": "procnto",
+          "v": "QNX Neutrino 的微内核镜像，process + kernel 的缩写。系统起来后的第一个进程，pid 为 1。它既是内核，也是一个进程。"
+        },
+        {
+          "k": "线程",
+          "v": "QNX 调度的基本单位。一个进程可以有多个线程，共享地址空间，各自独立优先级与状态。"
+        },
+        {
+          "k": "优先级抢占",
+          "v": "高优先级线程一旦就绪，立刻抢占正在运行的低优先级线程。QNX 默认 0~255，数值越大优先级越高。"
+        },
+        {
+          "k": "轮转调度",
+          "v": "Round Robin。同优先级的多个线程按时间片轮转，优先级列会带 r 后缀，如 10r。"
+        },
+        {
+          "k": "RECEIVE 状态",
+          "v": "线程阻塞在 MsgReceive 上等服务请求。QNX 里绝大多数服务进程常态就是这个状态，属于健康状态。"
+        },
+        {
+          "k": "READY 状态",
+          "v": "线程就绪、等待 CPU。如果一个无关进程长期处于 READY 且占满 CPU，就是卡顿的嫌疑人。"
+        },
+        {
+          "k": "脉冲优先级继承",
+          "v": "SIGEV_PULSE_PRIO_INHERIT。发送 pulse 时把发送方的优先级带给接收方，避免低优先级服务拖慢高优先级调用。"
+        }
+      ],
+      "points": [
+        "procnto 是内核也是进程。Linux 的内核不在进程列表里（init 只是第一个用户态进程），QNX 的 procnto 会出现在 pidin 第一行。",
+        "QNX 的调度单位是线程不是进程。同一个服务进程里可以有多个线程跑不同优先级，共享地址空间，省掉一次 IPC。",
+        "优先级范围 0~255，数值越大越高，且是严格抢占：高优先级就绪就必须让出 CPU。这对仪表刷新是硬保障。",
+        "服务进程常态是 RECEIVE（阻塞等消息），不是「卡住」。看到 RECEIVE 不要慌，看到无关进程长期 READY 才要查。",
+        "优先级反转要用优先级继承来解：客户端发消息时把自己的优先级带给服务线程，否则低优先级的服务会拖住高优先级调用。"
+      ],
+      "steps": [
+        {
+          "t": "先看谁是 procnto",
+          "d": "执行 pidin，第一行 pid 1 通常就是 procnto。它的线程数就是 CPU 核数加若干内核线程，这些线程负责调度、时钟、中断分发。"
+        },
+        {
+          "t": "再看进程与线程的层次",
+          "d": "pidin 的每一行是一个 tid，同一个 pid 会出现多行。这告诉你 QNX 按线程调度：同一进程内不同线程可以有不同的优先级和状态。"
+        },
+        {
+          "t": "读优先级数字",
+          "d": "prio 列的数值越大优先级越高，后缀 r 表示轮转、f 表示 FIFO。仪表刷新线程通常给到 60 以上，普通服务在 10~30 之间。"
+        },
+        {
+          "t": "读状态列判断卡在哪",
+          "d": "RECEIVE 表示阻塞等消息（服务空闲的正常态），READY 表示就绪抢 CPU，SEM/ COND 等表示等锁。真正要警惕的是高优先级线程长期 READY 却拿不到 CPU。"
+        },
+        {
+          "t": "锁定嫌疑人",
+          "d": "如果某个低优先级进程长期 READY 且 CPU 占用高，说明它没有被抢占，可能是它自己提了优先级或关了抢占。用 pidin 加参数看它的线程明细与 CPU 时间。"
+        },
+        {
+          "t": "最后验证优先级继承",
+          "d": "如果卡顿只在「高优先级客户端调用某个低优先级服务」时出现，就是优先级反转。确认接收方用 SIGEV_PULSE_PRIO_INHERIT 或服务线程显式提优先级。"
+        }
+      ],
+      "code": {
+        "title": "pidin 的典型输出与怎么读（列名以目标版本为准）",
+        "body": "# QNX 侧的进程/线程列表\npidin\n\n     pid tid name                 prio STATE      Blocked\n       1   1 procnto-800            0f READY\n       1   2 procnto-800          255r RECEIVE    1\n       1   3 procnto-800          255r RECEIVE    1\n    8194   1 /dev/io-usb-otg        21r RECEIVE    1\n    8195   1 /dev/io-pkt-v6-hc      21r RECEIVE    1\n   12291   1 /dev/name/local       10r RECEIVE    1\n   16403   1 ./cluster_app          63r RECEIVE    2\n   16403   2 ./cluster_app          63r READY\n\n# 只看某个进程的线程\npidin -p 16403\n\n# 按 CPU 占用排序，找谁在抢 CPU\npidin -F \"%a %b %N %p %J\" | head -20\n\n# 看一眼某个服务的命令行\npidin -p 16403 arguments",
+        "note": "怎么读这张表：① 同一个 pid 出现多行就是多线程；② cluster_app 有两个线程都给了 63，一个 RECEIVE 一个 READY——READY 的那个正在刷仪表，RECEIVE 的那个在等下一次请求，这是健康形态；③ procnto 的两个内核线程给到 255，说明内核线程优先级高于所有用户线程；④ 所有服务的 Blocked 都是 1，说明它们都阻塞在同一个通道上等服务。如果 cluster_app 的 READY 线程长期拿不到 CPU，就要看是不是有更低优先级进程没被抢占。"
+      },
+      "car": "仪表项目里最常见的用法是「给刷新线程高优先级 + 抢占式」：把仪表绘制线程放到 60 以上并设为 FIFO，确保动画每一帧都在期限内。同时把日志上报、数据同步这类线程压到 10 以下，让它们只能吃剩下的 CPU，绝不反过来影响显示。",
+      "pitfalls": [
+        "把 procnto 当成 init 去 kill。procnto 就是内核，杀掉它等于关机，QNX 会直接停止调度。",
+        "看到服务进程处于 RECEIVE 就以为它挂了。RECEIVE 是服务空闲的正常状态，说明它在等消息，不是死锁。",
+        "用平均 CPU 占用判断卡顿。QNX 是抢占式实时调度，卡顿往往来自「某线程优先级配错」或「优先级反转」，而不是总占用率高。"
+      ],
+      "quiz": [
+        {
+          "q": "QNX 里 pid 1 的 procnto 是什么？",
+          "o": [
+            "用户态的 init 进程，负责启动其他服务",
+            "微内核本身，既是内核也以进程形式存在",
+            "一个可选的调试工具"
+          ],
+          "a": 1,
+          "w": "procnto 是 process + kernel 的缩写，它就是 QNX 的微内核。与 Linux 不同，QNX 的内核会出现在进程列表里，pid 为 1。"
+        },
+        {
+          "q": "pidin 输出里同一个 pid 出现多行，说明？",
+          "o": [
+            "系统有重复进程",
+            "这是该进程的多个线程，各自有优先级和状态",
+            "显示错误"
+          ],
+          "a": 1,
+          "w": "QNX 以线程为调度单位，pidin 每行是一个 tid。同一 pid 多行表示该进程是多线程的，各线程独立调度。"
+        },
+        {
+          "q": "服务进程长期处于 RECEIVE 状态意味着？",
+          "o": [
+            "它死锁了",
+            "它正常阻塞在 MsgReceive 上等服务请求",
+            "它被内核挂起了"
+          ],
+          "a": 1,
+          "w": "RECEIVE 是服务进程的健康常态：没有请求时阻塞在 MsgReceive 上不占 CPU，来了消息立刻被唤醒。"
+        }
+      ],
+      "task": "在 QNX 环境（或 QNX Momentics 虚拟机）里执行 `pidin`，把输出保存下来，然后回答三个问题：pid 1 有几个线程？哪个进程的优先级最高？哪个服务处于 RECEIVE 状态？把答案和截图一起贴到你的笔记里。",
+      "recap": [
+        "procnto 是 QNX 的微内核，同时以 pid 1 的进程形式存在，这一点和 Linux 的 init 完全不同。",
+        "QNX 按线程调度，优先级 0~255 严格抢占，仪表刷新靠高优先级线程保障。",
+        "RECEIVE 是服务进程的正常态，判断卡顿要看「谁长期 READY 却拿不到 CPU」和「是否优先级反转」。"
+      ]
+    },
+    {
+      "id": "s16-04",
+      "title": "消息传递四件套：MsgSend / MsgReceive / MsgReply / ConnectAttach",
+      "from": [
+        5
+      ],
+      "level": "进阶",
+      "minutes": 34,
+      "hook": "QNX 里两个进程协作只有一个办法：一个发消息阻塞等人回，另一个收消息处理完必须回复。没回复，发送方就永远卡在那里。",
+      "scene": "你要在 QNX 侧写一个「车速服务」给仪表用。同事提醒你：客户端调你的接口时会阻塞，如果你某条分支忘了 MsgReply，客户端的仪表刷新线程就会永久卡死，表现是仪表停在某一帧不动。这不是理论风险，是 QNX 新手最常踩的坑。",
+      "analogy": "这套机制像去窗口办事：MsgSend 是你把材料递进去然后站着等（阻塞），MsgReceive 是窗口叫号取材料，MsgReply 是把办好的结果递回来。关键点在于：你必须等到结果才能走，而窗口必须把结果给你，否则你就一直站在那儿。",
+      "goal": "能默写 QNX 同步消息传递的完整四步（建通道、连通道、发消息、收+回复），并说清每一步失败时会发生什么；能解释为什么「忘记 MsgReply」会让客户端永久阻塞，以及怎么设计才不容易漏回复。",
+      "terms": [
+        {
+          "k": "ChannelCreate",
+          "v": "创建一个通道（channel），它是服务端接收消息的入口，返回 chid。一个进程可以有多个通道。"
+        },
+        {
+          "k": "ConnectAttach",
+          "v": "连接到某个通道，返回 coid（connection id）。同进程可直接连 chid，跨进程要给 nd/pid/chid。"
+        },
+        {
+          "k": "MsgSend",
+          "v": "同步发送：把请求拷到服务端并阻塞，直到对方 MsgReply 才被唤醒并拿到回复。"
+        },
+        {
+          "k": "MsgReceive",
+          "v": "服务端阻塞等待消息，返回 rcvid（接收者 id）。这个 id 是回复的凭据，必须保存好。"
+        },
+        {
+          "k": "MsgReply",
+          "v": "用 rcvid 把结果回给发送方并解除其阻塞。忘记调用就是客户端永久挂起。"
+        },
+        {
+          "k": "rcvid",
+          "v": "一次接收的凭据，只在本次请求有效。把它存到全局变量里跨请求复用是典型 bug。"
+        },
+        {
+          "k": "EOK",
+          "v": "错误码 0，表示成功。MsgReply 的第二个参数传 EOK 表示正常返回。"
+        },
+        {
+          "k": "_NTO_SIDE_CHANNEL",
+          "v": "ConnectAttach 的一个标志位，表示连接同进程内的通道，用于自连或线程间通信。"
+        }
+      ],
+      "points": [
+        "同步消息传递是 QNX 的主干 IPC：MsgSend 阻塞等回复，MsgReceive + MsgReply 配对完成一次请求响应。",
+        "rcvid 是一次请求的凭据，必须随本次请求处理完就丢弃。放进全局变量跨请求复用，会把回复发给错误的客户端。",
+        "忘记 MsgReply 不会报错，只会让客户端永久阻塞。所以服务端主循环必须保证「每条分支都回复」，包括错误分支。",
+        "ChannelCreate 得到的 chid 只在进程内有意义，跨进程要让对方用 ConnectAttach(nd, pid, chid, ...) 才能连上。",
+        "高频小消息会成为瓶颈，因为每次都要切换地址空间。批量传、共享内存、Pulse 是三种常用的减压手段。"
+      ],
+      "steps": [
+        {
+          "t": "服务端先建通道",
+          "d": "ChannelCreate(0) 创建一个通道，返回 chid。这个 chid 是服务端的入口，进程退出即失效，所以服务必须常驻。"
+        },
+        {
+          "t": "客户端连到通道",
+          "d": "同进程用 ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0)，跨进程用 ConnectAttach(nd, pid, chid, 0, 0)，得到 coid 才能发消息。"
+        },
+        {
+          "t": "客户端发请求并阻塞",
+          "d": "MsgSend(coid, 请求缓冲, 长度, 回复缓冲, 长度) 把数据拷进服务端并进入 SEND 阻塞，直到收到回复才返回。"
+        },
+        {
+          "t": "服务端收消息拿凭据",
+          "d": "MsgReceive(chid, 缓冲, 长度, NULL) 阻塞等待，返回 rcvid。这个 rcvid 是唯一能回复该客户端的凭据。"
+        },
+        {
+          "t": "处理完必须回复",
+          "d": "MsgReply(rcvid, EOK, 回复缓冲, 长度) 结束这次请求。错误分支也要回复，用非零错误码，否则客户端一直阻塞。"
+        },
+        {
+          "t": "释放与异常收尾",
+          "d": "客户端 ConnectDetach 释放 coid，服务端退出前 ChannelDestroy。服务端崩溃时内核会自动解除所有等待者并返回错误，避免死等。"
+        }
+      ],
+      "code": {
+        "title": "最小可运行的 QNX 消息传递（服务端 + 客户端）",
+        "body": "#include <sys/neutrino.h>\n#include <errno.h>\n\ntypedef struct { int cmd; int value; } req_t;\ntypedef struct { int status; int value; } rep_t;\n\n/* ── 服务端：建通道 -> 收 -> 一定回复 ── */\nint run_server(void)\n{\n    int chid = ChannelCreate(0);          /* 返回通道 id，失败返回 -1 */\n    if (chid == -1) return -1;\n\n    for (;;) {\n        req_t req;\n        rep_t rep;\n        int rcvid = MsgReceive(chid, &req, sizeof req, NULL);\n        if (rcvid == -1) break;           /* 被信号打断等情况 */\n\n        if (req.cmd == 1) {               /* 正常业务 */\n            rep.status = 0;\n            rep.value  = req.value * 2;\n        } else {                          /* 错误分支也必须回复 */\n            rep.status = EINVAL;\n            rep.value  = 0;\n        }\n        MsgReply(rcvid, EOK, &rep, sizeof rep);\n    }\n    return 0;\n}\n\n/* ── 客户端：连通道 -> 发 -> 阻塞等回复 ── */\nint call_server(int coid, int v, int *out)\n{\n    req_t req = { 1, v };\n    rep_t rep;\n    if (MsgSend(coid, &req, sizeof req, &rep, sizeof rep) == -1)\n        return -1;                        /* 服务端异常退出会走到这里 */\n    if (rep.status != 0) return rep.status;\n    *out = rep.value;\n    return 0;\n}\n\n/* 同进程自连示例 */\nint coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);",
+        "note": "读这段代码只看三件事：① ChannelCreate 只能由服务端调用，返回的 chid 是服务端私有的；② MsgReceive 返回的 rcvid 必须原封不动传给 MsgReply，它是「回给谁」的唯一凭据；③ 错误分支里也写了 MsgReply——这是新手最容易漏的地方，漏掉不会编译报错，只会让客户端永久阻塞在 MsgSend 上，表现成「界面卡死」。真实项目里建议把回复统一放到函数末尾的 goto done 处，避免漏。"
+      },
+      "car": "车速、挡位、转向角这类信号服务在 QNX 侧基本都是这样实现的：一个常驻进程建通道，仪表进程用 MsgSend 同步取数。因为是同步的，服务端的处理耗时会直接变成仪表的等待时间，所以这类服务里绝不能做耗时操作（读文件、等锁、打日志刷盘），必须把数据提前算好放在内存里。",
+      "pitfalls": [
+        "忘记 MsgReply。编译不报错、运行不崩溃，表现是客户端永久阻塞，界面「停在某一帧」，极难定位。",
+        "把 rcvid 存成全局变量。第二次请求会覆盖第一次的值，导致回复发给了错误的客户端，出现「A 的界面显示了 B 的数据」这种灵异现象。",
+        "服务线程里做耗时操作。同步 IPC 会把服务耗时直接叠加到客户端等待时间上，一个慢日志就能让仪表掉帧。"
+      ],
+      "quiz": [
+        {
+          "q": "服务端忘记调用 MsgReply，客户端会发生什么？",
+          "o": [
+            "立刻收到错误返回",
+            "永久阻塞在 MsgSend 上，直到服务端崩溃或退出",
+            "自动重发请求"
+          ],
+          "a": 1,
+          "w": "同步 IPC 的语义就是「等回复」。MsgReply 是唯一的解除阻塞手段，漏掉就永久阻塞。服务端异常退出时内核会代为解除并返回错误，但正常运行时不会自己恢复。"
+        },
+        {
+          "q": "MsgReceive 返回的 rcvid 应该怎么用？",
+          "o": [
+            "保存为全局变量供后续请求复用",
+            "只用于本次请求，原样传给 MsgReply",
+            "用于创建新通道"
+          ],
+          "a": 1,
+          "w": "rcvid 标识「这一次」的发送方，只在本次请求内有效。跨请求复用会把回复发给错误对象，造成数据串台。"
+        },
+        {
+          "q": "同步消息传递最大的性能隐患是？",
+          "o": [
+            "服务端处理耗时直接叠加到客户端阻塞时间上",
+            "消息会自动加密，开销大",
+            "每次发送都会重启服务"
+          ],
+          "a": 0,
+          "w": "客户端在 MsgSend 期间完全阻塞，服务端做多久它就等多久。所以服务线程要快进快出，重活另开线程或改成异步 Pulse。"
+        }
+      ],
+      "task": "用上面两段代码在 QNX 环境里跑通一个「加法服务」：客户端发两个数，服务端返回和。然后故意把 MsgReply 注释掉，观察客户端表现，记录它阻塞在哪个状态（用 pidin 看是 SEND）。把两次的 pidin 状态贴出来对比。",
+      "recap": [
+        "QNX 的同步 IPC 是四步：ChannelCreate 建通道、ConnectAttach 连通道、MsgSend 发并阻塞、MsgReceive 收 + MsgReply 回。",
+        "rcvid 是一次请求的凭据，只能用一次；忘记 MsgReply 会让客户端永久阻塞且不报错。",
+        "同步意味着服务端的耗时会变成客户端的等待，所以服务线程必须快进快出。"
+      ]
+    },
+    {
+      "id": "s16-05",
+      "title": "Pulse 与 Signal：异步通知怎么才不丢、不乱序",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "中断来了不能在内核里干重活，也不能让中断处理去等一个可能永远不来的回复。QNX 给的答案是 Pulse：把事件变成一个 8 位码投进队列。",
+      "scene": "你的仪表服务要处理定时刷新和 CAN 信号到达两件事。用同步消息，一旦接收方忙，发送方就阻塞；用普通信号，多个事件会合并丢失。你需要一种「发完就走、对方按顺序处理、还能带 4 字节参数」的机制——这就是 Pulse。",
+      "analogy": "同步消息像打电话：接通了才能说话，对方不接你就一直拨。Pulse 像发短信：扔进收件箱就走人，对方按顺序读，短信里还能带一个短编号（code）和一串数字（value）。短信不会因为对方忙就消失，也不会两条合并成一条。",
+      "goal": "能说清 Pulse 与 Signal、与同步消息的三方差异；会用 SIGEV_PULSE_INIT 把定时器/中断/其他线程的事件转成 pulse，并在接收侧用 code 区分事件类型；能解释为什么中断处理必须「内核收、Pulse 转、用户线程干」。",
+      "terms": [
+        {
+          "k": "Pulse",
+          "v": "QNX 特有的轻量异步消息。固定很小（8 位 code + 32 位 value + 优先级），走通道队列，不阻塞发送方。"
+        },
+        {
+          "k": "sigevent",
+          "v": "事件描述结构体。SIGEV_PULSE_INIT 把它配置成「投递一个 pulse 到指定 coid」。"
+        },
+        {
+          "k": "code",
+          "v": "pulse 里的 8 位事件码，由应用自定义，接收侧靠它区分「这是哪个事件」。"
+        },
+        {
+          "k": "value",
+          "v": "pulse 携带的 32 位附加值，可放数据下标、计数值或指针低 32 位。"
+        },
+        {
+          "k": "MsgSendPulse",
+          "v": "主动发一个 pulse。不阻塞、不等回复，适合上报事件与中断下半部。"
+        },
+        {
+          "k": "中断下半部",
+          "v": "中断处理只做最少的登记工作，把重活通过 pulse 交给用户态线程完成。QNX 里这是标准写法。"
+        },
+        {
+          "k": "消息与脉冲同队列",
+          "v": "pulse 和普通消息进同一个通道队列，按到达顺序被取出，所以不会出现「pulse 插队」导致乱序。"
+        }
+      ],
+      "points": [
+        "Pulse 是非阻塞的：发送方 MsgSendPulse 立即返回，不管接收方忙不忙。这和同步消息的「等到回复」是本质区别。",
+        "Pulse 不会合并丢失。普通 Unix 信号在同一信号未处理时会合并，pulse 是排队的事件，来 100 个就能收到 100 个。",
+        "Pulse 与消息走同一个通道队列，按到达顺序处理，天然保证「事件与请求的相对顺序」。",
+        "标准用法是「中断/定时器 → pulse → 用户态线程处理」，把重活从中断上下文搬到可阻塞、可调度的线程里。",
+        "pulse 只有 8 位 code + 32 位 value，信息量很小。要传大量数据就得用共享内存 + pulse 只传下标。",
+        "优先级继承标志 SIGEV_PULSE_PRIO_INHERIT 让接收线程临时继承发送方优先级，避免高优先级事件被低优先级线程拖着处理。"
+      ],
+      "steps": [
+        {
+          "t": "先确认该用哪种 IPC",
+          "d": "要「等结果」用同步消息；只「通知一声」用 Pulse；要传大块数据用共享内存 + Pulse 传下标。选错会带来阻塞或丢事件。"
+        },
+        {
+          "t": "准备通道与连接",
+          "d": "接收方照样要 ChannelCreate 建通道，发送方用 ConnectAttach 拿到 coid。Pulse 也是投到这个通道上，和消息共用一个入口。"
+        },
+        {
+          "t": "用 SIGEV_PULSE_INIT 配置事件",
+          "d": "SIGEV_PULSE_INIT(&event, coid, 优先级, code, value)。这个 event 可以交给定时器、异步 IO、中断服务线程等任何需要「到期通知」的地方。"
+        },
+        {
+          "t": "把事件挂到触发源上",
+          "d": "定时器用 timer_create 挂这个 event；中断场景由内核 ISR 把事件转成 pulse；也可以由别的线程直接 MsgSendPulse 主动发。"
+        },
+        {
+          "t": "接收侧按 code 分发",
+          "d": "主循环用 MsgReceive 或 MsgReceivePulse 收，先判断是 pulse 还是消息，再按 pulse.code 分派到对应处理函数，用 pulse.value 取参数。"
+        },
+        {
+          "t": "处理时保持可阻塞",
+          "d": "pulse 的处理在用户态线程里进行，可以安全地读文件、拿锁、调服务；这正是把重活搬出中断上下文的意义。"
+        }
+      ],
+      "code": {
+        "title": "把定时器事件转成 pulse，并在主循环里分发",
+        "body": "#include <sys/neutrino.h>\n#include <sys/dispatch.h>\n#include <time.h>\n\n#define PULSE_TICK      1     /* 定时刷新 */\n#define PULSE_CAN_RX    2     /* CAN 信号到达 */\n\nint chid = ChannelCreate(0);\nint coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);\n\n/* 1) 把「定时器到期」变成一个 pulse */\nstruct sigevent tick_ev;\nSIGEV_PULSE_INIT(&tick_ev, coid, SIGEV_PULSE_PRIO_INHERIT, PULSE_TICK, 0);\n\ntimer_t tid;\ntimer_create(CLOCK_MONOTONIC, &tick_ev, &tid);\n\nstruct itimerspec its;\nits.it_value.tv_sec     = 0;\nits.it_value.tv_nsec    = 16 * 1000 * 1000;   /* 16ms，约 60fps */\nits.it_interval.tv_sec  = 0;\nits.it_interval.tv_nsec = 16 * 1000 * 1000;\ntimer_settime(tid, 0, &its, NULL);\n\n/* 2) 别处（中断下半部或另一个线程）主动上报 CAN 事件 */\nMsgSendPulse(coid, SIGEV_PULSE_PRIO_INHERIT, PULSE_CAN_RX, can_id);\n\n/* 3) 主循环：消息与 pulse 共用一个通道 */\nfor (;;) {\n    struct _pulse pulse;\n    int rcvid = MsgReceive(chid, &pulse, sizeof pulse, NULL);\n    if (rcvid == 0) {                    /* rcvid==0 表示这是 pulse */\n        switch (pulse.code) {\n        case PULSE_TICK:    on_frame_tick();          break;\n        case PULSE_CAN_RX:  on_can_signal(pulse.value); break;\n        default:            break;\n        }\n    } else if (rcvid > 0) {              /* 普通消息：要记得回复 */\n        handle_request(rcvid);\n    }\n}",
+        "note": "三个必须记住的细节：① MsgReceive 返回 0 就是 pulse，返回值大于 0 才是普通消息的 rcvid，很多人忘了判断这个 0，把 pulse 当消息去 MsgReply，直接报错；② 定时器用 16ms 是为了对上 60fps 的刷新节奏，但真正的显示同步要靠 VSYNC 而不是定时器，这里只是演示 pulse 用法；③ MsgSendPulse 不阻塞、不等回复，所以它可以在中断下半部、甚至在高优先级线程里安全使用，不会把发送方拖住。"
+      },
+      "car": "座舱里 Pulse 最典型的两个用途：一是仪表定时刷新，用定时器 pulse 驱动每一帧；二是 CAN/以太网信号到达通知，网关收到报文后用 MsgSendPulse 通知应用线程去解析。这两条路径都要求「不能阻塞、不能丢事件」，同步消息在这里完全不合适。",
+      "pitfalls": [
+        "把 MsgReceive 的返回值当 rcvid 直接用，忘了 0 表示 pulse。对 pulse 调 MsgReply 会直接返回错误，严重时打乱后续请求的配对。",
+        "用普通 Unix signal 替代 Pulse。信号在同一信号未处理时会合并，多个 CAN 事件会丢成一次，且无法携带 32 位参数。",
+        "在中断处理函数里直接做业务。中断上下文不能阻塞、不能拿可能睡眠的锁，重活必须转成 pulse 交给线程。",
+        "用 Pulse 传大块数据。它只有 8 位 code 加 32 位 value，传大数据要用共享内存，pulse 只传下标或偏移。"
+      ],
+      "quiz": [
+        {
+          "q": "MsgReceive 的返回值等于 0 表示什么？",
+          "o": [
+            "收到一个 pulse",
+            "收到一条普通消息",
+            "通道出错"
+          ],
+          "a": 0,
+          "w": "QNX 约定 rcvid == 0 表示这是 pulse，rcvid > 0 才是普通消息。判断错就会把 pulse 当消息回复，导致配对错乱。"
+        },
+        {
+          "q": "相比普通 Unix 信号，Pulse 的关键优势是？",
+          "o": [
+            "传输速度更快",
+            "事件排队不合并、可携带 32 位参数、与消息同一队列保序",
+            "不需要通道"
+          ],
+          "a": 1,
+          "w": "Pulse 是排队的事件，来多少个收多少个；还带 code 和 value 两个参数，并且与普通消息共队列，天然保证顺序。"
+        },
+        {
+          "q": "为什么中断处理要把重活转成 pulse 交给用户态线程？",
+          "o": [
+            "因为内核不支持浮点运算",
+            "中断上下文不能阻塞、不能睡眠，重活必须在可调度的线程里做",
+            "为了省内存"
+          ],
+          "a": 1,
+          "w": "中断上下文里不能阻塞等待、不能拿可能睡眠的锁。标准做法是中断里只做登记并投递 pulse，真正处理放到用户态线程。"
+        }
+      ],
+      "task": "写一个 QNX 小程序：用 16ms 定时器 pulse 驱动一个计数器，同时另开线程每 500ms 用 MsgSendPulse 发一个带 value 的事件。主循环收到 pulse 后分别打印「tick」和「event N」。跑起来确认 tick 与 event 都按顺序出现、且 event 没有丢。",
+      "recap": [
+        "Pulse 是非阻塞的异步事件，8 位 code + 32 位 value，走通道队列，不合并、不乱序。",
+        "MsgReceive 返回 0 就是 pulse，大于 0 才是需要回复的普通消息。",
+        "中断与定时器的标准写法是「内核/ISR 投 pulse，用户态线程干重活」。"
+      ]
+    },
+    {
+      "id": "s16-06",
+      "title": "名字服务：name_attach 就是 QNX 版的 ServiceManager",
+      "from": [
+        7
+      ],
+      "level": "进阶",
+      "minutes": 28,
+      "hook": "Android 里你用 getService(\"media\") 找服务；QNX 里你 name_open(\"vehicle_speed\")。两边都在问「谁叫这个名字」，只是 QNX 把它做成了文件系统里的一个节点。",
+      "scene": "你写的车速服务在 QNX 侧跑起来了，客户端却连不上。查了半天发现：服务端 pid 变了，客户端还在用旧的 pid 去 ConnectAttach。导师说：谁让你硬编码 pid 的？用名字服务。你这才知道 QNX 有 name_attach，而且注册完能在 /dev/name 下看到它。",
+      "analogy": "名字服务像公司的总机。你不用记住每个人的分机号（pid + chid），只要报名字「找车速服务」，总机帮你转接。人换了工位（进程重启、pid 变化），只要还叫这个名字，你照样能找到。",
+      "goal": "能用 name_attach / name_open 完成服务的注册与查找，不再硬编码 pid；能说清注册后为什么在 /dev/name/local 下能看到一个节点；能解释服务重启后客户端如何自动重新找到它。",
+      "terms": [
+        {
+          "k": "name_attach",
+          "v": "把当前进程的一个通道注册到一个名字上，返回 name_attach_t*，其中的 chid 就是接收通道。"
+        },
+        {
+          "k": "name_open",
+          "v": "按名字查找服务，返回 coid。之后用 MsgSend 发消息即可，不用知道对方 pid。"
+        },
+        {
+          "k": "name_close / name_detach",
+          "v": "客户端释放 coid、服务端注销名字。服务退出时会自动注销，但显式释放是好习惯。"
+        },
+        {
+          "k": "local 与 global",
+          "v": "名字分本地与全局。/dev/name/local 只在本节点可见，/dev/name/global 可通过网络被其他节点查找。"
+        },
+        {
+          "k": "NAME_FLAG_ATTACH_GLOBAL",
+          "v": "name_attach 的标志位，把名字注册到全局命名空间，供跨节点访问。"
+        },
+        {
+          "k": "路径管理器",
+          "v": "QNX 里负责把「/dev/name」这类前缀分派给具体进程的组件，名字服务正是挂在文件系统上的一个路径。"
+        },
+        {
+          "k": "名字冲突",
+          "v": "同名注册会失败并返回错误，说明已有进程占用了该名字。这本身就是一种「单实例」保护。"
+        }
+      ],
+      "points": [
+        "名字服务解决的问题是「解耦」：客户端只认名字，不认 pid。服务重启后 pid 变了，名字不变，客户端照样能找到。",
+        "注册的本质是把一个通道挂到命名空间上，所以能在文件系统里看到：/dev/name/local/<服务名>。这是 QNX「一切皆文件」的直接体现。",
+        "local 与 global 是两个命名空间。同机通信注册 local 就够；要跨节点（比如跨 VM、跨 SOC）才需要 global，而且要配合网络栈。",
+        "同名注册会失败，天然实现了单实例约束。如果你需要多实例，就要用不同的名字或加后缀。",
+        "名字服务只解决「找到谁」，不解决「怎么通信」。找到之后仍然是 MsgSend/MsgReceive 那一套，或者换成 Pulse 做异步。"
+      ],
+      "steps": [
+        {
+          "t": "服务端起名字",
+          "d": "name_attach(NULL, \"vehicle_speed\", 0) 注册名字，返回结构体里带 chid。把它当 ChannelCreate 的返回值一样用，后面照常 MsgReceive。"
+        },
+        {
+          "t": "确认名字挂到了哪",
+          "d": "注册后执行 ls /dev/name/local，能看到 vehicle_speed 这个节点。看到它说明注册成功且路径管理器已经接上了。"
+        },
+        {
+          "t": "客户端按名字找",
+          "d": "name_open(\"vehicle_speed\", 0) 返回 coid，失败返回 -1。这一步替代了 ConnectAttach(pid, chid) 的硬编码写法。"
+        },
+        {
+          "t": "发消息与回复",
+          "d": "拿到 coid 后还是 MsgSend 阻塞等回复，服务端还是 MsgReceive + MsgReply。名字服务只替换了「寻址」这一步。"
+        },
+        {
+          "t": "处理服务重启",
+          "d": "服务重启后名字会被重新注册，但客户端手里的旧 coid 已经失效，MsgSend 会返回错误。正确做法是捕获错误后重新 name_open。"
+        },
+        {
+          "t": "收尾释放",
+          "d": "客户端 name_close(coid)，服务端 name_detach(att, 0)。不释放虽然退出时会回收，但长时间运行的服务反复注册会造成名字泄漏。"
+        }
+      ],
+      "code": {
+        "title": "按名字注册与查找（QNX 原生命名空间）",
+        "body": "#include <sys/iofunc.h>\n#include <sys/dispatch.h>\n#include <stdio.h>\n\n/* ── 服务端：注册名字，拿 chid ── */\nname_attach_t *att = name_attach(NULL, \"vehicle_speed\", 0);\nif (att == NULL) {\n    perror(\"name_attach\");      /* 常见原因：同名服务已在运行 */\n    return -1;\n}\nint chid = att->chid;           /* 之后照常 MsgReceive(chid, ...) */\n\n/* ── 客户端：按名字找服务，拿 coid ── */\nint coid = name_open(\"vehicle_speed\", 0);\nif (coid == -1) {\n    /* 服务还没起来，或名字拼错，或注册在 global 而这里查 local */\n    return -1;\n}\n/* 之后：MsgSend(coid, &req, sizeof req, &rep, sizeof rep) */\n\n/* ── 收尾 ── */\nname_close(coid);               /* 客户端 */\nname_detach(att, 0);            /* 服务端 */\n\n/* ── 注册完在 shell 里能看到它 ── */\n# ls /dev/name/local\nvehicle_speed\n\n# 需要跨节点访问时，注册到全局命名空间\nname_attach(NULL, \"vehicle_speed\", NAME_FLAG_ATTACH_GLOBAL);\n# ls /dev/name/global",
+        "note": "注意最后那段 shell：QNX 的名字服务不是藏在某个私有表里，而是直接挂在文件系统上，ls 就能看到。这个设计带来两个好处——调试时一眼确认服务是否注册成功；权限也能用文件权限来管控。另外要分清 local 与 global：同机通信注册 local 就够，只有跨节点（跨 VM 或跨 SOC）才需要 global，而且对方节点必须能通过网络访问到你。"
+      },
+      "car": "座舱里 QNX 侧的仪表服务、车辆信号服务、诊断服务，几乎都通过名字服务注册。Android 侧要访问时，靠的不是 QNX 的名字服务，而是 FDBus 的 name-server 加 host-server——两套命名空间各管自己，中间用 host-server 桥接，这就是后面第 15 课要讲的跨系统打通。",
+      "pitfalls": [
+        "硬编码 pid 去 ConnectAttach。服务一重启 pid 就变了，客户端全部失效，这是新手最常犯的错。",
+        "注册了 global 却用 local 去查。两个命名空间是隔离的，查不到就是查不到，报错信息不会告诉你「你查错了空间」。",
+        "服务重启后不重新 name_open。旧的 coid 已失效，继续用会一直返回错误，表现成「服务明明活着但客户端一直失败」。",
+        "忘记处理 name_attach 返回 NULL。最常见原因是同名服务已在运行，如果不检查就会以为注册成功，后续全乱。"
+      ],
+      "quiz": [
+        {
+          "q": "name_attach 注册成功后，在哪能看到这个名字？",
+          "o": [
+            "/proc/name",
+            "/dev/name/local 下的一个节点",
+            "只能通过 API 查询，看不到"
+          ],
+          "a": 1,
+          "w": "QNX 把名字服务挂在文件系统上，注册后 /dev/name/local 下会出现对应节点，ls 就能确认。"
+        },
+        {
+          "q": "用名字服务替代硬编码 pid 的最大好处是？",
+          "o": [
+            "通信速度更快",
+            "服务重启后 pid 变化不影响客户端按名字重新找到它",
+            "不需要创建通道"
+          ],
+          "a": 1,
+          "w": "名字与 pid 解耦。服务重启换 pid，名字不变，客户端重新 name_open 即可恢复，不用改代码。"
+        },
+        {
+          "q": "local 与 global 命名空间的区别是？",
+          "o": [
+            "global 更快",
+            "local 只在本节点可见，global 可被其他节点通过网络查找",
+            "没有区别，只是别名"
+          ],
+          "a": 1,
+          "w": "local 用于同机通信，global 供跨节点访问，需要网络可达。选错空间会出现「服务明明注册了却查不到」。"
+        }
+      ],
+      "task": "写一个最小服务：注册名字 `demo_svc`，收到消息就回复当前时间。然后做两次实验：① 客户端用 name_open 正常调用；② 把服务 kill 掉再重启，观察客户端手里的旧 coid 调用会返回什么错误。把两次结果记下来。",
+      "recap": [
+        "name_attach / name_open 是 QNX 的车内寻址方式，按名字找服务，不再硬编码 pid。",
+        "名字挂在文件系统上，/dev/name/local 能直接看到，local 与 global 是两个隔离的命名空间。",
+        "名字只解决寻址，通信仍然是消息传递；服务重启后客户端必须重新 name_open。"
+      ]
+    },
+    {
+      "id": "s16-07",
+      "title": "资源管理器：把设备做成 /dev 下的一个文件",
+      "from": [
+        8
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "QNX 里写驱动不是写 ioctl 分支，而是实现 open/read/write——因为你写的驱动最终会变成 /dev 下的一个路径。",
+      "scene": "硬件同事给你一块温度传感器，说「你给我在 QNX 上出一个接口，应用要能读温度」。你第一反应是「定义个 ioctl 命令号」，但 QNX 侧的做法是：用资源管理器把它挂成 /dev/temp0，应用直接 cat /dev/temp0 就能读到温度。你需要理解这套机制，否则写出来的驱动跟 QNX 的生态格格不入。",
+      "analogy": "资源管理器像在文件系统里开一个「窗口」。别人不需要知道背后是什么硬件、走什么总线，只要对着这个窗口用熟悉的 open/read/write 就能用。窗口后面接什么，是你的事；窗口的规矩，是系统的事。",
+      "goal": "能说清资源管理器的三段结构（连接函数、IO 函数、属性），并用 resmgr_attach 把自定义设备挂成 /dev 下的路径；能实现一个可被 cat 读取的 read 处理函数，并说清「自己 MsgReply」与「返回 _RESMGR_NPARTS」两种写法的区别。",
+      "terms": [
+        {
+          "k": "资源管理器",
+          "v": "Resource Manager。把设备或服务注册成文件系统路径，让上层用 open/read/write/devctl 访问。"
+        },
+        {
+          "k": "resmgr_attach",
+          "v": "把一段路径（如 /dev/temp0）挂到路径管理器上，并绑定连接函数与 IO 函数表。"
+        },
+        {
+          "k": "连接函数表",
+          "v": "resmgr_connect_funcs_t，处理 open/close/unlink 等「打开」类操作。"
+        },
+        {
+          "k": "IO 函数表",
+          "v": "resmgr_io_funcs_t，处理 read/write/devctl 等「已打开之后」的操作，驱动逻辑主要写在这里。"
+        },
+        {
+          "k": "属性 iofunc_attr_t",
+          "v": "描述这个设备节点的元信息：类型、权限、属主、大小。用 iofunc_attr_init 初始化。"
+        },
+        {
+          "k": "dispatch 循环",
+          "v": "dispatch_block 阻塞等事件，dispatch_handler 分发到对应函数。资源管理器的主循环就是这两行。"
+        },
+        {
+          "k": "devctl",
+          "v": "设备控制接口，相当于 Linux 的 ioctl。用来下发命令、取结构体数据，是 read/write 之外的补充。"
+        },
+        {
+          "k": "_RESMGR_NPARTS",
+          "v": "返回值的宏。返回 0 表示「我已经自己回复过了」，返回 n 表示「由框架替我发 n 段数据」。"
+        }
+      ],
+      "points": [
+        "QNX 的驱动规范是「挂成文件」，不是「导出函数」。挂上之后所有语言、所有工具都能访问，连 shell 的 cat 都能读。",
+        "三段结构缺一不可：connect 函数表负责打开，io 函数表负责读写控制，attr 描述节点属性。主循环用 dispatch_block + dispatch_handler。",
+        "read 有两种写法：自己调 MsgReply 然后返回 _RESMGR_NPARTS(0)；或者填 IOCB 后返回 _RESMGR_NPARTS(n) 让框架替你回复。混用会导致重复回复。",
+        "read/write 只适合流式数据。要传结构体、下发命令，用 devctl 更合适，它天然支持「命令号 + 输入结构 + 输出结构」。",
+        "资源管理器的好处是权限天然可管：chmod 一个设备节点，就能控制谁能读。这在车机上比自定义鉴权更可靠。"
+      ],
+      "steps": [
+        {
+          "t": "先建 dispatch 与函数表",
+          "d": "dispatch_create 创建分派器，iofunc_func_init 把 connect 与 io 两张函数表填成默认实现，之后只覆盖需要自定义的那几个。"
+        },
+        {
+          "t": "初始化设备属性",
+          "d": "iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL)。S_IFCHR 表示字符设备，0666 是默认权限，车机上通常收窄到 0660 并指定组。"
+        },
+        {
+          "t": "挂载路径",
+          "d": "resmgr_attach(dpp, NULL, \"/dev/temp0\", _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &attr)。返回非负表示成功，失败要打日志。"
+        },
+        {
+          "t": "实现自己的 read",
+          "d": "在 temp_read 里读硬件、格式化字符串、回复给调用者。注意先调 iofunc_read_verify 校验偏移与权限，再做业务。"
+        },
+        {
+          "t": "跑主循环",
+          "d": "dispatch_context_alloc 分配上下文，然后 while 循环 dispatch_block + dispatch_handler。这两行就是驱动的「心跳」。"
+        },
+        {
+          "t": "用 shell 验证",
+          "d": "cat /dev/temp0 应该输出温度；ls -l /dev/temp0 能看到字符设备与权限；pidin 能看到你的驱动进程。三个都对了才算挂载成功。"
+        }
+      ],
+      "code": {
+        "title": "一个可被 cat 读取的最小资源管理器",
+        "body": "#include <sys/iofunc.h>\n#include <sys/dispatch.h>\n#include <stdio.h>\n\nstatic iofunc_attr_t        attr;\nstatic resmgr_connect_funcs_t connect_funcs;\nstatic resmgr_io_funcs_t      io_funcs;\n\n/* 自定义 read：应用 cat /dev/temp0 时走到这里 */\nstatic int temp_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)\n{\n    int sts = iofunc_read_verify(ctp, msg, ocb, NULL);\n    if (sts != EOK) return sts;                 /* 校验偏移/权限 */\n\n    char buf[32];\n    int  n = snprintf(buf, sizeof buf, \"%d\\n\", read_temp_milli());\n\n    MsgReply(ctp->rcvid, n, buf, n);            /* 自己回复 */\n    return _RESMGR_NPARTS(0);                   /* 告诉框架：已回复，别再发 */\n}\n\nint main(void)\n{\n    dispatch_t *dpp = dispatch_create();\n    if (!dpp) return -1;\n\n    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,\n                     _RESMGR_IO_NFUNCS,      &io_funcs);\n    io_funcs.read = temp_read;                  /* 只覆盖 read，其余用默认 */\n\n    iofunc_attr_init(&attr, S_IFCHR | 0660, NULL, NULL);\n\n    if (resmgr_attach(dpp, NULL, \"/dev/temp0\", _FTYPE_ANY, 0,\n                      &connect_funcs, &io_funcs, &attr) < 0)\n        return -1;\n\n    dispatch_context_t *ctp = dispatch_context_alloc(dpp);\n    for (;;) {\n        if (!(ctp = dispatch_block(ctp))) break;\n        dispatch_handler(ctp);\n    }\n    return 0;\n}\n\n/* ── 验证 ──\n# cat /dev/temp0\n42000\n# ls -l /dev/temp0\ncrw-rw----  1 root  sensor  ...  /dev/temp0\n*/",
+        "note": "这段代码有两个极容易写错的点。① read 里自己调了 MsgReply，就必须返回 _RESMGR_NPARTS(0)；如果返回 (1)，框架会再回复一次，客户端收到「重复回复」错误。② iofunc_read_verify 一定要调，它负责校验读偏移和权限，跳过它你的设备节点就等于没有权限检查。另外注意权限写的是 0660 而不是 0666——车机上设备节点应当只对需要的组开放，这和 Android 的 SELinux 是同一层意思，只是 QNX 用文件权限表达。"
+      },
+      "car": "QNX 侧的背光控制、屏幕亮度、看门狗喂狗、温度传感器，基本都是资源管理器形式挂出来的：/dev/backlight、/dev/watchdog、/dev/temp0。这样仪表应用不用链接任何私有库，open + devctl 就能控制硬件，跨语言、跨团队都好协作。",
+      "pitfalls": [
+        "read 里既自己 MsgReply 又返回 _RESMGR_NPARTS(1)，客户端会收到重复回复错误，表现是「读一次成功、再读就报错」。",
+        "忘了调 iofunc_read_verify，设备节点丢失权限与偏移校验，任何进程都能读，车机上属于安全隐患。",
+        "在 dispatch 循环里做耗时操作。dispatch_handler 是单线程处理的，一处卡住整个设备节点都不响应。",
+        "用 read/write 传结构体。字节流语义不适合结构化命令，该用 devctl（命令号 + 输入/输出结构）。"
+      ],
+      "quiz": [
+        {
+          "q": "资源管理器里 read 已经自己调用了 MsgReply，应该返回什么？",
+          "o": [
+            "_RESMGR_NPARTS(0)",
+            "_RESMGR_NPARTS(1)",
+            "不需要返回值"
+          ],
+          "a": 0,
+          "w": "自己回复过就返回 0 段，告诉框架别再发。返回 1 会让框架再回复一次，客户端收到重复回复错误。"
+        },
+        {
+          "q": "resmgr_attach 的作用是？",
+          "o": [
+            "创建线程",
+            "把一段路径挂到路径管理器，并绑定 connect/io 函数表",
+            "分配共享内存"
+          ],
+          "a": 1,
+          "w": "resmgr_attach 完成「路径 → 你的处理函数」的绑定。挂上之后 /dev/temp0 才存在，访问它就会走进你注册的函数。"
+        },
+        {
+          "q": "要下发带结构体参数的命令（而不是读字节流），应该用哪个接口？",
+          "o": [
+            "read",
+            "write",
+            "devctl"
+          ],
+          "a": 2,
+          "w": "devctl 支持命令号加输入/输出结构，等价于 Linux 的 ioctl，是结构化设备控制的正规做法。"
+        }
+      ],
+      "task": "把上面的模板改成「可写」：应用 `echo 80 > /dev/backlight` 能把亮度设为 80，`cat /dev/backlight` 读回当前值。要求 write 里做范围校验（0~100），越界返回 EINVAL。写完后用 shell 验证三条：正常写、越界写、读回。",
+      "recap": [
+        "QNX 驱动的规范形态是资源管理器：resmgr_attach 挂成 /dev 路径，上层用 open/read/write/devctl 访问。",
+        "三段结构是 connect 函数表、io 函数表、attr；主循环是 dispatch_block + dispatch_handler。",
+        "自己 MsgReply 就返回 _RESMGR_NPARTS(0)；结构化命令用 devctl，不要用 read/write 硬塞结构体。"
+      ]
+    },
+    {
+      "id": "s16-08",
+      "title": "QNX 现场命令：pidin / slog2info / on -T 三板斧",
+      "from": [
+        9
+      ],
+      "level": "实战",
+      "minutes": 26,
+      "hook": "车里出问题，你手里通常没有 IDE，只有一个串口。会几条 QNX 命令，比会写代码更能救场。",
+      "scene": "测试报「仪表启动后 3 秒才出画面，之后偶发卡顿」。你只有一根串口线接到 QNX 侧，没有图形界面、没有 gdb。你需要用命令行在十分钟内判断：是某个服务启动慢？是 CPU 被抢？还是日志把存储写满了？",
+      "analogy": "这三条命令像医生的三件工具：pidin 是听诊器（看谁在跳、跳得急不急），slog2info 是病历本（之前发生过什么），on -T 是远程会诊（让另一个节点也报一下情况）。先听后翻病历，必要时请别的科室一起看。",
+      "goal": "能用 pidin 定位 CPU 占用与阻塞点，用 slog2info 查系统日志与崩溃记录，用 on -T 在一台机器上操作另一个节点；并能把这套组合用在一个「启动慢 + 偶发卡顿」的真实排查里。",
+      "terms": [
+        {
+          "k": "pidin",
+          "v": "QNX 的进程/线程查看命令，相当于 Linux 的 ps 加 top 的合体，能看到优先级与阻塞状态。"
+        },
+        {
+          "k": "slog2info",
+          "v": "读取 slog2 系统日志的命令。QNX 的日志统一走 slog2，应用与内核都往里写。"
+        },
+        {
+          "k": "on -T",
+          "v": "在指定节点上执行命令。配合 qnet 使用，可以在 A 机器上直接跑 B 机器的命令。"
+        },
+        {
+          "k": "qnet",
+          "v": "QNX 的透明分布式网络协议（lsm-qnet.so）。挂载后各节点共享路径空间与进程视图。"
+        },
+        {
+          "k": "use",
+          "v": "查看某个命令的用法，相当于 QNX 上的简版 man。记不住参数时最有用。"
+        },
+        {
+          "k": "nicinfo",
+          "v": "查看网卡状态与收发统计，排查网络不通时的第一站。"
+        },
+        {
+          "k": "mount -T io-pkt",
+          "v": "挂载网络栈或协议模块，如 mount -T io-pkt lsm-qnet.so 启动 qnet。"
+        }
+      ],
+      "points": [
+        "pidin 是现场第一命令。先看进程在不在，再看优先级和状态，最后看 CPU 占用，三步就能缩小范围。",
+        "slog2info 是统一日志入口。内核、驱动、应用都写 slog2，崩溃前后的记录往往就在这里。",
+        "on -T 依赖 qnet。它让你在一台机器上直接看另一台的进程和日志，跨 VM 排查时非常有用（前提是网络互通）。",
+        "QNX 没有 dmesg 也没有 logcat，别拿 Linux 的习惯硬套。命令名字不同、机制也不同。",
+        "排查顺序建议：先 pidin 看有没有异常进程 → 再 slog2info 看有没有反复报错 → 最后才上 gdb 或加日志。"
+      ],
+      "steps": [
+        {
+          "t": "先确认进程都在",
+          "d": "pidin 看进程列表，确认仪表服务、信号服务、显示服务是否都起来了。少一个就是启动顺序或依赖问题，不用往下查。"
+        },
+        {
+          "t": "再看谁在占 CPU",
+          "d": "用 pidin 的排序参数按 CPU 时间排序，找出长期占用的进程。注意看的是「线程」不是「进程」，卡顿往往由单线程引起。"
+        },
+        {
+          "t": "看状态判断阻塞",
+          "d": "RECEIVE 是服务空闲，READY 是抢 CPU，SEM/COND 是等锁。如果高优先级线程长期卡在等锁，就是锁竞争或优先级反转。"
+        },
+        {
+          "t": "翻系统日志",
+          "d": "slog2info 看是否有反复出现的错误、驱动超时、服务重启记录。-w 参数可以持续跟踪。"
+        },
+        {
+          "t": "跨节点一起看",
+          "d": "挂载 qnet 后用 on -T <节点名> pidin，直接看另一个节点的进程。双系统场景下可以一台串口看两个系统。"
+        },
+        {
+          "t": "固定证据再动手",
+          "d": "把 pidin 输出、slog2info 片段、复现时间点一起记录下来。现场问题最怕「改完好了但不知道为什么好」。"
+        }
+      ],
+      "code": {
+        "title": "现场排查的命令组合（按顺序执行）",
+        "body": "# ── 1. 进程都在吗 ──\npidin\npidin | grep -E \"cluster|display|can|name\"\n\n# ── 2. 谁在吃 CPU（按 CPU 时间排序）──\npidin -F \"%a %b %N %p %J\"\n\n# ── 3. 某个进程的线程明细与优先级 ──\npidin -p 16403\n\n# ── 4. 看它的命令行参数，确认配置对不对 ──\npidin -p 16403 arguments\n\n# ── 5. 系统日志（-w 持续跟踪）──\nslog2info\nslog2info -w\n\n# ── 6. 跨节点：在 A 机器上跑 B 机器的命令 ──\nmount -T io-pkt lsm-qnet.so      # 先挂 qnet，节点间才互相可见\non -T qnx-node2 pidin\non -T qnx-node2 slog2info\n\n# ── 7. 网络不通时先看网卡 ──\nnicinfo\n\n# ── 8. 确认服务注册到哪个命名空间 ──\nls /dev/name/local\nls /dev/name/global\n\n# ── 9. 记不住参数就查 ──\nuse pidin\nuse slog2info",
+        "note": "按这个顺序走，能覆盖大部分现场问题。几个实战经验：① `on -T` 必须先把 qnet 挂上，否则节点列表是空的，报错信息还很不直观；② slog2info 的输出量可能非常大，现场一定要先 `slog2info | grep -i error` 或用时间过滤，别直接刷屏；③ pidin 的列在不同 QNX 版本略有差异，用 `use pidin` 确认当前版本的参数，别照抄网上的老帖子。"
+      },
+      "car": "座舱项目的标准配置是：QNX 侧留一路调试串口，Android 侧留 adb。双系统出问题时，先用 QNX 串口看仪表是否正常，再用 adb 看中控。如果两边都正常但功能不通，那问题就在跨系统通道上——这时用 on -T 或 name-server 的 lssvc 确认服务是否注册成功。",
+      "pitfalls": [
+        "用 Linux 的命令习惯查 QNX：没有 dmesg、没有 top、没有 logcat。用错命令会得到「command not found」，然后误判成环境坏了。",
+        "on -T 不生效就怀疑命令写错。九成是没挂 qnet 或者节点名不对，先用 nicinfo 和节点列表确认。",
+        "slog2info 直接刷屏。日志量大时会掩盖关键错误，一定要加 grep 或时间过滤。",
+        "只看进程不看线程。QNX 按线程调度，一个进程里某个线程跑飞了，进程整体 CPU 看起来并不高，但界面已经卡了。"
+      ],
+      "quiz": [
+        {
+          "q": "QNX 上要看系统日志，应该用哪个命令？",
+          "o": [
+            "dmesg",
+            "logcat",
+            "slog2info"
+          ],
+          "a": 2,
+          "w": "QNX 的日志统一走 slog2，用 slog2info 读取。dmesg 和 logcat 分别是 Linux 与 Android 的命令，QNX 上不存在。"
+        },
+        {
+          "q": "`on -T node2 pidin` 执行失败，最可能的原因是？",
+          "o": [
+            "pidin 不支持远程执行",
+            "没有挂载 qnet，节点间不可见",
+            "需要 root 权限"
+          ],
+          "a": 1,
+          "w": "on -T 依赖 qnet 提供的透明分布式能力。没挂 lsm-qnet.so 时其他节点不可见，命令自然失败。"
+        },
+        {
+          "q": "pidin 里发现某线程长期处于 READY 但界面卡顿，说明？",
+          "o": [
+            "它在等服务消息",
+            "它想跑但拿不到 CPU，被更高优先级线程占了",
+            "它已经崩溃"
+          ],
+          "a": 1,
+          "w": "READY 表示就绪待调度。长期 READY 说明有更高优先级的线程一直占着 CPU，需要顺着优先级排序往上找。"
+        }
+      ],
+      "task": "在你的 QNX 环境里按本课顺序执行一遍命令，把输出整理成一份「体检报告」：进程数、CPU 占用最高的三个线程、日志里最近的三条错误、系统各节点是否可见。这份报告就是以后排查问题的基线。",
+      "recap": [
+        "QNX 现场三板斧：pidin 看进程与线程、slog2info 看日志、on -T 跨节点执行。",
+        "pidin 要看到线程粒度，RECEIVE 是正常态，长期 READY 才是抢不到 CPU 的信号。",
+        "别拿 Linux 的命令习惯套 QNX；on -T 依赖 qnet，网络不通先看 nicinfo。"
+      ]
+    },
+    {
+      "id": "s16-09",
+      "title": "双系统有四种做法：从两块板子到一颗芯片",
+      "from": [
+        10
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "「双系统」这三个字，可能指两块主板、一颗芯片上的两个虚拟机、或者一个系统里的两个容器。成本差十倍，隔离强度也差十倍。",
+      "scene": "产品经理说「我们要做双系统座舱，仪表和娱乐分开」。你追问一句「是双 SOC 还是单 SOC 虚拟化」，对方愣住了。这个区别直接决定 BOM 成本、启动时间、能不能共享屏幕，也决定你后面三个月是写驱动还是写虚拟机配置。",
+      "analogy": "四种做法像四种分居方案：双 SOC 是买两套房，各过各的，最贵最清净；Hypervisor 是把一套房隔成两户，共用承重墙和水电（隔离到位，成本可控）；单 SOC 双系统是在一个房间里拉帘子，看得见摸得着，出事就串；容器是同住一间房分上下铺，最省但毫无隐私。",
+      "goal": "能说出双系统四种形态的隔离强度、成本与适用场景，并解释为什么主流选择「单 SOC + Hypervisor」而不是更便宜或更彻底的方案；能判断一个需求该用哪种形态。",
+      "terms": [
+        {
+          "k": "双 SOC 方案",
+          "v": "仪表与中控各用一颗芯片，各自跑自己的 OS，通过 CAN/以太网通信。隔离最彻底，成本最高。"
+        },
+        {
+          "k": "Hypervisor 方案",
+          "v": "一颗 SOC 上跑虚拟机监控器，切出多个 VM 分别跑 QNX 与 Android。当前座舱主流。"
+        },
+        {
+          "k": "单 SOC 双系统（无虚拟化）",
+          "v": "两个 OS 在同一颗芯片上分时或分核运行，靠内存分区隔离。实现少见，隔离弱。"
+        },
+        {
+          "k": "容器/进程隔离",
+          "v": "同一个 OS 内用命名空间、cgroup 隔离出两个「环境」。成本最低，但共享内核，安全等级上不去。"
+        },
+        {
+          "k": "BOM 成本",
+          "v": "Bill of Materials，物料清单成本。少一颗 SOC 能省下的不只是芯片钱，还有 PCB、散热、线束。"
+        },
+        {
+          "k": "隔离强度",
+          "v": "一个系统出故障时，另一个系统不受影响的程度。硬隔离 > 虚拟化 > 分区 > 容器。"
+        },
+        {
+          "k": "共享外设",
+          "v": "屏幕、音频、摄像头、GPU 等需要被两个系统共同使用的硬件。共享越深，隔离设计越复杂。"
+        }
+      ],
+      "points": [
+        "双 SOC 隔离最彻底：一颗芯片烧了另一颗照跑，但成本高、体积大、跨系统通信必须走外部总线（CAN/以太网）。",
+        "单 SOC + Hypervisor 是当前主流：一颗芯片切两个 VM，内存与中断由 Hypervisor 隔离，成本比双 SOC 低一个量级。",
+        "单 SOC 双系统（无虚拟化）很少见：两个 OS 共享 MMU 与中断控制器，一个越界就互相踩，安全等级撑不起来。",
+        "容器方案最省，但共享内核——内核 panic 时两个「系统」一起死，功能安全上不可接受，只能用于同一安全等级的业务拆分。",
+        "判断标准是「故障域」：你要求「仪表绝不能因为中控崩溃而黑屏」，那就必须虚拟化或硬隔离，容器和分区都做不到。"
+      ],
+      "steps": [
+        {
+          "t": "先问要隔离到什么程度",
+          "d": "如果要求「中控重启时仪表完全不受影响」，故障域必须彻底分开，那就排除容器与无虚拟化分区方案。"
+        },
+        {
+          "t": "再算成本账",
+          "d": "双 SOC 要多一颗芯片、一套电源与散热、一路外部总线，整车成本与布线都上去。能用一颗芯片解决就不会用两颗。"
+        },
+        {
+          "t": "看要不要共享屏幕与音频",
+          "d": "座舱常见需求是「仪表与中控共用一个物理屏的不同区域」或「共享功放」，这需要底层有仲裁机制，Hypervisor 天然提供，双 SOC 反而难做。"
+        },
+        {
+          "t": "看认证要求",
+          "d": "仪表要 ASIL-B 及以上，意味着隔离机制本身要可认证。Hypervisor 有认证版本，容器与分区方案没有对应证据链。"
+        },
+        {
+          "t": "得出主流选择",
+          "d": "单 SOC + Hypervisor：成本接近单系统，隔离接近双系统，还能共享屏幕与音频，这是它在座舱里胜出的原因。"
+        },
+        {
+          "t": "保留例外判断",
+          "d": "低端车型可能仍用双 SOC（省软件复杂度）；同一安全等级的多个业务可以用容器拆分。形态没有高低，只有匹配。"
+        }
+      ],
+      "code": {
+        "title": "四种形态的对照（按故障域与成本排序）",
+        "body": "# 形态                     故障域        跨系统通道        典型成本   适用\n# ---------------------------------------------------------------------------\n# 双 SOC（硬隔离）          完全独立       CAN / 车载以太网   最高      高端/冗余方案\n# 单 SOC + Hypervisor       内存与中断隔离 共享内存 / 虚拟网  中        当前座舱主流\n# 单 SOC 双系统（无虚拟化） 弱，共享 MMU   直接内存 / 软中断  较低      少见，风险高\n# 容器 / 进程隔离            几乎没有      本地 socket / Binder 最低     同等级业务拆分\n\n# 一颗 SOC 上的资源切分（典型座舱）\nCPU  core0-1  -> VM(QNX)     仪表、安全监控\nCPU  core2-7  -> VM(Android) 中控、应用生态\nRAM  低地址段  -> VM(QNX)     独立物理页，stage-2 隔离\nRAM  高地址段  -> VM(Android)\nGPU  分时或分区 -> 两侧共用，由 Hypervisor 调度\n显示 两个 CRTC  -> 一路给仪表，一路给中控\n音频 两条 PCM    -> 仪表提示音独立于娱乐音频",
+        "note": "看第三列「跨系统通道」最能分辨形态：双 SOC 只能走外部总线，所以延迟高、带宽低；Hypervisor 方案可以走共享内存，延迟低到微秒级；容器方案直接走本地 socket，最快但毫无隔离。所以「跨系统通信要低延迟」这个需求本身，就会把你推向虚拟化方案而不是双 SOC。"
+      },
+      "car": "国内主流座舱平台基本走单 SOC + Hypervisor 路线：一颗座舱芯片上，QNX 侧负责仪表与安全相关显示，Android 侧负责中控应用生态。低端车型为了省软件成本仍有双 SOC 方案；同一安全等级的多应用拆分则更多用容器。",
+      "pitfalls": [
+        "把「双系统」默认理解成两个虚拟机。它也可能指两块板子或两个容器，需求评审时一定要先把形态问清楚。",
+        "以为容器能满足功能安全隔离。容器共享内核，内核崩溃时全部业务一起死，无法给仪表提供故障隔离。",
+        "忽略共享外设的复杂度。屏幕、GPU、音频一旦共享，仲裁逻辑就变成项目最大的风险点，比虚拟机配置本身难得多。"
+      ],
+      "quiz": [
+        {
+          "q": "当前座舱主流的双系统形态是？",
+          "o": [
+            "双 SOC 各跑一个系统",
+            "单 SOC + Hypervisor 切两个 VM",
+            "一个系统里跑两个容器"
+          ],
+          "a": 1,
+          "w": "单 SOC + Hypervisor 在成本与隔离之间取得平衡：比双 SOC 省一颗芯片，比容器可靠得多，还能共享屏幕与音频。"
+        },
+        {
+          "q": "容器方案不能用于仪表隔离的根本原因是？",
+          "o": [
+            "容器性能太差",
+            "容器共享同一个内核，内核故障会导致两侧一起崩溃",
+            "容器不支持图形"
+          ],
+          "a": 1,
+          "w": "容器的隔离依赖内核的命名空间与 cgroup，内核本身是共享的。内核 panic 时所有容器一起死，无法满足「仪表不受中控影响」的要求。"
+        },
+        {
+          "q": "判断该用哪种形态，最先要问的问题是？",
+          "o": [
+            "预算多少",
+            "要求隔离到什么程度（故障域多大）",
+            "团队会哪种技术"
+          ],
+          "a": 1,
+          "w": "先定故障域，再谈成本与技术。故障域要求决定了下限，成本决定上限，两者夹出来的区间里再选型。"
+        }
+      ],
+      "task": "找一份公开的座舱平台资料（如某款主流座舱芯片的方案介绍），列出它的 CPU 核数、内存大小、支持几路显示，然后推演：如果要在它上面跑 QNX + Android，你会怎么分配 CPU、内存与显示通道？写出分配表并说明理由。",
+      "recap": [
+        "双系统有四种形态：双 SOC、单 SOC+Hypervisor、单 SOC 双系统、容器，隔离强度与成本依次下降。",
+        "主流是单 SOC + Hypervisor：省一颗芯片，又能保住内存与中断级隔离，还能共享屏幕音频。",
+        "选型先定故障域，再看成本；容器共享内核，无法为仪表提供安全隔离。"
+      ]
+    },
+    {
+      "id": "s16-10",
+      "title": "Hypervisor 怎么把一颗芯片切成两个世界",
+      "from": [
+        11
+      ],
+      "level": "高阶",
+      "minutes": 34,
+      "hook": "两个系统都以为自己独占整颗芯片：有自己的内存、自己的中断、自己的 CPU。让这个幻觉成立的东西，叫 stage-2 页表。",
+      "scene": "你在 Android 侧访问一个物理地址，结果触发了 stage-2 fault 被 Hypervisor 拦下。日志里只有一行看不懂的异常。你需要理解 EL2、stage-2 翻译与 vGIC 注入这套机制，才能判断是配置写错、还是两个 VM 抢了同一段物理内存。",
+      "analogy": "Hypervisor 像一栋写字楼的物业。每家公司（VM）拿到的门牌号都是「1 楼 101」，但物业手里的对照表把它翻译成真实房间。A 公司永远走不到 B 公司的房间，因为它根本不知道真实地址。物业还管着访客（中断）：所有访客先到前台，由物业决定送去哪家公司。",
+      "goal": "能说清 Type-1 与 Type-2 的区别，画出 ARMv8 的 EL0/EL1/EL2/EL3 四级与 stage-1/stage-2 两级地址翻译；能解释为什么「guest 以为自己独占内存」和「中断必须先到 Hypervisor」这两件事是隔离的基础。",
+      "terms": [
+        {
+          "k": "Type-1 Hypervisor",
+          "v": "裸机型，直接跑在硬件上，不需要宿主操作系统。车机上的 QNX Hypervisor 属于这一类。"
+        },
+        {
+          "k": "Type-2 Hypervisor",
+          "v": "宿主型，跑在一个操作系统之上（如桌面上的 VMware）。延迟与可控性都不适合车规。"
+        },
+        {
+          "k": "EL0 ~ EL3",
+          "v": "ARMv8 的四个异常级：EL0 应用、EL1 内核、EL2 Hypervisor、EL3 安全监控（TrustZone）。"
+        },
+        {
+          "k": "stage-1 翻译",
+          "v": "guest 内部的页表，把 guest 虚拟地址 VA 翻译成 guest 物理地址 IPA。由 guest 自己的 OS 管理。"
+        },
+        {
+          "k": "stage-2 翻译",
+          "v": "Hypervisor 的页表，把 IPA 再翻译成真实物理地址 PA。guest 改不了它，这就是隔离的根基。"
+        },
+        {
+          "k": "vCPU",
+          "v": "虚拟 CPU。Hypervisor 把物理 CPU 的时间片分给各 VM 的 vCPU，guest 以为自己一直在跑。"
+        },
+        {
+          "k": "vGIC",
+          "v": "虚拟中断控制器。物理中断先进 Hypervisor，再由它注入到对应 guest，避免中断直送造成越权。"
+        },
+        {
+          "k": "HCR_EL2",
+          "v": "Hypervisor 配置寄存器，控制 guest 的哪些操作会陷入（trap）到 EL2，是虚拟化的总开关之一。"
+        },
+        {
+          "k": "VTTBR_EL2",
+          "v": "stage-2 页表基址寄存器。切换 guest 时换掉它，就等于换了一套地址映射。"
+        }
+      ],
+      "points": [
+        "隔离的核心是两级翻译：guest 只掌握 stage-1（VA→IPA），stage-2（IPA→PA）在 Hypervisor 手里，guest 无权修改。",
+        "所以 guest 里看到的「物理地址」是假的。它以为自己在写 0x80000000，实际可能落在完全不同的物理页上。",
+        "中断必须先进 Hypervisor（EL2），由 vGIC 注入 guest。如果中断直送 guest，一个 VM 就能收到别人的中断。",
+        "vCPU 是调度单位：物理 CPU 按时间片分给各 vCPU，guest 察觉不到自己被切过，这就是「以为自己独占 CPU」。",
+        "HCR_EL2 决定哪些指令和寄存器访问会陷入。配置错的表现往往是 guest 起不来或性能异常，而不是报一个明确的错。"
+      ],
+      "steps": [
+        {
+          "t": "先分清两级翻译",
+          "d": "guest 的 OS 建 stage-1 页表，把应用虚拟地址翻译成 guest 物理地址 IPA；Hypervisor 建 stage-2 页表，把 IPA 翻译成真实 PA。两段拼接才落到硬件。"
+        },
+        {
+          "t": "看谁掌握开关",
+          "d": "stage-1 由 guest 自己管，它想怎么映射都行；stage-2 由 Hypervisor 管，guest 完全看不到也改不了。隔离就建立在这个不对称上。"
+        },
+        {
+          "t": "理解内存隔离如何成立",
+          "d": "Hypervisor 给每个 VM 分配不同的 IPA 区间，并在 stage-2 里映射到不同的真实物理页。A 的 IPA 在 B 的 stage-2 表里根本没有有效映射。"
+        },
+        {
+          "t": "看中断怎么进 VM",
+          "d": "物理中断先到 EL2，Hypervisor 判断该给哪个 VM，再通过 vGIC 注入。guest 看到的是一颗「自己的」中断控制器，实际是虚拟的。"
+        },
+        {
+          "t": "看 CPU 怎么被切",
+          "d": "Hypervisor 把物理 CPU 时间片分给各 vCPU，靠定时器触发切换。guest 的 OS 只是在调度自己的线程，不知道自己也被别人调度着。"
+        },
+        {
+          "t": "最后看设备怎么给",
+          "d": "设备三种给法：全模拟（最慢）、virtio 半虚拟化（较快）、直通（最快但设备被独占）。选哪种取决于性能要求与是否需要共享。"
+        }
+      ],
+      "code": {
+        "title": "ARMv8 虚拟化的四个异常级与两个关键寄存器",
+        "body": "/* ── 异常级分工（ARMv8-A）── */\nEL0   应用           guest 里的 App\nEL1   guest 内核     QNX OS / Android kernel\nEL2   Hypervisor     地址翻译、中断注入、vCPU 调度\nEL3   Secure Monitor TrustZone，安全世界入口\n\n/* ── 两级地址翻译 ── */\nguest 虚拟地址 VA\n   │  stage-1（guest 自己的页表，TTBR0_EL1/TTBR1_EL1）\n   ▼\nguest 物理地址 IPA\n   │  stage-2（Hypervisor 的页表，VTTBR_EL2 指向）\n   ▼\n真实物理地址 PA\n\n/* ── 两个关键寄存器 ── */\nHCR_EL2     Hypervisor Configuration Register\n            控制 guest 的哪些操作会 trap 到 EL2（如 MMIO 访问、系统寄存器读写）\nVTTBR_EL2   Virtual Translation Table Base Register\n            指向当前 VM 的 stage-2 页表；切换 VM 就是换掉它\n\n/* ── 典型 trap 场景：guest 访问未映射的 IPA ── */\nstage-2 translation fault\n  -> 陷入 EL2\n  -> Hypervisor 决定：注入 fault 给 guest，或代为模拟（如 MMIO 设备寄存器）",
+        "note": "把这张图记住三句话就够了：① guest 管 stage-1，Hypervisor 管 stage-2，所以 guest 改不了真实映射；② 中断先进 EL2，所以 A 收不到 B 的中断；③ 换 VM 就是换 VTTBR_EL2，一换地址空间就整套换了。看到「stage-2 translation fault」这类日志时，第一反应应该是「这个 IPA 在该 VM 的 stage-2 表里没建立映射」，而不是「内存坏了」。"
+      },
+      "car": "座舱平台上的实际分配是：QNX VM 拿到低端物理内存与核 0~1，Android VM 拿到高端内存与剩余核，两侧的 stage-2 表互不可见。GPU 一般做分区或分时共享，显示控制器按 CRTC 分给两个 VM。这套配置一旦写错，典型症状是 Android 侧花屏或 QNX 侧访问越界被 stage-2 拦下。",
+      "pitfalls": [
+        "以为 guest 里的「物理地址」是真地址。它在 IPA 层面，落到哪块真实内存由 stage-2 决定，拿 IPA 去算硬件寄存器地址必然错。",
+        "以为 Hypervisor 只是「分 CPU」。真正撑起隔离的是 stage-2 页表与中断注入，CPU 分时只是表象。",
+        "把 Type-2 方案用到车机上。宿主型虚拟化依赖一个完整操作系统做底座，延迟与可控性都达不到车规要求。",
+        "忽略 HCR_EL2 的 trap 配置。该 trap 的没 trap，guest 就能直接碰不该碰的寄存器，隔离形同虚设。"
+      ],
+      "quiz": [
+        {
+          "q": "guest 里看到的「物理地址」实际上是？",
+          "o": [
+            "真实物理地址",
+            "中间物理地址 IPA，还要经 stage-2 才落到真实内存",
+            "虚拟地址"
+          ],
+          "a": 1,
+          "w": "这就是两级翻译的核心：guest 只掌握 stage-1，得到 IPA；stage-2 由 Hypervisor 掌握，才翻译到真实 PA。"
+        },
+        {
+          "q": "为什么中断必须先到 Hypervisor 再注入 guest？",
+          "o": [
+            "为了省电",
+            "否则一个 VM 可能收到别的 VM 的中断，隔离被破坏",
+            "因为 guest 不支持中断"
+          ],
+          "a": 1,
+          "w": "中断归属必须由 Hypervisor 裁决。直送会导致中断越权，vGIC 的作用就是先截获再按归属注入。"
+        },
+        {
+          "q": "切换 VM 时，最关键的寄存器动作是？",
+          "o": [
+            "换 VTTBR_EL2，切到该 VM 的 stage-2 页表",
+            "清空所有寄存器",
+            "重启 CPU"
+          ],
+          "a": 0,
+          "w": "VTTBR_EL2 指向当前 VM 的 stage-2 页表。换掉它等于换了一整套地址映射，VM 之间的地址空间由此完全隔离。"
+        }
+      ],
+      "task": "查你手上芯片的 TRM（技术参考手册）中关于虚拟化的章节，找到 stage-2 翻译与 vGIC 的描述，摘出三条与你原本理解不同的点。如果没有 TRM，就用 ARMv8 架构手册的虚拟化章节代替，重点看 HCR_EL2 的 trap 位。",
+      "recap": [
+        "Hypervisor 靠两级翻译隔离内存：guest 管 stage-1，Hypervisor 管 stage-2，guest 无权修改真实映射。",
+        "中断先进 EL2 再由 vGIC 注入，保证一个 VM 收不到另一个 VM 的中断。",
+        "换 VM 就是换 VTTBR_EL2；看到 stage-2 translation fault 先怀疑映射没建立，而不是内存坏了。"
+      ]
+    },
+    {
+      "id": "s16-11",
+      "title": "一芯双 VM：把资料里那张座舱架构图逐层拆开",
+      "from": [
+        12
+      ],
+      "level": "进阶",
+      "minutes": 32,
+      "hook": "那张架构图只有两层底座和两个方框，但它解释了为什么仪表能跑 QNX、中控能跑 Android，还能共用一块屏和一套功放。",
+      "scene": "架构评审会上，有人贴出一张座舱软件架构图：左边 VM QNX 仪表，右边 VM Android 中控，底下是 Hypervisor 和 SOC。领导问「为什么两边各有一套 Infrastructure？为什么 QNX 侧还有个 Driver Info platform？」你必须能一层层讲明白，而不是念标签。",
+      "analogy": "这像一个商场里两家店：各自有自己的装修风格和员工（应用与运行时），各自有自己的收银系统（OS），但共用同一栋楼的承重结构、水电总闸和消防通道（Hypervisor 与 SOC）。共用部分由物业统一管，谁也不能私接电线。",
+      "goal": "能把「智能座舱芯片 → Hypervisor → 两个 VM → 各自内部四层」完整讲一遍，说清每一层为什么存在、两侧为什么对称、Infrastructure 层为什么要两边各有一套；并能据此判断一个新功能该放进哪一侧。",
+      "terms": [
+        {
+          "k": "VM（Virtual Machine）",
+          "v": "虚拟机。图里指 Hypervisor 切出来的两个执行环境，各自跑一个完整操作系统。"
+        },
+        {
+          "k": "Runtime Services",
+          "v": "运行时服务层。提供语言运行时、基础库、进程管理等，是应用与 OS 之间的支撑层。"
+        },
+        {
+          "k": "Driver Info platform",
+          "v": "驾驶信息平台。QNX 侧承载仪表业务逻辑的中间层，负责把车辆信号加工成可显示的驾驶信息。"
+        },
+        {
+          "k": "Cluster / HUD / Console",
+          "v": "仪表、抬头显示、中控控制台。图里 QNX 侧承载这三类应用。"
+        },
+        {
+          "k": "Infrastructure 层",
+          "v": "基础设施层，图里标注为 Framework e.g. Screen, Audio。负责屏幕、音频等共享资源的接入。"
+        },
+        {
+          "k": "对称设计",
+          "v": "两个 VM 内部层次结构一致（应用→框架→基础设施→OS），便于团队分工与复用工程规范。"
+        },
+        {
+          "k": "共享资源仲裁",
+          "v": "屏幕、音频、GPU 被两个 VM 共用时，由 Hypervisor 与硬件分配决定谁在什么时刻用哪一部分。"
+        }
+      ],
+      "points": [
+        "整张图是「两层底座 + 两个对称的 VM」：底座是 SOC 与 Hypervisor，上面是 QNX VM 与 Android VM。",
+        "两个 VM 内部层次刻意做成对称的：应用层 → 运行时 → 基础设施 → OS。对称带来团队分工清晰、工程规范可复用。",
+        "QNX 侧多一个 Driver Info platform，因为仪表业务需要把原始车辆信号加工成驾驶信息，这层逻辑不属于通用框架。",
+        "两侧各有一套 Infrastructure，是因为屏幕与音频是「共享物理资源」，每个 VM 都需要一套本地框架去申请与使用属于自己的那部分。",
+        "Android 侧没有 Driver Info platform 但有完整 Android Framework，因为它的核心价值是应用生态，不是仪表业务。",
+        "判断新功能放哪侧的问法：它出错会不会影响驾驶安全？会 → QNX；只是体验 → Android；需要两边都能用 → 放服务层，走跨系统通道。"
+      ],
+      "steps": [
+        {
+          "t": "从最底下看起",
+          "d": "最底层是智能座舱芯片（SOC），一颗芯片提供 CPU、内存、GPU、显示与音频控制器，所有资源都从这里出来。"
+        },
+        {
+          "t": "往上第二层是 Hypervisor",
+          "d": "它把 SOC 的资源切分给两个 VM，并负责 stage-2 地址隔离与中断注入。这一层是「双系统」成立的前提。"
+        },
+        {
+          "t": "左侧看 QNX VM 内部",
+          "d": "从下往上：QNX OS → Infrastructure（Screen/Audio）→ Driver Info platform + Runtime Services → Cluster/HUD/Console 应用。仪表业务逻辑集中在 Driver Info platform。"
+        },
+        {
+          "t": "右侧看 Android VM 内部",
+          "d": "从下往上：Android OS → Infrastructure（Screen/Audio）→ Android Framework + Runtime Services → Android Application。生态能力集中在 Framework 之上。"
+        },
+        {
+          "t": "对照两侧的「同与不同」",
+          "d": "相同的是分层结构（都有 Infrastructure 与 Runtime Services），不同的是业务核心（QNX 有 Driver Info platform，Android 有完整应用框架）。"
+        },
+        {
+          "t": "最后看共享与隔离的边界",
+          "d": "屏幕与音频是两侧都要用的，所以各有一套 Infrastructure 去接入属于自己的通道；真正的仲裁在 Hypervisor 与硬件层完成，任何一侧都不能独占整块屏。"
+        }
+      ],
+      "code": {
+        "title": "资料原图的层次结构（逐层抄录并加注释）",
+        "body": "# ┌─────────────────────┬─────────────────────┐  ← 资料原图逐层抄录\n# │ VM QNX 仪表信息系统 │ VM Android 中控系统 │\n# ├─────────────────────┼─────────────────────┤\n# │ Cluster & HUD &     │ Android Application │\n# │ Console applications│                     │\n# │ Driver Info platform│ Android Framework   │\n# │ Runtime Services    │ Runtime Services    │\n# │ Infrastructure      │ Infrastructure      │\n# │  (Framework e.g.    │  (Framework e.g.    │\n# │   Screen, Audio)    │   Screen, Audio)    │\n# │ QNX OS              │ Android OS          │\n# └─────────────────────┴─────────────────────┘\n# │                Hypervisor                 │\n# │            智能座舱芯片（SOC）            │\n# ─────────────────────────────────────────────\n\n# 两侧对称的五层（便于对照记忆）\n# 层级      VM QNX 侧                     VM Android 侧\n# 应用层    Cluster/HUD/Console           Android Application\n# 平台层    Driver Info platform          Android Framework\n# 运行时    Runtime Services              Runtime Services\n# 基础设施  Infrastructure(Screen/Audio)  Infrastructure(Screen/Audio)\n# 系统层    QNX OS                        Android OS\n\n# 共享物理资源（由 Hypervisor 与硬件分配）\n# Display  -> 仪表 CRTC / 中控 CRTC\n# Audio    -> 仪表提示音通道 / 娱乐音频通道\n# GPU      -> 分区或分时共用\n# Touch    -> 按屏幕归属分别送进对应 VM",
+        "note": "看图时最容易被跳过的是两侧的 Infrastructure 层。它存在的原因很实在：屏幕和音频是共享的物理资源，两个 VM 都必须有一套本地框架去「申请并使用属于自己的那一份」。所以这层不是重复建设，而是各自接入共享资源的入口。另外注意 QNX 侧的 Driver Info platform 是整张图里唯一不对称的层——它正是仪表业务的核心，也是 QNX 侧团队主要写代码的地方。"
+      },
+      "car": "这个架构直接决定团队分工：QNX 侧团队主要工作在 Driver Info platform 与 Infrastructure，交付仪表界面与安全相关显示；Android 侧团队工作在 Framework 之上，交付中控应用与生态接入。两侧的联调点在 Infrastructure 与跨系统服务，而不是应用层。",
+      "pitfalls": [
+        "以为两个 VM 里的 Infrastructure 是重复建设。它是各自接入共享屏幕/音频的入口，两侧都需要，不能合并。",
+        "把 Driver Info platform 当成可有可无的中间层。仪表业务逻辑（信号加工、报警优先级、显示策略）几乎都在这里，删了就全塞进应用层，无法复用。",
+        "以为应用可以直接跨 VM 调对方。跨 VM 必须走受控通道（共享内存或跨系统通信中间件），应用层不能直接访问另一侧内存。"
+      ],
+      "quiz": [
+        {
+          "q": "两个 VM 内部为什么各有一套 Infrastructure（Screen/Audio）层？",
+          "o": [
+            "历史遗留的重复建设",
+            "屏幕与音频是共享物理资源，每个 VM 都需要本地框架接入属于自己的通道",
+            "为了占满架构图"
+          ],
+          "a": 1,
+          "w": "共享资源不等于共享代码。两个 VM 各有自己的操作系统与驱动模型，必须各自有一套本地框架去申请、配置、使用分配给自己的那部分屏幕与音频。"
+        },
+        {
+          "q": "QNX 侧独有的 Driver Info platform 负责什么？",
+          "o": [
+            "驱动安装",
+            "把车辆信号加工成驾驶信息，承载仪表业务逻辑",
+            "管理 USB 设备"
+          ],
+          "a": 1,
+          "w": "名字容易误解。它不是「驱动平台」，而是驾驶信息平台：把原始信号加工成车速、挡位、报警等可显示内容，是仪表业务的核心层。"
+        },
+        {
+          "q": "一个新功能该放哪一侧，最可靠的判断依据是？",
+          "o": [
+            "看哪边代码少",
+            "看它出错会不会影响驾驶安全",
+            "看哪边框架新"
+          ],
+          "a": 1,
+          "w": "安全影响决定侧别：影响驾驶安全放 QNX 侧；纯体验放 Android 侧；两边都要用就做成服务走跨系统通道。"
+        }
+      ],
+      "task": "照着这张图，把你现在（或熟悉）项目里的模块往两侧归类：列出至少 6 个模块，分别标到 QNX 侧或 Android 侧的具体层上。如果有模块两边都占，说明它应该是跨系统服务，并写出它的调用方向。",
+      "recap": [
+        "一芯双 VM 的架构是「SOC + Hypervisor」两层底座，上面是结构对称的 QNX VM 与 Android VM。",
+        "两侧都有 Infrastructure 是因为屏幕与音频是共享资源，各需本地框架接入自己的通道。",
+        "QNX 侧唯一不对称的 Driver Info platform 就是仪表业务核心；新功能按「是否影响驾驶安全」决定侧别。"
+      ]
+    },
+    {
+      "id": "s16-12",
+      "title": "虚拟设备与直通：GPU 给谁用、摄像头怎么分",
+      "from": [
+        13
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "两个系统都想用摄像头。直通给 Android，QNX 侧的倒车影像就没了；两边都模拟，性能又撑不住。设备虚拟化就是在这对矛盾里找平衡。",
+      "scene": "项目要同时满足两件事：Android 侧能开视频会议（用摄像头），QNX 侧挂倒挡 1.5 秒内出倒车影像（也用摄像头）。硬件只有一路摄像头。你必须在评审会上给出方案，并解释为什么不能简单「给 Android 直通」。",
+      "analogy": "设备虚拟化像公司里只有一台打印机。全模拟是「每个人把文件发给前台，前台代打」（谁都能用，但慢）；virtio 是「统一走网络打印协议」（快，但每台电脑得装驱动）；直通是「把打印机搬到某人桌上」（最快，但别人用不了）。倒车影像属于「老板随时要打」，所以不能把打印机搬走。",
+      "goal": "能说清全模拟、virtio 半虚拟化、直通三种设备给法的性能与隔离差异；能解释为什么 GPU 通常共享而摄像头常按场景切换；能说出 SMMU 在 DMA 隔离里的作用。",
+      "terms": [
+        {
+          "k": "全模拟（Emulation）",
+          "v": "Hypervisor 完全用软件模拟设备寄存器，guest 以为在操作真硬件。兼容性最好，性能最差。"
+        },
+        {
+          "k": "virtio",
+          "v": "半虚拟化标准。guest 装专用驱动，与 Hypervisor 用共享环队列通信，性能接近原生。"
+        },
+        {
+          "k": "直通（Passthrough）",
+          "v": "把真实设备直接分给某个 VM 独占。性能最好，但其他 VM 无法使用，且需要 IOMMU 保护。"
+        },
+        {
+          "k": "vdev",
+          "v": "QNX Hypervisor 里虚拟设备的称呼。配置里声明一个 vdev，guest 就多一个设备。"
+        },
+        {
+          "k": "SMMU",
+          "v": "ARM 的 IOMMU。给设备侧的 DMA 做地址翻译与权限检查，防止设备乱写别的 VM 内存。"
+        },
+        {
+          "k": "DMA 重映射",
+          "v": "设备发起 DMA 时，地址经 SMMU 翻译并校验归属，越界直接 fault。这是直通能安全使用的前提。"
+        },
+        {
+          "k": "共享环队列",
+          "v": "virtio 的核心结构。guest 与 Hypervisor 各读写环形缓冲区，靠通知机制推进，避免频繁陷入。"
+        },
+        {
+          "k": "设备分区",
+          "v": "把一块设备的不同通道/队列分给不同 VM，如 GPU 的不同上下文、网卡的不同队列。"
+        }
+      ],
+      "points": [
+        "性能排序是「直通 > virtio > 全模拟」，隔离强度却是「全模拟 > virtio > 直通」，三者永远在权衡。",
+        "直通的最大风险是 DMA：设备绕过 CPU 直接写内存，没有 SMMU 就能写穿到另一个 VM，虚拟化隔离形同虚设。",
+        "GPU 几乎总是共享而不是直通，因为它太贵、太难独占，且两个系统都要画界面。共享方式通常是分区或分时。",
+        "摄像头、音频这类「两边都要」的设备，常见做法是按场景切换归属，或者一侧走虚拟设备通道取流。",
+        "virtio 是性价比最高的选择：性能损失小、实现标准化、不需要独占硬件，适合网卡、块设备、控制台。"
+      ],
+      "steps": [
+        {
+          "t": "先列清设备归属表",
+          "d": "把每个外设列出来，标注「只给 QNX」「只给 Android」「两边都要」。两边都要的设备就是后面所有复杂度的来源。"
+        },
+        {
+          "t": "能虚拟化的优先虚拟化",
+          "d": "网卡、块设备、串口、控制台这类标准化程度高的设备，直接用 virtio，性能损失可接受，还能避免独占。"
+        },
+        {
+          "t": "必须独占的才直通",
+          "d": "GPU 的某些高性能通道、专用 DSP、硬件编解码器，如果无法虚拟化就直通，但必须确认 SMMU 已开启并配置了归属。"
+        },
+        {
+          "t": "处理「两边都要」的设备",
+          "d": "摄像头、音频、显示这类，方案有三种：按场景切换归属（倒挡时给 QNX）、一侧取流共享（Android 通过虚拟通道拿 QNX 采的流）、硬件分区。"
+        },
+        {
+          "t": "验证 DMA 隔离",
+          "d": "直通设备必须验证 SMMU 生效：故意让设备写一个不属于它的地址，应该触发 fault 而不是静默写入。这一步常被跳过，出事就是内存踩踏。"
+        },
+        {
+          "t": "最后压性能",
+          "d": "用真实业务跑一遍：virtio 网卡的吞吐、GPU 共享时的帧率、摄像头切换的耗时。虚拟化的代价必须用实测数字确认，不能靠猜。"
+        }
+      ],
+      "code": {
+        "title": "设备三种给法对照 + 直通必须查的 SMMU",
+        "body": "# ── 三种给法（性能 vs 隔离）──\n#                       性能      隔离      是否需要 guest 驱动   典型用途\n# 全模拟 Emulation      最差      最强      否                    老旧设备、调试\n# 半虚拟化 virtio       接近原生  较强      是（virtio 驱动）     网卡/块设备/控制台\n# 直通 Passthrough      原生      最弱*     否（用原生驱动）      专用 DSP、硬编解码\n#   * 有 SMMU 时隔离才成立，否则设备 DMA 可越界写别的 VM\n\n# ── virtio 常见设备（guest 侧看到的是标准设备）──\nvirtio-net        网卡\nvirtio-blk        块设备\nvirtio-console    串口控制台\nvirtio-gpu        图形（部分实现）\nvirtio-input      输入设备\n\n# ── 直通前必须在 Hypervisor/固件侧确认 ──\nSMMU 已使能，且该设备的 Stream ID 已绑定到目标 VM 的页表\n否则设备发起 DMA 时会直接写进别的 VM 的物理内存\n\n# ── 座舱典型归属表 ──\nDisplay     分区（两路 CRTC）    两侧各有自己的显示通道\nGPU         共享（分时/分区）    两边都要画界面，不直通\nCamera      按场景切换或取流共享 倒车影像优先给 QNX\nAudio       分区（两条 PCM）     仪表提示音与娱乐音频分开\nUSB         归属单侧 + 虚拟共享  视产品定义\nCAN/Ethernet 归属 QNX 或网关转发 车辆信号以 QNX 侧为主",
+        "note": "这张表最该记住的是那行带星号的注释：直通看起来最美——性能原生、不用写驱动，但它的隔离完全依赖 SMMU。如果 SMMU 没开或 Stream ID 没配对，一个直通设备发起 DMA 就能把另一个 VM 的内存写花，而且这种破坏是静默的，不会立刻报错。所以做直通方案时必须单独验证 DMA 隔离，不能只看功能跑通。"
+      },
+      "car": "倒车影像是最典型的例子：法规与体验都要求挂倒挡后极短时间内出图，此时 Android 可能还没启动完成。所以摄像头的采流与显示通常由 QNX 侧直接接管，Android 需要用摄像头时再通过虚拟通道或场景切换获取。这就是「设备归属按场景决定」而不是「一劳永逸分死」。",
+      "pitfalls": [
+        "把设备直通当成「性能优化」。直通是独占，会让另一个 VM 永远失去该设备，取舍要先想清楚。",
+        "开直通却不验证 SMMU。没有 DMA 保护的直通等于给 guest 一个可以乱写内存的后门，且故障表现极其诡异。",
+        "以为 GPU 可以简单直通给 Android。Android 直通 GPU 后 QNX 侧就画不出仪表，而仪表必须优先保障。",
+        "virtio 没装 guest 驱动就以为设备坏了。半虚拟化需要 guest 侧有对应驱动，缺驱动时设备根本不出现。"
+      ],
+      "quiz": [
+        {
+          "q": "直通（Passthrough）能安全使用的前提是？",
+          "o": [
+            "CPU 核数够多",
+            "SMMU 使能且设备的 Stream ID 绑定到正确 VM，DMA 被限制在归属内存内",
+            "guest 装了 virtio 驱动"
+          ],
+          "a": 1,
+          "w": "直通设备的 DMA 绕过 CPU 直接写内存，只有 SMMU 做翻译与越界检查，才能保证它不会写进别的 VM。"
+        },
+        {
+          "q": "座舱里 GPU 通常采用哪种方式？",
+          "o": [
+            "直通给 Android",
+            "共享（分区或分时），因为两个系统都要画界面",
+            "全模拟"
+          ],
+          "a": 1,
+          "w": "GPU 太贵无法为每侧独立配置，且仪表与中控都要渲染。因此通常共享，由驱动与 Hypervisor 做分区或分时调度。"
+        },
+        {
+          "q": "virtio 相比全模拟的关键优势是？",
+          "o": [
+            "完全不需要驱动",
+            "guest 用专用驱动与 Hypervisor 走共享环队列，避免大量陷入，性能接近原生",
+            "隔离最强"
+          ],
+          "a": 1,
+          "w": "virtio 是半虚拟化：guest 装轻量驱动，双方通过共享环队列批量传递，大幅减少特权级切换与寄存器模拟开销。"
+        }
+      ],
+      "task": "列一张你自己项目的设备归属表：至少 8 个外设，每个标注「归属侧」「虚拟化方式」「是否需要 SMMU 保护」「两边都要时的仲裁策略」。写完后找出其中风险最高的一个，说明为什么。",
+      "recap": [
+        "设备三种给法：全模拟隔离最强性能最差、virtio 兼顾、直通性能最好但独占且依赖 SMMU。",
+        "直通的安全底线是 SMMU 与 Stream ID 绑定，否则设备 DMA 能静默写坏另一个 VM 的内存。",
+        "两边都要的设备靠场景切换或取流共享解决，倒车影像优先级最高，通常由 QNX 侧直接接管。"
+      ]
+    },
+    {
+      "id": "s16-13",
+      "title": "一块屏怎么分给两个系统：显示与音频的仲裁",
+      "from": [
+        14
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "仪表和中控可能共用同一块物理屏，也可能各用一块。但不管哪种，挂倒挡那一瞬间，必须有人能在 1.5 秒内把画面切过去。",
+      "scene": "产品要求「仪表与中控共用一块 15 寸屏，左边仪表区、右边中控区，倒车时整屏显示影像」。你发现 Android 侧还在启动时倒挡就来了，画面出不来。这个需求把显示仲裁、启动时序、设备归属三件事同时压在你身上。",
+      "analogy": "一块屏像一块公共黑板，两个系统都想往上写。硬件合成器是「黑板管理员」，按预定规则决定谁的字写在最上层。倒车影像相当于校长的紧急通知——不管现在谁在写，必须立刻擦掉重写，而且要在规定时间内写完。",
+      "goal": "能说清一路屏如何通过多个 CRTC 与图层叠加分给两个系统；能解释倒车影像为什么通常不经过 Android 而由 QNX 侧直接接管；能列出显示与音频仲裁的四个常见冲突点及规避方式。",
+      "terms": [
+        {
+          "k": "CRTC",
+          "v": "显示控制器里的扫描输出通道。一路 CRTC 驱动一路显示时序，一块屏可以由一个或多个 CRTC 驱动。"
+        },
+        {
+          "k": "图层（Plane/Layer）",
+          "v": "硬件合成器的最小叠加单位。多个图层按 Z 序叠加后由 CRTC 扫描输出。"
+        },
+        {
+          "k": "硬件合成器",
+          "v": "Display 控制器里的合成单元，直接把多层叠加输出，不需要 GPU 参与，省电且延迟低。"
+        },
+        {
+          "k": "屏幕所有权",
+          "v": "某一路 CRTC 与图层由哪个 VM 控制。所有权必须在 Hypervisor 或显示驱动层明确划分。"
+        },
+        {
+          "k": "倒车影像快速路径",
+          "v": "挂倒挡后绕过常规应用流程，由 QNX 侧直接采流并送到显示层的通道，保证极短出图时间。"
+        },
+        {
+          "k": "PCM 通道",
+          "v": "音频的独立数据通道。仪表提示音与娱乐音频走不同通道，互不打断。"
+        },
+        {
+          "k": "音频焦点",
+          "v": "谁有权占用主音频输出的机制。导航播报、来电、报警音的优先级不同，需要统一策略。"
+        },
+        {
+          "k": "显示时序",
+          "v": "分辨率、刷新率、前后肩等参数。配置错会导致花屏或无信号，跨 VM 共享时必须严格对齐。"
+        }
+      ],
+      "points": [
+        "一块屏可以分成多路 CRTC 或多图层：仪表占一部分图层、中控占另一部分，由硬件合成器叠加输出。",
+        "屏幕所有权必须静态划分清楚：哪路 CRTC、哪些图层归哪个 VM，配置错的表现是花屏、黑屏或两侧互相覆盖。",
+        "倒车影像不能等 Android：Android 从内核到应用就绪要十几秒，而法规与体验要求挂挡后极短时间出图，所以这条路必须由 QNX 侧直连。",
+        "音频要按通道分：仪表报警音（安全带、雷达、故障）走独立 PCM，不能因为 Android 在放音乐就被压掉或延迟。",
+        "显示与音频冲突的本质是「共享资源 + 不同优先级」，所以必须有仲裁策略，而不是靠谁先抢到算谁的。"
+      ],
+      "steps": [
+        {
+          "t": "先确定屏的物理连接",
+          "d": "是一块屏一个人开，还是两块屏；屏由几路 CRTC 驱动；有多少个图层可用。这是所有分配方案的前提，看硬件手册。"
+        },
+        {
+          "t": "划分屏幕所有权",
+          "d": "把 CRTC 与图层静态分给两个 VM：仪表用一路、中控用一路；共屏时按区域分图层。划分要在 Hypervisor 配置里写死，不能动态抢。"
+        },
+        {
+          "t": "设计叠加与 Z 序",
+          "d": "共屏时按 Z 序叠加：底层是各自的界面，报警与倒车影像放到最高层。Z 序错会导致报警弹窗被中控界面盖住——这是安全问题。"
+        },
+        {
+          "t": "给倒车影像留快速路径",
+          "d": "挂倒挡信号进 QNX 侧，直接采流、直接送到最高层图层，绕过 Android 整个启动与显示流程。这条路径要在 Android 未启动时也验证有效。"
+        },
+        {
+          "t": "音频按通道切分",
+          "d": "仪表提示音走独立 PCM，娱乐音频走另一条。再定音频焦点策略：报警音 > 导航 > 通话 > 音乐，冲突时低优先级让路。"
+        },
+        {
+          "t": "压时间指标",
+          "d": "实测三个数：仪表首帧时间、挂倒挡到出图时间、Android 开机完成时间。前两个是硬指标，第三个只影响体验。"
+        }
+      ],
+      "code": {
+        "title": "显示与音频的分配表 + Android 侧确认命令",
+        "body": "# ── 显示分配（示例：双屏 + 共屏区域）──\nDisplay 0 (仪表屏)   CRTC0  ->  VM QNX      仪表图层 + 报警图层(最高)\nDisplay 1 (中控屏)   CRTC1  ->  VM Android  中控界面\n共屏模式             同一 CRTC 多图层：\n   layer 0 (低)  仪表/中控背景\n   layer 1       各自界面\n   layer 9 (高)  报警 / 倒车影像  <- 任何情况都必须能盖住\n\n# ── 音频通道 ──\nPCM 0  -> VM QNX      仪表提示音（安全带/雷达/故障）  独立，不受娱乐音量影响\nPCM 1  -> VM Android  娱乐音频（音乐/导航/通话）\n音频焦点优先级：报警音 > 导航播报 > 通话 > 音乐\n\n# ── Android 侧确认显示状态（真实命令）──\nadb shell dumpsys SurfaceFlinger --display-id\nadb shell dumpsys display | head -40\n\n# ── 确认开机完成（判断时序问题的第一句）──\nadb shell getprop sys.boot_completed\nadb shell getprop dev.bootcomplete\n\n# ── QNX 侧确认谁在控制显示 ──\npidin | grep -i -E \"display|gfx|screen\"",
+        "note": "这张表的重点是 layer 9 那一行。报警与倒车影像必须放在最高层，而且这个「最高」不能依赖应用是否在前台——它得由显示层直接保证。做过项目的人都知道，最可怕的 bug 不是功能没做，而是「报警弹窗被中控界面盖住了」：功能测试时一切正常，因为测试时刚好没开中控应用。所以图层 Z 序要在设计阶段就锁死。"
+      },
+      "car": "「挂倒挡 1.5 秒出图」是座舱领域的常见硬指标（不同车厂要求略有差异，也有按法规时间窗设计的）。它之所以能实现，靠的不是优化 Android 启动速度，而是把这条链路整个搬到 QNX 侧并直连显示层。理解这一点，就能理解为什么仪表系统必须是一个独立、快速、可靠的系统。",
+      "pitfalls": [
+        "指望 Android 快速出图。Android 从内核到应用就绪通常十几秒，倒车影像不可能等它。",
+        "报警图层被中控界面覆盖。Z 序没有在显示层锁死，只靠应用去「置顶」，一旦中控全屏就失效。",
+        "仪表提示音和娱乐音频共用一个 PCM。音乐一放，安全带提示音被压掉或延迟，属于安全问题。",
+        "跨 VM 共享显示时序没对齐。分辨率或刷新率配置不一致，表现是花屏、闪屏或间隔黑屏，很难定位到配置层。"
+      ],
+      "quiz": [
+        {
+          "q": "倒车影像为什么通常由 QNX 侧直接接管？",
+          "o": [
+            "因为 QNX 画质更好",
+            "因为要求挂挡后极短时间出图，不能等 Android 完成启动",
+            "因为 Android 不支持摄像头"
+          ],
+          "a": 1,
+          "w": "Android 启动到应用就绪需要较长时间，而倒车影像有严格时间要求。把链路放在 QNX 侧直连显示层，才能在 Android 未就绪时也保证出图。"
+        },
+        {
+          "q": "共屏时报警弹窗被中控界面盖住，根本原因是？",
+          "o": [
+            "分辨率不匹配",
+            "图层 Z 序没有在显示层锁死，仅靠应用置顶",
+            "Android 版本太低"
+          ],
+          "a": 1,
+          "w": "应用层的「置顶」只在自己进程内有效。要保证任何情况下都能盖住，必须在显示层的图层分配上把报警放在最高 Z 序。"
+        },
+        {
+          "q": "仪表提示音为什么要走独立 PCM 通道？",
+          "o": [
+            "为了音质更好",
+            "避免被娱乐音频压制或延迟，安全提示必须可靠发出",
+            "因为 QNX 不支持混音"
+          ],
+          "a": 1,
+          "w": "安全带、雷达、故障提示属于安全相关，必须保证发出时机与音量不受娱乐系统影响，因此独立通道是标配设计。"
+        }
+      ],
+      "task": "画出你项目（或设想的一个座舱）的显示与音频分配图：标出几块屏、几路 CRTC、图层 Z 序、两条 PCM 通道与音频焦点优先级。然后写出「Android 未启动时挂倒挡」这条路径的完整链路，逐段标注耗时。",
+      "recap": [
+        "一块屏可以按 CRTC 或图层分给两个系统，由硬件合成器叠加输出；所有权必须在配置层静态划分。",
+        "倒车影像必须由 QNX 侧直连显示层，因为它有严格时间要求，等不了 Android 启动。",
+        "报警图层要锁在最高 Z 序，仪表提示音要走独立 PCM，这两条都是安全底线。"
+      ]
+    },
+    {
+      "id": "s16-14",
+      "title": "上电到出画面：两个系统谁先起、谁等谁",
+      "from": [
+        15
+      ],
+      "level": "实战",
+      "minutes": 30,
+      "hook": "同一颗芯片上，QNX 先起来把仪表画上，Android 还在解压系统镜像。这个先后顺序不是随机的，是被时间指标逼出来的。",
+      "scene": "测试提了一个 bug：「冷启动时挂倒挡，影像要等 8 秒才出来」。你查了日志发现倒挡信号来的时候 Android 还在启动中，而倒车影像链路被错误地挂在了 Android 侧。你需要重新梳理启动时序，并把这条件路径挪到正确的系统上。",
+      "analogy": "这像一家餐厅开门：厨房（QNX）先热锅备料，保证客人一进门就能出菜；前台和点餐系统（Android）慢一点没关系，因为最紧急的「有人晕倒要急救」（倒车影像、报警）必须立刻响应，不能等点餐系统开机。",
+      "goal": "能画出从上电到中控可用的完整启动链，标出 Hypervisor、QNX、Android 各自的启动点与关键时间指标；能解释为什么仪表与倒车影像必须早于 Android，并据此判断一个功能该挂在哪一侧。",
+      "terms": [
+        {
+          "k": "BootROM",
+          "v": "芯片上电后执行的第一段固化代码，负责加载引导程序。所有系统的起点。"
+        },
+        {
+          "k": "Hypervisor 启动",
+          "v": "微内核与 qvm 先起来，建立 stage-2 页表、初始化 vGIC，然后才能拉起各 guest。"
+        },
+        {
+          "k": "仪表首帧",
+          "v": "从上下电信号到仪表第一帧画面显示的时间，是座舱最关键的体验指标之一。"
+        },
+        {
+          "k": "sys.boot_completed",
+          "v": "Android 属性，值为 1 表示系统启动完成。判断 Android 是否可用的标准信号。"
+        },
+        {
+          "k": "冷启动 / 热启动",
+          "v": "冷启动是断电后完整启动，热启动是从休眠恢复。两者时间指标与顺序都不同。"
+        },
+        {
+          "k": "延迟初始化",
+          "v": "把非关键服务推迟到系统可用之后再启动，用于压缩关键路径时间。"
+        },
+        {
+          "k": "信号缓存",
+          "v": "Android 未就绪时，QNX 侧先把车辆信号缓存起来，等对侧就绪后再补发，避免丢事件。"
+        }
+      ],
+      "points": [
+        "启动顺序是「BootROM → Hypervisor → QNX → 仪表出图 → Android → 中控可用」，QNX 一定早于 Android。",
+        "原因很直接：仪表与倒车影像有硬性时间要求，而 Android 从内核到应用就绪通常要十几秒。",
+        "Hypervisor 必须先于所有 guest：它要建立 stage-2 页表与中断注入机制，否则 guest 无法被隔离运行。",
+        "Android 未就绪期间产生的车辆信号、来电、倒挡事件必须缓存，否则就是「功能偶发失效」的根源。",
+        "热启动（从休眠恢复）与冷启动的时序不同，两个场景必须分别验收，只测一个必然漏 bug。"
+      ],
+      "steps": [
+        {
+          "t": "上电与引导",
+          "d": "BootROM 执行后加载引导程序，初始化最基本的时钟与内存，然后把控制权交给 Hypervisor 镜像。"
+        },
+        {
+          "t": "Hypervisor 建立隔离",
+          "d": "微内核启动，初始化调度、内存管理，建立各 VM 的 stage-2 页表与 vGIC，准备拉起 guest。"
+        },
+        {
+          "t": "QNX VM 先启动",
+          "d": "QNX 内核初始化驱动与基础服务，仪表应用启动并绘制首帧。这一步要尽可能快，是首要指标。"
+        },
+        {
+          "t": "仪表可显示",
+          "d": "仪表出图后，基础行车信息已经可用。此时倒车影像链路也应该准备好，随时能切。"
+        },
+        {
+          "t": "Android VM 随后启动",
+          "d": "Android 走完内核、init、Zygote、SystemServer 全流程，最后 sys.boot_completed 置 1，中控应用可用。"
+        },
+        {
+          "t": "补发与同步",
+          "d": "Android 就绪后，QNX 侧把启动期间缓存的信号与事件补发过去，同时做一次时间同步，之后进入正常协作。"
+        }
+      ],
+      "code": {
+        "title": "启动时序与关键时间点（实测时按这个顺序打点）",
+        "body": "# ── 冷启动时序（同一颗 SOC）──\nT0   上电 / 唤醒信号\nt1   BootROM 开始执行\nt2   引导程序加载 Hypervisor 镜像\nt3   Hypervisor 就绪（stage-2 + vGIC 初始化完成）\nt4   VM(QNX) 内核启动\nt5   QNX 基础服务与显示驱动就绪\nt6   仪表首帧显示            <-- 关键指标 1\nt7   倒车影像链路就绪        <-- 关键指标 2（可随时切换）\nt8   VM(Android) 内核启动\nt9   Android init / Zygote / SystemServer\nt10  sys.boot_completed = 1  <-- 中控可用\nt11  QNX 补发启动期间缓存的信号\n\n# ── Android 侧确认（真实命令）──\nadb shell getprop sys.boot_completed     # 1 = 启动完成\nadb shell getprop dev.bootcomplete\nadb shell getprop init.svc.bootanim      # stopped 表示开机动画结束\n\n# ── QNX 侧确认服务是否已就绪 ──\npidin | grep -E \"cluster|display|can\"\nls /dev/name/local\n\n# ── 判断倒挡事件有没有丢：看缓存队列 ──\n# 约定：QNX 侧维护一个 ring buffer，Android 就绪前入队，就绪后按序补发",
+        "note": "打点顺序就是排查顺序。遇到「冷启动时某功能失效」时，先确认事件发生时对侧处于哪个阶段：如果落在 t8~t10 之间，那几乎一定是「事件来了但接收方没就绪」，要么缓存要么重试。这类 bug 在功能测试里很难复现，因为只有冷启动的窗口期才会撞上。所以验收时必须专门测「启动过程中的操作」，而不只是「启动完成后的操作」。"
+      },
+      "car": "座舱项目的标准验收项里一定会有两条：冷启动仪表首帧时间、冷启动挂倒挡出图时间。这两条决定了用户上车第一眼的体验，也决定了安全功能的可用性。中控的开机时间虽然也重要，但优先级明显低于前两者——这就是启动顺序设计的依据。",
+      "pitfalls": [
+        "把倒车影像链路挂在 Android 侧。冷启动时 Android 还没起来，出图时间会从 1.5 秒变成十秒级。",
+        "忽略启动窗口期的事件丢失。Android 未就绪时到来的倒挡、来电、报警被丢弃，表现为「偶发失效」，极难复现。",
+        "只测冷启动或只测热启动。两种时序不同，休眠恢复路径的初始化顺序经常与冷启动不一致。",
+        "以为 Hypervisor 可以和 guest 并行启动。没有 stage-2 与 vGIC，guest 无法被隔离运行，顺序不能颠倒。"
+      ],
+      "quiz": [
+        {
+          "q": "Hypervisor 为什么必须先于所有 guest 启动？",
+          "o": [
+            "为了省电",
+            "它要建立 stage-2 页表与中断注入机制，guest 才能被隔离运行",
+            "因为代码在前面"
+          ],
+          "a": 1,
+          "w": "虚拟化的隔离基础由 Hypervisor 建立。没有 stage-2 映射与 vGIC，guest 无法安全运行，所以顺序不能颠倒。"
+        },
+        {
+          "q": "冷启动时挂倒挡影像要等 8 秒，最可能的原因是？",
+          "o": [
+            "摄像头坏了",
+            "倒车影像链路被挂在 Android 侧，而 Android 当时还在启动",
+            "屏幕坏了"
+          ],
+          "a": 1,
+          "w": "这就是本课开头那个典型案例。倒挡事件到达时 Android 未就绪，链路如果依赖 Android 就必须等它启动完成，时间自然变成十秒级。"
+        },
+        {
+          "q": "Android 未就绪期间的车辆信号应该怎么处理？",
+          "o": [
+            "直接丢弃，等下次",
+            "QNX 侧缓存，Android 就绪后按序补发",
+            "让 Android 重启"
+          ],
+          "a": 1,
+          "w": "丢弃会造成功能偶发失效。正确做法是在 QNX 侧维护缓存队列，等对侧就绪后补发，保证事件不丢、顺序不乱。"
+        }
+      ],
+      "task": "按本课的 T0~T11 打点表，在你手上的设备上实测（可以只测你能测的几项），把每个时间点填上真实数值。然后回答：如果要求把「仪表首帧」再提前 200ms，你会砍掉哪个环节的初始化？",
+      "recap": [
+        "启动顺序是 BootROM → Hypervisor → QNX → 仪表出图 → Android → 中控可用，QNX 必须早于 Android。",
+        "原因在于仪表与倒车影像有硬性时间要求，而 Android 启动到可用需要十几秒。",
+        "启动窗口期内的事件必须缓存并在对侧就绪后补发，否则会出现难以复现的「偶发失效」。"
+      ]
+    },
+    {
+      "id": "s16-15",
+      "title": "两个 name-server 怎么打通：host-server 的真实部署（两讲合并）",
+      "from": [
+        16,
+        17
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "Android 有自己的 name-server，QNX 也有自己的。它们各自只知道自家服务，互相看不见——直到中间插进一个 host-server。",
+      "scene": "Android 侧的导航要用 QNX 侧的车辆信号服务。你在 Android 上 name_open 找不到它，在 QNX 上却能找到。查了半天才明白：两个系统各有一个独立的命名空间，跨系统必须靠 host-server 桥接。而 host-server 的启动参数一旦写错，两边就永远握不上手。",
+      "analogy": "两个系统的 name-server 像两家公司各自的内线电话簿：查本公司的人很方便，查对方公司的人永远查不到。host-server 就像两家公司共同委托的总机，两边都把外线接过去，于是 A 公司员工报个名字，总机能转到 B 公司。",
+      "goal": "能说清一个 SOC 上两个节点为什么各有独立命名空间；能写出 name-server 与 host-server 的真实启动参数并解释每个参数的作用；能解释三级组网（name-server → domain host → vehicle host）如何让跨域、跨车的服务发现成立。",
+      "terms": [
+        {
+          "k": "节点（node）",
+          "v": "FDBus 里的通信实体。同一 SOC 上的 QNX 与 Android 虽在同一芯片，仍被视为两个节点。"
+        },
+        {
+          "k": "name-server",
+          "v": "域内服务注册与查询中心，类似 Android 的 ServiceManager。只管理本系统内的服务。"
+        },
+        {
+          "k": "host-server",
+          "v": "跨域/跨节点的服务发现桥接器。多个 name-server 通过它互相导出服务列表。"
+        },
+        {
+          "k": "-u 参数",
+          "v": "upstream host 的地址列表，用逗号分隔。name-server 用它连上 host-server。"
+        },
+        {
+          "k": "-n 参数",
+          "v": "域名字（domain name）。相当于本 name-server 在 host-server 里的用户名，用于区分不同域。"
+        },
+        {
+          "k": "exportable level",
+          "v": "服务导出级别。决定哪些服务可以向上导出到 host-server、哪些只在域内可见。"
+        },
+        {
+          "k": "60000 端口",
+          "v": "FDBus 的默认 UDP 端口（FDB_UDP_PORT）。安全版使用 60001。"
+        },
+        {
+          "k": "lssvc",
+          "v": "FDBus 附带的工具，列出当前已注册的服务，用于确认导出是否成功。"
+        }
+      ],
+      "points": [
+        "一个 SOC 上跑两个系统，物理上是一颗芯片，逻辑上是两个节点。它们的命名空间互相独立，谁也看不见谁的服务。",
+        "每个系统各有一个 name-server，只负责本系统内的注册与查询。跨系统必须由 host-server 桥接，这是架构上的必然。",
+        "name-server 通过 -u 连到 host-server，用 -n 声明自己的域名字，host-server 据此区分来自不同域的服务列表。",
+        "exportable level 控制「哪些服务可以出域」：不是所有服务都该被外部看见，这个参数是安全边界而不是可有可无的配置。",
+        "再往上是三级组网：域内 name-server → 域 host-server → 整车 vehicle host-server，逐级向上导出，跨域服务发现就打通了。"
+      ],
+      "steps": [
+        {
+          "t": "先确认两个命名空间",
+          "d": "在 QNX 侧 ls /dev/name/local 能看到自己的服务，Android 侧看不到。这不是 bug，是两个独立命名空间的正常表现。"
+        },
+        {
+          "t": "QNX 侧起 name-server",
+          "d": "用 name-server 启动本域中心，参数里用 -n 指定域名字（如 qnx），服务注册到它上面。"
+        },
+        {
+          "t": "Android 侧起 name-server 并连 host",
+          "d": "在 init.rc 里启动 name-server，用 -u 指向 host-server 地址，用 -n 声明域名字（如 android），并给足 inet 组权限。"
+        },
+        {
+          "t": "起 host-server 做桥接",
+          "d": "host-server 监听端口（默认 60000），接收各 name-server 的连接，汇总并互推服务列表。它可以在域内，也可以在域外，只要两边都能访问。"
+        },
+        {
+          "t": "验证服务是否真的导出",
+          "d": "用 lssvc 列出服务，确认两侧服务都出现在列表里。看不到就查 -u 地址、端口是否放通、组权限是否够。"
+        },
+        {
+          "t": "向上扩展成三级组网",
+          "d": "域 host-server 再通过 -u 连到整车 vehicle host-server，把本域服务向上导出；跨域调用时逐级下发，形成完整服务发现链。"
+        }
+      ],
+      "code": {
+        "title": "真实配置：init.rc、启动参数与默认端口（取自 FDBus 源码）",
+        "body": "# ── Android 侧 init.rc（资料原文）──\n#1、在挂载 /data 后创建 /data/misc/fdbus 并设置 system 用户组权限\non post-fs-data\n    mkdir /data/misc/fdbus 0755 system system\n\n#2、启动 name-server\nservice name-server /system/bin/name-server -u tcp://139.224.136.101:60000 -n android\n    class core\n    group system inet\n    writepid /dev/cpuset/system-background/tasks\n\n# ── FDBus 源码自带的 rc（fdbus-name-server.rc）──\nservice fdbus-name-server /system/bin/name-server -u tcp://192.168.1.1:60000 -n android -d 0:0\n\n# ── 默认端口（public/fdbus/common_defs.h）──\n#define FDB_UDP_PORT    60000\n# utils/CNsConfig.h: 安全版返回 60001\n\n# ── host_server 启动参数（server/main_hs.cpp 的 usage）──\nhost_server [ -n domain_name ] [ -u host_url1,host_url2... ]\n            [ -l exportable level ] [ -p upstream exportable level ]\n            [ -o domain exportable level ]\n#   -u  上游 host 地址，逗号分隔\n#   -n  域名（本 host 在上级 host 里的名字）\n#   -l  本 host 自身可导出的级别\n#   -o  域内允许导出的最大级别\n#   -p  向上游 host 导出的最小级别\n\n# ── name_server 参数（server/main_ns.cpp 的 usage）──\nname_server [ -n host_name ] [ -u host_url1,host_url2... ]\n            [ -i ip1,ip2... ] [ -l/-p/-o level ] [ -d watchdog ] [ -f ]\n\n# ── 验证 ──\nlssvc                      # 列出已注册服务",
+        "note": "这段配置最有价值的是三处：① Android 侧必须 `group system inet`，缺了它 socket 都建不起来，日志里只会静默失败；② `-n android` 是域名字，不是随便起的别名，host-server 靠它区分来源；③ host-server 有三个 level 参数（-l/-o/-p），它们决定哪些服务能出域——这不是可选项，而是跨域安全边界。真实项目里最常见的故障就是「服务注册成功了但跨系统查不到」，九成是因为 level 配错或 -u 地址不通。"
+      },
+      "car": "座舱里这条链路的实际形态是：QNX 侧跑一个 domain host-server（也可以放在 Android 或域外），Android 侧的 name-server 通过 -u 连过去；整车层面再有一个 vehicle host-server，各域的 domain host-server 都连它。这样座舱域要用自动驾驶域的摄像头服务，就不需要点对点写死地址，而是逐级查询得到。",
+      "pitfalls": [
+        "以为同一颗芯片上的两个系统共享命名空间。它们逻辑上是两个节点，各有各的 name-server，必须 host-server 桥接。",
+        "init.rc 忘记 `group system inet`。socket 创建失败且日志不明确，表现是 name-server 起来了但从不联网。",
+        "exportable level 配置错误。服务在本域可见、跨域不可见，表现是「明明注册了却查不到」，排查方向容易被带到网络上去。",
+        "host-server 端口没放通。跨机器部署时防火墙/安全组没开 60000，连接一直超时。"
+      ],
+      "quiz": [
+        {
+          "q": "同一 SOC 上的 QNX 与 Android，在 FDBus 里是什么关系？",
+          "o": [
+            "共享一个命名空间",
+            "两个独立节点，各有自己的 name-server，需 host-server 桥接",
+            "主从关系"
+          ],
+          "a": 1,
+          "w": "物理同芯片不影响逻辑划分。两个系统各有独立命名空间，跨系统必须靠 host-server 汇总导出服务列表。"
+        },
+        {
+          "q": "name-server 的 `-n android` 参数含义是？",
+          "o": [
+            "指定 Android 版本",
+            "声明本 name-server 的域名，host-server 靠它区分来源",
+            "指定网卡名"
+          ],
+          "a": 1,
+          "w": "-n 是 domain name，相当于本 name-server 在 host-server 里的身份标识，用于区分不同域的服务列表。"
+        },
+        {
+          "q": "host-server 的三个 level 参数（-l/-o/-p）主要作用是？",
+          "o": [
+            "控制日志级别",
+            "控制服务导出范围，决定哪些服务可以出域",
+            "控制线程数"
+          ],
+          "a": 1,
+          "w": "exportable level 是安全边界：域内可见的服务不等于可以被外部域看见。三个参数分别控制自身级别、域内最大导出级别、向上游导出的最小级别。"
+        }
+      ],
+      "task": "按本课的配置，搭一个最小跨系统链路：QNX 侧起 name-server 并注册一个测试服务，Android 侧起 name-server 并通过 host-server 连上，然后用 lssvc 确认两侧服务都可见。如果做不到双系统环境，用两台 Linux/Windows 机器模拟两个域也可以，参数完全相同。",
+      "recap": [
+        "一个 SOC 上是两个逻辑节点，各有一个 name-server，命名空间互相独立。",
+        "host-server 是桥接器：name-server 用 -u 连它、用 -n 声明域名，服务列表由此互相可见。",
+        "三级组网（域 name-server → 域 host-server → 整车 host-server）让跨域服务发现成立，level 参数是导出边界。"
+      ]
+    },
+    {
+      "id": "s16-16",
+      "title": "功能安全分配：ASIL 与 QM 的那条线画在哪",
+      "from": [
+        18
+      ],
+      "level": "高阶",
+      "minutes": 30,
+      "hook": "两个系统跑在一颗芯片上，共用内存与总线。安全设计的全部工作，就是保证「不安全的那个」永远拖不垮「安全的那个」。",
+      "scene": "安全评审要求你回答三个问题：中控崩溃会不会影响仪表？仪表崩溃后进入什么状态？两个系统的看门狗是共用的吗？如果你答「应该不会吧」，评审直接打回。功能安全不接受「应该」，只接受「已验证的隔离」。",
+      "analogy": "像医院的手术室和候诊区共用一栋楼：共墙、共电梯、共供电，但手术室必须有独立备用电源和独立空调，候诊区停电不能影响手术台。这堵墙、这套备用电源，就是架构里的隔离设计与独立看门狗。",
+      "goal": "能说清 ASIL 与 QM 的分界在架构上如何体现；能解释「免于干扰」（FFI）在共享资源场景下的具体要求；能设计单侧故障时的降级与恢复策略，而不是笼统地说「不会影响」。",
+      "terms": [
+        {
+          "k": "ASIL",
+          "v": "功能安全完整性等级 A~D。仪表关键显示通常要求 ASIL-B 及以上，娱乐系统一般落在 QM。"
+        },
+        {
+          "k": "QM",
+          "v": "Quality Management，无功能安全要求档。中控娱乐功能基本都在这一档。"
+        },
+        {
+          "k": "FFI",
+          "v": "Freedom From Interference，免于干扰。要求低安全等级组件不能影响高安全等级组件的正常运行。"
+        },
+        {
+          "k": "安全状态",
+          "v": "Safe State。系统检测到故障后进入的受控状态，如仪表降到只显示最基本信息并点亮故障灯。"
+        },
+        {
+          "k": "FTTI",
+          "v": "Fault Tolerant Time Interval，故障容忍时间间隔。从故障发生到必须进入安全状态的最大允许时间。"
+        },
+        {
+          "k": "独立看门狗",
+          "v": "两个系统各自拥有、互不依赖的看门狗。共用一个就违背了 FFI，一侧死锁会连带复位另一侧。"
+        },
+        {
+          "k": "时间与内存隔离",
+          "v": "FFI 的两个核心维度：不能让一侧占满 CPU/内存导致另一侧饿死，也不能让一侧写坏另一侧内存。"
+        },
+        {
+          "k": "降级策略",
+          "v": "局部功能失效时保留核心能力的方案，如中控黑屏但仪表正常、仪表降级为精简显示。"
+        }
+      ],
+      "points": [
+        "FFI 的要求是可验证的隔离，不是「应该没问题」。时间、内存、通信、外设四个维度都要有证据。",
+        "时间隔离：一侧不能占满 CPU 让另一侧饿死。这需要 vCPU 配额与优先级保障，不能靠「业务上不会」来解释。",
+        "内存隔离：靠 stage-2 页表与 SMMU。前者管 CPU 访问，后者管设备 DMA，两者缺一不可。",
+        "看门狗必须独立：两个系统各有自己的看门狗与复位域，共用会导致一侧死锁把另一侧一起复位。",
+        "故障后要有明确的安全状态：仪表降到只显示必要信息并点故障灯，而不是黑屏或显示随机内容。"
+      ],
+      "steps": [
+        {
+          "t": "先做危害分析",
+          "d": "列出所有可能由系统故障引起的危害，评估严重度、暴露率、可控性，得出 ASIL 等级。这一步决定后面的所有设计约束。"
+        },
+        {
+          "t": "按等级划分配置",
+          "d": "仪表关键显示与报警落在 ASIL-B 及以上，中控娱乐落在 QM。等级不同，允许的实现方式、验证深度、文档要求都不同。"
+        },
+        {
+          "t": "逐维度验证 FFI",
+          "d": "时间（vCPU 配额是否生效）、内存（stage-2 是否拦住越界）、通信（一侧阻塞是否拖住另一侧）、外设（DMA 是否被 SMMU 限制）四项逐一验证。"
+        },
+        {
+          "t": "设计独立看门狗",
+          "d": "两个系统各自喂自己的看门狗，复位域分开。验证方法：让 Android 侧死锁，确认 QNX 侧不复位、仪表继续刷新。"
+        },
+        {
+          "t": "定义安全状态与降级",
+          "d": "明确每类故障后系统进入什么状态：仪表降级显示什么、报警如何提示、中控是否可以单独重启。写进设计文档并验证。"
+        },
+        {
+          "t": "定期限验证",
+          "d": "按 FTTI 要求测量「从故障注入到进入安全状态」的耗时，确认在规定时间内完成。这是功能安全验收的硬指标。"
+        }
+      ],
+      "code": {
+        "title": "FFI 四维度检查表（评审时逐项要证据）",
+        "body": "# ── 免于干扰（FFI）四个维度 ──\n# 维度        风险                      隔离手段                 验证方法\n# ---------------------------------------------------------------------------\n# 时间       一侧占满 CPU 使另一侧饿死    vCPU 配额/优先级保障     注入满载负载后测对侧响应延迟\n# 内存       一侧写坏另一侧内存           stage-2 页表             越界访问应触发 fault\n# DMA        直通设备写坏他人内存         SMMU + Stream ID 绑定    设备写非授权地址应 fault\n# 通信       一侧阻塞拖住另一侧           超时 + 异步 + 队列上限    对侧不响应时的降级表现\n\n# ── 独立看门狗验证（必须做）──\n步骤 1  让 VM(Android) 侧故意死锁或崩溃\n步骤 2  观察 VM(QNX) 侧是否继续运行、仪表是否继续刷新\n判定    QNX 不受影响 -> 通过；QNX 被复位 -> 看门狗共用，不通过\n\n# ── 安全状态定义（示例）──\n仪表显示异常   -> 降级为精简显示 + 点亮故障指示灯，不黑屏\n车辆信号丢失   -> 显示上一次有效值并标注不可用，限时后进入安全提示\n中控崩溃       -> 中控独立重启，仪表不受影响\n通信超时       -> 使用缓存值并上报 DTC，绝不阻塞渲染线程\n\n# ── FTTI 验证 ──\n故障注入 -> 计时开始 -> 检测到故障 -> 进入安全状态 -> 计时结束\n要求：总耗时 <= FTTI",
+        "note": "这张表的价值在于「验证方法」那一列。功能安全评审不看你说得多好，只看你有没有验证证据。特别注意「通信」那一行：跨系统调用没有超时控制，是座舱里最常见的 FFI 漏洞——QNX 侧渲染线程一旦同步等待 Android 的响应，对侧卡住就等于仪表卡住。所以跨系统调用必须异步化或设严格超时，渲染线程绝不直接等 IPC。"
+      },
+      "car": "真实项目里这条线决定了代码规范：QNX 侧仪表渲染线程禁止直接调用跨系统服务，必须读本地缓存；所有跨系统调用都要有超时；Android 侧的任何崩溃都不能触发整车复位。这些规范看起来啰嗦，但每一条背后都对应一个曾经发生过的现场故障。",
+      "pitfalls": [
+        "用「业务上不会」代替隔离验证。功能安全要求可验证的证据，不接受推理式的乐观。",
+        "两个系统共用一个看门狗。这直接违背 FFI：一侧死锁会导致另一侧一起复位，仪表黑屏。",
+        "渲染线程同步等跨系统调用。对侧一卡，仪表就卡，这是最典型的 FFI 漏洞。",
+        "故障后没有明确安全状态。仪表黑屏或显示随机内容，比显示降级信息危险得多。"
+      ],
+      "quiz": [
+        {
+          "q": "FFI（免于干扰）要求验证的核心内容是？",
+          "o": [
+            "代码风格统一",
+            "低安全等级组件在时间、内存、DMA、通信四个维度都不能影响高安全等级组件",
+            "界面风格一致"
+          ],
+          "a": 1,
+          "w": "FFI 是可验证的隔离要求，覆盖时间（CPU 配额）、内存（页表）、DMA（SMMU）、通信（超时与队列）四个维度。"
+        },
+        {
+          "q": "两个系统共用一个看门狗会导致什么问题？",
+          "o": [
+            "更省成本",
+            "一侧死锁会连带复位另一侧，仪表可能黑屏，违背 FFI",
+            "没有影响"
+          ],
+          "a": 1,
+          "w": "看门狗共用意味着复位域共用。Android 侧死锁触发复位时，QNX 侧与仪表一起被复位，安全隔离失效。"
+        },
+        {
+          "q": "仪表渲染线程直接同步调用 Android 服务，最严重的后果是？",
+          "o": [
+            "增加代码量",
+            "Android 卡顿会直接让仪表卡住，形成 FFI 漏洞",
+            "增加内存占用"
+          ],
+          "a": 1,
+          "w": "同步 IPC 会把对侧延迟直接叠加到渲染线程上。渲染线程必须读本地缓存，跨系统调用要异步并设超时。"
+        }
+      ],
+      "task": "为你的项目写一份 FFI 自查表：按时间、内存、DMA、通信四个维度，各写一条「当前设计怎么防」和「怎么验证」。然后做一次故障注入实验：让 Android 侧崩溃，记录 QNX 侧与仪表的表现。",
+      "recap": [
+        "功能安全的分界是 ASIL 与 QM，仪表关键显示要 ASIL-B 以上，娱乐系统落在 QM。",
+        "FFI 要在时间、内存、DMA、通信四个维度都拿出可验证的隔离证据，不能靠推理。",
+        "看门狗必须独立，故障后必须有明确安全状态，渲染线程绝不能同步等跨系统调用。"
+      ]
+    },
+    {
+      "id": "s16-17",
+      "title": "双系统排查：日志对不上时间，是最常见的坑",
+      "from": [
+        19
+      ],
+      "level": "实战",
+      "minutes": 30,
+      "hook": "QNX 说「10:23:41 收到倒挡信号」，Android 说「10:23:39 已经发出」。两个系统都没有错，是它们的时钟不一样。",
+      "scene": "一个跨系统 bug：Android 侧点了「打开空调」，QNX 侧没反应。你左右两边看日志，时间戳差了两秒，事件顺序都被搞乱了，根本判断不出是「没发出去」还是「发出去没收」。双系统排查的第一课，其实是先把时间对齐。",
+      "analogy": "这像两个不同时区的人对会议记录：一个写「9 点到的」，一个写「11 点到的」，其实说的是同一件事。不先统一时区，越对越乱，还会得出「有两个人」的错误结论。",
+      "goal": "能建立起一套双系统排查的固定动作：先对齐时间、再确认服务注册、再抓跨系统报文、最后看各自内部日志；能列出至少五个双系统特有的坑及其快速判断方法。",
+      "terms": [
+        {
+          "k": "时钟同步",
+          "v": "两个系统共用同一时间基准。常用做法是由一侧做时间主，另一侧定期同步，否则日志无法对照。"
+        },
+        {
+          "k": "slog2info",
+          "v": "QNX 侧系统日志命令。内核、驱动、应用都写 slog2，是 QNX 侧唯一的统一日志入口。"
+        },
+        {
+          "k": "logcat",
+          "v": "Android 侧日志命令。与 QNX 的 slog2 完全独立，两套日志不会自动汇总。"
+        },
+        {
+          "k": "lssvc",
+          "v": "FDBus 的服务列表工具。确认服务是否注册成功，是跨系统排查的第二步。"
+        },
+        {
+          "k": "共享内存踩踏",
+          "v": "两个系统共用一段共享内存时，一侧越界写坏另一侧数据。表现是随机、无规律的数据错误。"
+        },
+        {
+          "k": "跨系统超时",
+          "v": "调用另一侧服务未在预期时间返回。没有超时控制会让调用方线程永久阻塞。"
+        },
+        {
+          "k": "Hypervisor 日志",
+          "v": "Hypervisor 自身的运行日志，记录 stage-2 fault、中断注入异常等虚拟机级问题。"
+        }
+      ],
+      "points": [
+        "双系统排查的第一步永远是时间对齐。日志时间不一致时，事件顺序判断全错，后续分析都是白费。",
+        "第二步确认服务注册：用 lssvc 看跨系统可见性，比在两边翻日志快得多。",
+        "第三步抓跨系统报文，确认「发出去了」和「收到了」这两件事分别是否成立，把问题定位到某一侧。",
+        "第四步才看各自内部日志：QNX 用 slog2info，Android 用 logcat，两套日志要按时间对齐后合并看。",
+        "共享内存是最难查的一类问题：表现随机、无规律、换机器就复现不了，必须从设计上做校验（魔数、长度、版本号）。"
+      ],
+      "steps": [
+        {
+          "t": "先看两个时钟差多少",
+          "d": "在两侧同时打印一次时间戳，算出偏差。偏差超过几百毫秒，后面所有日志对照都不可靠。"
+        },
+        {
+          "t": "确认是「没发」还是「没收」",
+          "d": "在发送侧日志打一条「准备发送」，在接收侧打一条「收到请求」。两条都在才是后续处理问题；只有一条就定位到链路。"
+        },
+        {
+          "t": "查服务是否可见",
+          "d": "用 lssvc 看服务是否已注册并被导出。不可见就查 name-server 是否启动、host-server 是否连上、level 是否配错。"
+        },
+        {
+          "t": "抓跨系统报文",
+          "d": "在跨系统通道上抓包或打开 FDBus 日志，确认字节确实过了边界。这一步能区分「应用没调」和「通道不通」。"
+        },
+        {
+          "t": "对齐两套日志",
+          "d": "把 slog2info 与 logcat 按统一时间轴合并，重建完整事件序列。这是唯一能看清「谁先谁后」的方法。"
+        },
+        {
+          "t": "最后查虚拟化层",
+          "d": "如果两侧都说自己正常但数据不对，就看 Hypervisor 日志有没有 stage-2 fault、中断注入异常，那是虚拟机层面的问题。"
+        }
+      ],
+      "code": {
+        "title": "双系统排查的标准命令序列（两侧对照）",
+        "body": "# ── 0. 先对齐时间（最重要的一步）──\n# QNX 侧\ndate\n# Android 侧\nadb shell date\n# 两侧输出的差值就是时钟偏差；偏差大就让一侧定期同步另一侧\n\n# ── 1. 服务可见性：跨系统排查第二步 ──\nlssvc                          # FDBus 服务列表，两侧服务都应出现\nls /dev/name/local             # QNX 本地命名空间\n\n# ── 2. QNX 侧日志 ──\nslog2info\nslog2info -w                   # 持续跟踪\nslog2info | grep -i error\n\n# ── 3. Android 侧日志 ──\nadb logcat -v time\nadb logcat -v time | grep -i -E \"fdbus|car|service\"\n\n# ── 4. 进程与服务状态 ──\npidin | grep -E \"name|host|cluster\"      # QNX\nadb shell ps -A | grep -i car            # Android\n\n# ── 5. 虚拟化层（两侧都正常但数据不对时才看）──\n# 查 Hypervisor 日志中的 stage-2 fault / 中断注入异常\n\n# ── 6. 把两套日志按时间轴合并（关键动作）──\n# 用统一时间戳对齐后排序，重建事件序列，才能判断谁先谁后",
+        "note": "这份序列的顺序不能乱。很多人的排查习惯是直接钻进自己那一侧的日志里，结果花半天发现是时钟差了两秒、事件顺序判断反了。真正的顺序是：先对齐时间（第 0 步）→ 再确认服务可见（第 1 步）→ 再看两侧日志（第 2、3 步）→ 最后才怀疑虚拟化层。按这个顺序，八成的跨系统问题在前两步就能定位。"
+      },
+      "car": "座舱项目的联调阶段，最常见的三类问题按频率排序是：服务没注册成功（配置问题）、时钟不同步（日志误导）、共享内存数据错乱（设计问题）。第一类靠 lssvc 一秒定位，第二类靠统一时间基准预防，第三类只能靠共享内存结构里加魔数与版本号来防。",
+      "pitfalls": [
+        "不对时间就直接对日志。时钟差几百毫秒，事件先后判断就会反，容易得出完全错误的结论。",
+        "只看自己这一侧的日志。跨系统问题必然涉及两侧，单侧日志只能证明「我这侧看起来正常」。",
+        "共享内存结构不加校验。越界写坏后表现随机，加魔数、长度、版本号能快速判断是不是被踩了。",
+        "跨系统调用不设超时。对侧不响应时调用线程永久阻塞，表现成「整个界面卡死」，掩盖真实问题。"
+      ],
+      "quiz": [
+        {
+          "q": "双系统排查为什么要先对齐时间？",
+          "o": [
+            "为了好看",
+            "时钟不一致会让日志事件顺序判断出错，后续分析全部失效",
+            "为了省日志空间"
+          ],
+          "a": 1,
+          "w": "两套日志按时间合并才有意义。时钟偏差大时，谁先谁后都可能判断反，结论自然错。"
+        },
+        {
+          "q": "判断跨系统服务是否注册成功，最快的工具是？",
+          "o": [
+            "logcat",
+            "lssvc",
+            "dumpsys"
+          ],
+          "a": 1,
+          "w": "lssvc 直接列出 FDBus 已注册服务，一眼看出服务是否可见，比翻两侧日志快得多。"
+        },
+        {
+          "q": "共享内存数据随机错乱，最有效的设计级防御是？",
+          "o": [
+            "加更多日志",
+            "在共享内存结构里加魔数、长度、版本号做校验",
+            "提高 CPU 频率"
+          ],
+          "a": 1,
+          "w": "踩踏类问题表现随机且难复现。结构里加魔数与版本号能在读取时立刻发现「这段内存不是我写的」，把随机错误变成明确报错。"
+        }
+      ],
+      "task": "设计一份跨系统 bug 的排查清单（不超过 8 步），要求每一步都能得出「是/否」的确定结论。然后用它去排查一个你遇到过的「跨系统功能不通」问题，记录每一步的结果。",
+      "recap": [
+        "双系统排查第一步是对齐时间，否则两套日志的事件顺序判断全错。",
+        "标准顺序是：时间对齐 → 服务可见性（lssvc）→ 两侧日志 → 虚拟化层。",
+        "共享内存要加魔数与版本号校验，跨系统调用必须设超时，否则问题会被掩盖成「界面卡死」。"
+      ]
+    },
+    {
+      "id": "s16-18",
+      "title": "综合实战：做一个 QNX 到 Android 的温度服务",
+      "from": [
+        20
+      ],
+      "level": "实战",
+      "minutes": 40,
+      "hook": "把前 17 课串起来只需要一个需求：QNX 侧读温度，Android 侧显示。链路走通，双系统就算入门了。",
+      "scene": "你接到的第一个双系统任务是「中控屏上显示座舱温度」。硬件在 QNX 侧，界面在 Android 侧。你要独立完成：QNX 侧出设备节点、注册服务、导出到 host-server；Android 侧发现服务、调用、显示。中间任何一环错了，屏幕上就只是一个「--」。",
+      "analogy": "这像两家公司协作交付一个报告：QNX 是数据部门（有原始数据、负责加工），Android 是业务部门（面对客户、负责展示）。中间需要一套公文流转规则：数据部门先建档（设备节点），再登记到本公司通讯录（name-server），然后上报给共同总机（host-server）；业务部门查总机拿到联系方式，按格式发函取数。",
+      "goal": "能独立完成一条完整的跨系统链路：QNX 侧用资源管理器出设备节点、用消息服务封装、注册名字并导出；Android 侧通过 host-server 发现服务、调用、拿到数据并显示；能按清单自查每一环。",
+      "terms": [
+        {
+          "k": "链路五环",
+          "v": "设备节点 → 服务封装 → 名字注册 → 跨系统导出 → 对侧调用。任何一环断开，功能都不通。"
+        },
+        {
+          "k": "服务封装",
+          "v": "把资源管理器读设备的逻辑包装成消息接口，供其他进程调用，避免每次调用都走文件路径。"
+        },
+        {
+          "k": "导出服务",
+          "v": "把本域服务通过 name-server 与 host-server 暴露给另一个系统，需要正确的 level 配置。"
+        },
+        {
+          "k": "服务发现",
+          "v": "对侧按名字查到服务地址的过程。失败原因通常是注册没成功、导出被 level 挡住、或网络不通。"
+        },
+        {
+          "k": "超时与降级",
+          "v": "跨系统调用必须设超时；超时后显示上一次有效值并标注不可用，而不是阻塞界面。"
+        },
+        {
+          "k": "端到端验证",
+          "v": "从硬件读值到界面显示全程打点，确认每一环的时延与正确性，而不只看最终结果。"
+        }
+      ],
+      "points": [
+        "完整链路有五个环节，排查时按顺序逐环确认，比盲猜快得多：设备节点在不在、服务起没起、名字注册没注册、导出成不成功、对侧能不能调。",
+        "QNX 侧推荐用资源管理器出设备节点（/dev/temp0），再包一层消息服务对外提供结构化数据，两种接口各有用途。",
+        "Android 侧绝不能同步阻塞等跨系统响应，必须异步调用 + 超时 + 缓存，否则对侧一慢界面就卡。",
+        "验收要打点而不是只看结果：读设备耗时、服务处理耗时、跨系统往返耗时、界面刷新耗时，四个数都要有。",
+        "这套链路搭好之后，换任何传感器都是同样的五环，只是换掉第一环的设备读取逻辑。"
+      ],
+      "steps": [
+        {
+          "t": "第一环：QNX 侧出设备节点",
+          "d": "用资源管理器把温度传感器挂成 /dev/temp0，先用 shell 的 cat 验证能读到值。这一环不通，后面全是空的。"
+        },
+        {
+          "t": "第二环：封装成消息服务",
+          "d": "写一个常驻服务，内部读 /dev/temp0（或直接读硬件），对外用 MsgReceive/MsgReply 提供结构化接口，返回温度与时间戳。"
+        },
+        {
+          "t": "第三环：注册名字",
+          "d": "用 name_attach 把服务注册成 temp_service，在 /dev/name/local 下能看到。到此本系统内已经可调。"
+        },
+        {
+          "t": "第四环：导出到跨系统",
+          "d": "启动 name-server 与 host-server，用正确的 -u/-n/level 参数让服务对 Android 侧可见。用 lssvc 确认能看到这个服务。"
+        },
+        {
+          "t": "第五环：Android 侧调用与显示",
+          "d": "Android 侧异步发现服务并调用，拿到温度后更新界面；设置超时与缓存策略，超时时显示上一次有效值并标注。"
+        },
+        {
+          "t": "端到端打点与验收",
+          "d": "四个耗时点各打一条日志，跑 100 次取最大与平均值。确认最坏情况也在界面可接受范围内，并验证拔掉传感器后的降级表现。"
+        }
+      ],
+      "code": {
+        "title": "链路骨架：五环对应的关键调用",
+        "body": "/* ═══ QNX 侧：第一环 设备节点 ═══ */\nresmgr_attach(dpp, NULL, \"/dev/temp0\", _FTYPE_ANY, 0,\n              &connect_funcs, &io_funcs, &attr);\n/* 验证：# cat /dev/temp0  ->  42000 */\n\n/* ═══ QNX 侧：第二环 消息服务 ═══ */\nint chid = ChannelCreate(0);\nfor (;;) {\n    temp_req_t req; temp_rep_t rep;\n    int rcvid = MsgReceive(chid, &req, sizeof req, NULL);\n    if (rcvid > 0) {\n        rep.milli = read_temp_milli();      /* 读硬件或读 /dev/temp0 */\n        rep.stamp = ClockCycles();\n        MsgReply(rcvid, EOK, &rep, sizeof rep);\n    }\n}\n\n/* ═══ QNX 侧：第三环 注册名字 ═══ */\nname_attach_t *att = name_attach(NULL, \"temp_service\", 0);\nint svc_chid = att->chid;                   /* 用这个 chid 做 MsgReceive */\n/* 验证：# ls /dev/name/local  ->  temp_service */\n\n/* ═══ QNX 侧：第四环 导出（启动参数）═══ */\n# name_server -n qnx -u tcp://<host-ip>:60000\n# host_server -n qnx-domain -u tcp://<upper-host>:60000 -o 2 -p 1\n# lssvc                    ->  应能看到 temp_service\n\n/* ═══ Android 侧：第五环 调用与降级 ═══ */\n// 伪代码：异步 + 超时 + 缓存\nvoid onTempUpdated(int milli, long stamp) {\n    if (SystemClock.elapsedRealtime() - lastOk > TIMEOUT_MS) {\n        showStale(lastValid);       // 超时：显示上次值并标注不可用\n    } else {\n        lastValid = milli;\n        showTemp(milli / 1000.0);   // 正常显示\n    }\n}\n/* 验证：adb logcat | grep temp  ->  能看到每次返回值与耗时 */",
+        "note": "这份骨架的作用是让你在联调时能逐环定位。具体做法：从第一环开始，每一环都用一条命令验证通过再往下走——cat 设备节点、pidin 看到服务、ls /dev/name 看到名字、lssvc 看到导出、logcat 看到返回。很多人的做法是五环一起写完再调，结果通不了的时候完全不知道断在哪一环，排查时间翻十倍。"
+      },
+      "car": "这套五环结构是所有跨系统传感器/执行器功能的通用模板：胎压、车内温度、门锁状态、空调控制，换的只是第一环的硬件读取逻辑，后面四环完全复用。把它做成团队的标准模板，新功能接入的速度会快很多。",
+      "pitfalls": [
+        "五环一起写完再联调。通不了时无法定位断点，只能从头猜。正确做法是逐环验证、每环留一条验证命令。",
+        "Android 侧同步调用。跨系统往返几十毫秒，同步等会让界面明显卡顿，必须异步加缓存。",
+        "没有超时与降级。对侧异常时界面永远停在加载态，用户看到的是「坏掉的界面」而不是「暂不可用」。",
+        "只测成功路径。拔掉传感器、停掉服务、断开网络这三种失败场景必须各测一遍，否则上线必出问题。"
+      ],
+      "quiz": [
+        {
+          "q": "跨系统链路的五个环节按顺序是？",
+          "o": [
+            "设备节点 → 服务封装 → 名字注册 → 跨系统导出 → 对侧调用",
+            "对侧调用 → 设备节点 → 名字注册 → 服务封装 → 导出",
+            "名字注册 → 设备节点 → 导出 → 服务封装 → 调用"
+          ],
+          "a": 0,
+          "w": "顺序是自底向上的：先有设备节点，再包成服务，再注册名字，再导出到跨系统，最后对侧调用。逐环验证才不会卡在中间。"
+        },
+        {
+          "q": "Android 侧调用跨系统服务时，正确的做法是？",
+          "o": [
+            "同步阻塞等结果",
+            "异步调用 + 超时 + 缓存上次有效值",
+            "循环重试直到成功"
+          ],
+          "a": 1,
+          "w": "跨系统往返有延迟且对侧可能异常。异步 + 超时 + 缓存能在异常时给出明确降级提示，而不是让界面卡死。"
+        },
+        {
+          "q": "联调时最省时间的做法是？",
+          "o": [
+            "五环一起写完再调",
+            "每完成一环就用一条命令验证通过，再往下走",
+            "只测最终结果"
+          ],
+          "a": 1,
+          "w": "逐环验证能把问题锁定在刚完成的那一环。五环齐上时一旦不通，无法判断断点，排查成本成倍增加。"
+        }
+      ],
+      "task": "完整实现这条温度链路（没有双系统环境可用两个 Linux 进程模拟跨系统部分），并提交一份验收报告：五环各自的验证命令与输出、四个耗时点的实测值、三种失败场景（拔传感器 / 停服务 / 断网）的降级表现。",
+      "recap": [
+        "跨系统功能都是同一套五环：设备节点 → 服务封装 → 名字注册 → 跨系统导出 → 对侧调用。",
+        "联调必须逐环验证，每环留一条可执行的验证命令，否则通不了时无法定位断点。",
+        "对侧调用必须异步 + 超时 + 缓存，并测过失败路径，否则上线必出问题。"
+      ]
+    }
+  ]
+}

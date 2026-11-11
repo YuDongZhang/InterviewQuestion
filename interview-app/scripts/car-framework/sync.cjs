@@ -19,7 +19,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const DATA_DIR = path.join(ROOT, 'public/car-framework/data');
 const OUT_DIR = path.join(ROOT, 'public/car-framework');
-const STAGE_FILES = ['stage1.json', 'stage2.json', 'stage3.json', 'stage4.json', 'stage5.json', 'stage6.json', 'stage7.json', 'stage8.json', 'stage9.json', 'stage10.json', 'stage11.json', 'stage12.json', 'stage13.json', 'stage14.json', 'stage15.json'];
+const STAGE_FILES = ['stage1.json', 'stage2.json', 'stage3.json', 'stage4.json', 'stage5.json', 'stage6.json', 'stage7.json', 'stage8.json', 'stage9.json', 'stage10.json', 'stage11.json', 'stage12.json', 'stage13.json', 'stage14.json', 'stage15.json', 'stage16.json'];
 const CHECK_ONLY = process.argv.includes('--check');
 
 const errors = [];
@@ -138,8 +138,8 @@ const course = {
     title: '千里马 · 汽车（车机）Android Framework 体系课',
     subtitle: '按网盘课程顺序整理 · 同名分集合并 · 每课讲透并落到车机场景',
     headline: '从「会用 Android」到「能改车机系统」',
-    intro: '整站 15 个阶段，来自「千里马」车机 Android 系统课程的九张目录截图，加上后续补充的七套配套资料。前九个阶段打地基：入门与开发环境、Binder 与跨进程、开机启动链、Input 输入子系统、WMS 窗口系统、分屏/PIP/自由窗口、车载多屏互动实战、Framework 底层与显示、手机车机互联投屏——前四个讲「系统怎么跑起来、事件怎么进来」，中间两个讲「画面怎么摆上去」，第七个是一条多屏互动项目线，第八个一路下沉到 HAL、SurfaceFlinger、VSYNC 与硬件合成，第九个横跨两台设备，把画面、声音、触摸在手机与车机之间搬来搬去。后六个阶段补上真正「上车」才需要的那部分：编译 AOSP 并把自研 App 预置进系统镜像、按车机场景重写 Launcher、用 USB 与 U 盘/外设通信并逐字节读 FAT32、在 QNX 与 Android 混合座舱里用 SOA/FDBus 做跨系统调用、用蓝牙 BLE 连车钥匙与胎压计、以及从 Surface 到 SurfaceFlinger 再到 VSYNC 与 Fence 的多屏显示链路。十五层连起来，就是一台车机从开机、到画面显示、到与手机和外设通信的完整路径。车机 Android 就是 AOSP + 汽车扩展（CarService / Vehicle HAL），这些基础机制与手机完全同源；每一课都额外给出「车机视角」，把机制对应到真实座舱场景。',
-    note: '课程标题按原目录（截图与配套资料文档）抄录并按顺序编号；标题相同、分多讲的内容已合并为一课，并在每课标注「原第 X 讲」；原目录完整清单保留在「原目录与合并对照」页。少量截图字迹模糊的条目按 Android 术语语境做了规范化还原。',
+    intro: '整站 16 个阶段，来自「千里马」车机 Android 系统课程的九张目录截图，加上后续补充的七套配套资料。前九个阶段打地基：入门与开发环境、Binder 与跨进程、开机启动链、Input 输入子系统、WMS 窗口系统、分屏/PIP/自由窗口、车载多屏互动实战、Framework 底层与显示、手机车机互联投屏——前四个讲「系统怎么跑起来、事件怎么进来」，中间两个讲「画面怎么摆上去」，第七个是一条多屏互动项目线，第八个一路下沉到 HAL、SurfaceFlinger、VSYNC 与硬件合成，第九个横跨两台设备，把画面、声音、触摸在手机与车机之间搬来搬去。后六个阶段补上真正「上车」才需要的那部分：编译 AOSP 并把自研 App 预置进系统镜像、按车机场景重写 Launcher、用 USB 与 U 盘/外设通信并逐字节读 FAT32、在 QNX 与 Android 混合座舱里用 SOA/FDBus 做跨系统调用、用蓝牙 BLE 连车钥匙与胎压计、以及从 Surface 到 SurfaceFlinger 再到 VSYNC 与 Fence 的多屏显示链路。十五层连起来，就是一台车机从开机、到画面显示、到与手机和外设通信的完整路径。第十六个阶段回到最底层：Android 在座舱里从来不是单独运行的，它和 QNX 一起被装在同一颗芯片上，中间隔着一层 Hypervisor。这一层讲 QNX 微内核怎么用消息传递把驱动赶到用户态、Hypervisor 怎么用 stage-2 页表把一颗芯片切成两个互不可见的世界、两个系统又怎么靠 host-server 把服务列表互相打通。车机 Android 就是 AOSP + 汽车扩展（CarService / Vehicle HAL），这些基础机制与手机完全同源；每一课都额外给出「车机视角」，把机制对应到真实座舱场景。',
+    note: '课程标题按原目录（截图与配套资料文档）抄录并按顺序编号；标题相同、分多讲的内容已合并为一课，并在每课标注「原第 X 讲」；原目录完整清单保留在「原目录与合并对照」页。少量截图字迹模糊的条目按 Android 术语语境做了规范化还原。阶段 16（QNX 与一芯双系统）的条目是本专题的知识点清单：资料只覆盖到「QNX 是仪表 OS」「Hypervisor 让一个 SOC 上出现两个节点」这一层，QNX 微内核 API、shell 命令与 Hypervisor 原理资料中并未展开，已依据 QNX Neutrino / QNX Hypervisor 官方文档与 ARMv8 虚拟化架构补充编写，条目前缀 [资料] / [QNX] / [Hypervisor] / [行业] 标明每条的真实来源。',
     sourceNote: '内容为依据课程目录重新编写的教学讲解，不是视频逐字稿；源码路径与机制以 AOSP 主干为参照，不同 Android 版本细节会有差异。',
     stats: {
       stages: stages.length,

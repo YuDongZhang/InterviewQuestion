@@ -116,7 +116,7 @@
   /* ---------- 首页 ---------- */
   function renderHome() {
     var st = meta.stats;
-    document.getElementById('crumb').innerHTML = '<strong>课程总览</strong> · 按原目录顺序组织';
+    document.getElementById('crumb').innerHTML = '<strong>课程总览</strong> · 按阶段顺序组织';
     document.getElementById('pager').innerHTML = '';
     content.innerHTML =
       '<div class="hero">' +
@@ -125,11 +125,11 @@
         '<p class="lede">' + esc(meta.subtitle) + '</p>' +
         '<div class="hero-note"><strong>这是什么：</strong>' + esc(meta.intro) +
           '<br><strong>关于「汽车」：</strong>原目录名多为「Android 手机大厂…」「高级架构师系列」，是 AOSP 通用基础专题；车机 Framework 正是建立在这套机制之上，CarService / Vehicle HAL 属于上层扩展。因此本教程保留原课程顺序，并给每一课补上「车机视角」，告诉你它在真实座舱里对应什么。' +
-          '<br><strong>本次范围：</strong>原目录 ' + st.rawSessions + ' 讲已全部覆盖，合并为 ' + st.lessons + ' 课、共 ' + st.stages + ' 个阶段（前 9 个阶段是 AOSP 通用机制与项目线，后 6 个阶段补上编译预置、Car Launcher、USB、SOA、蓝牙 BLE、多屏显示）。后续新增资料只需再加一个阶段数据文件，页面会自动扩展。' +
+          '<br><strong>本次范围：</strong>共 ' + st.stages + ' 个阶段、' + st.lessons + ' 课、' + st.rawSessions + ' 个条目。前 9 个阶段是 AOSP 通用机制与项目线；10~15 阶段补上编译预置、Car Launcher、USB、SOA、蓝牙 BLE、多屏显示；第 16 阶段补上 QNX 与一芯双系统这套底座。阶段 16 的条目为专题知识点整理（QNX 微内核与 Hypervisor 部分资料未覆盖，依官方文档补充），条目前缀标注了来源。后续新增资料只需再加一个阶段数据文件，页面会自动扩展。' +
         '</div>' +
         '<div class="stat-grid">' +
           '<div class="stat"><b>' + st.stages + '</b><span>阶段</span></div>' +
-          '<div class="stat"><b>' + st.rawSessions + '</b><span>原目录讲数</span></div>' +
+          '<div class="stat"><b>' + st.rawSessions + '</b><span>条目总数</span></div>' +
           '<div class="stat"><b>' + st.lessons + '</b><span>合并后课程</span></div>' +
           '<div class="stat"><b>' + st.mergedLessons + '</b><span>合并组</span></div>' +
           '<div class="stat"><b>' + st.quizzes + '</b><span>自测题</span></div>' +
@@ -524,18 +524,18 @@
 
   /* ---------- 原目录与合并对照 ---------- */
   function renderIndex() {
-    document.getElementById('crumb').innerHTML = '<strong>原目录 / 合并对照</strong> · 4 张截图逐条核对';
+    document.getElementById('crumb').innerHTML = '<strong>目录 / 合并对照</strong> · ' + meta.stats.stages + ' 个阶段逐条核对';
     document.getElementById('pager').innerHTML = '';
     var html = '<div class="lesson-head"><div class="lesson-meta">' +
-      '<span class="badge lv">目录核对</span><span>' + meta.stats.rawSessions + ' 个原始文件 → ' + meta.stats.lessons + ' 课</span>' +
-      '</div><h1>原目录与合并对照</h1>' +
-      '<div class="merge-from">按截图顶部的文件名顺序排列；标题相同或连续分讲的内容合并到同一课，点课程名可直接跳过去。</div></div>' +
+      '<span class="badge lv">目录核对</span><span>' + meta.stats.rawSessions + ' 个条目 → ' + meta.stats.lessons + ' 课</span>' +
+      '</div><h1>目录与合并对照</h1>' +
+      '<div class="merge-from">按阶段与原始编号顺序排列；标题相同或连续分讲的内容合并到同一课，点课程名可直接跳过去。阶段 16 的条目是 QNX / Hypervisor 专题知识点，前缀标明来自资料还是官方文档补充。</div></div>' +
       '<p class="index-intro">' + esc(meta.note) + '</p>';
 
     stages.forEach(function (s) {
       html += '<table class="raw-table"><caption>阶段 ' + s.no + ' · ' + esc(s.title) +
         '　<span style="font-weight:400;font-size:11.5px;color:var(--muted)">' + esc(s.source) + '</span></caption>' +
-        '<thead><tr><th>原编号</th><th>截图里的标题</th><th>合并后课程</th></tr></thead><tbody>' +
+        '<thead><tr><th>编号</th><th>原目录 / 资料里的标题</th><th>合并后课程</th></tr></thead><tbody>' +
         s.raw.map(function (r) {
           var target = s.lessons.find(function (x) { return x.from.indexOf(r.no) >= 0; });
           var isMerged = target && target.from.length > 1;
