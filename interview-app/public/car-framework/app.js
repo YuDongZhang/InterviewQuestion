@@ -19,7 +19,8 @@
         hook: l.hook || '', scene: l.scene || '', analogy: l.analogy, goal: l.goal,
         terms: l.terms || [], points: l.points, flow: l.flow, steps: l.steps || [],
         code: l.code || null, car: l.car, pitfalls: l.pitfalls, quiz: l.quiz, task: l.task,
-        recap: l.recap || [], stage: s, stageIndex: si, lessonIndex: li, globalIndex: flat.length
+        recap: l.recap || [], deep: l.deep || [],
+        stage: s, stageIndex: si, lessonIndex: li, globalIndex: flat.length
       });
     });
   });
@@ -464,6 +465,17 @@
       '<div class="points">' + l.points.map(function (p, i) {
         return '<div class="point"><span class="pn">' + (i + 1) + '</span><p>' + esc(p) + '</p></div>';
       }).join('') + '</div>');
+
+    if (l.deep && l.deep.length) {
+      html += block('详细讲解 · 把机制讲透',
+        '<div class="deep">' + l.deep.map(function (sec) {
+          var paras = String(sec.p).split(/\n{2,}/).map(function (para) {
+            return '<p>' + esc(para).replace(/\n/g, '<br>') + '</p>';
+          }).join('');
+          return '<section class="deep-sec">' +
+            (sec.h ? '<h3>' + esc(sec.h) + '</h3>' : '') + paras + '</section>';
+        }).join('') + '</div>');
+    }
 
     html += block('流程动画 · 一步步走一遍',
       '<div class="flow-card"><div class="flow-box" id="flowBox"></div>' +

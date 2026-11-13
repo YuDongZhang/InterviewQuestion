@@ -41,6 +41,8 @@ const REQUIRED = ['id', 'title', 'from', 'level', 'minutes', 'analogy', 'goal', 
 const TEACH_KEYS = ['hook', 'scene', 'steps', 'terms', 'recap'];
 const TYPOS = ['Parce l', 'AL OGD', 'binder 之外的驱动', 'U+FFFD'];
 
+const deepStats = [];          // 带「详细讲解」的课：{ id, stage, len }
+
 const stages = STAGE_FILES.map((name, i) => {
   const file = path.join(DATA_DIR, name);
   if (!fs.existsSync(file)) {
@@ -106,6 +108,21 @@ const stages = STAGE_FILES.map((name, i) => {
     }
 
     if (!Array.isArray(lesson.pitfalls) || lesson.pitfalls.length < 2) fail(`${tag} 常见误区少于 2 条`);
+
+    // 详细讲解（可选）：存在时必须是「小节标题 + 成段正文」，且总长有下限
+    if (lesson.deep !== undefined) {
+      if (!Array.isArray(lesson.deep) || !lesson.deep.length) fail(`${tag} deep 必须是非空数组`);
+      let deepLen = 0;
+      for (const [di, sec] of lesson.deep.entries()) {
+        if (!sec || typeof sec.h !== 'string' || !sec.h.trim()) fail(`${tag} deep 第 ${di + 1} 节缺小节标题 h`);
+        if (typeof sec.p !== 'string' || sec.p.trim().length < 80) fail(`${tag} deep 第 ${di + 1} 节正文 p 过短`);
+        deepLen += sec.p.replace(/\s/g, '').length;
+      }
+      if (lesson.deep.length < 2) fail(`${tag} deep 少于 2 个小节`);
+      if (deepLen < 600) fail(`${tag} deep 正文合计仅 ${deepLen} 字，至少要 600 字`);
+      deepStats.push({ id: lesson.id, stage: stage.no, len: deepLen });
+    }
+
     if (!Array.isArray(lesson.quiz) || lesson.quiz.length < 2) fail(`${tag} 自测题少于 2 题`);
     for (const [qi, q] of (lesson.quiz || []).entries()) {
       if (!q.q || !Array.isArray(q.o) || q.o.length !== 3) fail(`${tag} 第 ${qi + 1} 题选项不是 3 个`);
@@ -175,6 +192,14 @@ else console.log('  已生成 course.json 与 data/course-data.js');
 const teachTotal = lessonCount * TEACH_KEYS.length;
 const teachMiss = missingTeach.length;
 console.log(`  讲课闭环字段：${teachTotal - teachMiss}/${teachTotal} 就绪（缺 ${teachMiss} 处）`);
+if (deepStats.length) {
+  const total = deepStats.reduce((a, d) => a + d.len, 0);
+  const byStage = {};
+  for (const d of deepStats) byStage[d.stage] = (byStage[d.stage] || 0) + 1;
+  console.log(`  详细讲解：${deepStats.length}/${lessonCount} 课已补，合计 ${total} 字，`
+    + `平均 ${Math.round(total / deepStats.length)} 字/课`);
+  console.log('  覆盖分布：' + Object.entries(byStage).map(([k, v]) => `阶段${k}:${v}课`).join(' '));
+}
 if (teachMiss) {
   const byStage = {};
   for (const m of missingTeach) {

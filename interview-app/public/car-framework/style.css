@@ -378,6 +378,34 @@ button { cursor: pointer; }
   display: grid; place-items: center; margin-top: 2px;
 }
 .point p { margin: 0; font-size: 14px; line-height: 1.8; min-width: 0; overflow-wrap: anywhere; }
+
+/* 详细讲解：连续长文 */
+.deep {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 6px 26px 20px; box-shadow: var(--shadow);
+}
+.deep-sec { padding-top: 16px; }
+.deep-sec + .deep-sec { border-top: 1px solid var(--line); margin-top: 6px; }
+.deep-sec h3 {
+  margin: 0 0 8px; font-size: 14.5px; line-height: 1.6; font-weight: 800;
+  color: var(--accent-text); letter-spacing: .01em;
+  display: flex; align-items: baseline; gap: 8px;
+}
+.deep-sec h3::before {
+  content: ""; flex: 0 0 3px; height: 14px; border-radius: 2px;
+  background: var(--accent); transform: translateY(1px);
+}
+.deep-sec p {
+  margin: 0 0 11px; font-size: 14.5px; line-height: 1.95; color: var(--text);
+  text-align: justify; overflow-wrap: anywhere;
+}
+.deep-sec p:last-child { margin-bottom: 0; }
+.deep-sec p code {
+  font-family: "SFMono-Regular", Consolas, monospace; font-size: 12.5px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 5px;
+}
+
 .hook, .scene p, .term span, .recap-item p { overflow-wrap: anywhere; }
 /* 长路径 / 长标识符（frameworks/base/services/...）不允许把卡片撑宽，宽屏窄屏都一页看完 */
 .analogy, .goal, .car-box, .pitfall span, .task-box, .flow-caption, .merge-from, .block-label { overflow-wrap: anywhere; }
