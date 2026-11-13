@@ -1,0 +1,1919 @@
+{
+  "id": "s23",
+  "no": 23,
+  "title": "Android for Cars 应用库与车载应用开发",
+  "subtitle": "模型/模板/主机三角 / CarAppService-Session-Screen / 模板配额 5 个 / 屏幕栈 / 媒体浏览树 / 导航 Surface / TBT 通知 / 登录与文本变体 / 即时通信 / App Actions / DHU",
+  "source": "《Android 车载操作系统开发揭秘》Android for Cars 应用库篇（P423–P512）：第 2–5 章 Android Auto 与 AAOS 支持、第 3 章车载媒体应用、第 4 章即时通信应用、第 5 章导航与地图注点应用、第 7 章 DHU 测试",
+  "why": "车机应用开发和手机应用开发是两套完全不同的约束：不能自己画界面、屏幕栈只有 5 层、模板配额用完会被关掉、通知里一半 API 是空操作。这一章把「为什么不能」和「怎么做」一次讲透，学完能判断一个需求在车上到底能不能实现、该怎么落地。对做车机应用或做车机平台审核的人来说，这是最实用的一章。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "一、为什么车载应用不能自己画界面：模型、模板与主机"
+    },
+    {
+      "no": 2,
+      "title": "二、五个关键角色：CarAppService、Session、Screen、CarContext、模板"
+    },
+    {
+      "no": 3,
+      "title": "三、清单声明、应用类别与 minCarApiLevel"
+    },
+    {
+      "no": 4,
+      "title": "四、模板配额：5 个模板与三类特殊情形"
+    },
+    {
+      "no": 5,
+      "title": "五、屏幕栈：ScreenManager、Action.BACK 与深链 onNewIntent"
+    },
+    {
+      "no": 6,
+      "title": "六、媒体应用三件套：MediaBrowserService、onGetRoot 与 onLoadChildren"
+    },
+    {
+      "no": 7,
+      "title": "七、浏览树约束：根 4 个标签、内容样式与元数据指示符"
+    },
+    {
+      "no": 8,
+      "title": "八、进度条自动更新的三个条件与搜索结果"
+    },
+    {
+      "no": 9,
+      "title": "九、导航应用的三个模板与 Surface 绘制地图"
+    },
+    {
+      "no": 10,
+      "title": "十、SurfaceCallback：可见区域、稳定区域与地图交互"
+    },
+    {
+      "no": 11,
+      "title": "十一、导航元数据与精细导航（TBT）通知"
+    },
+    {
+      "no": 12,
+      "title": "十二、登录流程与文本变体"
+    },
+    {
+      "no": 13,
+      "title": "十三、即时通信应用：ACTION_REPLY、RemoteInput 与 MessagingStyle"
+    },
+    {
+      "no": 14,
+      "title": "十四、与 Google 助理集成：App Actions 与停车/充电 BII"
+    },
+    {
+      "no": 15,
+      "title": "十五、DHU 桌面车机：5277 端口、输入模式与命令注入"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s23-01",
+      "title": "为什么车载应用不能自己画界面：模型、模板与主机三角",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 25,
+      "hook": "做过手机开发的人第一次写车机应用会本能地去找 setContentView——没有。车载应用库根本不给你画笔。这不是限制得太死，而是整套设计的地基：界面由主机（Host）来画，你只能提供数据模型。",
+      "scene": "产品经理拿着手机版设计稿要求「车机上也这么做」。你要解释为什么不能：不是技术做不到，而是车规与防分心标准不允许应用自由布局。这个解释的底气，来自模型/模板/主机这套架构。",
+      "analogy": "像点菜：你是厨房（应用），只负责把菜做好并装盘（模型 Model）。摆盘样式、盘子大小、桌子怎么摆（模板 Template 与最终视图）由餐厅（主机 Host）决定。厨房不能跑到前厅去摆桌——因为前厅有消防通道、动线、灯光规范，只有餐厅清楚。",
+      "goal": "能说清模型、模板、主机三者的职责边界；能解释为什么这套设计能同时适配不同的车载屏幕与输入方式；能说出主机替应用解决了哪些「应用不该操心」的问题。",
+      "terms": [
+        {
+          "k": "模型（Model）",
+          "v": "承载要显示给用户的信息（文字、图片）以及视觉外观属性（文字颜色、图片大小）。是一棵由模型对象组成的图。"
+        },
+        {
+          "k": "模板（Template）",
+          "v": "模型的子集，可以作为模型图的根。不同模板对内容有限制（如列表模板限制项数），并决定任务流的连接方式。"
+        },
+        {
+          "k": "主机（Host）",
+          "v": "实现库 API 的后端组件，负责发现应用、管理生命周期、把模型转成视图、把用户交互通知给应用。手机端由 Android Auto 实现，AAOS 上由系统实现。"
+        },
+        {
+          "k": "防分心标准",
+          "v": "主机在把模型转成视图时，必须遵守的驾驶安全约束（字号、点击目标、显示项数、交互步数等）。"
+        },
+        {
+          "k": "多屏与多输入适配",
+          "v": "主机负责解决不同车载显示屏尺寸与不同输入模式（触摸、旋钮、触控板）带来的差异，应用不需要关心。"
+        }
+      ],
+      "points": [
+        "职责三分是硬约束：应用只产出模型，主机负责渲染与交互。这条边界决定了应用代码里没有 View、没有自定义布局、没有动画。",
+        "主机承担了三类本不该由应用处理的事：防分心标准（字号/项数/步数）、屏幕差异（尺寸/分辨率/比例）、输入方式（触摸/旋钮/触控板）。所以同一份代码能在不同车上跑。",
+        "模板是「被批准的布局」：它不是通用容器，每一种都有自己的语义与限制。选错模板往往比写错代码更致命，因为限制会直接砍掉你的内容。",
+        "这套设计牺牲了表现力换取安全与一致性：你不能做炫酷动效，但保证在任何一辆车上都不会因为遮挡或小按钮导致事故。这是车规行业的基本交换。",
+        "理解三角关系才能读懂后续所有限制：5 个模板配额、根菜单 4 个标签、列表项数上限，全都是主机为了驾驶安全而施加的，不是库的实现缺陷。"
+      ],
+      "steps": [
+        {
+          "t": "先记住没有 View",
+          "d": "车载应用库里不存在 setContentView、不存在自定义 View。想显示任何东西，只能构造模型并放进模板。"
+        },
+        {
+          "t": "分清模型与模板",
+          "d": "模型是数据（标题、图片、点击回调），模板是容器（Pane、List、Message、Navigation）。模板是模型的子集且可作根，所以模板本身就是一种特殊模型。"
+        },
+        {
+          "t": "找准主机的位置",
+          "d": "主机不是你的进程，它在车机系统里（或 Android Auto 的手机端）。它通过 AIDL/Binder 与你的应用通信，你返回模板，它渲染。"
+        },
+        {
+          "t": "看主机替你做了什么",
+          "d": "把你的模板转成符合防分心的视图；根据屏幕尺寸决定显示多少内容；把旋钮/触控板事件翻译成合适的回调。"
+        },
+        {
+          "t": "接受限制的来源",
+          "d": "后面会遇到的 4 标签上限、5 模板配额、列表项数限制，都是主机侧规则。抱怨之前先理解它保护的是驾驶员注意力。"
+        },
+        {
+          "t": "迁移手机设计稿",
+          "d": "拿到手机版设计，先问「这个界面属于哪种模板」，而不是「这个控件怎么摆」。找不到对应模板的功能，通常意味着这个需求在车上不该做。"
+        }
+      ],
+      "code": {
+        "title": "模型、模板、主机的关系（原书 P469）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P469（5.1.2 关键术语和概念）\n\n[应用进程]                          [主机 Host]\n  模型 Model                       发现应用\n   ├ 文字 / 图片 / 颜色            管理生命周期\n   └ 点击回调                       把模型转成视图\n      |                            处理防分心约束\n      v                            适配屏幕与输入\n  模板 Template  ---------------->  渲染为车载界面\n   ├ PaneTemplate                     |\n   ├ ListTemplate                     v\n   ├ MessageTemplate              用户的点击/语音\n   └ NavigationTemplate               |\n      ^                              v\n      |                        回调到应用（Action / Listener）\n   Screen.onGetTemplate()\n\n# 核心边界\n应用：只产出模型 + 响应回调\n主机：渲染 + 适配 + 安全约束\n库 ：提供模型/模板/Screen/Session 这些「协议对象」",
+        "note": "面试里被问「车机应用和手机应用最大区别」，从「谁画界面」切入最有力：手机应用自己画，车机应用只给数据模型，渲染权在主机。这一句能自然引出后面所有限制的合理性。"
+      },
+      "car": "车机上做功能评审时，第一步不是问「界面怎么设计」，而是问「用哪个模板」。如果团队里有人坚持要自定义布局，说明还没理解这套架构——强行用 WebView 或 Surface 绕过模板，会在审核阶段被拒。",
+      "pitfalls": [
+        "习惯性找 setContentView。车载应用没有这个入口，界面描述全部由模板承担。",
+        "把模板当通用容器。每个模板都有语义与项数限制，选错会直接被砍内容。",
+        "以为主机在应用进程里。主机是系统侧组件（Android Auto 或 AAOS 系统），通过 Binder 通信。",
+        "把限制当 bug 抱怨。4 标签、5 模板都是驾驶安全规则，不是实现缺陷。"
+      ],
+      "quiz": [
+        {
+          "q": "在 Android for Cars 架构里，谁负责把模型转换成最终视图？",
+          "o": [
+            "应用自己",
+            "主机（Host）",
+            "模板库"
+          ],
+          "a": 1,
+          "w": "主机会将模型转换为符合防分心标准的视图，并解决屏幕类型与输入模式差异。应用只提供模型。"
+        },
+        {
+          "q": "模板与模型的关系是？",
+          "o": [
+            "模板是模型的子集，可作为模型图的根",
+            "模型是模板的子集，模板定义在前",
+            "模板与模型是同一层的两套并行机制，互不依赖"
+          ],
+          "a": 0,
+          "w": "原文表述：模板是模型的子集，它们可以在这些图中充当根。模板本身携带内容与外观属性。"
+        },
+        {
+          "q": "下面哪一项不是主机替应用处理的事？",
+          "o": [
+            "防分心标准约束",
+            "不同屏幕尺寸与输入模式适配",
+            "应用的业务数据存储"
+          ],
+          "a": 2,
+          "w": "业务数据存储仍是应用自己的职责。主机只负责发现应用、管理生命周期、渲染视图、适配屏幕与输入。"
+        }
+      ],
+      "task": "打开 Android for Cars 应用库的模板列表文档，数出一共有多少种模板，并挑出三种你认为「最像手机界面」的模板，说明它们各自最接近手机的哪个控件、又被砍掉了哪些能力。",
+      "recap": [
+        "车载应用只产出模型，渲染权在主机，这是整套架构的地基。",
+        "主机同时承担防分心约束、屏幕适配、输入翻译三类工作。",
+        "所有后续限制都源于驾驶安全，理解三角关系才能理解限制。"
+      ]
+    },
+    {
+      "id": "s23-02",
+      "title": "五个关键角色：CarAppService、Session、Screen、CarContext 与模板",
+      "from": [
+        2
+      ],
+      "level": "入门",
+      "minutes": 28,
+      "hook": "第一次看车载应用示例代码会懵：为什么要有 Service、Session、Screen 三层？直接一个 Activity 不够吗？原因是车载应用的「进程常驻」与「界面随时可能消失」这两个特性，Activity 模型表达不了。",
+      "scene": "车机应用在用户切到其他应用后不该被杀，因为语音助手随时可能唤起它的某个深层界面。这个需求用 Activity 栈做不到，必须有一个比 Activity 更长命的容器——那就是 Session。",
+      "analogy": "像一家门店：CarAppService 是这家店本身（有地址、能开门营业），Session 是一次营业时段（顾客进店到离店），Screen 是店里的各个柜台（导航页、详情页）。顾客走了营业时段结束，但店还在——下一位顾客进门，重新开始一个营业时段。",
+      "goal": "能画出 CarAppService → Session → Screen → Template 的四层结构；能说出每一层的生命周期与职责；能解释 CarContext 为什么是 ContextWrapper 而不是 Activity；能说出 Screen.invalidate 的刷新机制。",
+      "terms": [
+        {
+          "k": "CarAppService",
+          "v": "抽象 Service，应用必须实现并导出，主机通过它发现应用。onCreateSession() 为每个连接创建 Session。"
+        },
+        {
+          "k": "Session",
+          "v": "抽象类，代表一次与主机的连接，是车载显示屏上信息的入口点。生命周期含 onCreateScreen、onNewIntent、onCarConfigurationChanged，可观察 getLifecycle。"
+        },
+        {
+          "k": "Screen",
+          "v": "库提供的类，应用实现它来管理呈现给用户的界面。有生命周期，负责在可见时通过 onGetTemplate 返回模板。"
+        },
+        {
+          "k": "CarContext",
+          "v": "ContextWrapper 子类，由 Session 与 Screen 访问。提供 ScreenManager、AppManager、NavigationManager 等汽车服务，以及深色模式判断等能力。"
+        },
+        {
+          "k": "ScreenManager",
+          "v": "屏幕堆栈管理器，通过 CarContext 获取。push/pop 屏幕，深度上限 5。"
+        },
+        {
+          "k": "Screen.invalidate",
+          "v": "请求使当前 Screen 内容失效，主机会回调 onGetTemplate 取新模板。"
+        }
+      ],
+      "points": [
+        "四层各管一段：CarAppService 管被发现与连接，Session 管一次连接的上下文，Screen 管一个界面的内容，Template 管这一刻的显示。层次不能合并，因为生命周期长度不同。",
+        "Session 比 Screen 长命：用户在一个 Session 内可能 push 多个 Screen。Session 结束时（主机认为用户永久离开）才 onDestroy。这就是「切走但不被杀」的实现方式。",
+        "Screen 与模板建议一对一：官方明确建议让 Screen 与其返回的模板类型保持一对一映射。这样模板配额计算简单，也不会因为换类型触发错误。",
+        "CarContext 是 ContextWrapper 而非 Activity：它本质是上下文的包装，能取到汽车服务（getCarService），但不提供窗口。这解释了为什么车载应用不需要窗口系统。",
+        "invalidate 是唯一刷新入口：没有 requestLayout、没有 invalidate View。要更新界面就调 Screen.invalidate，主机再回调 onGetTemplate。刷新有配额豁免规则，后面会讲。",
+        "onNewIntent 是深链的落点：Session.onCreateScreen 处理首次进入的意图，Session.onNewIntent 处理应用已在运行时的新意图（通知点击、助理唤起）。"
+      ],
+      "steps": [
+        {
+          "t": "先建 Service",
+          "d": "继承 CarAppService，实现 onCreateSession() 返回 Session 实例。清单里要声明 exported 与 intent-filter。"
+        },
+        {
+          "t": "再建 Session",
+          "d": "继承 Session，实现 onCreateScreen(intent) 返回首个 Screen；需要时重写 onNewIntent 处理深链。"
+        },
+        {
+          "t": "建第一个 Screen",
+          "d": "继承 Screen，构造时传入 CarContext，实现 onGetTemplate() 返回模板。这是唯一的内容出口。"
+        },
+        {
+          "t": "从 CarContext 取服务",
+          "d": "carContext.getCarService(ScreenManager::class.java) 拿屏幕栈；AppManager 拿 Surface；NavigationManager 拿导航元数据接口。"
+        },
+        {
+          "t": "接刷新",
+          "d": "数据变化时调 screen.invalidate()，主机回调 onGetTemplate 重建模板。不要在 onGetTemplate 里做耗时操作。"
+        },
+        {
+          "t": "接深链",
+          "d": "onCreateScreen 与 onNewIntent 都要处理 intent.getData()，用 ScreenManager.push 把目标 Screen 推到栈顶。"
+        }
+      ],
+      "code": {
+        "title": "四层骨架与生命周期（原书 P469–P478）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P469-P478\n\n// 1) Service：被发现\nclass HelloWorldService : CarAppService() {\n    override fun onCreateSession(): Session = HelloWorldSession()\n}\n\n// 2) Session：一次连接\nclass HelloWorldSession : Session() {\n    override fun onCreateScreen(intent: Intent): Screen = HelloWorldScreen(carContext)\n    override fun onNewIntent(intent: Intent) { /* 深链 */ }\n}\n\n// 3) Screen：一个界面\nclass HelloWorldScreen(carContext: CarContext) : Screen(carContext) {\n    override fun onGetTemplate(): Template {\n        val row = Row.Builder().setTitle(\"Hello world!\").build()\n        val pane = Pane.Builder().addRow(row).build()\n        return PaneTemplate.Builder(pane).setHeaderAction(Action.APP_ICON).build()\n    }\n}\n\n# 4) 生命周期（Session）\nCar app launched\n  -> onCreateSession() -> onCreate() -> onCreateScreen()\n  -> onStart()  [app becomes visible]\n  -> onResume() [user can interact]         <-- onNewIntent 从这里汇入\n  -> onPause()  [opens another app]\n  -> onStop()   [no longer visible]\n  -> onDestroy()[host deems permanently left]\n\n# 5) 刷新\nscreen.invalidate()  ->  host calls onGetTemplate()  ->  new Template",
+        "note": "面试里被问「车载应用为什么不用 Activity」，答「Activity 的生命周期绑在窗口上，而车载应用需要在界面消失后仍保持 Session 存活以接收深链与语音唤起」就到位了。"
+      },
+      "car": "车机上导航应用被切到后台后依然要更新 TBT 通知和仪表盘数据，这依赖 Session 存活而不是 Screen 存活。所以千万不要把导航状态放在 Screen 里——Screen 被 pop 掉状态就没了，应该放在 Session 或更上层。",
+      "pitfalls": [
+        "把状态放在 Screen 里。Screen 会被 push/pop，状态应放 Session。",
+        "在 onGetTemplate 里做耗时操作。它会被频繁回调，慢操作直接卡界面。",
+        "onNewIntent 只处理首次场景。应用已运行时从通知进入走的是 onNewIntent，不实现就丢深链。",
+        "一个 Screen 返回多种模板类型。官方建议一对一映射，混用会导致配额计算与返回操作出错。"
+      ],
+      "quiz": [
+        {
+          "q": "主机通过哪个方法获取初始要显示的 Screen？",
+          "o": [
+            "CarAppService.onCreateSession",
+            "Session.onCreateScreen",
+            "Screen.onGetTemplate"
+          ],
+          "a": 1,
+          "w": "Session 开始时，主机调用 Session.onCreateScreen 方法请求要显示的初始 Screen。onCreateSession 返回的是 Session。"
+        },
+        {
+          "q": "CarContext 的本质是？",
+          "o": [
+            "Activity 的子类",
+            "ContextWrapper 的子类，提供对汽车服务的访问",
+            "一个 Binder 服务"
+          ],
+          "a": 1,
+          "w": "原文：CarContext 类是由 Session 和 Screen 实例访问的 ContextWrapper 子类，提供 ScreenManager、AppManager、NavigationManager 等。"
+        },
+        {
+          "q": "要让界面内容更新，应用应该调用？",
+          "o": [
+            "View.invalidate()",
+            "Screen.invalidate()，主机随后回调 onGetTemplate",
+            "重新 startActivity"
+          ],
+          "a": 1,
+          "w": "车载应用没有 View 层。Screen.invalidate 是唯一刷新入口，主机收到后回调 onGetTemplate 取新模板。"
+        }
+      ],
+      "task": "参照示例写出最小可运行的三层骨架（CarAppService + Session + 一个 PaneTemplate 的 Screen），在清单里声明 CarAppService 与类别，用 DHU 或 AAOS 模拟器跑通，确认能看到「Hello world!」。",
+      "recap": [
+        "四层各管一段：被发现（Service）、一次连接（Session）、一个界面（Screen）、一刻显示（Template）。",
+        "Session 比 Screen 长命，这是「切走不被杀 + 深链可唤起」的实现基础。",
+        "Screen.invalidate 是唯一刷新入口，状态要放 Session 不放 Screen。"
+      ]
+    },
+    {
+      "id": "s23-03",
+      "title": "清单声明、应用类别与 minCarApiLevel",
+      "from": [
+        3
+      ],
+      "level": "入门",
+      "minutes": 24,
+      "hook": "应用写完了，装到车机上却根本不出现在启动器里。九成原因是清单少写了两行：action 与 category。主机靠 intent-filter 发现应用，不是靠包名扫。",
+      "scene": "车机项目里接入第三方音乐应用，装上后不显示。排查发现它声明的是 MediaBrowserService（给媒体浏览用），没有声明 CarAppService（给模板应用用）——两种接入方式完全不同。",
+      "analogy": "像开店要挂招牌：action 是「我是这家连锁店的加盟商」，category 是「我卖哪类商品（导航/停车/充电/地图注点）」。工商（主机）只认招牌上的分类，没挂牌就不进目录，顾客也就找不到你。",
+      "goal": "能写出完整的 CarAppService 清单声明；能区分 NAVIGATION / POI / PARKING / CHARGING 四类并知道后两者的废弃时间点；能解释 minCarApiLevel 的作用与 getCarAppApiLevel 的关系。",
+      "terms": [
+        {
+          "k": "androidx.car.app.CarAppService",
+          "v": "action 名称，标识这是一个模板应用服务，主机据此发现应用。"
+        },
+        {
+          "k": "category.NAVIGATION",
+          "v": "精细导航应用类别，可访问导航模板与地图 Surface。"
+        },
+        {
+          "k": "category.POI",
+          "v": "地图注点应用类别，可访问 PlaceListMapTemplate。汽车应用库 1.3 版起取代 PARKING 与 CHARGING。"
+        },
+        {
+          "k": "category.PARKING / CHARGING",
+          "v": "停车与充电类别，1.3 版起废弃，应改用 POI。"
+        },
+        {
+          "k": "minCarApiLevel",
+          "v": "清单 meta-data，声明应用支持的最低汽车应用 API 级别。低于此级别的车机不会提供该应用。"
+        },
+        {
+          "k": "getCarAppApiLevel",
+          "v": "运行时方法，检索主机支持的最高汽车应用 API 级别，用于做能力分支。"
+        }
+      ],
+      "points": [
+        "发现机制靠 intent-filter 而非包名：主机扫的是 action=androidx.car.app.CarAppService 且带 category 的服务。少任何一个都不进目录。",
+        "类别决定能力而非仅决定上架位置：NAVIGATION 才能用导航模板与地图 Surface；POI 才能用 PlaceListMapTemplate。类别选错，代码里要的权限也拿不到。",
+        "PARKING 与 CHARGING 在 1.3 版已废弃：新项目一律用 POI。老项目迁移时不能只改 category，还要检查是否引用了已废弃的权限与模板。",
+        "minCarApiLevel 是硬门槛：清单里声明的值决定应用在哪些车上可见。写高了老车看不到，写低了代码里用了新 API 会崩。",
+        "API 级别与库版本不是一回事：库版本（如 1.1.0）描述依赖；汽车应用 API 级别（1、2、…）描述主机能力。要在代码里用 RequiresCarApi 注解或运行时 getCarAppApiLevel 判断。",
+        "名称与图标要声明在 service 上：CarAppService 的 label 与 icon 决定主机系统界面里怎么表示你。不声明会回退到 application 级的值。"
+      ],
+      "steps": [
+        {
+          "t": "写 service 三要素",
+          "d": "android:name 指向实现类、android:exported=true 允许主机连接、intent-filter 里写 action 与 category。"
+        },
+        {
+          "t": "选对 category",
+          "d": "导航选 NAVIGATION，找车位/充电桩/地点一律选 POI（1.3+）。可以声明多个但会被审核核对。"
+        },
+        {
+          "t": "声明名称与图标",
+          "d": "在 service 上加 android:label 与 android:icon。这里不写会用 application 的值，可能不是你想要的车机风格。"
+        },
+        {
+          "t": "写 API 级别",
+          "d": "在 application 下加 meta-data androidx.car.app.minCarApiLevel，值从 1 起。用了新 API 就往上调。"
+        },
+        {
+          "t": "代码里做能力分支",
+          "d": "需要新特性时用 RequiresCarApi 注解，或运行时 carContext.carAppApiLevel 判断，避免在旧车上崩。"
+        },
+        {
+          "t": "用 DHU 验证可见性",
+          "d": "装到手机 + DHU，确认应用出现在 Android Auto 启动器里；不出现就按 action、category、exported 三项逐条排查。"
+        }
+      ],
+      "code": {
+        "title": "清单声明与类别（原书 P470–P471）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P470-P471\n\n<application>\n    ...\n    <service\n        android:name=\".MyCarAppService\"\n        android:exported=\"true\"\n        android:label=\"@string/my_app_name\"\n        android:icon=\"@drawable/my_app_icon\">\n        <intent-filter>\n            <action android:name=\"androidx.car.app.CarAppService\"/>\n            <category android:name=\"androidx.car.app.category.PARKING\"/>\n        </intent-filter>\n    </service>\n    ...\n</application>\n\n# 支持的类别\n# androidx.car.app.category.NAVIGATION  -> 精细导航\n# androidx.car.app.category.PARKING     -> 停车（1.3 起废弃）\n# androidx.car.app.category.CHARGING    -> 充电（1.3 起废弃）\n# androidx.car.app.category.POI         -> 地图注点（1.3 起推荐）\n\n# API 级别声明\n<manifest ...>\n    <application ...>\n        <meta-data\n            android:name=\"androidx.car.app.minCarApiLevel\"\n            android:value=\"1\"/>\n    </application>\n</manifest>",
+        "note": "这一节看似只是配置，实际是最容易出错的一环。面试里问「为什么我的车载应用不显示」，能立刻答出「查 action、category、exported 三项」的人，通常真的做过车机应用。"
+      },
+      "car": "车厂定制项目里常见问题：自己开发的应用在工程机上能显示，到量产车上消失。原因通常是量产车的汽车应用 API 级别低于 minCarApiLevel 声明值，或车厂主机只接受特定 category。接入前先确认目标车的 API 级别。",
+      "pitfalls": [
+        "漏写 exported=true。主机是外部进程，不导出就连接不上。",
+        "只用 MediaBrowserService 接入媒体应用，又想在模板应用里用。这是两种不同的接入方式，需要分别声明。",
+        "category 写了 PARKING 但目标是 1.3+。应改用 POI，否则可能不被识别。",
+        "minCarApiLevel 随手写 3。老车机 API 级别低，应用直接不可见。"
+      ],
+      "quiz": [
+        {
+          "q": "主机通过什么机制发现车载应用？",
+          "o": [
+            "扫描所有已安装包的包名",
+            "读取 CarAppService 声明的 intent-filter（action + category）",
+            "读取应用的通知渠道"
+          ],
+          "a": 1,
+          "w": "应用必须在清单中声明 CarAppService 与 category，主机通过该 intent-filter 发现并连接应用。"
+        },
+        {
+          "q": "汽车应用库 1.3 版起，PARKING 与 CHARGING 类别应替换为？",
+          "o": [
+            "NAVIGATION",
+            "POI",
+            "MESSAGING"
+          ],
+          "a": 1,
+          "w": "原文明确：从汽车应用库 1.3 版开始废弃 PARKING 与 CHARGING，请改用 androidx.car.app.category.POI。"
+        },
+        {
+          "q": "minCarApiLevel 的作用是？",
+          "o": [
+            "声明库依赖版本",
+            "声明应用支持的最低汽车应用 API 级别",
+            "声明最低 Android SDK 版本"
+          ],
+          "a": 1,
+          "w": "它写在 manifest 的 meta-data 中，告诉主机应用需要的最低汽车应用 API 级别；库版本与 API 级别是两个不同维度。"
+        }
+      ],
+      "task": "写一份完整清单：一个 POI 类别的 CarAppService（含 label 与 icon）、minCarApiLevel=1。然后在 DHU 里验证应用能出现在启动器；若不能，逐条检查 action、category、exported 三处并记录你改了什么。",
+      "recap": [
+        "主机靠 intent-filter（action + category）发现应用，不靠包名扫描。",
+        "类别决定能力：NAVIGATION 用导航模板，POI 用地图注点模板，1.3 起废弃 PARKING/CHARGING。",
+        "minCarApiLevel 是可见性硬门槛，与库版本是两个维度。"
+      ]
+    },
+    {
+      "id": "s23-04",
+      "title": "模板配额：5 个模板与三类特殊情形",
+      "from": [
+        4
+      ],
+      "level": "进阶",
+      "minutes": 28,
+      "hook": "应用点了几下就被系统关掉，日志里什么都没有。原因很可能是模板配额用完了：主机只允许一个任务最多 5 个模板，超了先弹错误提示再关应用。这是车载开发最容易踩的硬墙。",
+      "scene": "车机上做「设置向导」，五步页面做完还想加第六步。上线前测试正常，用真机走完整流程到第六步就被退出。这就是配额，而不是 bug。",
+      "analogy": "像主题公园的快速通行券：一个项目只发 5 张。你退回上一个游乐点（pop）时，对应那几张券会退还给你（配额重置）；同一个项目重新排一次队（refresh 同类型模板）不算用券；到达「项目终点」（如开始正式导航）时券全部重发（重置）。",
+      "goal": "能说出配额的两条规则（总量 5 个、末位必须是指定三种模板）；能解释刷新、返回、重置三类豁免/恢复机制；能算出某个 push/pop 序列执行后的剩余配额。",
+      "terms": [
+        {
+          "k": "模板配额",
+          "v": "主机对某个任务最多显示 5 个模板。注意计量单位是模板数不是 Screen 数。"
+        },
+        {
+          "k": "末位模板限制",
+          "v": "第 5 个模板必须是 NavigationTemplate、PaneTemplate 或 MessageTemplate 之一。"
+        },
+        {
+          "k": "刷新豁免",
+          "v": "新旧模板类型相同且主要内容相同时，不计入配额。例如只切换 ListTemplate 一行的开关状态。"
+        },
+        {
+          "k": "返回重置",
+          "v": "应用 pop 回某个 Screen 时，主机把配额恢复到该 Screen 上次发送模板后的水平。返回时模板类型必须与上次相同。"
+        },
+        {
+          "k": "重置操作",
+          "v": "到达具有任务结束语义的模板（如 NavigationTemplate）时，主机重置配额，允许开始新任务。"
+        },
+        {
+          "k": "叠加调试界面",
+          "v": "Android Auto 开发者设置里的开关，可在屏幕上叠加显示当前已用的步骤数。"
+        }
+      ],
+      "points": [
+        "计量单位是模板而不是 Screen：一个 Screen 发两个模板就占两个配额。所以「把内容拆细」会更快用完配额，把相关内容合并反而安全。",
+        "账要这样算：屏幕 A 发 2 个模板（用 2），push 屏幕 B 还能再发 3 个。若每个 Screen 只发 1 个模板，则可以 push 5 个 Screen。这是官方给的两种算法示例。",
+        "返回会退还配额但不无条件：pop 回 A 时，主机按 A 之前发送的模板数恢复配额（例中恢复为 3）。但返回后发送的模板类型必须与 A 上次相同，否则报错。",
+        "刷新是最容易被误用的豁免：只有类型相同且主要内容相同才不计。改了主要结构（比如 ListTemplate 换成 PaneTemplate）就会被计入。",
+        "重置让长任务可以延续：NavigationTemplate 这类「任务终点」会重置配额，所以导航应用可以在进入导航后继续推送新内容而不受 5 个限制。",
+        "超配额是致命错误：主机先给用户显示错误消息再关闭应用。不是降级、不是丢弃，是整个应用被杀，所以必须在上线前用叠加调试界面把步数数清楚。"
+      ],
+      "steps": [
+        {
+          "t": "先数模板不数屏幕",
+          "d": "把每个 Screen 的 onGetTemplate 会返回几个模板列出来。注意同一个 Screen 换状态时返回新模板也占配额。"
+        },
+        {
+          "t": "确认末位是否合规",
+          "d": "如果用到第 5 个模板，检查它是不是 NavigationTemplate / PaneTemplate / MessageTemplate，否则直接失败。"
+        },
+        {
+          "t": "算一遍典型路径",
+          "d": "按「A 发 2 → push B 发 2 → pop 回 A」推演：用 2，剩 3，再发 2 剩 1，pop 后回到 3。把这段写进设计文档。"
+        },
+        {
+          "t": "找可合并的刷新",
+          "d": "只改一行文字或一个开关状态的更新，应保持模板类型与主结构不变，让它走刷新豁免而不是新模板。"
+        },
+        {
+          "t": "规划重置点",
+          "d": "长流程要在合适位置安排一个重置型模板（如进入导航），让后续内容不受前面配额影响。"
+        },
+        {
+          "t": "打开调试叠加验证",
+          "d": "Android Auto 开发者设置中启用叠加式调试界面，在真机上走完整流程，看步骤数是否接近 5 上限。"
+        }
+      ],
+      "code": {
+        "title": "配额规则与三类特殊情形（原书 P475–P476）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P475-P476\n\n# 规则 1：一个任务最多 5 个模板\n# 规则 2：第 5 个模板必须是以下之一\n#   NavigationTemplate / PaneTemplate / MessageTemplate\n\n# 算例（原文）\n# 屏幕 A 发 2 个模板 -> 已用 2\n# push 屏幕 B -> 还能发 3\n# 若每个 Screen 只发 1 个模板 -> 可 push 5 个 Screen\n\n# 特殊情形 1：刷新不计配额\n# 新模板类型相同 + 主要内容相同 -> 不占配额\n# 例：ListTemplate 中某一行的切换状态改变\n\n# 特殊情形 2：返回恢复配额\n# A 发 2 -> push B 发 2（剩 1）-> pop 回 A -> 恢复为 3\n# 约束：返回后发送的模板类型必须与 A 上次相同，内容可改\n\n# 特殊情形 3：重置操作\n# 到达 NavigationTemplate 这类任务终点模板 -> 配额重置\n# 通知操作或从启动器启动应用的 intent 也会重置配额\n\n# 调试\n# Android Auto 开发者设置 -> 启用叠加式调试界面 -> 屏幕显示当前步骤数",
+        "note": "这一节的数字必须记牢：5 个模板、末位三种。面试里被问「车载应用为什么会被系统杀掉」，答「模板配额超限」并给出 5 这个数字，比含糊说「资源限制」强太多。"
+      },
+      "car": "车机上「新手引导」「权限申请」「多步表单」最容易超配额。设计时要主动把多步流程压缩成 2 到 3 个模板，或把复杂表单推迟到停车时用自定义 activity（车辆优化界面）完成。用模板做长流程在车上几乎一定撞墙。",
+      "pitfalls": [
+        "以为配额算的是 Screen 数。算的是模板数，一个 Screen 可以占多个。",
+        "以为刷新永远不占配额。类型或主结构变了就会被计入。",
+        "pop 回来后换模板类型。这会直接报错，即使配额够。",
+        "把长流程全塞进模板。超过 5 个会被关应用，而不是优雅降级。"
+      ],
+      "quiz": [
+        {
+          "q": "模板配额的上限是几个，末位模板必须是哪几种之一？",
+          "o": [
+            "3 个，必须是 MessageTemplate",
+            "5 个，必须是 NavigationTemplate / PaneTemplate / MessageTemplate",
+            "10 个，无限制"
+          ],
+          "a": 1,
+          "w": "原文：主机将模板数限制为最多 5 个，其中最后一个必须是 NavigationTemplate、PaneTemplate 或 MessageTemplate。"
+        },
+        {
+          "q": "屏幕 A 发 2 个模板后 push 屏幕 B，B 发了 2 个模板，随后 pop 回 A。此时剩余配额是？",
+          "o": [
+            "1",
+            "3",
+            "5"
+          ],
+          "a": 1,
+          "w": "pop 回 A 时主机按 A 上次发送的 2 个模板恢复配额，即 5-2=3。原文示例给的就是这个数字。"
+        },
+        {
+          "q": "哪一类更新不会计入模板配额？",
+          "o": [
+            "把 ListTemplate 换成 PaneTemplate",
+            "推送同类型且主要内容相同的模板（如切换某行开关）",
+            "push 一个新 Screen"
+          ],
+          "a": 1,
+          "w": "刷新豁免要求类型相同且主要内容相同；换模板类型属于新模板，会计入配额。"
+        }
+      ],
+      "task": "为你手上（或虚构）的一个车载应用画出屏幕流：标出每个 Screen 会发几个模板、总配额用多少、在哪里可能触发重置。然后用「A 发 2 → B 发 2 → pop 回 A」的方式算出各步剩余配额并写下来。",
+      "recap": [
+        "配额单位是模板不是 Screen，上限 5 个，末位必须是指定三种之一。",
+        "刷新同类型同结构不计配额；pop 会按上次水平恢复；任务终点模板重置。",
+        "超配额不是降级而是被关闭应用，必须提前用调试叠加界面数清楚。"
+      ]
+    },
+    {
+      "id": "s23-05",
+      "title": "屏幕栈：ScreenManager、Action.BACK 与深链 onNewIntent",
+      "from": [
+        5
+      ],
+      "level": "进阶",
+      "minutes": 26,
+      "hook": "用户从通知点进来直接落在「停车预订详情页」，按返回键应该回到哪？如果只实现了 onCreateScreen，按返回会直接退出应用——因为栈里只有一页。这就是深链场景必须预置返回栈的原因。",
+      "scene": "车机上做停车应用：用户收到「订单即将开始」通知，点击后应直接看到订单详情，且返回能回到主页。通知点击走的是 onNewIntent，不是重新启动应用。",
+      "analogy": "像电梯的楼层记忆：你从地下车库直接坐到 12 楼（深链），但电梯系统仍记得 1 楼是大堂。按「返回」它回大堂而不是直接把你送进车库。预置返回栈就是提前告诉系统「我这次是从 12 楼下去的，下面还有大堂」。",
+      "goal": "能说清 ScreenManager 的 push/pop 语义与深度上限 5；能解释 Action.BACK 与 OnBackPressedDispatcher 的关系；能写出 onNewIntent 中判断栈顶并 push 的完整逻辑；能说明为什么深链要预置返回栈。",
+      "terms": [
+        {
+          "k": "ScreenManager",
+          "v": "屏幕堆栈，通过 CarContext.getCarService 获取。提供 push、pop、top 等操作。"
+        },
+        {
+          "k": "Action.BACK",
+          "v": "标准返回动作，会自动调用 ScreenManager.pop。可用 CarContext 的 OnBackPressedDispatcher 替换该行为。"
+        },
+        {
+          "k": "栈深上限",
+          "v": "为保证行驶安全，屏幕堆栈最大深度为 5 个 Screen。"
+        },
+        {
+          "k": "预置返回栈",
+          "v": "在 onCreateScreen 返回前用 ScreenManager.push 先压入上一级屏幕，使用户能从首个屏幕导航回去。"
+        },
+        {
+          "k": "Session.onNewIntent",
+          "v": "应用已在运行时收到新意图的入口，用于处理通知点击与助理唤起。"
+        },
+        {
+          "k": "screenManager.top",
+          "v": "取栈顶 Screen，用于判断目标页面是否已在顶部，避免重复 push。"
+        }
+      ],
+      "points": [
+        "push 与 pop 是成对的栈操作：push 增加深度，pop 减少。返回键默认触发 pop，栈空时才退出应用。深度上限 5 意味着不能无限嵌套。",
+        "深链必须预置返回栈：直接 push 目标页会让目标页成为栈底，返回就退出应用。正确做法是在 onCreateScreen 里先 push 主页再 push 目标页。",
+        "onNewIntent 要做「是否已在栈顶」的判断：用 screenManager.top 检查，避免用户连续点通知导致同一页面被压入多次。",
+        "Action.BACK 是可替换的默认行为：简单场景用它即可；要做「返回前弹确认」这种逻辑就改用 OnBackPressedDispatcher。",
+        "深度 5 与模板配额 5 是两个独立限制：前者按 Screen 计，后者按 Template 计。两者都可能触顶，设计时要分开验算。",
+        "把返回行为写进流程设计：每一步操作都要问「用户按返回去哪」，如果答不上来说明导航结构有问题，而不是实现问题。"
+      ],
+      "steps": [
+        {
+          "t": "先看栈顶",
+          "d": "从 carContext 取 ScreenManager，用 top 确认当前栈顶，避免重复 push 同一 Screen。"
+        },
+        {
+          "t": "push 目标屏",
+          "d": "screenManager.push(ParkingReservationScreen(carContext))，屏幕从右侧进入，栈深 +1。"
+        },
+        {
+          "t": "给返回按钮",
+          "d": "模板上 setHeaderAction(Action.BACK)，它自动调 pop。要自定义就换 OnBackPressedDispatcher。"
+        },
+        {
+          "t": "处理首次深链",
+          "d": "onCreateScreen 里解析 intent.getData()，若命中深链，先 push 上一级再 push 目标页，形成可返回的栈。"
+        },
+        {
+          "t": "处理运行时深链",
+          "d": "onNewIntent 里做同样的解析，但先判 top 是否已是目标类型，是则只刷新不重推。"
+        },
+        {
+          "t": "验算深度",
+          "d": "把最长路径的 push 次数加上预置的层级，确认不超过 5。超了就合并中间层。"
+        }
+      ],
+      "code": {
+        "title": "屏幕栈与深链处理（原书 P472–P475）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P472-P475\n\n// 1) 返回动作 + push 新屏幕\nval template = MessageTemplate.Builder(\"Hello world!\")\n    .setHeaderAction(Action.BACK)\n    .addAction(\n        Action.Builder()\n            .setTitle(\"Next screen\")\n            .setOnClickListener { screenManager.push(NextScreen(carContext)) }\n            .build())\n    .build()\n\n// 2) 深链：onNewIntent 判断栈顶后 push\noverride fun onNewIntent(intent: Intent) {\n    val screenManager = carContext.getCarService(ScreenManager::class.java)\n    val uri = intent.data\n    if (uri != null &&\n        MY_URI_SCHEME == uri.scheme &&\n        MY_URI_HOST == uri.schemeSpecificPart &&\n        ACTION_VIEW_PARKING_RESERVATION == uri.fragment) {\n        val top = screenManager.top\n        if (top !is ParkingReservationScreen) {\n            screenManager.push(ParkingReservationScreen(carContext))\n        }\n    }\n}\n\n# 3) 栈深上限：最大 5 个 Screen\n# 4) Action.BACK 默认 = ScreenManager.pop\n# 5) 替换返回行为：CarContext 的 OnBackPressedDispatcher",
+        "note": "深链的坑几乎每个车载应用都会踩一次：漏了 onNewIntent，或漏了 top 判断。前者导致通知点了没反应，后者导致连点通知堆出三层相同页面。"
+      },
+      "car": "车机上从仪表盘小组件或通知进入应用某页是常见路径。要在真实场景验证：应用未启动、应用已在后台、应用正在前台三种状态下各点一次通知，确认都能正确落到目标页且返回行为一致。",
+      "pitfalls": [
+        "只实现 onCreateScreen 不实现 onNewIntent。应用运行时点通知就没反应。",
+        "深链时不预置返回栈。目标页成为栈底，一按返回就退出应用。",
+        "不判断 top 就 push。用户连点通知会堆出多个相同页面，还占用栈深。",
+        "以为栈深与模板配额是同一个限制。前者按 Screen 计，后者按 Template 计。"
+      ],
+      "quiz": [
+        {
+          "q": "Action.BACK 的默认行为是？",
+          "o": [
+            "退出应用",
+            "自动调用 ScreenManager.pop",
+            "回到主页 Screen"
+          ],
+          "a": 1,
+          "w": "原文：Action.BACK 对象是自动调用 ScreenManager.pop 的标准 Action，可通过 OnBackPressedDispatcher 替换。"
+        },
+        {
+          "q": "屏幕堆栈的最大深度是多少？",
+          "o": [
+            "3",
+            "5",
+            "10"
+          ],
+          "a": 1,
+          "w": "为保证行驶安全，屏幕堆栈最大深度为 5 个屏幕。与模板配额上限 5 是两条独立限制。"
+        },
+        {
+          "q": "深链场景下为什么要预置返回栈？",
+          "o": [
+            "为了减少模板数量",
+            "否则目标页成为栈底，用户按返回会直接退出应用",
+            "为了让动画更流畅"
+          ],
+          "a": 1,
+          "w": "原文：预先植入可以让用户从应用显示的第一个屏幕导航回之前的屏幕。不预置则无法导航回去。"
+        }
+      ],
+      "task": "写一个「主页 → 列表 → 详情」的三层导航，用 Action.BACK 返回。再构造一个深链 Intent 直接指向详情页，验证两种进入方式（onCreateScreen 首次 / onNewIntent 运行时）下返回行为是否一致。",
+      "recap": [
+        "ScreenManager 是栈，push 增深、pop 减深，深度上限 5。",
+        "深链必须预置返回栈，否则返回即退出；onNewIntent 要先判 top 再 push。",
+        "栈深与模板配额是两条独立限制，设计时分开验算。"
+      ]
+    },
+    {
+      "id": "s23-06",
+      "title": "媒体应用三件套：MediaBrowserService、onGetRoot 与 onLoadChildren",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "媒体应用接入车机的方式和模板应用完全不同：它不提供界面，只提供一棵内容树。主机自己来画界面。所以媒体应用的核心不是 Screen，而是 onGetRoot 与 onLoadChildren 这两个方法。",
+      "scene": "车机项目里接入自研音乐 App，主机里能看到应用图标点进去却一直转圈。原因是 onGetRoot 返回了 null——因为包名校验把 Android Auto 的系统进程也拒了。",
+      "analogy": "像给图书馆编目录：根节点（onGetRoot）是目录的封面，不直接展示内容，只用来索引；每一级子目录（onLoadChildren）是具体分类。读者（主机）按目录一层层找书，从不直接进书库。你的工作是把目录编对，书架怎么摆是读者的事。",
+      "goal": "能画出媒体浏览的完整调用时序（onCreate 建会话 → onGetRoot 拿根 → onLoadChildren 逐层拉取 → 播放走会话回调）；能写出带包名与签名校验的 onGetRoot；能说清为什么耗时操作不能放在 onGetRoot。",
+      "terms": [
+        {
+          "k": "MediaBrowserServiceCompat",
+          "v": "媒体应用要扩展的服务基类。主机通过它浏览内容层次、获取 MediaSessionCompat 的令牌以控制播放。"
+        },
+        {
+          "k": "onGetRoot",
+          "v": "返回内容层次根节点信息的方法。根不显示，仅用于后续索引。必须快速返回非 null（对系统应用）。"
+        },
+        {
+          "k": "onLoadChildren",
+          "v": "按 parentMediaId 返回子项列表。主机用它在根下构建顶级菜单。"
+        },
+        {
+          "k": "BrowserRoot",
+          "v": "onGetRoot 的返回对象，含根 ID 与额外的 extras（如 rootHints 回传）。"
+        },
+        {
+          "k": "isKnownCaller",
+          "v": "包校验辅助方法。要求放行 SYSTEM_UID 与平台签名，再叠加自己的许可名单。"
+        },
+        {
+          "k": "MediaSessionCompat",
+          "v": "在服务的 onCreate 中创建并注册，主机拿到它的令牌后通过会话回调控制播放。"
+        }
+      ],
+      "points": [
+        "调用时序固定四步：onCreate 建并注册 MediaSessionCompat → onGetRoot 拿根 → onLoadChildren 拉根的子项 → 用户选可播放项时走会话回调。少任一步主机就拿不到内容或控制不了播放。",
+        "onGetRoot 必须对系统应用返回非 null：Android Auto 与 AAOS 系统应用的签名随车厂与车型变化，所以必须放行所有系统应用（SYSTEM_UID 或平台签名），否则在某些车上直接不可用。",
+        "包校验要做但不能做死：除了放行系统应用，还要放行 Google 助理——它在手机与 AAOS 上是不同的包名。只按一个包名白名单会漏。",
+        "onGetRoot 内禁止耗时操作：它必须快速返回，否则调用方超时。用户身份校验、网络请求这些应放到 onLoadChildren。这是官方明确提醒的一条。",
+        "ID 是应用自定义的不透明令牌：主机只负责原样回传。所以 ID 设计可以任意（如 URL、路径、数据库主键），但要保证能反查到对应媒体项。",
+        "媒体应用的界面由主机绘制：所以你不需要为 Android Auto 设计 activity，只需要一棵结构正确的内容树。只有 AAOS 的「车辆优化界面」才需要自己画。"
+      ],
+      "steps": [
+        {
+          "t": "先注册服务",
+          "d": "继承 MediaBrowserServiceCompat，在清单声明 service 与 action=android.media.browse.MediaBrowserService，exported=true。"
+        },
+        {
+          "t": "onCreate 建会话",
+          "d": "创建 MediaSessionCompat 并 setSessionToken。主机靠这个令牌下发播放控制命令。"
+        },
+        {
+          "t": "onGetRoot 校验包名",
+          "d": "先放行 SYSTEM_UID 与平台签名，再比对许可名单与签名证书。不通过返回 null 就彻底拒绝。"
+        },
+        {
+          "t": "onGetRoot 快速返回",
+          "d": "只做校验与返回 BrowserRoot，任何网络或数据库访问都推后。要在毫秒级返回。"
+        },
+        {
+          "t": "onLoadChildren 分级返回",
+          "d": "区分 MY_MEDIA_ROOT_ID 与子菜单 ID，返回对应的 MediaItem 列表。根这一级要遵守 4 个标签上限。"
+        },
+        {
+          "t": "播放走会话回调",
+          "d": "用户选可播放项时主机调用会话回调（如 onPlayFromMediaId），在这里真正开始播放。"
+        }
+      ],
+      "code": {
+        "title": "媒体浏览服务与包校验（原书 P427–P430）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P427-P430\n\n# 1) 清单声明\n<service android:name=\".MyMediaBrowserService\" android:exported=\"true\">\n    <intent-filter>\n        <action android:name=\"android.media.browse.MediaBrowserService\"/>\n    </intent-filter>\n</service>\n\n# 2) onGetRoot：校验 + 快速返回\noverride fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? =\n    if (!isValid(clientPackageName, clientUid)) {\n        null   // 不信任的包，后续所有浏览方法都不会被调用\n    } else MediaBrowserServiceCompat.BrowserRoot(MY_MEDIA_ROOT_ID, null)\n\n# 3) 包校验：系统应用必须放行\nfun isKnownCaller(callingPackage: String, callingUid: Int): Boolean {\n    val isCallerKnown = when {\n        callingUid == Process.SYSTEM_UID -> true          // 系统调用放行\n        callerSignature == platformSignature -> true      // 平台签名放行\n        else -> /* 自己的许可名单与证书校验 */ false\n    }\n    return isCallerKnown\n}\n\n# 4) onLoadChildren：分层返回\noverride fun onLoadChildren(parentMediaId: String,\n        result: Result<List<MediaBrowserCompat.MediaItem>>) {\n    val mediaItems = mutableListOf<MediaBrowserCompat.MediaItem>()\n    if (MY_MEDIA_ROOT_ID == parentMediaId) {\n        // 构建顶层菜单\n    } else {\n        // 按 parentMediaId 构建子菜单\n    }\n    result.sendResult(mediaItems)\n}",
+        "note": "媒体应用与模板应用是两条完全不同的接入路径，面试里经常被混为一谈。能说清「媒体应用只提供内容树，主机自己画界面」这一点，就说明真做过车机媒体接入。"
+      },
+      "car": "车机上媒体应用常见问题是「在某些车型上不显示」。第二高频原因就是 onGetRoot 的包校验把该车型的系统应用拒了——不同车厂的 AAOS 系统应用签名不同，白名单必须包含「系统应用一律放行」这一条。",
+      "pitfalls": [
+        "onGetRoot 返回 null 给系统应用。会导致应用在部分车型上完全不可用。",
+        "在 onGetRoot 里做用户鉴权或网络请求。会超时，主机拿不到根就报错。",
+        "只放行 Google 助理的一个包名。手机端与 AAOS 上的助理包名不同，两个都要放。",
+        "把 MediaBrowserService 与 CarAppService 混用。前者提供内容树，后者提供模板，是两种接入方式。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么 onGetRoot 对系统应用必须返回非 null？",
+          "o": [
+            "系统应用会崩溃",
+            "Android Auto / AAOS 系统应用的签名随品牌与车型变化，必须放行所有系统应用才能可靠支持",
+            "为了提升性能"
+          ],
+          "a": 1,
+          "w": "原文明确：系统应用的签名可能会因汽车品牌和车型而异，应允许来自所有系统应用的连接以可靠支持 AAOS。"
+        },
+        {
+          "q": "用户身份验证这类慢操作应该放在哪里？",
+          "o": [
+            "onGetRoot",
+            "onLoadChildren",
+            "onCreate"
+          ],
+          "a": 1,
+          "w": "原文：请勿在 onGetRoot 中检查用户身份验证或执行缓慢进程，应改在 onLoadChildren 中处理。"
+        },
+        {
+          "q": "主机通过什么来控制媒体应用的播放？",
+          "o": [
+            "直接调用应用的 Activity",
+            "获取 MediaSessionCompat 的令牌后走会话回调",
+            "发送广播"
+          ],
+          "a": 1,
+          "w": "原文：Android Auto 和 AAOS 使用媒体浏览器服务获取应用的 MediaSessionCompat 对象令牌，以便控制音频播放。"
+        }
+      ],
+      "task": "写出 onGetRoot 的完整实现：包含 SYSTEM_UID 判断、平台签名判断、自定义许可名单三层。然后在 DHU 上验证应用能被 Android Auto 发现并显示内容树的第一层。",
+      "recap": [
+        "媒体应用只提供内容树，界面由主机绘制，接入点是 onGetRoot 与 onLoadChildren。",
+        "onGetRoot 必须放行所有系统应用，且不能做慢操作。",
+        "播放控制通过 MediaSessionCompat 令牌走会话回调完成。"
+      ]
+    },
+    {
+      "id": "s23-07",
+      "title": "浏览树约束：4 个根标签、内容样式与元数据指示符",
+      "from": [
+        7
+      ],
+      "level": "进阶",
+      "minutes": 29,
+      "hook": "同样的内容树，在手机上显示正常，在车机上却被砍掉了两个标签页。原因是主机通过 rootHints 告诉你「最多 4 个、只要可浏览项」，你没读这个提示。",
+      "scene": "车机音乐应用做「首页 + 最近 + 浏览 + 音乐库 + 收藏」五个标签，车机上只剩四个，收藏页消失。这不是渲染 bug，是根菜单的硬上限。",
+      "analogy": "像出租车顶灯广告位：位置就四个，而且只接受「可点击进入」的广告（可浏览），不接受「点了就播」的广告（可播放）。你交五个上去，人家按规则挑四个，剩下那个就没了。规则提前告诉过你（rootHints），只是你没看。",
+      "goal": "能读出 rootHints 里的两个关键提示（数量上限 4、支持标志 FLAG_BROWSABLE）；能说出列表项与网格项两种内容样式的差异与适用场景；能用 extras 常量给媒体项加显式、下载状态、完成度等指示符。",
+      "terms": [
+        {
+          "k": "rootHints",
+          "v": "onGetRoot 的 Bundle 参数，携带主机对根菜单的约束。两个关键键：ROOT_CHILDREN_LIMIT 与 ROOT_CHILDREN_SUPPORTED_FLAGS。"
+        },
+        {
+          "k": "ROOT_CHILDREN_LIMIT",
+          "v": "根子级数量上限，大多数情况下为 4。默认值也应取 4。"
+        },
+        {
+          "k": "ROOT_CHILDREN_SUPPORTED_FLAGS",
+          "v": "支持的项标志，通常为 MediaItem.FLAG_BROWSABLE，即只有可浏览项能作为标签页。"
+        },
+        {
+          "k": "DESCRIPTION_EXTRAS",
+          "v": "媒体项上的 extras 常量集合，用于传递完成度百分比、显式内容标记、下载状态等界面指示符。"
+        },
+        {
+          "k": "列表项 / 网格项",
+          "v": "两种内容样式。列表项突出标题与元数据、图片次要；网格项图片优先。"
+        },
+        {
+          "k": "车辆优化界面（CUXR）",
+          "v": "用户体内限制。行车时生效，停车时失效。只有 CUXR 未生效时才允许显示需要长时间关注的界面。"
+        }
+      ],
+      "points": [
+        "rootHints 是「主机告诉你能不能」的唯一渠道：不读它就等于盲写。默认值必须自己兜底为 4 与 FLAG_BROWSABLE，因为不是所有 AAOS 版本都发送提示。",
+        "根提示只在车载屏连接时发送：Android Auto 在手机屏上不会发这些提示。所以同一份代码要按提示有无分别处理，不能假设恒定有值。",
+        "只有可浏览项能做标签页：可播放项放根上会被丢弃。如果确实想把一个「立即播放」入口放首页，要把它包在一个可浏览项里面。",
+        "列表项与网格项是语义差异不是外观差异：列表项适合「找具体某首歌/某集」，网格项适合「按封面挑专辑或电台」。选错会让用户在车上更难定位内容。",
+        "指示符通过 extras 常量传：显式内容用 METADATA_KEY_IS_EXPLICIT，下载状态用 EXTRA_DOWNLOAD_STATUS，完成度用 DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE。完成度取值范围必须 0.0–1.0。",
+        "标签要短、图标要单色：官方建议每个标签项给简短标签（降低截断概率）与单色（最好白色）图标。这不是美化建议，是防止信息丢失的实用规则。"
+      ],
+      "steps": [
+        {
+          "t": "先读提示",
+          "d": "在 onGetRoot 里用 rootHints.getInt 取两个键，默认值分别写 4 与 FLAG_BROWSABLE。"
+        },
+        {
+          "t": "按提示分枝",
+          "d": "若上限小于你原本的标签数，就合并或砍掉优先级低的标签。若只支持可浏览，就把可播放项下沉一层。"
+        },
+        {
+          "t": "给标签配图与名",
+          "d": "每个根子项给单色图标与短标签。避免长名字被截断成「最近播…」这种看不懂的状态。"
+        },
+        {
+          "t": "选内容样式",
+          "d": "找具体曲目用列表项；按封面挑内容用网格项。可以按层级分别设置默认样式。"
+        },
+        {
+          "t": "加指示符",
+          "d": "需要在项上显示「露骨」「已下载」「播放到 70%」时，按对应常量往 extras 里放值。"
+        },
+        {
+          "t": "验证裁剪行为",
+          "d": "故意多给 5 个根子项，观察哪几个被丢弃。用 DHU 或真车确认最终呈现与你预期一致。"
+        }
+      ],
+      "code": {
+        "title": "rootHints 与内容指示符（原书 P431–P440）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P431-P440\n\n# 1) 读取根提示\noverride fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle): BrowserRoot {\n    val maximumRootChildLimit = rootHints.getInt(\n        MediaConstants.BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_LIMIT, 4)\n    val supportedRootChildFlags = rootHints.getInt(\n        MediaConstants.BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_SUPPORTED_FLAGS,\n        MediaItem.FLAG_BROWSABLE)\n    // 按这两个值分枝\n}\n\n# 2) 70% 完成度指示符（在 MediaDescription 上）\nval extras = Bundle()\nextras.putLong(MediaConstants.METADATA_KEY_IS_EXPLICIT,\n        MediaConstants.METADATA_VALUE_ATTRIBUTE_PRESENT)\nextras.putInt(MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_STATUS,\n        MediaConstants.DESCRIPTION_EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED)\nextras.putDouble(MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE, 0.7)\n\n# 3) 播放视图上的指示符（在 MediaMetadata 上）\nmediaSession.setMetadata(MediaMetadataCompat.Builder()\n    .putLong(MediaConstants.METADATA_KEY_IS_EXPLICIT,\n        MediaConstants.METADATA_VALUE_ATTRIBUTE_PRESENT)\n    .putLong(MediaDescriptionCompat.EXTRA_DOWNLOAD_STATUS,\n        MediaDescriptionCompat.STATUS_DOWNLOADED)\n    .build())\n\n# 注意：播放视图不能显示 COMPLETION_STATUS / COMPLETION_PERCENTAGE\n\n# 4) 标签页准则\n# - 单色（最好白色）图标\n# - 简短有意义的标签，降低截断概率",
+        "note": "rootHints 这一节最能体现「车机开发要看文档」：提示是主机主动给的，不读就白丢内容。面试里问「车机根菜单最多几个标签」，答 4 并说出 rootHints 的两个键名会很加分。"
+      },
+      "car": "车机上屏幕宽度差异大（有 8 寸、10 寸、横竖屏），标签数量与长度影响很大。做法是按 rootHints 动态决定标签数量，而不是写死四个或五个。竖屏仪表上标签过多会被截断成单字。",
+      "pitfalls": [
+        "不读 rootHints 直接返回 5 个根子项。多的会被主机丢弃，用户看不到。",
+        "假设 rootHints 一定有值。部分 AAOS 版本不发，默认值要自己兜底。",
+        "把可播放项放在根上。只有可浏览项能作为标签页，可播放项会被丢。",
+        "试图在播放视图显示完成度百分比。这是浏览视图专用，播放视图只有显式与下载状态。"
+      ],
+      "quiz": [
+        {
+          "q": "rootHints 里 ROOT_CHILDREN_LIMIT 的典型值是多少？",
+          "o": [
+            "3",
+            "4",
+            "6"
+          ],
+          "a": 1,
+          "w": "原文：在大多数情况下，此数字应该为 4，意味着不能显示超过 4 个标签页。默认值也应取 4。"
+        },
+        {
+          "q": "为什么可播放项不能作为根菜单的标签页？",
+          "o": [
+            "性能原因",
+            "rootHints 的支持标志通常为 FLAG_BROWSABLE，只有可浏览项能显示为标签页",
+            "因为可播放项没有图标"
+          ],
+          "a": 1,
+          "w": "原文：根子级的受支持标志此值应为 MediaItem#FLAG_BROWSABLE，只有可浏览项可以显示为标签页，可播放项则不能。"
+        },
+        {
+          "q": "想在浏览视图中显示某内容播放到 70%，应该用哪个键？",
+          "o": [
+            "METADATA_KEY_IS_EXPLICIT",
+            "DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE",
+            "EXTRA_DOWNLOAD_STATUS"
+          ],
+          "a": 1,
+          "w": "完成度用 DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE（0.0 到 1.0），并配合 COMPLETION_STATUS 使用，且只在浏览视图生效。"
+        }
+      ],
+      "task": "给一个媒体应用实现根菜单：读取 rootHints 两个键，按上限裁剪根子项，为每项配单色图标与不超过 6 个字的短标签，再挑一个媒体项加「已下载 + 播放到 30%」两个指示符。在 DHU 上确认显示正确。",
+      "recap": [
+        "rootHints 告诉根菜单的上限（4）与支持标志（FLAG_BROWSABLE），必须读且要兜底默认值。",
+        "只有可浏览项能做标签页，可播放项要下沉一层。",
+        "指示符靠 extras 常量传，浏览视图与播放视图支持的种类不同。"
+      ]
+    },
+    {
+      "id": "s23-08",
+      "title": "进度条自动更新的三个条件与搜索结果",
+      "from": [
+        8
+      ],
+      "level": "进阶",
+      "minutes": 26,
+      "hook": "浏览列表里显示「播放到 25%」的进度条，用户从车机继续播放后进度条却一直停在 25%。原因不是你少写了一个接口，而是三处 ID 没对齐——三个条件缺一不可。",
+      "scene": "车机上做有声书应用，每章都有播放进度。用户从车机续播后，浏览页的进度条不动，体验极差。正确做法是让主机能自动把三者关联起来。",
+      "analogy": "像三个部门共享同一个案件编号：立案（MediaItem）、卷宗（MediaMetadata）、进展记录（PlaybackState）都必须写同一个编号，系统才能把进展自动更新到卷宗上。任一环节用错编号，自动更新就断链。",
+      "goal": "能说出进度条自动更新的三个条件及其对应字段；能解释为什么进度条会「不准」以及关联机制如何修复；能写出支持搜索的 onSearch 与根按钮配置。",
+      "terms": [
+        {
+          "k": "DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE",
+          "v": "媒体项 extras 中的完成度，取值 0.0–1.0。是自动更新的必备条件之一。"
+        },
+        {
+          "k": "METADATA_KEY_MEDIA_ID",
+          "v": "MediaMetadataCompat 中的媒体 ID 键，值必须等于对应 MediaItem 的 ID。"
+        },
+        {
+          "k": "PLAYBACK_STATE_EXTRAS_KEY_MEDIA_ID",
+          "v": "PlaybackStateCompat 的 extras 键，值同样要等于该 MediaItem 的 ID。"
+        },
+        {
+          "k": "SEARCH_SUPPORTED",
+          "v": "根 extras 中的布尔常量，声明应用支持搜索，主机才会显示搜索入口。"
+        },
+        {
+          "k": "onSearch",
+          "v": "媒体浏览器服务的搜索方法，异步返回结果应通过 result.sendResult 递送。"
+        },
+        {
+          "k": "搜索结果可浏览",
+          "v": "把搜索结果做成一棵可浏览子树（有独立 ID），主机就能在播放视图里提供「搜索结果」入口。"
+        }
+      ],
+      "points": [
+        "三个条件必须同时满足：MediaItem 的 extras 有完成度、MediaMetadata 的 mediaId 与之一致、PlaybackState 的 extras 里也有同一个 mediaId。缺一条进度条就不动。",
+        "0.0 与 1.0 也会生效：未播放（0.0）与完全播放（1.0）同样有资格显示自动更新进度条，并且主机优先显示进度条而不是其他进度指示器。这是容易被忽略的细节。",
+        "完成度只属于浏览视图：播放视图不支持 COMPLETION_STATUS 与 COMPLETION_PERCENTAGE。想在播放页显示「露骨/已下载」要用另外两个键。",
+        "搜索要显式声明：根 extras 里放 SEARCH_SUPPORTED=true，主机才会给搜索入口，之后才会调 onSearch。不声明就没有入口。",
+        "搜索结果建议做成可浏览子树：这样主机能在播放视图里给出「搜索结果」按钮，用户可随时回看。做成一次性列表则无法回访。",
+        "onSearch 要异步：搜索通常涉及数据库或网络，用 result 异步 sendResult，不要阻塞主线程——和 onLoadChildren 的模式一致。"
+      ],
+      "steps": [
+        {
+          "t": "先给项加完成度",
+          "d": "构造 MediaDescriptionCompat 时往 extras 放 DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE，值 0.0–1.0。"
+        },
+        {
+          "t": "给元数据写同 ID",
+          "d": "mediaSession.setMetadata 里放 METADATA_KEY_MEDIA_ID，值必须与 MediaItem 的 setMediaId 完全一致。"
+        },
+        {
+          "t": "给播放状态写同 ID",
+          "d": "PlaybackStateCompat 的 extras 放 PLAYBACK_STATE_EXTRAS_KEY_MEDIA_ID，同样用这个 ID。"
+        },
+        {
+          "t": "验证自动更新",
+          "d": "在车机上续播该项目，回到浏览列表看进度条是否随播放推进。不动就逐条核对三个 ID。"
+        },
+        {
+          "t": "开搜索",
+          "d": "根 extras 里放 SEARCH_SUPPORTED=true，实现 onSearch 并异步返回结果。"
+        },
+        {
+          "t": "做搜索子树",
+          "d": "给搜索结果一个独立 ID，返回可浏览项，使用户能从播放视图回到搜索结果。 "
+        }
+      ],
+      "code": {
+        "title": "自动更新进度条的三处关联（原书 P439–P442）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P439-P442\n\n// 条件 1：MediaItem 的 extras 有完成度\nval mediaItemExtras = Bundle()\nmediaItemExtras.putDouble(\n    MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE, 0.25)\nval description = MediaDescriptionCompat.Builder()\n    .setMediaId(\"my-media-id\")\n    .setExtras(mediaItemExtras)\n    .build()\nreturn MediaBrowserCompat.MediaItem(description, /* flags */)\n\n// 条件 2：MediaMetadata 的 mediaId 一致\nmediaSession.setMetadata(MediaMetadataCompat.Builder()\n    .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, \"my-media-id\")\n    .build())\n\n// 条件 3：PlaybackState 的 extras 里有同一个 mediaId\nval playbackStateExtras = Bundle()\nplaybackStateExtras.putString(\n    MediaConstants.PLAYBACK_STATE_EXTRAS_KEY_MEDIA_ID, \"my-media-id\")\nmediaSession.setPlaybackState(PlaybackStateCompat.Builder()\n    .setExtras(playbackStateExtras)\n    .build())\n\n# 注意：0.0（未播放）与 1.0（完全播放）同样有资格自动更新\n# 注意：播放视图不支持 COMPLETION_STATUS / COMPLETION_PERCENTAGE\n\n# 搜索\n# 根 extras 放 SEARCH_SUPPORTED = true -> 主机显示搜索入口\n# 实现 onSearch()，异步 result.sendResult()",
+        "note": "这一节是全章最「工程细节」的一段：三个 ID 对齐才能自动更新。面试里问「车机浏览页进度条不动怎么查」，能立刻答出「查三个 mediaId 是否一致」是硬功夫。"
+      },
+      "car": "车机上有声书、播客、课程这类长内容对进度条依赖很强。实现时要特别注意「续播」场景：用户从手机听到 25%，上车后浏览页应显示 25%，续播后自动推进。这三个 ID 就是跨设备一致性的关键。",
+      "pitfalls": [
+        "只设了完成度没设两个 mediaId。进度条会静态显示 25% 不动。",
+        "三个 ID 用了不同字符串（如一个用 URI 一个用主键）。主机无法关联。",
+        "想在播放视图显示完成度。播放视图只支持显式与下载状态两个指示符。",
+        "onSearch 同步阻塞。搜索慢会卡住主机调用。"
+      ],
+      "quiz": [
+        {
+          "q": "进度条自动更新需要几个条件同时满足？",
+          "o": [
+            "1 个",
+            "2 个",
+            "3 个"
+          ],
+          "a": 2,
+          "w": "三个：MediaItem 的 extras 有完成度、MediaMetadata 有相同 mediaId、PlaybackState 的 extras 有相同 mediaId。"
+        },
+        {
+          "q": "完成度取值为 0.0 与 1.0 时会怎样？",
+          "o": [
+            "不显示进度条",
+            "同样有资格自动更新，且主机优先显示进度条而非其他指示器",
+            "会报错"
+          ],
+          "a": 1,
+          "w": "原文：即使是未播放或完全播放的内容也有资格自动显示更新进度条，用户选择这些项后，主机会优先显示进度条。"
+        },
+        {
+          "q": "要让主机显示搜索入口，需要做什么？",
+          "o": [
+            "实现 onSearch 即可",
+            "在根 extras 中放 SEARCH_SUPPORTED=true 并实现 onSearch",
+            "在清单声明 SEARCH 权限"
+          ],
+          "a": 1,
+          "w": "需要显式声明搜索支持让主机显示入口，然后实现 onSearch 提供服务；两者缺一不可。"
+        }
+      ],
+      "task": "在一个媒体应用里给同一首内容构造三处 ID（MediaItem、MediaMetadata、PlaybackState），完成度设 0.25。在 DHU 中续播该内容，观察浏览页进度条是否随播放推进；把其中一个 ID 改错，再观察进度条是否停止更新。",
+      "recap": [
+        "进度条自动更新靠三处 ID 对齐，缺一条就静止。",
+        "0.0 与 1.0 也生效，且完成度只属于浏览视图。",
+        "搜索要在根 extras 里声明 SEARCH_SUPPORTED，结果建议做成可浏览子树。"
+      ]
+    },
+    {
+      "id": "s23-09",
+      "title": "导航应用的三个模板与 Surface 绘制地图",
+      "from": [
+        9
+      ],
+      "level": "高阶",
+      "minutes": 30,
+      "hook": "导航应用是唯一能在车机上「自己画一块区域」的类别。它拿到一个 Surface，自己往上画地图。这也意味着导航应用承担了所有其他类别不用承担的渲染责任与深色模式义务。",
+      "scene": "车机上做导航应用，地图区域一片黑。原因不是 Surface 没拿到，而是没有处理深色模式——主机要求夜间用深色绘制，你的实现只画了浅色地图，在夜间被判定为不合规。",
+      "analogy": "像包下一块广告墙：墙（Surface）由商场提供，但画什么、白天用亮色晚上用暗色全由你决定。商场只保证墙的位置与不被遮挡的可视区域。画错了不是墙的问题，是你的责任。",
+      "goal": "能说出三个导航模板（NavigationTemplate / PlaceListNavigationTemplate / RoutePreviewNavigationTemplate）各自的用途；能通过 AppManager 设置 SurfaceCallback 拿到 Surface；能处理 isDarkMode 与 onCarConfigurationChanged 完成深浅色切换。",
+      "terms": [
+        {
+          "k": "NavigationTemplate",
+          "v": "有效导航期间显示地图，可选显示信息性消息、路线方向与出行估计数据。是导航的主界面。"
+        },
+        {
+          "k": "PlaceListNavigationTemplate",
+          "v": "显示地点列表，可在地图上为这些地点绘制标记。"
+        },
+        {
+          "k": "RoutePreviewNavigationTemplate",
+          "v": "显示路线列表，可选其中一条并在地图上突出显示。"
+        },
+        {
+          "k": "NAVIGATION_TEMPLATES",
+          "v": "清单权限，导航应用访问上述三个模板必须声明。"
+        },
+        {
+          "k": "ACCESS_SURFACE",
+          "v": "清单权限，声明后才能通过 SurfaceCallback 拿到绘制地图的 Surface。"
+        },
+        {
+          "k": "isDarkMode / onCarConfigurationChanged",
+          "v": "CarContext.isDarkMode 判断当前是否深色；Session.onCarConfigurationChanged 在配置变化时回调。"
+        }
+      ],
+      "points": [
+        "三个模板对应导航的三个阶段：选路线（RoutePreview）→ 选目的地或沿途点（PlaceList）→ 正式导航（Navigation）。用错阶段会让用户困惑。",
+        "两个权限缺一不可：NAVIGATION_TEMPLATES 决定能不能用模板，ACCESS_SURFACE 决定能不能拿 Surface 画地图。只声明前者会拿到一个没有地图的模板。",
+        "深色模式是义务不是选项：官方明确导航应用默认必须以浅色绘制且支持深色模式。行车夜间用浅色地图会造成眩光，属安全问题。",
+        "配置变化要监听：isDarkMode 只给当前值，变化通过 Session.onCarConfigurationChanged 通知。不监听切到夜间时地图还是亮的。",
+        "Surface 由主机提供且位置由主机决定：应用只负责内容，不负责摆放。所以布局相关的适配（操作栏遮挡）要通过可见区域回调来处理，而不是自己挪地图。",
+        "导航 intent 要在两个入口都处理：Session.onCreateScreen（首次）与 Session.onNewIntent（运行时）。助理发起的导航都是走 intent，漏一个入口就少一条路径。"
+      ],
+      "steps": [
+        {
+          "t": "声明两个权限",
+          "d": "清单里加 NAVIGATION_TEMPLATES 与 ACCESS_SURFACE。category 选 NAVIGATION。"
+        },
+        {
+          "t": "接 SurfaceCallback",
+          "d": "carContext.getCarService(AppManager::class.java).setSurfaceCallback(callback)，等 onSurfaceAvailable 回调拿到 SurfaceContainer。"
+        },
+        {
+          "t": "按阶段选模板",
+          "d": "选路线用 RoutePreviewNavigationTemplate，沿途点用 PlaceListNavigationTemplate，正式导航用 NavigationTemplate。"
+        },
+        {
+          "t": "处理深色模式",
+          "d": "用 carContext.isDarkMode 决定绘制配色；在 onCarConfigurationChanged 里重新读取并重绘地图。"
+        },
+        {
+          "t": "处理导航 intent",
+          "d": "onCreateScreen 与 onNewIntent 都解析 CarContext.ACTION_NAVIGATE 的 Uri，进入导航流程。"
+        },
+        {
+          "t": "验算可见区域",
+          "d": "用 onVisibleAreaChanged 调整地图关键信息（限速、路口）的位置，避免被操作栏遮住。"
+        }
+      ],
+      "code": {
+        "title": "导航模板、权限与 Surface（原书 P482–P484）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P482-P484\n\n# 1) 权限\n<uses-permission android:name=\"androidx.car.app.NAVIGATION_TEMPLATES\"/>\n<uses-permission android:name=\"androidx.car.app.ACCESS_SURFACE\"/>\n\n# 2) 三个导航模板\n# NavigationTemplate          有效导航期间显示地图 + 可选消息/路线方向/出行估计\n# PlaceListNavigationTemplate 显示地点列表，可在地图上绘制标记\n# RoutePreviewNavigationTemplate 显示路线列表，选中后在地图上突出显示\n\n# 3) 拿到 Surface 并绘制\ncarContext.getCarService(AppManager::class.java)\n    .setSurfaceCallback(surfaceCallback)\n\n# 4) 深色模式\nval dark = carContext.isDarkMode\n# 变化通知：Session.onCarConfigurationChanged\n# 义务：默认以浅色绘制，且必须支持深色模式\n\n# 5) 导航 intent 两个入口\n# Session.onCreateScreen(intent)  // 首次\n# Session.onNewIntent(intent)    // 运行时（含助理发起）",
+        "note": "导航是车载应用里技术门槛最高的类别：既要会用模板，又要自己渲染地图，还要承担深色模式与安全合规。面试里问「导航应用和普通模板应用最大区别」，答「它是唯一能自己画 Surface 的类别」最准确。"
+      },
+      "car": "车机上导航应用要同时喂三处显示：中控主屏（NavigationTemplate 的 Surface）、仪表盘（通过 NavigationManager.updateTrip 的 Trip/Step）、HUD。三处刷新节奏不同，主屏走模板，仪表走导航元数据，不要试图用一条路径解决。",
+      "pitfalls": [
+        "只声明 NAVIGATION_TEMPLATES 不声明 ACCESS_SURFACE。模板能显示但地图区空白。",
+        "忽略深色模式义务。夜间用浅色地图在审核与安全上都过不去。",
+        "在 onCarConfigurationChanged 之外自己轮询 isDarkMode。变化通知是官方渠道，轮询会漏。",
+        "以为 Surface 的位置可以自己调。位置与尺寸由主机与模板决定，只能通过可见区域回调适配内容。"
+      ],
+      "quiz": [
+        {
+          "q": "要在导航模板上绘制地图，必须声明哪个权限？",
+          "o": [
+            "NAVIGATION_TEMPLATES",
+            "ACCESS_SURFACE",
+            "MAP_TEMPLATES"
+          ],
+          "a": 1,
+          "w": "ACCESS_SURFACE 是拿到 Surface 的必需权限；NAVIGATION_TEMPLATES 控制能否使用导航模板。MAP_TEMPLATES 是 POI 类应用用的。"
+        },
+        {
+          "q": "RoutePreviewNavigationTemplate 的用途是？",
+          "o": [
+            "有效导航中显示地图",
+            "显示路线列表并可选中一条在地图上突出显示",
+            "显示地点列表并绘制标记"
+          ],
+          "a": 1,
+          "w": "三个模板分别是：NavigationTemplate 有效导航；PlaceListNavigationTemplate 地点列表；RoutePreviewNavigationTemplate 路线预览与选择。"
+        },
+        {
+          "q": "导航应用对深色模式的义务是？",
+          "o": [
+            "可选支持",
+            "默认必须以浅色绘制且必须支持深色模式",
+            "默认必须深色"
+          ],
+          "a": 1,
+          "w": "原文重要提示：默认情况下导航应用必须用浅色绘制，并且支持深色模式。变化通过 onCarConfigurationChanged 通知。"
+        }
+      ],
+      "task": "写出导航应用的接入骨架：清单两个权限、category=NAVIGATION、setSurfaceCallback 拿到 Surface、在 onCreateScreen 与 onNewIntent 都解析 ACTION_NAVIGATE。然后在 DHU 里用一份 geo: URI 触发导航，确认入口生效。",
+      "recap": [
+        "三个导航模板对应选路线、选地点、正式导航三个阶段。",
+        "NAVIGATION_TEMPLATES 与 ACCESS_SURFACE 两个权限缺一不可。",
+        "导航应用必须支持深色模式，变化通过 onCarConfigurationChanged 通知。"
+      ]
+    },
+    {
+      "id": "s23-10",
+      "title": "SurfaceCallback：可见区域、稳定区域与地图交互三回调",
+      "from": [
+        10
+      ],
+      "level": "高阶",
+      "minutes": 29,
+      "hook": "地图上画了限速标志，结果被顶部操作栏挡住了。这不是布局没调好，而是你算错了「哪块区域保证可见」。主机提供了两个矩形告诉你答案：可见区域与稳定区域。",
+      "scene": "车机导航的限速与路口提示必须在任何时候都可见。操作栏会随用户交互显示或隐藏，区域随之变化。做法是把这类信息画在稳定区域内，而不是贴着屏幕边缘。",
+      "analogy": "像在商场租摊位：摊位面积（Surface）固定，但消防通道与临时展架（操作栏）会占用部分空间。商场给你两个范围：今天整天都不被占的（稳定区域）、此刻实际可用的（可见区域）。重要的东西放前者，装饰性的东西可以用后者多出来的部分。",
+      "goal": "能区分 onVisibleAreaChanged 与 onStableAreaChanged 的语义差异；能说出 onScale / onScroll / onFling 与手势的对应关系；能解释 Action.PAN 是接收地图交互的必要条件；能说明平移模式与旋钮输入的配合。",
+      "terms": [
+        {
+          "k": "onVisibleAreaChanged",
+          "v": "主机告知当前保证完全可见、不被遮挡的区域。操作栏隐藏时会变大。"
+        },
+        {
+          "k": "onStableAreaChanged",
+          "v": "主机告知根据当前模板将始终可见的最小矩形。适合放必须始终可见的关键信息。"
+        },
+        {
+          "k": "onScale / onScroll / onFling",
+          "v": "三个交互回调，分别对应双指张合（或双击）、单指拖动、单指快速滑动。"
+        },
+        {
+          "k": "Action.PAN",
+          "v": "地图操作栏中的平移按钮。若应用的地图操作栏没有它，主机不向 SurfaceCallback 转发用户输入并退出平移模式。"
+        },
+        {
+          "k": "平移模式",
+          "v": "用户按平移按钮后进入，主机把非触控输入（旋钮、触控板）转换后转发给 SurfaceCallback。"
+        },
+        {
+          "k": "地图操作栏",
+          "v": "导航模板提供的操作条，最多四个纯图标按钮，可刷新而不影响任务深度，空闲时自动隐藏。"
+        }
+      ],
+      "points": [
+        "两个区域的语义必须分清：稳定区域是「始终不被遮挡的最小矩形」，可见区域是「此刻实际可见」。关键信息放前者，扩展绘制可用后者。",
+        "操作栏隐藏会让可见区域变大但不影响稳定区域：所以依赖「变大」来画东西的信息在操作栏出现时会消失。这是把限速画错位置的典型后果。",
+        "Action.PAN 是交互的开关：没有它，主机不转发任何输入给 SurfaceCallback，且会退出平移模式。要在操作栏里加它才能真正收到 onScale/onScroll/onFling。",
+        "三个回调覆盖五种手势：双指张合与双击走 onScale，单指拖动与平移模式下的旋转轻推走 onScroll，快速滑动走 onFling。缩放比例与距离系数由主机决定，应用只收到结果。",
+        "平移模式服务于非触控车机：只有旋钮或触控板的车，通过平移模式把旋钮旋转翻译成地图平移事件。这也解释了为什么平移按钮在触摸屏上不显示。",
+        "地图操作栏最多四个按钮且纯图标：超出会被截断，带文字会挤压空间。空闲自动隐藏的设计意味着它不能承载必须常驻的信息。"
+      ],
+      "steps": [
+        {
+          "t": "先接两个区域回调",
+          "d": "在 SurfaceCallback 里实现 onVisibleAreaChanged 与 onStableAreaChanged，各存一个 Rect 备用。"
+        },
+        {
+          "t": "分级绘制",
+          "d": "限速、下一路口这类必须常驻的信息画在稳定区域内；比例尺、指北针可放可见区域。"
+        },
+        {
+          "t": "加 Action.PAN",
+          "d": "在地图操作栏里放 Action.PAN，否则收不到任何交互回调。触摸屏上它不显示，但必须存在。"
+        },
+        {
+          "t": "接三个交互回调",
+          "d": "onScale 处理缩放、onScroll 处理拖动、onFling 处理快速滑动，改完地图状态后 invalidate 重绘。"
+        },
+        {
+          "t": "支持旋钮车机",
+          "d": "用 setPanModeListener 感知进入/退出平移模式；进入时主机可能隐藏其他界面组件，绘制要考虑这一点。"
+        },
+        {
+          "t": "在真机上验证",
+          "d": "分别在触摸车机（DHU 默认）与旋钮车机（DHU -i controller）上验证地图能缩放平移。 "
+        }
+      ],
+      "code": {
+        "title": "区域回调与交互映射（原书 P483、P486–P487）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P483-P487\n\n# 1) 两个区域回调\n# onVisibleAreaChanged  ：当前保证完全可见的区域（操作栏隐藏时变大）\n# onStableAreaChanged   ：根据当前模板始终可见的最小矩形\n\n# 2) 交互回调与手势对应（原文表格）\n# 双指张合（缩放）        -> onScale\n# 单点触控拖动            -> onScroll\n# 单点触控快速滑动        -> onFling\n# 点按两次                -> onScale（缩放比例由主机决定）\n# 平移模式下的旋转轻推    -> onScroll（距离系数由主机决定）\n\n# 3) 地图操作栏\n# 最多 4 个纯图标按钮；空闲隐藏、活跃显示；刷新不影响任务深度\n# 必须包含 Action.PAN，否则收不到 SurfaceCallback 输入且主机退出平移模式\n\n# 4) 平移模式\n# setPanModeListener 响应进入/退出\n# 进入后主机把非触控输入转换后转发给 SurfaceCallback\n\n# 5) 稳定区域的用途（原文）\n# 根据稳定区域大小绘制速度、速度限制、道路警告等驾驶相关信息，\n# 避免被地图操作栏遮蔽\n\n# 6) Surface access\ncarContext.getCarService(AppManager::class.java).setSurfaceCallback(surfaceCallback)",
+        "note": "这一节的价值是「知道哪块地是你的」：主机不会告诉你像素级布局，只给两个矩形。会用这两个矩形，才能做出不被遮挡的导航界面。"
+      },
+      "car": "车机上旋钮与触控板是老车型的常见配置，只做触摸交互会导致这些车型上地图完全不能操作。做法是必须加 Action.PAN 并实现 setPanModeListener，让旋钮用户能进入平移模式。这在多车型项目中是必测项。",
+      "pitfalls": [
+        "把关键信息画在可见区域边缘。操作栏一出现就被遮住，行车时看不到限速。",
+        "地图操作栏漏放 Action.PAN。结果 SurfaceCallback 收不到任何输入，地图不能缩放平移。",
+        "用可见区域代替稳定区域做布局基准。可见区域会随操作栏显隐变化，布局会跳。",
+        "只支持触摸交互。旋钮车型上地图无法操作，属于功能缺失。"
+      ],
+      "quiz": [
+        {
+          "q": "onStableAreaChanged 给出的是什么？",
+          "o": [
+            "当前实际可见区域",
+            "根据当前模板将始终可见的最小矩形",
+            "地图的最大缩放范围"
+          ],
+          "a": 1,
+          "w": "原文：主机使用根据当前模板将会始终可见的最小矩形调用 onStableAreaChanged，用于放置必须始终可见的信息。"
+        },
+        {
+          "q": "如果地图操作栏中没有 Action.PAN，会发生什么？",
+          "o": [
+            "地图仍然可以正常缩放",
+            "无法从 SurfaceCallback 收到用户输入，且主机会退出平移模式",
+            "应用会被关闭"
+          ],
+          "a": 1,
+          "w": "原文明确：如果没有 Action.PAN，你将无法从 SurfaceCallback 方法接收用户输入，并且主机会退出先前启用的任何平移模式。"
+        },
+        {
+          "q": "双指张合（缩放）对应哪个回调？",
+          "o": [
+            "onScroll",
+            "onScale",
+            "onFling"
+          ],
+          "a": 1,
+          "w": "原书表中：双指张合与点按两次都对应 onScale；单指拖动与旋转轻推对应 onScroll；快速滑动对应 onFling。"
+        }
+      ],
+      "task": "在导航应用里记录两个 Rect：稳定区域与可见区域。先只显示稳定区域边界，通过交互让操作栏显隐，观察可见区域如何变化而稳定区域不变。把两个矩形随时间的变化写成一段结论。",
+      "recap": [
+        "稳定区域放必须常驻的信息，可见区域会随操作栏显隐变化。",
+        "Action.PAN 是接收地图交互的必要条件，旋钮车机还要配合平移模式。",
+        "五种手势映射到三个回调：onScale、onScroll、onFling。"
+      ]
+    },
+    {
+      "id": "s23-11",
+      "title": "导航元数据与精细导航（TBT）通知：喂饱仪表盘与侧边栏",
+      "from": [
+        11
+      ],
+      "level": "高阶",
+      "minutes": 29,
+      "hook": "导航应用在车机上不只是画地图：它还要把「下一个路口在哪、还有多远」告诉整车。这些数据会显示在仪表盘、HUD 和侧边栏微件上。不提供这些，导航在车上就等于残废。",
+      "scene": "车机上做导航，中控屏地图正常，但仪表盘一片空白、侧边栏没有转向提示。原因是没有调用 NavigationManager 的 navigationStarted 与 updateTrip——主机不知道你在导航。",
+      "analogy": "像出租车司机与调度中心：地图是司机自己看的（Surface），但调度中心要知道「现在在载客、目的地在哪、下一个路口在哪」，才能更新大屏、安排后续。不上报状态，调度中心就当你在空车待命。",
+      "goal": "能说清 navigationStarted / navigationEnded / updateTrip 三个调用的时机与语义；能列出 TBT 通知的三个必要条件；能说出导航语音的音频焦点配置；能解释 onAutoDriveEnabled 为什么是上架必做项。",
+      "terms": [
+        {
+          "k": "NavigationManager",
+          "v": "从 CarContext 获取的汽车服务，用于与主机通信导航元数据与导航事件。含 navigationStarted / navigationEnded / updateTrip / setListener。"
+        },
+        {
+          "k": "NavigationManagerListener",
+          "v": "主机侧回调接口，主机可通过 stopNavigation 要求应用停止导航。"
+        },
+        {
+          "k": "Trip / Step",
+          "v": "行程与步骤对象。updateTrip 中的信息用于仪表盘与 HUD；桌面车机显示 Step 但不显示 Destination。"
+        },
+        {
+          "k": "TBT 通知",
+          "v": "Turn-By-Turn 精细导航通知。必须在车载屏被识别为导航通知，才会进入侧边栏微件。"
+        },
+        {
+          "k": "onAutoDriveEnabled",
+          "v": "NavigationManagerCallback 回调，用于上架审核时验证导航功能：被调用时应模拟导航到选定目的地。"
+        },
+        {
+          "k": "USAGE_ASSISTANCE_NAVIGATION_GUIDANCE",
+          "v": "导航语音提示的音频属性用法，配合 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK 请求焦点。"
+        }
+      ],
+      "points": [
+        "开始与结束必须显式上报：navigationStarted 在开始导航时调，navigationEnded 只在用户真正完成导航时调。路线重算不是结束，应该用 Trip.Builder.setLoading(true)。",
+        "仪表盘与 HUD 靠 updateTrip：主机用这里的信息喂给仪表盘与平视显示。不同车型显示内容不同（桌面车机显示 Step 不显示 Destination），所以要把 Step 填完整。",
+        "主机可以叫停：通过 setListener 注册 NavigationManagerListener 后，主机会调用 stopNavigation。此时应用必须停止向仪表盘、导航通知与语音播报发送转弯信息。",
+        "TBT 通知有三个必要条件：setOngoing(true) 标记持续性、category 设为 CATEGORY_NAVIGATION、用 CarAppExtender 扩展。缺任一条就不会被识别为导航通知。",
+        "HUN 由重要级别控制：CarAppExtender 里 setImportance(IMPORTANCE_HIGH) 才显示为浮动通知；其他级别只更新侧边栏微件。而应用正在车载屏显示路线信息时，导航 HUN 会被抑制。",
+        "语音播报要抢焦点：AudioAttributes 用 USAGE_ASSISTANCE_NAVIGATION_GUIDANCE，焦点类型用 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK（允许其他音频闪避而不是被打断）。这是车载音频礼让的标准做法。",
+        "onAutoDriveEnabled 是上架门槛：Google Play 审核需要验证导航功能，实现它才能让审核人员在不实际开车的情况下验证导航流程。"
+      ],
+      "steps": [
+        {
+          "t": "先拿管理器",
+          "d": "val navigationManager = carContext.getCarService(NavigationManager::class.java)，并 setListener 注册回调。"
+        },
+        {
+          "t": "开始导航上报",
+          "d": "用户点开始导航时调 navigationManager.navigationStarted()，主机从此开始等待 Trip 数据。"
+        },
+        {
+          "t": "持续更新行程",
+          "d": "每次路线或下一步变化时调 updateTrip(trip)，把 Step 的转向类型、距离、路名填全，仪表盘才有内容显示。"
+        },
+        {
+          "t": "发 TBT 通知",
+          "d": "用 setOngoing(true) + CATEGORY_NAVIGATION + CarAppExtender 构造通知，重要性按需设 HIGH。"
+        },
+        {
+          "t": "配语音焦点",
+          "d": "请求焦点时用 USAGE_ASSISTANCE_NAVIGATION_GUIDANCE 与 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK，让音乐闪避而不是中断。"
+        },
+        {
+          "t": "实现模拟导航",
+          "d": "重写 onAutoDriveEnabled，被调用时进入模拟导航模式，Session 到 ON_DESTROY 时退出。用 dumpsys 命令验证被调到。 "
+        }
+      ],
+      "code": {
+        "title": "导航元数据、TBT 通知与语音焦点（原书 P484–P486）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P484-P486\n\n# 1) 导航元数据\nval navigationManager = carContext.getCarService(NavigationManager::class.java)\nnavigationManager.navigationStarted()          // 开始导航\nnavigationManager.updateTrip(trip)             // 行程更新 -> 仪表盘 / HUD\nnavigationManager.navigationEnded()            // 仅用户完成导航时\n# 路线重算用 Trip.Builder.setLoading(true)，不要调 navigationEnded\n\n# 2) 主机叫停\n# setListener 注册 NavigationManagerListener\n# 主机调 stopNavigation -> 应用停止仪表盘/通知/语音的转弯信息\n\n# 3) TBT 通知三个必要条件\nNotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)\n    .setOnlyAlertOnce(true)\n    .setOngoing(true)                                    // 条件 1\n    .setCategory(NotificationCompat.CATEGORY_NAVIGATION) // 条件 2\n    .extend(CarAppExtender.Builder()                     // 条件 3\n        .setContentTitle(carScreenTitle)\n        .setContentIntent(pendingIntent)\n        .setImportance(NotificationManagerCompat.IMPORTANCE_HIGH)\n        .build())\n    .build()\n\n# 4) 语音导航焦点\n# AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE\n# AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK\n\n# 5) 模拟导航（上架必做）\n# NavigationManagerCallback.onAutoDriveEnabled\nadb shell dumpsys activity service <CAR_APP_SERVICE_NAME> AUTO_DRIVE",
+        "note": "面试里问「车机导航为什么仪表盘不显示」，答「没调 navigationStarted 或没 updateTrip」最直接。再补一句「路线重算不能用 navigationEnded，要用 setLoading(true)」，说明你真处理过这类状态机。"
+      },
+      "car": "车机上仪表盘是安全件：导航应用不上报 Trip，仪表盘就显示不了下一个路口，用户会低头看中控屏——这是安全隐患而不是功能缺失。所以主机对导航元数据的要求是强制性的，不是可选优化。",
+      "pitfalls": [
+        "路线重算时调 navigationEnded。会让主机认为导航已结束，仪表盘清空。应该用 setLoading(true)。",
+        "TBT 通知漏掉三个条件中的任一个。结果通知不进侧边栏微件，或不算导航通知。",
+        "语音用 AUDIOFOCUS_GAIN。会打断音乐而不是闪避，体验差且不符合车载惯例。",
+        "不实现 onAutoDriveEnabled。上架审核无法验证导航功能，会被拒。"
+      ],
+      "quiz": [
+        {
+          "q": "路线重新计算时应该怎么上报？",
+          "o": [
+            "调用 navigationEnded 再 navigationStarted",
+            "用 Trip.Builder.setLoading(true)",
+            "什么都不做"
+          ],
+          "a": 1,
+          "w": "原文：只有在用户完成导航时才能调用 navigationEnded；行程中重新计算路线请改用 Trip.Builder.setLoading(true)。"
+        },
+        {
+          "q": "TBT 通知被视为导航通知的三个必要条件不包括？",
+          "o": [
+            "setOngoing(true)",
+            "CATEGORY_NAVIGATION",
+            "setOnlyAlertOnce(true)"
+          ],
+          "a": 2,
+          "w": "三个必要条件是 setOngoing、CATEGORY_NAVIGATION、CarAppExtender 扩展。setOnlyAlertOnce 只影响 HUN 是否只提醒一次。"
+        },
+        {
+          "q": "导航语音应该请求哪种音频焦点？",
+          "o": [
+            "AUDIOFOCUS_GAIN",
+            "AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK",
+            "AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE"
+          ],
+          "a": 1,
+          "w": "官方要求用 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK，配合 USAGE_ASSISTANCE_NAVIGATION_GUIDANCE，使其他音频可闪避而非中断。"
+        }
+      ],
+      "task": "用 dumpsys 验证模拟导航：先启动导航应用并建立 Session，再执行 adb shell dumpsys activity service <你的CarAppService全名> AUTO_DRIVE，确认 onAutoDriveEnabled 被调用并进入模拟导航模式。",
+      "recap": [
+        "navigationStarted / updateTrip / navigationEnded 是三个不同语义的时机，重算路线只能用 setLoading。",
+        "TBT 通知要同时满足 ongoing、CATEGORY_NAVIGATION、CarAppExtender 三个条件。",
+        "语音播报用 MAY_DUCK 焦点，onAutoDriveEnabled 是上架审核必做项。"
+      ]
+    },
+    {
+      "id": "s23-12",
+      "title": "登录流程与文本变体：SignInTemplate 与 CarText",
+      "from": [
+        12
+      ],
+      "level": "进阶",
+      "minutes": 27,
+      "hook": "在车上输入用户名密码是一场灾难：屏幕远、键盘小、车还在晃。所以车载登录不是把手机登录页搬过来，而是提供三种被批准的登录方式，其中 PIN 登录甚至让你在手机上完成关联。",
+      "scene": "车机应用要做账号体系，产品经理要求「和手机一样账号密码登录」。你要解释为什么车上更推荐 PIN 码或第三方登录：不是为了好看，是为了减少行车中的输入量。",
+      "analogy": "像酒店入住：可以在前台慢慢填表（账号密码），也可以用手机提前办好入住只报一个号码（PIN），或者直接刷会员卡（第三方登录）。前台填表最慢，车上场景要尽量让用户走后面两条路。",
+      "goal": "能说出三种 SignInMethod 的差异与适用场景；能写出 InputCallback 与 InputSignInMethod 的配合；能解释 CarText.addVariant 的优先级规则与它解决的问题。",
+      "terms": [
+        {
+          "k": "SignInTemplate",
+          "v": "车载登录模板，需要汽车应用 API 2 及以上。必须搭配一个 SignInMethod 使用。"
+        },
+        {
+          "k": "InputSignInMethod",
+          "v": "用户名/密码登录方式。需要 InputCallback 处理提交与输入变化。"
+        },
+        {
+          "k": "PinSignInMethod",
+          "v": "PIN 码登录方式。用户用车上显示的 PIN 在手机上完成账号关联。"
+        },
+        {
+          "k": "ProviderSignInMethod",
+          "v": "提供商登录，例如 Google 登录。"
+        },
+        {
+          "k": "InputCallback",
+          "v": "输入回调，含 onInputSubmitted（用户按回车）与 onInputTextChanged（输入过程中，频率由主机决定）。"
+        },
+        {
+          "k": "CarText.addVariant",
+          "v": "给文本添加长度变体，按优先级从长到短添加，主机按可用空间选择合适长度。"
+        }
+      ],
+      "points": [
+        "三种方式按输入量排序：ProviderSignInMethod 最少（点一下）、PinSignInMethod 次之（四个数字）、InputSignInMethod 最多（打字）。车上应优先选前面的。",
+        "PIN 登录的巧妙之处是「跨设备完成」：车上只显示 PIN，真正的账号关联在手机上做。这样即使车机没有好的输入设备也能完成登录。",
+        "InputCallback 有两个回调且频率不同：onInputSubmitted 在用户按回车时触发一次；onInputTextChanged 在输入过程中持续触发，频率由主机决定，不能假设每字符一次。",
+        "登录模板需要 API 2：低于此级别的车机不支持 SignInTemplate。清单的 minCarApiLevel 要相应提高，或用 RequiresCarApi 注解做分支。",
+        "文本变体解决的是屏幕宽度差异：同一句标题在不同车上可用宽度差很多。addVariant 按从长到短添加，主机按空间挑选，避免被粗暴截断。",
+        "变体不是自动换行：它是「准备好几个版本让主机选」，所以每个变体都必须是语义完整的短句，不能是前一句的截断。"
+      ],
+      "steps": [
+        {
+          "t": "先定登录方式",
+          "d": "按输入量从少到多选：优先 ProviderSignInMethod，其次 PinSignInMethod，最后才是 InputSignInMethod。"
+        },
+        {
+          "t": "密码登录要写回调",
+          "d": "实现 InputCallback 的两个方法：提交时校验，输入变化时做实时提示（如密码强度）。"
+        },
+        {
+          "t": "构造 SignInMethod",
+          "d": "InputSignInMethod.Builder(callback).setHint(\"Password\").setInputType(INPUT_TYPE_PASSWORD) 等，再 build。"
+        },
+        {
+          "t": "包进模板",
+          "d": "SignInTemplate.Builder(signInMethod).setTitle(...).setInstructions(...).setHeaderAction(Action.BACK).build()。"
+        },
+        {
+          "t": "给文本加变体",
+          "d": "CarText.Builder(最长版本).addVariant(较短版本).addVariant(最短版本)，按长到短顺序添加。"
+        },
+        {
+          "t": "验证显示效果",
+          "d": "在不同分辨率车机（或 DHU 改分辨率）上确认主机选到了合适的变体，没有被截断。 "
+        }
+      ],
+      "code": {
+        "title": "登录模板与文本变体（原书 P476–P477）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P476-P477\n\n// 1) 输入回调\nval callback = object : InputCallback {\n    override fun onInputSubmitted(text: String) {\n        // 用户按下回车时收到\n    }\n    override fun onInputTextChanged(text: String) {\n        // 输入过程中收到，频率由主机决定\n    }\n}\n\n// 2) 三种 SignInMethod\n// InputSignInMethod    用户名/密码\n// PinSignInMethod      车上显示 PIN，手机上完成关联\n// ProviderSignInMethod 提供商登录（如 Google）\nval passwordInput = InputSignInMethod.Builder(callback)\n    .setHint(\"Password\")\n    .setInputType(InputSignInMethod.INPUT_TYPE_PASSWORD)\n    .build()\n\n// 3) 包进模板\nSignInTemplate.Builder(passwordInput)\n    .setTitle(\"Sign in with username and password\")\n    .setInstructions(\"Enter your password\")\n    .setHeaderAction(Action.BACK)\n    .build()\n\n// 4) 文本变体（按长到短添加）\nval itemTitle = CarText.Builder(\"This is a very long string\")\n    .addVariant(\"shorter string\")\n    .addVariant(\"short\")\n    .build()\nGridItem.Builder().addTitle(itemTitle).build()",
+        "note": "登录与文本变体这两节看起来零散，其实主题一致：都是「为不确定的屏幕与输入设备做准备」。车载开发的一条基本心法是永远不要假设屏幕宽、输入快。"
+      },
+      "car": "车机屏幕从小尺寸仪表到宽屏中控跨度很大，同一句「请先登录以同步您的收藏与播放记录」在窄屏上必然被截断。做法是准备三个长度的变体，而不是把长句硬塞。这是车机 UI 适配最省力的手法。",
+      "pitfalls": [
+        "在车上坚持用账号密码登录。输入成本高且行车中不安全，应优先 PIN 或第三方登录。",
+        "假设 onInputTextChanged 每字符触发一次。频率由主机决定，可能被节流。",
+        "用 CarText 变体做任意截断。每个变体都必须是语义完整的句子。",
+        "忘记 SignInTemplate 需要 API 2。老车机上会直接不可用。"
+      ],
+      "quiz": [
+        {
+          "q": "PinSignInMethod 的工作方式是？",
+          "o": [
+            "在车机上输入四位密码",
+            "车上显示 PIN 码，用户在手机上完成账号关联",
+            "扫描二维码登录"
+          ],
+          "a": 1,
+          "w": "原文：对于这种方法，用户可以使用车机上显示的 PIN 码从手机上关联其帐号。这是减少车内输入的设计。"
+        },
+        {
+          "q": "CarText 的变体应该按什么顺序添加？",
+          "o": [
+            "从短到长",
+            "从长到短（按优先级从高到低）",
+            "任意顺序"
+          ],
+          "a": 1,
+          "w": "原文：按照优先级从高到低的顺序（例如从最长到最短）添加字符串，主机会根据可用空间大小选择相应长度的字符串。"
+        },
+        {
+          "q": "onInputSubmitted 与 onInputTextChanged 的区别是？",
+          "o": [
+            "前者在按回车时触发一次，后者在输入过程中持续触发且频率由主机决定",
+            "两者完全等价",
+            "前者用于密码，后者用于用户名"
+          ],
+          "a": 0,
+          "w": "onInputSubmitted 在用户按下回车时收到；onInputTextChanged 在用户输入时持续收到，更新频率由主机决定。"
+        }
+      ],
+      "task": "为一个车机应用实现 PIN 登录：用 SignInTemplate 包一个 PinSignInMethod，在车上显示 PIN，并说明手机端关联流程需要哪几个接口配合。再给登录页标题写三个长度变体（长、中、短）。",
+      "recap": [
+        "三种登录方式按输入量排序，车上应优先 PIN 或第三方登录。",
+        "PIN 登录靠跨设备完成关联，规避车机输入不便。",
+        "文本变体按长到短添加，让主机按可用空间挑选完整句子。"
+      ]
+    },
+    {
+      "id": "s23-13",
+      "title": "即时通信应用：ACTION_REPLY、RemoteInput 与 MessagingStyle",
+      "from": [
+        13
+      ],
+      "level": "进阶",
+      "minutes": 30,
+      "hook": "车载即时通信的核心约束只有一句：驾驶员不能用键盘回消息。所有回复都靠语音（助理代转）。所以回复动作里根本不该出现文本输入框，只有一个 RemoteInput。",
+      "scene": "车机上做消息应用，要把微信式的聊天界面搬过来。实际要做的不是界面，而是通知：一条符合 MessagingStyle 的通知，加上「回复」与「标记已读」两个动作，回复内容由语音填充。",
+      "analogy": "像对讲机而不是聊天软件：你按下说一句话（RemoteInput），对方收到语音转文字的结果。全程没有打字界面。消息内容以通知卡片形式呈现，而不是聊天窗口列表。",
+      "goal": "能列出车载消息通知的四条兼容性要求；能写出带 SEMANTIC_ACTION_REPLY 与 RemoteInput 的回复动作；能解释为什么所有 Action 都必须声明「触发时不显示界面」；能说出车载消息通知与手机端的主要差异。",
+      "terms": [
+        {
+          "k": "CATEGORY_MESSAGE",
+          "v": "消息类通知类别。是车载消息通知兼容性的首要要求。"
+        },
+        {
+          "k": "MessagingStyle",
+          "v": "消息样式。车上只显示对话中的最后一条消息，且应只包含未读消息。"
+        },
+        {
+          "k": "SEMANTIC_ACTION_REPLY",
+          "v": "回复动作的语义标记。必须设置，且动作不能显示界面，且必须含单个 RemoteInput。"
+        },
+        {
+          "k": "SEMANTIC_ACTION_MARK_AS_READ",
+          "v": "标记已读动作的语义标记。同样要求触发时不显示任何界面。"
+        },
+        {
+          "k": "RemoteInput",
+          "v": "远程输入容器，让助理把语音转成的文字塞进回复动作，应用无需自己弹输入框。"
+        },
+        {
+          "k": "自动播放与静音按钮",
+          "v": "AAOS 自动为所有兼容的汽车消息通知添加这两个按钮：播放用助理或车机 TTS 播报，静音则在本行程内禁止该对话的后续 HUN。"
+        }
+      ],
+      "points": [
+        "四条兼容性要求是硬门槛：CATEGORY_MESSAGE、MessagingStyle、只含未读消息、带符合要求的标记已读 Action。少一条就不被识别为车载兼容消息通知。",
+        "回复 Action 有三个附加条件：语义为 SEMANTIC_ACTION_REPLY、触发时不显示界面、包含单个 RemoteInput。第三条决定了用户是说话而不是打字。",
+        "「触发时不显示界面」是核心设计约束：车上不允许因为点通知而弹出输入界面，那会让驾驶员分心。所以所有 Action 都必须是后台完成的。",
+        "只显示最后一条消息：MessagingStyle 在车上不会展开历史。想展示对话上下文在车上既没空间也没必要，反而增加干扰。",
+        "自动添加的播放/静音按钮是系统行为：应用不需要自己实现，但要理解静音的语义——只影响本行程后续 HUN，不影响手机端，也不影响通知中心里的显示。",
+        "与手机端的差异在于「不支持什么」：车上有 RemoteViews、无 BigPicture/BigText/Inbox 样式、无角标、无通知渠道管理。所以同一套通知代码要按平台做降级。"
+      ],
+      "steps": [
+        {
+          "t": "先设类别与样式",
+          "d": "通知 setCategory(CATEGORY_MESSAGE) 且用 Notification.MessagingStyle，这是兼容性的前两条。"
+        },
+        {
+          "t": "只放未读消息",
+          "d": "addMessage 只添加未读的，已读的不要塞进去。车上只显示最后一条，塞多了也没用。"
+        },
+        {
+          "t": "构造标记已读",
+          "d": "Action 的语义设为 SEMANTIC_ACTION_MARK_AS_READ，并声明触发时不显示界面。"
+        },
+        {
+          "t": "构造回复动作",
+          "d": "语义设 SEMANTIC_ACTION_REPLY，加一个 RemoteInput，同样声明不显示界面。"
+        },
+        {
+          "t": "处理 ACTION_REPLY",
+          "d": "在服务里接收回复 Intent，用 RemoteInput.getResultsFromIntent 取出文本，发送后再更新通知（移除该条未读）。"
+        },
+        {
+          "t": "用 DHU 验语音回复",
+          "d": "在 DHU 里注入语音（mic 命令），确认回复流程能走通且通知随之更新。 "
+        }
+      ],
+      "code": {
+        "title": "车载消息通知的兼容性要求（原书 P459–P466、P522）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P459-P466、P522\n\n# 车载兼容的消息通知四条要求\n# 1) 属于 CATEGORY_MESSAGE\n# 2) 使用 Notification.MessagingStyle\n# 3) 只包含未读消息\n# 4) 有「标记为已读」Action：\n#      semantic = Action.SEMANTIC_ACTION_MARK_AS_READ\n#      触发时不显示任何界面\n\n# 回复 Action 的三条附加要求\n# semantic = Action.SEMANTIC_ACTION_REPLY\n# 触发时不显示任何界面\n# 必须包含单个 RemoteInput\n\n# 车载差异（AAOS）\n# - 系统自动添加「播放」与「静音」按钮\n#   播放: 用默认数字助理或车机 TTS 播报\n#   静音: 本行程内禁止该对话后续 HUN（不影响手机端）\n# - MessagingStyle 只显示对话最后一条消息\n# - 不支持 RemoteViews / BigPictureStyle / BigTextStyle / InboxStyle\n# - 不支持通知渠道管理\n\n# 意图动作常量\n# ACTION_REPLY / ACTION_MARK_AS_READ\n# RemoteInput.getResultsFromIntent(intent) 取出语音转出的文本",
+        "note": "车载消息应用的关键认知是「不写聊天界面」。面试里被问「车机微信类应用怎么做」，答「本质是构造符合 MessagingStyle 的通知 + 两个无界面 Action + RemoteInput」就抓住了要点。"
+      },
+      "car": "车机上消息应用的价值是「不错过重要消息 + 能语音回一句」，不是完整社交流。所以功能设计上应砍掉图片预览、表情包、长文本编辑，只保留通知卡片与语音回复。这些在车上既难用又危险。",
+      "pitfalls": [
+        "为回复动作做一个带界面的 Activity。车上不允许，且会破坏兼容性判定。",
+        "把已读消息也放进 MessagingStyle。要求是只包含未读消息。",
+        "漏设 SEMANTIC_ACTION 标记。主机无法识别动作语义，兼容性判定失败。",
+        "自己实现播放与静音按钮。AAOS 会自动添加，重复实现会冲突。"
+      ],
+      "quiz": [
+        {
+          "q": "车载兼容消息通知的四条要求中不包括？",
+          "o": [
+            "属于 CATEGORY_MESSAGE",
+            "使用 MessagingStyle",
+            "必须包含图片预览"
+          ],
+          "a": 2,
+          "w": "四条是 CATEGORY_MESSAGE、MessagingStyle、只含未读消息、带符合要求的标记已读 Action。车上不支持 BigPictureStyle 等富样式。"
+        },
+        {
+          "q": "回复 Action 必须包含什么？",
+          "o": [
+            "一个 Activity",
+            "单个 RemoteInput",
+            "一个 BigTextStyle"
+          ],
+          "a": 1,
+          "w": "原文要求：Action 必须包含单个 RemoteInput，且语义为 SEMANTIC_ACTION_REPLY，触发时不显示任何界面。"
+        },
+        {
+          "q": "用户在车上把某个对话静音，会影响什么？",
+          "o": [
+            "手机上该对话也被静音",
+            "仅在本行程内禁止该对话后续消息的浮动通知，通知中心仍显示",
+            "永久关闭该对话通知"
+          ],
+          "a": 1,
+          "w": "原文：静音在剩下的驾驶行程中禁止显示该对话所有后续消息的浮动通知，消息仍会显示在通知中心；手机端不会被设为静音。"
+        }
+      ],
+      "task": "写一条符合车载兼容性要求的消息通知：CATEGORY_MESSAGE + MessagingStyle + 只含未读 + 标记已读 Action + 回复 Action（含单个 RemoteInput）。在 DHU 里注入语音完成一次回复，确认通知更新且未读数减少。",
+      "recap": [
+        "车载消息兼容性有四条硬要求，缺一条就不被识别。",
+        "所有 Action 都必须「触发时不显示界面」，回复靠单个 RemoteInput。",
+        "播放与静音按钮由 AAOS 自动添加，静音只影响本行程 HUN。"
+      ]
+    },
+    {
+      "id": "s23-14",
+      "title": "与 Google 助理集成：App Actions 与停车/充电 BII",
+      "from": [
+        14
+      ],
+      "level": "高阶",
+      "minutes": 28,
+      "hook": "用户说「OK Google，在 ExampleApp 上找街道停车位」，应用就该直接打开对应屏幕。这条链路不靠语音识别应用名，靠的是你在 shortcuts.xml 里声明的 capability。",
+      "scene": "车机上停车应用接入语音，用户说了一句带应用名的指令却没反应。原因是 shortcuts.xml 里没有对应的 capability，助理不知道这个应用支持「找停车位」这件事。",
+      "analogy": "像给外卖平台报备菜单：你得先告诉平台「我这家店能做哪几道菜」（capability 与 BII），平台才知道用户点这道菜时该找你。报备的菜名是固定的（内置 intent 名），不能自己发明。",
+      "goal": "能说出集成 App Actions 的三步（meta-data、intent-filter、shortcuts.xml）；能列出停车与充电两个 BII 的名称与参数；能解释为什么执行方式只能通过深层链接；能说出 AAOS 与 Android Auto 在 intent-filter 上的差异。",
+      "terms": [
+        {
+          "k": "App Actions",
+          "v": "让用户通过 Google 助理语音启动与控制应用的能力。功能以 capability 形式在 shortcuts.xml 中声明。"
+        },
+        {
+          "k": "BII（内置 intent）",
+          "v": "Built-in Intent，平台预定义的语音意图。停车是 GET_PARKING_FACILITY，充电是 GET_CHARGING_STATION。"
+        },
+        {
+          "k": "shortcuts.xml",
+          "v": "放在 res/xml 下的能力声明文件，用 capability 元素声明支持的 BII 与 url-template。"
+        },
+        {
+          "k": "url-template",
+          "v": "把 BII 参数映射到深链的参数位，如 {?name,address,disambiguatingDescription,latitude,longitude}。"
+        },
+        {
+          "k": "深层链接",
+          "v": "App Actions 唯一允许的执行方式。车机侧通过 CarAppActivity 的 intent-filter 接住。"
+        },
+        {
+          "k": "软件包名称差异",
+          "v": "AAOS 版本的包名可能与手机版不同，导致助理识别不到应用名，需要提交加白名单请求。"
+        }
+      ],
+      "points": [
+        "三步缺一不可：application 下加 android.app.shortcuts 的 meta-data、activity 加 VIEW 的 intent-filter、res/xml 下建 shortcuts.xml。少一步助理就找不到能力。",
+        "BII 名称是平台固定的：停车用 actions.intent.GET_PARKING_FACILITY，充电用 GET_CHARGING_STATION。不能自定义名字，只能声明支持哪个。",
+        "执行方式只能是深链：这意味着应用必须有处理 uri 的能力，且参数要能从 uri 解析出「位置、名称、类型」。没有深链就没有语音集成。",
+        "AAOS 与 Android Auto 的接住点不同：AA 走与手机应用相同的 intent-filter；AAOS 由 CarAppService 会话触发，需要在 CarAppActivity 上声明 intent-filter。",
+        "两个 intent 入口都要处理：Session.onCreateScreen 处理首次唤起，Session.onNewIntent 处理应用已运行时的唤起。漏一个就会有「第一次能用第二次没反应」。",
+        "语言区域有限制：停车 BII 目前仅支持 en-US 语言区域，这是平台能力的现状而不是实现问题，做产品规划时要考虑。",
+        "包名不一致要主动申请：AAOS 版包名与手机版不同会导致助理识别失败，可通过官方表单申请加入许可名单或提交备用名称。"
+      ],
+      "steps": [
+        {
+          "t": "声明 shortcuts 资源",
+          "d": "application 下加 meta-data android:name=\"android.app.shortcuts\" android:resource=\"@xml/shortcuts\"。"
+        },
+        {
+          "t": "写能力文件",
+          "d": "res/xml/shortcuts.xml 里加 capability，android:name 填 BII 名称，内部 intent 用 url-template 映射参数。"
+        },
+        {
+          "t": "给 activity 加过滤器",
+          "d": "CarAppActivity 上声明 action.VIEW、category.DEFAULT、category.BROWSABLE 与 scheme/host 的 data。"
+        },
+        {
+          "t": "解析深链参数",
+          "d": "在 onCreateScreen 与 onNewIntent 里取 intent.getData()，解析 name、address、经纬度等参数构建模板。"
+        },
+        {
+          "t": "处理「没给位置」的情况",
+          "d": "按官方要求：若请求里没有任何位置参数，应返回距离用户当前位置最近的设施。这是默认行为契约。"
+        },
+        {
+          "t": "在 DHU 上验证",
+          "d": "用助理或直接构造深链 Uri 触发，确认能落到正确屏幕并且参数被正确解析。 "
+        }
+      ],
+      "code": {
+        "title": "App Actions 三步与停车 BII（原书 P479–P482）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P479-P482\n\n# 第 1 步：application 下声明 shortcuts 资源\n<meta-data android:name=\"android.app.shortcuts\"\n           android:resource=\"@xml/shortcuts\" />\n\n# 第 2 步：activity 加 VIEW intent-filter（AAOS 由 CarAppService 会话触发）\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\">\n    <intent-filter>\n        <action android:name=\"android.intent.action.VIEW\" />\n        <category android:name=\"android.intent.category.DEFAULT\" />\n        <category android:name=\"android.intent.category.BROWSABLE\" />\n        <data android:scheme=\"YOUR_SCHEME\" android:host=\"YOUR_HOST\" />\n    </intent-filter>\n</activity>\n\n# 第 3 步：res/xml/shortcuts.xml 声明 capability\n<shortcuts xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    <capability android:name=\"actions.intent.GET_PARKING_FACILITY\">\n        <intent>\n            <url-template android:value=\"YOUR_SCHEME://YOUR_HOST{?name,address,disambiguatingDescription,latitude,longitude}\">\n                <parameter android:name=\"parkingFacility.name\"\n                           android:key=\"name\" />\n                <!-- 其余参数同理 -->\n            </url-template>\n        </intent>\n    </capability>\n</shortcuts>\n\n# 两个 BII\n# 停车 actions.intent.GET_PARKING_FACILITY  (en-US)\n#  参数: parkingFacility.disambiguatingDescription / name / address\n#        parkingFacility.geo.latitude / .longitude\n# 充电 actions.intent.GET_CHARGING_STATION\n\n# 处理深链（两个入口）\n# Session.onCreateScreen(intent)  // 首次\n# Session.onNewIntent(intent)    // 已运行",
+        "note": "App Actions 在车机项目里常被当作「可选优化」，实际是语音入口的唯一路径：没有 capability 就没有「OK Google 用某应用找停车位」这条链路。做产品规划时要提前把它算进工作量。"
+      },
+      "car": "车机上语音是最主要的免手操作入口，比触摸安全得多。停车与充电是典型的「开车时临时起意」需求，用语音直达比让用户点四层菜单合理。所以 POI 类应用应把语音集成当核心功能而非加分项。",
+      "pitfalls": [
+        "只写了 shortcuts.xml 没在清单加 meta-data。助理读不到能力声明。",
+        "自造 BII 名称。只能用平台预定义的 actions.intent.* 名称。",
+        "只在 onCreateScreen 处理深链。应用已运行时的语音唤起走 onNewIntent。",
+        "没给位置参数时返回空结果。官方契约是返回距离当前位置最近的设施。"
+      ],
+      "quiz": [
+        {
+          "q": "集成 App Actions 需要几步配置？",
+          "o": [
+            "1 步",
+            "3 步（meta-data、activity intent-filter、shortcuts.xml）",
+            "5 步"
+          ],
+          "a": 1,
+          "w": "三步：application 下声明 shortcuts 资源、activity 声明 VIEW 的 intent-filter、res/xml 下创建 shortcuts.xml 声明 capability。"
+        },
+        {
+          "q": "停车功能对应的 BII 名称是？",
+          "o": [
+            "actions.intent.GET_PARKING_FACILITY",
+            "actions.intent.FIND_PARKING",
+            "actions.intent.PARKING_SEARCH"
+          ],
+          "a": 0,
+          "w": "原文：操作 ID 为 actions.intent.GET_PARKING_FACILITY；充电为 actions.intent.GET_CHARGING_STATION。"
+        },
+        {
+          "q": "App Actions 唯一允许的执行方式是？",
+          "o": [
+            "启动 Activity",
+            "深层链接",
+            "发送广播"
+          ],
+          "a": 1,
+          "w": "原文限制：与应用有关的 Action 执行方式只能通过深层链接完成，因此必须有可解析的 uri 与对应 intent-filter。"
+        }
+      ],
+      "task": "为一个 POI 应用完成 App Actions 三步配置，声明 GET_PARKING_FACILITY 能力并把五个参数映射到深链。然后构造一个带 name 与 lat/lng 的深链 Uri，验证两个入口（首次启动、应用已运行）都能正确解析并显示停车详情。",
+      "recap": [
+        "App Actions 三步：meta-data、activity intent-filter、shortcuts.xml capability。",
+        "BII 名称固定：停车 GET_PARKING_FACILITY、充电 GET_CHARGING_STATION，执行只能是深链。",
+        "两个 intent 入口都要处理，无位置参数时返回最近设施。"
+      ]
+    },
+    {
+      "id": "s23-15",
+      "title": "DHU 桌面车机：5277 端口、输入模式与命令注入",
+      "from": [
+        15
+      ],
+      "level": "实战",
+      "minutes": 31,
+      "hook": "没有真车怎么开发车载应用？答案是 DHU（Desktop Head Unit）：把车机界面搬到 PC 上，通过 5277 端口连到手机里的 Android Auto 车机服务器。这一节是整套开发流程的闭环。",
+      "scene": "车机项目要在 CI 里跑 UI 回归，没有真车也没有模拟器。做法是用 DHU 的无头模式加脚本命令，自动注入按键、传感器、语音，跑完整流程并截图比对。",
+      "analogy": "像给车机装了一套模拟驾驶舱：方向盘（旋钮命令）、油门（传感器注入）、喇叭（语音文件）、后视镜（截图）。你在 PC 上操作这些按钮，手机里的 Android Auto 就以为真接了一台车机。",
+      "goal": "能说出 DHU 的连接原理（adb forward 到 5277 端口）与启动命令；能区分 touch / rotary / hybrid 三种输入模式并知道何时用 rotary；能说出常用命令（daynight、restrict、mic、sensor、screenshot）的用途；能算出自定义分辨率的边距换算。",
+      "terms": [
+        {
+          "k": "DHU",
+          "v": "Desktop Head Unit，桌面车机。Google 提供的 PC 端车机模拟程序，位于 SDK 的 extras/google/auto 目录。"
+        },
+        {
+          "k": "5277 端口",
+          "v": "车机服务器默认端口。通过 adb forward tcp:5277 tcp:5277 把 PC 端口转到手机同端口。"
+        },
+        {
+          "k": "-i / --input",
+          "v": "输入模式：2.0 版支持 touch / rotary / hybrid，1.1 版只支持 touch / rotary。"
+        },
+        {
+          "k": "--adb=HOSTPORT",
+          "v": "指定 ADB 传输的主机与端口，默认 5277。也可用 --usb 走 AOA。"
+        },
+        {
+          "k": "restrict",
+          "v": "运行期命令，用于模拟驾驶限制（CUXR）。可在不实际行驶的情况下验证防分心行为。"
+        },
+        {
+          "k": "cluster.ini",
+          "v": "配置仪表盘屏幕的 ini 文件，含 [general] instrumentCluster = true，配合 dhu -c cluster.ini 使用。"
+        }
+      ],
+      "points": [
+        "连接原理是端口转发而非直连：手机端启动车机服务器监听 5277，PC 用 adb forward 把本地 5277 转到手机 5277，DHU 再连本地端口。理解这条链才能排查连不上。",
+        "启动前有三个前置条件：Android Auto 应用里启用「将新车信息添加到 Android Auto」、手机通过 USB 连到开发机、手机屏幕解锁。任一条不满足 DHU 都起不来。",
+        "防分心的验证必须在 DHU 做：restrict 命令能模拟驾驶状态限制，让你在不用开车的情况下确认哪些界面会被拦、哪些操作会被禁。这是车载应用特有的必测项。",
+        "输入模式决定 UI 可用性：默认 touch 用鼠标模拟点击；rotary 模式模拟旋钮车机，此时鼠标点击无效，必须用键盘模拟旋钮。只在 touch 下测试会漏掉旋钮机型的可用性问题。",
+        "命令可以脚本化：多条命令可用分号连在一行，sleep 支持延迟。配合无头模式（--headless）与输入重定向（./desktop-head-unit < script.txt），可在 CI 里跑回归。",
+        "分辨率用「信箱模式」换算：想要非标准比例时，先选一档标准分辨率，再用外边距裁掉多余部分。1000x600 的做法是选 720p（1280x720）并设左右各 140px、上下各 60px 的边距。",
+        "仪表盘屏幕要单独开启：DHU 2.0 起支持 instrumentCluster，需要写 cluster.ini 并用 -c 传入。这是验证导航 Trip 数据是否到达仪表的唯一低成本方式。"
+      ],
+      "steps": [
+        {
+          "t": "装好 DHU",
+          "d": "从 SDK Manager 安装 Android Auto Desktop Head Unit Emulator，产物在 SDK_LOCATION/extras/google/auto 下。"
+        },
+        {
+          "t": "手机端起服务器",
+          "d": "在 Android Auto 应用里进入开发者模式，点「启动车机服务器」，通知栏出现 Head unit server running 才算成功。"
+        },
+        {
+          "t": "转发端口",
+          "d": "执行 adb forward tcp:5277 tcp:5277，把 PC 的 5277 转到手机的 5277。"
+        },
+        {
+          "t": "启动 DHU",
+          "d": "在 extras/google/auto 目录执行 desktop-head-unit.exe（Windows）或 ./desktop-head-unit（macOS/Linux）。首次连接需在手机上接受条款。"
+        },
+        {
+          "t": "按机型选输入模式",
+          "d": "触摸机型用默认；旋钮机型用 -i rotary，然后用键盘模拟旋钮（滚轮发送 dpad rotate，中键发送 dpad click）。"
+        },
+        {
+          "t": "注入场景验证",
+          "d": "用 daynight 切昼夜、restrict all 模拟驾驶限制、mic play 注入语音、fuel/range/speed/location 注入传感器、screenshot 抓图。"
+        },
+        {
+          "t": "配仪表盘",
+          "d": "写 cluster.ini（instrumentCluster=true），用 dhu -c cluster.ini 启动，验证导航 Trip 数据是否显示在仪表上。 "
+        }
+      ],
+      "code": {
+        "title": "DHU 启动链路、选项与命令（原书 P495–P510）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P495-P510\n\n# 1) 端口转发与启动\nadb forward tcp:5277 tcp:5277\ncd SDK_LOCATION/extras/google/auto\ndesktop-head-unit.exe    # Windows\n./desktop-head-unit      # macOS / Linux\n\n# 2) 命令行选项（2.0）\n#   -c, --config=FILE     使用 .ini 配置\n#   -i, --input=INPUT     touch / rotary / hybrid\n#   -a, --adb=HOSTPORT    默认端口 5277\n#   -a, --usb=DEVICE_ID   走 USB (AOA)\n#   -h, --headless        无头模式\n#   -v / -l / -?          版本 / 许可 / 帮助\n\n# 3) 常用运行期命令\n#   help [command]        帮助\n#   quit / exit  (Alt+q)  退出\n#   sleep [seconds]       休眠，用于编写脚本\n#   screenshot file.png   截图\n#   keycode <name>        发送键码\n#   tap x y               指定坐标触摸\n#   daynight              昼夜切换\n#   restrict all          模拟驾驶限制（Shift+U）\n#   mic play navhome.wav  注入语音\n#   fuel / range / speed / odometer / location   传感器注入\n\n# 4) 仪表盘配置\n# cluster.ini:\n[general]\ninstrumentCluster = true\n# 启动：dhu -c cluster.ini\n\n# 5) 分辨率换算（信箱模式）\n# 想要 1000x600 -> 用 720p(1280x720) + 左右各 140px + 上下各 60px\n# 三档：480p(800x480 默认) / 720p(1280x720) / 1080p(1920x1080)",
+        "note": "DHU 是车载应用开发的必备工具，但它的价值不止「看图」：restrict、sensor、mic 注入让你能在不冒风险的情况下验证驾驶状态行为。不会用 DHU 就等于无法验证车载特有约束。"
+      },
+      "car": "车厂项目里通常在实车之前都用 DHU 做功能验证，但要注意 DHU 不能替代真机：它不支持蓝牙，也不覆盖各车厂自定义的界面与限制策略。上线前必须在目标车型的真实车机上复测 restrict 行为与通知显示。",
+      "pitfalls": [
+        "忘记先启动手机端车机服务器。DHU 连不上 5277 端口，报连接失败。",
+        "手机屏幕锁着。DHU 无法启动，官方明确要求解锁。",
+        "只在 touch 模式测试。旋钮车型上会出现「无法操作」的严重可用性问题。",
+        "以为 DHU 能替代真车验证。它不支持蓝牙，也不覆盖车厂定制策略。"
+      ],
+      "quiz": [
+        {
+          "q": "DHU 默认通过哪个端口连接车机服务器？",
+          "o": [
+            "5037",
+            "5277",
+            "8080"
+          ],
+          "a": 1,
+          "w": "默认端口 5277，用 adb forward tcp:5277 tcp:5277 转发；也可用 --adb 指定其它主机端口。"
+        },
+        {
+          "q": "-i rotary 模式下鼠标点击会怎样？",
+          "o": [
+            "正常工作",
+            "被忽略，必须用键盘模拟旋钮操作",
+            "变成双击"
+          ],
+          "a": 1,
+          "w": "原文：在旋控器模式下，DHU 会忽略鼠标点击操作，必须使用模拟的旋控器来操控 Android Auto。"
+        },
+        {
+          "q": "想模拟 1000x600 的屏幕，正确做法是？",
+          "o": [
+            "直接把分辨率设为 1000x600",
+            "选 720p 并设左右各 140px、上下各 60px 的外边距",
+            "选 480p 并拉伸"
+          ],
+          "a": 1,
+          "w": "原文给的换算：用 720p（1280x720）并把外边框宽设 280（左右各 140）、高设 120（上下各 60）。"
+        }
+      ],
+      "task": "完整跑一遍 DHU 流程：手机启用开发者模式并启动车机服务器 → adb forward tcp:5277 tcp:5277 → 启动 DHU → 用 restrict all 模拟驾驶限制，观察你的应用哪些界面被拦。把被拦的界面列出来并说明是否符合预期。",
+      "recap": [
+        "DHU 靠 adb forward 把 PC 的 5277 转到手机的车机服务器端口。",
+        "restrict、sensor、mic 注入让你在不冒风险的情况下验证驾驶状态行为。",
+        "rotary 模式忽略鼠标，必须用键盘模拟；DHU 不能替代目标车型真机验证。"
+      ]
+    }
+  ]
+}

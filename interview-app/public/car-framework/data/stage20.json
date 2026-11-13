@@ -1,0 +1,1589 @@
+{
+  "id": "s20",
+  "no": 20,
+  "title": "AAOS 车载音频与多音区",
+  "subtitle": "声音流模型 / audio_policy 四要素 / AudioControl HAL / 音量组 / 多可用区 / 焦点矩阵与闪避 / 蓝牙音频 / CAN 与 VHAL",
+  "source": "《Android 车载操作系统开发揭秘》基础篇 4–7 章（P68–P106）：车载音频、音频多区、蓝牙、Android Automotive 与车机之间物理互联原理",
+  "why": "整个站里唯独缺音频这一块，而车机音频恰恰是最难速成的一层：手机上音频是「一条输出」，车上是「N 条总线 + N 个音区 + 一套焦点裁决」。不懂 bus 与 zone，你连「后排耳机为什么没声音」都无从下手；不懂焦点矩阵，你写的播放器会在导航播报时把音乐掐掉。这一阶段把 AAOS 音频从 XML 配置到焦点裁决完整走一遍。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "车载音频的声音流模型与 AUDIO_DEVICE_OUT_BUS"
+    },
+    {
+      "no": 2,
+      "title": "audio_policy_configuration.xml：mixPort / devicePort / route / 动态路由"
+    },
+    {
+      "no": 3,
+      "title": "AudioControl HAL：getBusForContext 等三个接口"
+    },
+    {
+      "no": 4,
+      "title": "音量组：car_volume_group.xml 与 useFixedVolume"
+    },
+    {
+      "no": 5,
+      "title": "CarAudioManager API、HwAudioSource 与音频补丁"
+    },
+    {
+      "no": 6,
+      "title": "音频多可用区：CarAudioZone 与主可用区"
+    },
+    {
+      "no": 7,
+      "title": "多区配置实例：primary zone 与 rear seat zone"
+    },
+    {
+      "no": 8,
+      "title": "多区隐藏 API 与 UID 归属（切换必须停止播放）"
+    },
+    {
+      "no": 9,
+      "title": "CarAudioFocus 交互矩阵：拒绝 / 独占 / 并发"
+    },
+    {
+      "no": 10,
+      "title": "闪避与夺取：收音机闪避导航与有声书暂停"
+    },
+    {
+      "no": 11,
+      "title": "蓝牙音频链路：HFP / A2DP / AVRCP"
+    },
+    {
+      "no": 12,
+      "title": "蓝牙连接政策与 adb 调试"
+    },
+    {
+      "no": 13,
+      "title": "CAN 物理层与 VHAL 订阅链路"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s20-01",
+      "title": "车上的声音不是一条线：从 AudioTrack 到 AUDIO_DEVICE_OUT_BUS",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 24,
+      "hook": "手机上音频只有一条输出；车上有十几条「总线」，导航声、通话声、提示音各走各的路，最后才在功放里合起来。",
+      "scene": "面试官问：「车机音频和手机音频最大的区别是什么？」如果答「多了几个喇叭」，就偏了。真正的区别是「多路并行 + 按用途分流」：每条流有自己的 bus，混音位置也从 AudioFlinger 挪到了 HAL 之后。",
+      "analogy": "手机音频像一根水管：所有水都从同一个口出。车上音频像一栋楼的分路供水：厨房、卫生间、消防各有管道，最后在总阀处汇合——好处是某一路要加压（导航提示）时不必影响其他路。",
+      "goal": "能说清 AudioTrack → AudioFlinger 混音 → 设备输出这条基本链路；能解释 AUDIO_DEVICE_OUT_BUS 与 CarAudioContext 的意义；能说出「多条流并行」为什么必须靠 bus 编号来实现。",
+      "terms": [
+        {
+          "k": "AudioTrack",
+          "v": "应用侧播放通道，把 PCM 数据交给 AudioFlinger。一条流对应一个 AudioTrack。"
+        },
+        {
+          "k": "AudioFlinger",
+          "v": "系统混音服务。把同一输出设备上的多条流混合成一条，再送 HAL。"
+        },
+        {
+          "k": "AUDIO_DEVICE_OUT_BUS",
+          "v": "车载音频的输出设备类型：一条「总线」。每条 bus 在 HAL 里对应一路功放输入。"
+        },
+        {
+          "k": "CarAudioContext",
+          "v": "车载音频上下文，如 music、navigation、call、alarm、notification，决定这条流该走哪条 bus。"
+        },
+        {
+          "k": "bus0_phone_out",
+          "v": "典型配置中的总线设备名，表示「手机音频输出这条总线」。"
+        }
+      ],
+      "points": [
+        "基本链路没变：应用 AudioTrack 写 PCM，AudioFlinger 按输出设备混音，HAL 把数据交给硬件。变化发生在「输出设备」这一层——手机是 SPEAKER，车上是若干条 BUS。",
+        "bus 的意义是「一路独立输出」：AUDIO_DEVICE_OUT_BUS 让每条流可以被路由到不同功放通道，从而实现「导航只在前排响」「后排耳机只放音乐」。",
+        "分流靠 CarAudioContext：系统按用途给流打标签（music/navigation/call/alarm…），配置再把「上下文 → 设备」的映射写死，于是同一条流在不同车型上能落到不同 bus。",
+        "混音位置很关键：同一 bus 上的多条流在 AudioFlinger 里混；不同 bus 之间不混，最终在功放（HAL 之后）才合并。这决定了你能不能在 HAL 层对某一路单独做后处理。",
+        "这套模型解释了车机音频的两个常见现象：换车型只需改 XML 不用改应用；以及「某一路没声音」往往不是应用问题，而是它的 bus 没配或没接。"
+      ],
+      "steps": [
+        {
+          "t": "从应用侧开始",
+          "d": "应用创建 AudioTrack 并设置 AudioAttributes（usage/contentType）。usage 决定这条流属于哪个 CarAudioContext，是后续路由的第一依据。"
+        },
+        {
+          "t": "AudioFlinger 按设备混音",
+          "d": "AudioFlinger 把目标输出设备相同的流混在一起。设备在车上就是某条 bus，例如 bus0_media_out。"
+        },
+        {
+          "t": "HAL 接管",
+          "d": "Audio HAL 收到混好的数据，按设备地址写入对应硬件通道。不同车型的功放拓扑在这里体现。"
+        },
+        {
+          "t": "功放层再合并",
+          "d": "不同 bus 的声音在功放里汇合到物理喇叭。此时若某一路要做独立音效或延时，只能在 HAL/功放侧做，因为 AudioFlinger 里它们还是分开的。"
+        },
+        {
+          "t": "看配置怎么定",
+          "d": "audio_policy_configuration.xml 定义有哪些 bus 与设备；car_audio_configuration.xml 定义哪个上下文走哪个设备。两份文件各管一段。"
+        },
+        {
+          "t": "验证方法",
+          "d": "adb shell dumpsys audio 看播放器与设备；再用 tinymix/音频 HAL dump 看每条 bus 的实际电平，能确认「流有没有到硬件」。"
+        }
+      ],
+      "code": {
+        "title": "从应用到总线的链路（原书 P69–P70）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P69-P70\n\nApp\n  AudioTrack(AudioAttributes{ usage=USAGE_MEDIA, ... })\n     |\nAudioFlinger\n  按「输出设备」混音：同一 bus 上的多条流在这里混合\n     |\nAudio HAL (audio_hw.c)\n  按 device address 写入对应总线：bus0_media_out / bus1_navigation_out ...\n     |\n功放 / DSP\n  不同 bus 在此合并到物理喇叭；可对单路做后处理、闪避、延时\n\n关键设备类型\n  AUDIO_DEVICE_OUT_BUS         车载总线输出（每条 bus 一路）\n  AUDIO_DEVICE_IN_FM_TUNER     调谐器输入（HwAudioSource 场景）\n\n上下文（CarAudioContext）\n  music / navigation / voice_command / call / call_ring / alarm / notification / system_sound",
+        "note": "记住「同一 bus 在 AudioFlinger 混、不同 bus 在功放合」这一句，很多音频问题的责任边界就清楚了：同一 bus 上的互相影响是软件混音问题，不同 bus 之间的问题多半在 HAL 或功放。"
+      },
+      "car": "座舱里常见的需求「导航提示音只从主驾头枕出」，本质就是给 navigation 上下文单独分一条 bus，并把它映射到头枕通道。应用侧一行代码都不用改，改的是配置与功放拓扑。",
+      "pitfalls": [
+        "以为车机音频就是「多几个喇叭」。多的是「独立通路」，喇叭数量只是结果。",
+        "以为所有流都在 AudioFlinger 里混。不同 bus 之间不混，要到功放才合并。",
+        "忽略 usage 的作用。usage 决定上下文，上下文决定 bus，设错了后面全错。"
+      ],
+      "quiz": [
+        {
+          "q": "AUDIO_DEVICE_OUT_BUS 代表什么？",
+          "o": [
+            "一种蓝牙设备",
+            "车载音频的一条总线输出，每条 bus 在 HAL 里对应一路功放通道",
+            "手机的听筒"
+          ],
+          "a": 1,
+          "w": "车载音频用 bus 表示独立输出通路，不同上下文可以被路由到不同 bus，从而实现分区、分通道播放。"
+        },
+        {
+          "q": "不同 bus 之间的声音在哪里合并？",
+          "o": [
+            "AudioFlinger",
+            "HAL 之后的功放/DSP",
+            "应用进程"
+          ],
+          "a": 1,
+          "w": "同一 bus 上的流在 AudioFlinger 混音；不同 bus 保持独立直到功放层才合并，所以单路后处理只能放在 HAL/功放侧。"
+        },
+        {
+          "q": "决定一条流走哪条 bus 的第一依据是？",
+          "o": [
+            "音量大小",
+            "AudioAttributes 的 usage 对应的 CarAudioContext",
+            "进程 uid"
+          ],
+          "a": 1,
+          "w": "usage 决定 CarAudioContext，配置再把「上下文 → 设备」映射起来；uid 只在多区归属时参与。"
+        }
+      ],
+      "task": "在你设备上执行 dumpsys audio | grep -A20 \"players\"，找出三条正在播放的流，记录各自的 usage 与输出设备，判断它们是否在同一条 bus 上。",
+      "recap": [
+        "车机音频的核心是「多条独立总线」，不是「多个喇叭」。",
+        "同一 bus 在 AudioFlinger 混，不同 bus 在功放合。",
+        "usage → 上下文 → bus，这条映射决定了所有路由。"
+      ]
+    },
+    {
+      "id": "s20-02",
+      "title": "audio_policy_configuration.xml：mixPort、devicePort、route 与动态路由开关",
+      "from": [
+        2
+      ],
+      "level": "进阶",
+      "minutes": 26,
+      "hook": "一个 bus0_phone_out 要写四段 XML：设备声明、混音端口、路由连接、以及一个必须打开的开关。",
+      "scene": "你要给新板子加一路输出，照着别人的文件抄了一段，结果系统里根本看不到这个设备。原因往往不是抄错，而是漏了 route，或者 audioUseDynamicRouting 没开。",
+      "analogy": "这份 XML 像机房的配线表：devicePort 是墙上的插座，mixPort 是交换机端口，route 是那根网线，动态路由开关是总闸。少任何一样，信号都出不去。",
+      "goal": "能说出 audio_policy_configuration.xml 的四类关键节点及相互关系；能写出一个带默认输出设备的 bus 配置；能解释 audioUseDynamicRouting 的作用与不开启时的回退行为。",
+      "terms": [
+        {
+          "k": "devicePort",
+          "v": "物理或逻辑设备端点声明，如 tagName=bus0_phone_out、type=AUDIO_DEVICE_OUT_BUS、address=bus0。"
+        },
+        {
+          "k": "mixPort",
+          "v": "混音端口，声明 AudioFlinger 侧的输入/输出能力（采样率、声道、格式）。"
+        },
+        {
+          "k": "route",
+          "v": "把 mixPort 的流连到 devicePort 的连接声明，type=\"mix\" sink=设备 sources=混音端口。"
+        },
+        {
+          "k": "audioUseDynamicRouting",
+          "v": "动态路由开关。基于总线的车载音频必须设为 true，否则回退到旧机制。"
+        },
+        {
+          "k": "defaultOutputDevice",
+          "v": "策略里的默认输出设备，未指定路由时音频落到这里。"
+        }
+      ],
+      "points": [
+        "四段结构缺一不可：先声明 devicePort（有这条总线），再声明 mixPort（混音能力），再用 route 把两者连起来，最后在策略里给默认输出设备。",
+        "devicePort 的 address 是身份：HAL 靠 address 找到具体通道，配置里的 bus0_phone_out 与代码里的 bus 编号一一对应。",
+        "route 是最容易漏的一段：没有 route，设备存在但永远没有流进来，表现为「设备能查到、就是没声音」。",
+        "audioUseDynamicRouting 必须为 true：车载音频按总线动态路由，关闭后系统回退到 car_volumes_groups.xml 与 IAudioControl.getBusForContext 的旧机制。",
+        "设备要按车辆拓扑命名：bus0_media_out、bus1_navigation_out、bus3_call_ring_out 这种命名让配置自解释，也让多区配置能直接引用。"
+      ],
+      "steps": [
+        {
+          "t": "先声明输出设备",
+          "d": "在 audio_policy_configuration.xml 的 devices 段里加 devicePort：tagName、type=AUDIO_DEVICE_OUT_BUS、address、以及支持的 format/采样率/声道 profile。"
+        },
+        {
+          "t": "声明混音端口",
+          "d": "加 mixPort，role=\"source\"，描述 AudioFlinger 输出这一路的能力。它的名字通常与设备名对应，如 mixport_bus0_phone_out。"
+        },
+        {
+          "t": "接线",
+          "d": "加 route：type=\"mix\"，sink 指 devicePort 的 tagName，sources 指 mixPort 的名字。这一步是「把管子接上」。"
+        },
+        {
+          "t": "设默认输出",
+          "d": "在策略部分把 defaultOutputDevice 设成主输出（如 bus0_phone_out），保证没有显式路由的流也有落点。"
+        },
+        {
+          "t": "打开动态路由",
+          "d": "在 audio_policy_configuration 里设置 audioUseDynamicRouting=true，让系统按 bus 动态路由；否则车载多区机制不生效。"
+        },
+        {
+          "t": "验证",
+          "d": "重启音频服务后用 dumpsys media.audio_policy 看设备列表与路由表，确认新设备出现且 route 正确。"
+        }
+      ],
+      "code": {
+        "title": "一个 bus 输出的完整四段配置（原书 P74–P77）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P74-P77\n\n<!-- 1) 设备声明 -->\n<devicePort tagName=\"bus0_phone_out\"\n            type=\"AUDIO_DEVICE_OUT_BUS\"\n            role=\"sink\"\n            address=\"bus0\">\n  <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n           samplingRates=\"48000\" channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n</devicePort>\n\n<!-- 2) 混音端口 -->\n<mixPort name=\"mixport_bus0_phone_out\" role=\"source\"\n         flags=\"AUDIO_OUTPUT_FLAG_PRIMARY\">\n  <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n           samplingRates=\"48000\" channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n</mixPort>\n\n<!-- 3) 路由（最容易漏） -->\n<route type=\"mix\" sink=\"bus0_phone_out\"\n       sources=\"mixport_bus0_phone_out\"/>\n\n<!-- 4) 默认输出 + 动态路由 -->\n<defaultOutputDevice>bus0_phone_out</defaultOutputDevice>\n<bool name=\"audioUseDynamicRouting\">true</bool>",
+        "note": "读这份配置的顺序是「设备 → 能力 → 连接 → 默认」。漏 route 的典型症状是设备能枚举、播放却静音；漏动态路由开关的典型症状是多区配置完全不生效。"
+      },
+      "car": "量产项目里这份 XML 通常由硬件方案商提供，车厂只改上下文映射（car_audio_configuration.xml）。一旦你要加通道（比如头枕音箱），必须先确认方案商的 HAL 是否已经暴露对应 bus，否则写了也不会响。",
+      "pitfalls": [
+        "只加 devicePort 不加 route。设备可见但没有流进来，误判成「HAL 坏了」。",
+        "忘记 audioUseDynamicRouting。多区与按总线路由全部失效，系统回退到旧机制。",
+        "地址命名随意。address 是 HAL 侧索引依据，改名要与 HAL 实现对齐，否则找不到通道。"
+      ],
+      "quiz": [
+        {
+          "q": "route 节点的作用是？",
+          "o": [
+            "声明设备能力",
+            "把 mixPort 的流连接到 devicePort",
+            "设置音量"
+          ],
+          "a": 1,
+          "w": "route 用 sink（设备）与 sources（混音端口）把两端连起来；漏掉它设备存在但没有任何流，表现为静音。"
+        },
+        {
+          "q": "车载按总线路由时必须设置？",
+          "o": [
+            "audioUseDynamicRouting=true",
+            "useFixedVolume=false",
+            "config_applyInternalDucking=true"
+          ],
+          "a": 0,
+          "w": "基于总线的车载音频要求 audioUseDynamicRouting 为 true；为 false 时回退到 car_volumes_groups.xml 与 IAudioControl.getBusForContext。"
+        },
+        {
+          "q": "defaultOutputDevice 的作用是？",
+          "o": [
+            "给没有显式路由的流一个落点",
+            "决定蓝牙优先",
+            "关闭动效"
+          ],
+          "a": 0,
+          "w": "策略中的 defaultOutputDevice 指定默认输出设备，保证未指定路由的音频仍有去处，通常设为主输出总线。"
+        }
+      ],
+      "task": "打开你设备上的 /vendor/etc/audio_policy_configuration.xml（或相近路径），找出所有 AUDIO_DEVICE_OUT_BUS 类型的设备，列出它们的 address，并数一数是否每个都有对应的 route。",
+      "recap": [
+        "四段：devicePort → mixPort → route → 默认输出与动态路由开关。",
+        "漏 route 会「设备可见但静音」，漏开关会「多区全部失效」。",
+        "address 是 HAL 索引身份，必须与硬件实现对齐。"
+      ]
+    },
+    {
+      "id": "s20-03",
+      "title": "AudioControl HAL：三个接口决定声音去哪条总线",
+      "from": [
+        3
+      ],
+      "level": "进阶",
+      "minutes": 22,
+      "hook": "Android 10 之前，上下文到总线的映射靠 HAL 的一个接口；之后被 XML 取代，但那个接口还在—接口没删，只是不再是主路。",
+      "scene": "你在两份文档里看到两种说法：一处说 getBusForContext 决定路由，另一处说 car_audio_configuration.xml 决定。到底谁说了算？答案是「看 Android 版本与动态路由开关」。",
+      "analogy": "getBusForContext 像老式电话交换机：每来一路话务，人工查表接线路。新方案像把线路表写进配置文件：交换机开机就把路由表加载好，不再逐次询问。",
+      "goal": "能说出 AudioControl HAL 的三个接口及各自作用；能解释 getBusForContext 与 XML 方案的关系与取代原因；能判断当前项目走的是哪条路径。",
+      "terms": [
+        {
+          "k": "getBusForContext",
+          "v": "启动时对每个上下文调用一次，返回 ContextNumber 到 busAddress 的映射。Android 10 起被 car_audio_configuration.xml 取代。"
+        },
+        {
+          "k": "setBalanceTowardRight",
+          "v": "控制左右平衡（balance），参数为浮点值。"
+        },
+        {
+          "k": "setFadeTowardFront",
+          "v": "控制前后衰减（fade），参数为浮点值。"
+        },
+        {
+          "k": "ContextNumber",
+          "v": "音频上下文编号，与 CarAudioContext 对应，用于向 HAL 询问该走哪条 bus。"
+        },
+        {
+          "k": "IAudioControl",
+          "v": "AudioControl HAL 的接口名，车载音频专用，独立于通用 audio HAL。"
+        }
+      ],
+      "points": [
+        "AudioControl HAL 只有三件事：告诉系统「上下文 → bus」的映射、设置左右平衡、设置前后衰减。它是车载音频里最小的一个 HAL。",
+        "getBusForContext 的调用时机是启动时、每个上下文一次，结果被缓存。所以运行中改路由要重启，不能动态切。",
+        "Android 10 起 car_audio_configuration.xml 接管了映射：好处是配置化、可多区、可声明音量组；getBusForContext 被标注为弃用但仍保留兼容。",
+        "判断走哪条路径看 audioUseDynamicRouting：为 true 时读 XML（新路），为 false 时回退到旧机制（HAL 接口 + car_volumes_groups.xml）。",
+        "balance/fade 的落地依赖硬件支持：HAL 收到浮点值后怎么写寄存器由方案商决定，应用侧看不到效果时要先确认功放是否支持。"
+      ],
+      "steps": [
+        {
+          "t": "先认接口边界",
+          "d": "AudioControl 是车载专用 HAL，三个方法都与「声音怎么分配」有关，不涉及具体音频数据的传输。"
+        },
+        {
+          "t": "看映射怎么问",
+          "d": "系统启动时对每个 ContextNumber 调 getBusForContext，拿到 busAddress 后缓存在 AudioPolicy 里。"
+        },
+        {
+          "t": "看新方案怎么取代它",
+          "d": "car_audio_configuration.xml 直接声明 zone → volumeGroups → device → context，映射变成静态配置，不再需要开机逐个询问。"
+        },
+        {
+          "t": "看平衡与衰减",
+          "d": "setBalanceTowardRight 与 setFadeTowardFront 接收浮点值，由 HAL 写到功放；这两个能力与应用层的音效不同，作用在硬件通道上。"
+        },
+        {
+          "t": "判断当前路径",
+          "d": "查 audioUseDynamicRouting 与文件是否存在：有 XML 且开关为 true 走新路；否则走旧机制。混用会出现「改了 XML 不生效」的怪现象。"
+        },
+        {
+          "t": "验证",
+          "d": "dumpsys media.audio_policy 里看上下文到设备的映射表，与 XML 对照，能直接确认当前生效的是哪一套。"
+        }
+      ],
+      "code": {
+        "title": "AudioControl HAL 三接口（原书 P78）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P78\n\ninterface IAudioControl {\n    // 启动时每上下文调用一次，返回 bus 地址\n    getBusForContext(ContextNumber contextNumber) generates (uint32_t busAddress);\n\n    // 左右平衡\n    setBalanceTowardRight(float value);\n\n    // 前后衰减\n    setFadeTowardFront(float value);\n};\n\n// 新旧路径判定\naudioUseDynamicRouting = true   -> car_audio_configuration.xml（Android 10+）\naudioUseDynamicRouting = false  -> car_volumes_groups.xml + getBusForContext（旧）\n\n// 验证\ndumpsys media.audio_policy | grep -i -A5 \"context\"",
+        "note": "这三个接口是「最小车载 HAL」的典型代表：能力少、语义清楚、由方案商实现。面试里能把「它为什么被 XML 取代」讲清（配置化、支持多区、可声明音量组），比背方法名有价值。"
+      },
+      "car": "老平台（Android 9 及更早）上你只能靠 HAL 改路由，改一次要重新编译 vendor；新平台改 XML 即可。这也解释了为什么同一个需求在不同车型上工作量差很多——底层机制不同。",
+      "pitfalls": [
+        "以为改了 XML 就一定生效。audioUseDynamicRouting 为 false 时系统仍走旧机制，XML 只是摆设。",
+        "以为 balance/fade 是软件音效。它们作用在硬件功放通道上，硬件不支持就没有效果。",
+        "以为 getBusForContext 还能动态调用。它是启动时一次性询问并缓存，运行中改路由必须重启音频栈。"
+      ],
+      "quiz": [
+        {
+          "q": "AudioControl HAL 的三个接口不包括？",
+          "o": [
+            "getBusForContext",
+            "setBalanceTowardRight",
+            "setMasterVolume"
+          ],
+          "a": 2,
+          "w": "三个接口是 getBusForContext、setBalanceTowardRight、setFadeTowardFront；音量由 AudioService/CarAudioService 管理，不在这个 HAL 里。"
+        },
+        {
+          "q": "getBusForContext 的调用时机是？",
+          "o": [
+            "每次播放时",
+            "启动时对每个上下文调用一次并缓存",
+            "用户切换音区时"
+          ],
+          "a": 1,
+          "w": "它在启动阶段被逐个上下文调用，结果缓存；运行中不动态询问，所以改路由需要重启。"
+        },
+        {
+          "q": "Android 10 之后上下文到设备的映射主要由什么定义？",
+          "o": [
+            "car_audio_configuration.xml",
+            "build.prop",
+            "dumpsys audio"
+          ],
+          "a": 0,
+          "w": "Android 10 起由 car_audio_configuration.xml 定义 zone/volumeGroup/device/context 关系，getBusForContext 被弃用但仍保留兼容。"
+        }
+      ],
+      "task": "在你设备上执行 getprop | grep -i audio 与 dumpsys media.audio_policy | head -40，判断当前走的是 XML 新路还是 HAL 旧路，并写出你的判断依据。",
+      "recap": [
+        "AudioControl HAL 只干三件事：上下文映射、左右平衡、前后衰减。",
+        "映射的调用是「启动一次、缓存」，改路由要重启。",
+        "Android 10 起 XML 接管映射，旧接口保留兼容。"
+      ]
+    },
+    {
+      "id": "s20-04",
+      "title": "音量组：为什么导航音量和媒体音量必须分开调",
+      "from": [
+        4
+      ],
+      "level": "进阶",
+      "minutes": 23,
+      "hook": "车上不能只有一个音量条：导航要听得清、音乐要能调小、通话音量又是另一回事。音量组就是为此存在的。",
+      "scene": "产品说「为什么不能像手机一样一个音量键搞定」，你要能答出「因为车上有 8 个上下文、4 个音量组、N 个音区，一个键调不完」。这一课讲清音量组的定义、顺序与固定音量模式。",
+      "analogy": "音量组像家里的配电箱：照明一路、空调一路、插座一路。你想关灯不想关空调，就必须分路；车上想调小音乐不影响导航播报，同理。",
+      "goal": "能说出音量组的定义与它在 XML 里的位置；能解释组内共享音量、组间独立的原因；能说清 useFixedVolume / config_useFixedVolume 的作用与适用场景。",
+      "terms": [
+        {
+          "k": "音量组（volume group）",
+          "v": "一组共享同一音量级别的音频上下文集合，如媒体组含 music、导航组含 navigation。"
+        },
+        {
+          "k": "car_volume_group.xml",
+          "v": "定义音量组的文件，位于 packages/services/Car/service/res/xml/，系统按文件中的顺序识别组。"
+        },
+        {
+          "k": "组 ID",
+          "v": "按 XML 顺序分配，范围 0 到 N-1（N 为组数），运行中由 CarAudioService 使用。"
+        },
+        {
+          "k": "useFixedVolume",
+          "v": "固定音量模式。开启后音量级别不再由软件混音，而是传给 HAL 由硬件功放应用。"
+        },
+        {
+          "k": "config_useFixedVolume",
+          "v": "系统配置项，决定是否启用固定音量模式，常与车载硬件音量控制配合。"
+        }
+      ],
+      "points": [
+        "音量组是「共享音量级别」的集合：组内多个上下文（如 music 与 voice_command）一起被调，组间互不影响。这是「导航音量」与「媒体音量」能分开的根本原因。",
+        "顺序即 ID：系统按 car_volume_group.xml 中的定义顺序识别组，ID 从 0 到 N-1。改顺序等于改 ID，调用方按 ID 设置的音量会错位。",
+        "典型分法是四组：媒体（music）、导航（navigation/voice_command）、通话（call/call_ring）、闹钟（alarm）。分组依据是「用户是否需要独立控制」。",
+        "固定音量模式下，音量级别被传给 HAL 由功放应用：适合硬件已有成熟音量控制的方案，软件侧只负责下发目标值。",
+        "组划分错了会出怪现象：把 notification 与 music 分到同一组，调小音乐会连带把提示音调小，用户会觉得「提示音怎么突然听不见」。"
+      ],
+      "steps": [
+        {
+          "t": "先理解为什么要分组",
+          "d": "车上有多个上下文同时存在，用户需要「独立控制其中一部分」。共享一个音量条会导致调一个影响全部，体验不可接受。"
+        },
+        {
+          "t": "看配置文件",
+          "d": "car_volume_group.xml 在 CarService 的 res/xml 下，系统启动时读取，按文件中组的出现顺序分配 ID 0..N-1。"
+        },
+        {
+          "t": "划分组",
+          "d": "把「用户希望一起调」的上下文放同一组：music + voice_command 常放一起，navigation 单独一组，call 与 call_ring 一组，alarm 一组。"
+        },
+        {
+          "t": "看下发路径",
+          "d": "应用通过 CarAudioManager 按组设置音量，CarAudioService 转成 AudioService 的音量操作，最终作用到对应 bus。"
+        },
+        {
+          "t": "看固定音量模式",
+          "d": "开启 useFixedVolume 后，软件混音不再做衰减，音量值传给 HAL 由硬件应用；这要求功放支持，否则表现为「怎么调都没变化」。"
+        },
+        {
+          "t": "验证",
+          "d": "dumpsys car_service | grep -i volume 看组与当前值；再调音量观察哪几路变化，即可确认分组是否符合设计。"
+        }
+      ],
+      "code": {
+        "title": "音量组配置与固定音量（原书 P78–P83）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P78-P83\n\n<!-- packages/services/Car/service/res/xml/car_volume_group.xml -->\n<volumeGroups xmlns:car=\"http://schemas.android.com/apk/res-auto\"\n              car:isDeprecated=\"false\">\n  <group>\n    <context car:context=\"music\"/>\n    <context car:context=\"voice_command\"/>\n  </group>\n  <group>\n    <context car:context=\"navigation\"/>\n  </group>\n  <group>\n    <context car:context=\"call\"/>\n    <context car:context=\"call_ring\"/>\n  </group>\n  <group>\n    <context car:context=\"alarm\"/>\n  </group>\n</volumeGroups>\n\n<!-- 组 ID：按出现顺序 0..N-1 -->\n<!-- 固定音量模式 -->\n<bool name=\"config_useFixedVolume\">true</bool>\n<!-- useFixedVolume 开启后，音量值下发 HAL，由硬件功放应用 -->",
+        "note": "这份文件的隐含契约是「顺序即 ID」。团队协作时改分组顺序属于破坏性变更，必须同步检查所有按 ID 设置音量的调用点，否则会出现「调错通道」。"
+      },
+      "car": "量产车常见的音量策略是「主驾一个旋钮控制媒体，语音播报时临时压低媒体但不改音量值」。这需要音量组与焦点闪避配合：分组决定「能不能单独调」，闪避决定「播放时怎么让路」。",
+      "pitfalls": [
+        "把提示音和媒体分到一组。调小音乐会让提示音一起变小，严重时听不见安全提示。",
+        "随意调整 XML 中组的顺序。组 ID 会整体变化，按 ID 下发音量的代码全部错位。",
+        "在固定音量模式下期待软件音量生效。音量交给 HAL 后，软件侧衰减不起作用。"
+      ],
+      "quiz": [
+        {
+          "q": "音量组的组 ID 是如何确定的？",
+          "o": [
+            "随机分配",
+            "按 car_volume_group.xml 中组的出现顺序，从 0 到 N-1",
+            "由应用指定"
+          ],
+          "a": 1,
+          "w": "系统按 XML 中的定义顺序识别音量组，ID 为 0..N-1；改顺序会改变所有 ID，属于破坏性变更。"
+        },
+        {
+          "q": "导航音量与媒体音量能分开调整的根本原因是？",
+          "o": [
+            "用了两套喇叭",
+            "它们属于不同的音量组，组间音量互相独立",
+            "导航走蓝牙"
+          ],
+          "a": 1,
+          "w": "音量组是共享音量级别的集合，组内共享、组间独立；navigation 单独成组，才能被独立调整。"
+        },
+        {
+          "q": "useFixedVolume 开启后会发生什么？",
+          "o": [
+            "音量由软件混音控制",
+            "音量级别传给 HAL，由硬件功放应用",
+            "音量键失效"
+          ],
+          "a": 1,
+          "w": "固定音量模式下软件不再做衰减，目标音量下发到 HAL 由功放执行；需要硬件支持，否则调音量无效果。"
+        }
+      ],
+      "task": "用 adb 找到你设备上的 car_volume_group.xml，数出有几个组、每组含哪些上下文；然后用音量键调媒体音量，看是否有其他声音跟着变化，验证分组是否符合预期。",
+      "recap": [
+        "音量组是「共享音量级别」的集合，组内共享、组间独立。",
+        "顺序即 ID，改顺序是破坏性变更。",
+        "固定音量模式把音量交给 HAL，软件衰减不再生效。"
+      ]
+    },
+    {
+      "id": "s20-05",
+      "title": "CarAudioManager、HwAudioSource 与音频补丁：让外部音源也能被混音",
+      "from": [
+        5
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "FM 收音机的声音如果绕过 Android 直接进功放，导航播报就没法压低它——HwAudioSource 就是为了把它们拉回混音器。",
+      "scene": "产品要求「导航播报时压低收音机」。但收音机是外部音源，走硬件直通，Android 根本不知道它在放什么。这一课讲清 HwAudioSource 与音频补丁如何把外部音源接入 Android 混音栈。",
+      "analogy": "音频补丁像给两个原本直连的水管加了个三通阀：Android 现在能控制三通阀，于是可以「临时把主路关小」。没有这个阀，你只能看着水流过去。",
+      "goal": "能说清 CarAudioManager 提供的车载音频能力范围；能解释 HwAudioSource 的动机与用法；能说出使用它时对音频 HAL 的三条要求。",
+      "terms": [
+        {
+          "k": "CarAudioManager",
+          "v": "车载音频管理接口，提供音量组、音区、焦点、外部音源等车载特有能力。"
+        },
+        {
+          "k": "音频补丁（audio patch）",
+          "v": "把设备到混音器的连接从硬件直通改为经 Android 混音栈的补丁，通过 createAudioPatch 建立。"
+        },
+        {
+          "k": "HwAudioSource",
+          "v": "一种播放器，把音频来源设备直接连到 Android 混音器，从而能收到媒体键事件并被混音与路由。"
+        },
+        {
+          "k": "AUDIO_SOURCE_FM_TUNER",
+          "v": "HwAudioSource 场景要求的输入源类型，用于调谐器。"
+        },
+        {
+          "k": "adev_open_input_stream",
+          "v": "HAL 接口，HwAudioSource 使用时要求它以 FM_TUNER 源打开输入流。"
+        }
+      ],
+      "points": [
+        "CarAudioManager 是车载音频的总入口：音量组、音区、焦点、外部音源都在它这层暴露。应用用它与车域音频能力打交道，而不是直接用 AudioManager。",
+        "外部音源的问题在于「绕过 Android」：设备到设备的硬件补丁让声音不经过混音器，因此收不到 PLAY/PAUSE/STOP，也无法被闪避或分路。",
+        "HwAudioSource 的定位是「软件补丁播放器」：把来源设备接入 Android 混音器，于是媒体键能被接收、声音能被混音与路由。",
+        "对 HAL 有三条要求：adev_create_audio_patch 建立设备到混音器的补丁（无需特殊处理）、adev_open_input_stream 要求 audio_source 为 AUDIO_SOURCE_FM_TUNER、In_read 用实际音频数据填充缓冲区。",
+        "配置上要声明调谐器输入设备：devicePort 类型 AUDIO_DEVICE_IN_FM_TUNER，配合 AudioManager.getDevices(GET_DEVICES_INPUTS) 与 TYPE_FM_TUNER 找到它。"
+      ],
+      "steps": [
+        {
+          "t": "先看外部音源的困境",
+          "d": "传统做法把调谐器直接连到功放，声音不经过 Android。结果：媒体键无效、导航播报无法闪避、也没法按音区分配。"
+        },
+        {
+          "t": "建立音频补丁",
+          "d": "用 adev_create_audio_patch 请求建立「设备 → 混音器」的补丁。这一步把直通改成经混音器，是后续所有能力的前提。"
+        },
+        {
+          "t": "用 HwAudioSource 播放",
+          "d": "创建 HwAudioSource.Builder，设置 AudioDeviceInfo 与 AudioAttributes（如 USAGE_MEDIA），再 play/stop。此时它表现得像一个普通播放器。"
+        },
+        {
+          "t": "HAL 侧配合",
+          "d": "adev_open_input_stream 必须以 AUDIO_SOURCE_FM_TUNER 打开输入流，In_read 负责填真实数据。HAL 不配合，播放器建起来也没声音。"
+        },
+        {
+          "t": "配置中声明设备",
+          "d": "在 audio_policy_configuration.xml 里加 AUDIO_DEVICE_IN_FM_TUNER 的 devicePort（如 tagName=Tuner_source、address=tuner0），让应用能枚举到它。"
+        },
+        {
+          "t": "验证链路",
+          "d": "用 AudioManager.getDevices 确认设备存在，创建 HwAudioSource 播放，再触发导航播报看能否闪避——能压下去就说明它真的进了混音栈。"
+        }
+      ],
+      "code": {
+        "title": "HwAudioSource 用法与 HAL 要求（原书 P92–P93）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P92-P93\n\n// 1) 创建（软件补丁播放器）\nmHwAudioSource = new HwAudioSource.Builder()\n        .setAudioDeviceInfo(info)                     // 来源设备\n        .setAudioAttributes(new AudioAttributes.Builder()\n                .setUsage(AudioAttributes.USAGE_MEDIA)\n                .build())\n        .build();\nmHwAudioSource.play();\nmHwAudioSource.stop();\n\n// 2) HAL 三条要求\nadev_create_audio_patch   建立 设备 -> 混音器 的补丁（无需特殊处理）\nadev_open_input_stream    audio_source 必须为 AUDIO_SOURCE_FM_TUNER\nIn_read                   用真实音频数据填充缓冲区\n\n<!-- 3) 配置声明调谐器输入 -->\n<devicePort tagName=\"Tuner_source\"\n            type=\"AUDIO_DEVICE_IN_FM_TUNER\"\n            role=\"source\"\n            address=\"tuner0\">\n  <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n           samplingRates=\"48000\" channelMasks=\"AUDIO_CHANNEL_IN_STEREO\"/>\n</devicePort>",
+        "note": "这个机制的价值是「把不可控的外部音源变成可控的软件流」。判断要不要用 HwAudioSource 的标准很简单：这个音源是否需要被闪避、是否需要按音区分配、是否需要响应媒体键——有一条是，就必须走混音器。"
+      },
+      "car": "座舱里除了收音机，DVR 声音、外部 AV 输入、后排游戏机的音频都面临同样问题。把它们接进混音栈，才能实现「导航优先」「后排独立音区」这类产品需求。",
+      "pitfalls": [
+        "以为 HwAudioSource 只是换个播放器类。它要求 HAL 配合打开 FM_TUNER 输入流并填数据，HAL 不支持就无声。",
+        "直接建补丁却没在配置里声明设备。应用枚举不到设备，创建播放器时拿不到 AudioDeviceInfo。",
+        "假设外部音源能自动被闪避。没有补丁与混音器介入，声音根本不在 Android 的管辖范围内。"
+      ],
+      "quiz": [
+        {
+          "q": "HwAudioSource 主要解决什么问题？",
+          "o": [
+            "提高音量",
+            "把外部音源接入 Android 混音器，使其能响应媒体键并被混音与路由",
+            "降低功耗"
+          ],
+          "a": 1,
+          "w": "硬件直通的声音绕过 Android 音频栈，收不到媒体键也无法闪避；HwAudioSource 通过音频补丁把它接回混音器。"
+        },
+        {
+          "q": "使用 HwAudioSource 时，HAL 的 adev_open_input_stream 要求 audio_source 为？",
+          "o": [
+            "AUDIO_SOURCE_MIC",
+            "AUDIO_SOURCE_FM_TUNER",
+            "AUDIO_SOURCE_DEFAULT"
+          ],
+          "a": 1,
+          "w": "原文明确要求 audio_source 为 AUDIO_SOURCE_FM_TUNER，并由 In_read 填充实际广播数据。"
+        },
+        {
+          "q": "配置中应声明哪种输入设备类型？",
+          "o": [
+            "AUDIO_DEVICE_IN_FM_TUNER",
+            "AUDIO_DEVICE_IN_BUILTIN_MIC",
+            "AUDIO_DEVICE_IN_BLUETOOTH"
+          ],
+          "a": 0,
+          "w": "建议在 audio_policy_configuration.xml 中配置 AUDIO_DEVICE_IN_FM_TUNER 类型的调谐器设备，应用据此用 TYPE_FM_TUNER 查找。"
+        }
+      ],
+      "task": "列出你车机上三个「外部音源」（收音机、DVR、AV 输入等），判断每个是否需要被闪避或按音区分配。需要的那几个，就是应该接 HwAudioSource 的候选。",
+      "recap": [
+        "外部音源的问题是不经 Android，于是不可控。",
+        "HwAudioSource 用音频补丁把它接进混音器，代价是 HAL 要配合。",
+        "判断标准：是否要闪避、是否要分音区、是否要响应媒体键。"
+      ]
+    },
+    {
+      "id": "s20-06",
+      "title": "音频多可用区：一个座舱为什么需要好几个「音区」",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "主驾在听导航，后排在看电影戴耳机——同一个系统里，两拨人不该互相打断。这就是音区。",
+      "scene": "产品提出「后排独立观影，不影响前排导航」。你发现焦点管理根本不支持：后排一播放，前排导航就被打断。原因是系统只有一个音区。这一课讲清多音区的模型与主音区规则。",
+      "analogy": "音区像一栋楼里的独立单元：每户有自己的电表（音量）和自己的门（焦点），互不干扰。没有音区，就是所有人住一个大通间，谁开灯都影响别人。",
+      "goal": "能说清音区的定义与它包含的三要素（音量组、设备上下文映射、显示屏）；能解释主音区的唯一性与默认规则；能说出音区与音量组、焦点的关系。",
+      "terms": [
+        {
+          "k": "音频可用区（audio zone）",
+          "v": "一套独立的声音环境：有自己的音量组、设备上下文映射，可关联显示屏，焦点也独立维护。"
+        },
+        {
+          "k": "主可用区",
+          "v": "系统默认向其路由所有音频的音区，用 isPrimary=\"true\" 标记，只能有一个。"
+        },
+        {
+          "k": "CarAudioZone",
+          "v": "CarAudioService 内表示音区的对象，持有音量组、设备与上下文映射。"
+        },
+        {
+          "k": "后座娱乐音区（RSE）",
+          "v": "常见的第二音区，通常通过耳机插孔或独立功放输出，服务后排乘客。"
+        },
+        {
+          "k": "CarZonesAudioFocus",
+          "v": "按音区管理焦点的组件，内部是 Map<int, CarAudioFocus>，每个音区一份焦点栈。"
+        }
+      ],
+      "points": [
+        "音区是「一套完整的声音环境」：它自己带音量组、自己的设备与上下文映射、可关联显示屏，焦点也独立。缺任何一项都不算真正的音区。",
+        "主音区唯一且必须存在：用 isPrimary=\"true\" 标记；若未指定，系统默认取列表第一个。所有没有明确归属的音频都往主音区走。",
+        "音区的划分依据是「听的人」而不是「扬声器数量」：主驾/副驾共享主音区，后排戴耳机的一群人构成 RSE 音区。",
+        "焦点按音区独立：CarZonesAudioFocus 内部是 Map<int, CarAudioFocus>，每个音区一份。后排播放不会打断前排导航，正是因为它们的焦点栈不共享。",
+        "音区不是越多越好：每多一个音区就多一套音量组与焦点栈，配置复杂度和调试成本都上升。典型座舱是 2 个（主 + 后排）。"
+      ],
+      "steps": [
+        {
+          "t": "先明确「谁在听」",
+          "d": "座舱里通常有两拨人：前排（主驾副驾）与后排。听的人不同，需要的声音环境就不同，这是划分音区的起点。"
+        },
+        {
+          "t": "定义音区要素",
+          "d": "每个音区要有自己的音量组（后排音量独立）、设备上下文映射（后排耳机对应哪些上下文）、可选的显示屏关联。"
+        },
+        {
+          "t": "标出主音区",
+          "d": "用 isPrimary=\"true\" 标一个主音区，所有默认路由都往它走；未标记时系统取第一个，容易埋坑。"
+        },
+        {
+          "t": "拆焦点",
+          "d": "CarZonesAudioFocus 为每个音区维护一个 CarAudioFocus，焦点请求按音区隔离；跨音区不会互相打断。"
+        },
+        {
+          "t": "处理音频归属",
+          "d": "每个播放器要确定自己属于哪个音区：默认按 UID 归属，也可由系统应用通过隐藏 API 指定。"
+        },
+        {
+          "t": "验证",
+          "d": "dumpsys car_service | grep -i zone 看音区与音量组；再让后排播放、前排导航播报，观察是否互不打断。"
+        }
+      ],
+      "code": {
+        "title": "多音区的结构与焦点隔离（原书 P87–P89）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P87-P89\n\nCarAudioService\n  ├─ CarAudioZones -> List<CarAudioZone>\n  │     zone: volumeGroups + devices(context) + displays\n  └─ CarZonesAudioFocus -> Map<int, CarAudioFocus>\n        每个音区一份焦点栈，互不干扰\n\n音区三要素\n  1 音量组（该音区独立音量）\n  2 设备与上下文映射（哪个上下文走哪个设备）\n  3 显示屏关联（可选，便于按屏找音区）\n\n主音区规则\n  isPrimary=\"true\"  只能有一个\n  未指定            默认取列表第一个\n  所有默认路由      都进主音区\n\ncar_audio_configuration.xml 路径\n  /vendor/etc/car_audio_configuration.xml\n  /system/etc/car_audio_configuration.xml\n\n核对命令\n  adb shell dumpsys car_service | grep -i zone\n  adb shell cat /vendor/etc/car_audio_configuration.xml",
+        "note": "「焦点也要按音区分」这一点最容易被忽略：很多人以为分音区只是分设备，结果后排一播放就把前排导航打断了——因为焦点栈还共享着。"
+      },
+      "car": "高端车型常见三音区：主驾（含导航与通话）、副驾（影音）、后排（RSE）。每加一个音区，功放通道、音量组与调试脚本都要跟着加，这是产品定义阶段就该定下的事。",
+      "pitfalls": [
+        "以为分音区只是分喇叭。音量组与焦点栈也必须分开，否则仍会互相打断。",
+        "不标 isPrimary。系统默认取第一个音区，配置顺序一变主音区就换了。",
+        "音区开太多。每多一个都要独立音量组与焦点栈，调试成本呈线性上升。"
+      ],
+      "quiz": [
+        {
+          "q": "一个音频可用区必须包含的要素不包括？",
+          "o": [
+            "音量组",
+            "设备与上下文映射",
+            "独立的蓝牙配对列表"
+          ],
+          "a": 2,
+          "w": "音区包含音量组、设备上下文映射与可选的显示屏关联；蓝牙配对不属于音区定义。"
+        },
+        {
+          "q": "主可用区的规则是？",
+          "o": [
+            "可以有多个",
+            "只能有一个，用 isPrimary=\"true\" 标记，未指定时默认取第一个",
+            "由用户每次选择"
+          ],
+          "a": 1,
+          "w": "主可用区唯一；未显式标记时系统默认使用列表第一个，这也是配置顺序敏感的原因。"
+        },
+        {
+          "q": "后排播放不打断前排导航，关键依赖？",
+          "o": [
+            "音量组不同",
+            "焦点按音区独立维护（CarZonesAudioFocus 为每个音区一份 CarAudioFocus）",
+            "用了耳机"
+          ],
+          "a": 1,
+          "w": "焦点隔离才是「互不打断」的根本；只分设备不分焦点，仍会互相抢占。"
+        }
+      ],
+      "task": "画出你项目的音区图：几个音区、各自音量组、各自输出设备、是否关联显示屏。画完你会发现「看起来是两个音区」的方案其实共用了焦点栈。",
+      "recap": [
+        "音区是一套完整声音环境：音量组 + 设备映射 + 显示屏 + 独立焦点。",
+        "主音区唯一，未标记时默认取第一个。",
+        "不分焦点栈，就不算真正分音区。"
+      ]
+    },
+    {
+      "id": "s20-07",
+      "title": "多区配置实例：primary zone 与 rear seat zone 怎么写",
+      "from": [
+        7
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "主音区四个音量组、后排一个设备八个上下文——这份 XML 把「谁听什么」写得清清楚楚。",
+      "scene": "你要给一款带后排娱乐屏的车型写 car_audio_configuration.xml。抄示例容易，写对难：哪些上下文该合到一个 device、哪些该分到不同音量组、display port 怎么对应。这一课逐段拆一份真实配置。",
+      "analogy": "这份配置像餐厅的分区点单表：大厅（主音区）分成四个档口（媒体、导航、通话、闹钟），包间（后排）只有一个档口但能点全部菜。档口决定「能不能单独调音量」，包间决定「谁的声音」。",
+      "goal": "能写出带两个音区的 car_audio_configuration.xml；能解释为什么主音区把上下文分到四个组、而后排只用一个设备；能说清 display port 关联的作用。",
+      "terms": [
+        {
+          "k": "audioZoneConfiguration",
+          "v": "car_audio_configuration.xml 的根节点，version=\"1.0\"，下含多个 zone。"
+        },
+        {
+          "k": "volumeGroups/group",
+          "v": "音区内的音量组，组内可含多个 device，每个 device 声明它承载的 context。"
+        },
+        {
+          "k": "bus100_rear_seat",
+          "v": "示例中后排音区的设备地址，一个设备承载全部八个上下文。"
+        },
+        {
+          "k": "display port",
+          "v": "音区关联的显示屏端口号，应用可据此查询某块屏对应哪个音区。"
+        },
+        {
+          "k": "isPrimary",
+          "v": "标记主音区的属性，全文件只能出现一次为 true。"
+        }
+      ],
+      "points": [
+        "结构是三层：zone → volumeGroups → group → device → context。写配置就是「先定几个音区，再定每个音区的组，再定每组有哪些设备与上下文」。",
+        "主音区把上下文分到四个组：媒体（music）、导航（navigation/voice_command）、通话（call）、闹钟（alarm）。分组依据是「用户是否需要独立调节」。",
+        "每个 device 的 address 必须与 audio_policy_configuration.xml 中的设备地址一致：bus0_media_out、bus1_navigation_out、bus3_call_ring_out 等，否则映射落空。",
+        "后排音区只用一个设备承载全部八个上下文：因为后排通常只有一路耳机输出，用户不需要在音区内再做细分，简化配置也简化调试。",
+        "display port 把音区与屏幕关联：应用可以「按屏找音区」，这是多屏座舱里把音频跟随界面的基础。"
+      ],
+      "steps": [
+        {
+          "t": "先写主音区骨架",
+          "d": "zone name=\"primary zone\" isPrimary=\"true\"，里面先放 volumeGroups，再逐个加 group。"
+        },
+        {
+          "t": "划分主音区的组",
+          "d": "媒体一组（bus0_media_out 承载 music、bus3_call_ring_out 承载 call_ring、bus6_notification_out 承载 notification、bus7_system_sound_out 承载 system_sound）、导航一组、通话一组、闹钟一组。"
+        },
+        {
+          "t": "写后排音区",
+          "d": "zone name=\"rear seat zone\"，一个 group、一个 device address=bus100_rear_seat，把八个上下文全挂上去。"
+        },
+        {
+          "t": "关联显示屏",
+          "d": "每个 zone 下加 displays/display port：主音区 port=0，后排 port=1。应用据此把界面与声音对上。"
+        },
+        {
+          "t": "核对设备地址",
+          "d": "逐个确认 address 在 audio_policy_configuration.xml 里有对应 devicePort，并确认该 devicePort 有 route。这一步保证「配置写完真的能响」。"
+        },
+        {
+          "t": "验证",
+          "d": "重启后 dumpsys car_service 看音区与音量组是否按预期建立；再分别在前排与后排播放，确认互不干扰。"
+        }
+      ],
+      "code": {
+        "title": "两个音区的完整配置（原书 P88–P89）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P88-P89\n\n<audioZoneConfiguration version=\"1.0\">\n  <zone name=\"primary zone\" isPrimary=\"true\">\n    <volumeGroups>\n      <group>\n        <device address=\"bus0_media_out\"><context context=\"music\"/></device>\n        <device address=\"bus3_call_ring_out\"><context context=\"call_ring\"/></device>\n        <device address=\"bus6_notification_out\"><context context=\"notification\"/></device>\n        <device address=\"bus7_system_sound_out\"><context context=\"system_sound\"/></device>\n      </group>\n      <group>\n        <device address=\"bus1_navigation_out\"><context context=\"navigation\"/></device>\n        <device address=\"bus2_voice_command_out\"><context context=\"voice_command\"/></device>\n      </group>\n      <group>\n        <device address=\"bus4_call_out\"><context context=\"call\"/></device>\n      </group>\n      <group>\n        <device address=\"bus5_alarm_out\"><context context=\"alarm\"/></device>\n      </group>\n    </volumeGroups>\n    <displays><display port=\"0\"/></displays>\n  </zone>\n\n  <zone name=\"rear seat zone\">\n    <volumeGroups>\n      <group>\n        <device address=\"bus100_rear_seat\">\n          <context context=\"music\"/><context context=\"navigation\"/>\n          <context context=\"voice_command\"/><context context=\"call_ring\"/>\n          <context context=\"call\"/><context context=\"alarm\"/>\n          <context context=\"notification\"/><context context=\"system_sound\"/>\n        </device>\n      </group>\n    </volumeGroups>\n    <displays><display port=\"1\"/></displays>\n  </zone>\n</audioZoneConfiguration>",
+        "note": "这份配置最值得学的是「取舍」：主音区细分四个组（因为前排用户需要分别调媒体、导航、通话、闹钟），后排只用一个组（因为后排只有一路耳机，细分没有意义）。配置的复杂度应该跟着产品需求走。"
+      },
+      "car": "量产项目里这份文件常被视为「音频的产品定义书」：产品说「后排能不能独立调音量」，答案就写在有几个 zone、后排 zone 里有几个 group。评审时直接拿它对齐，比口头讨论准确。",
+      "pitfalls": [
+        "address 与 audio_policy 不一致。配置写了 bus100_rear_seat，但策略里没有这个设备，后排直接没声音。",
+        "忘记 displays 关联。多屏场景下应用无法按屏找音区，音频跟随界面就做不了。",
+        "两个 zone 都标 isPrimary。主音区只能有一个，标多份会导致行为未定义。"
+      ],
+      "quiz": [
+        {
+          "q": "car_audio_configuration.xml 的结构层次是？",
+          "o": [
+            "zone → volumeGroups → group → device → context",
+            "device → zone → context",
+            "context → zone → device"
+          ],
+          "a": 0,
+          "w": "根节点是 audioZoneConfiguration，下含 zone，zone 内含 volumeGroups（group，group 内含 device，device 声明 context）。"
+        },
+        {
+          "q": "后排音区为什么只用一个 device 承载全部上下文？",
+          "o": [
+            "因为配置太长",
+            "因为后排通常只有一路耳机输出，细分音量组没有产品意义",
+            "因为硬件不支持"
+          ],
+          "a": 1,
+          "w": "示例中后排所有上下文都路由到 bus100_rear_seat；输出通路单一，细分组只增加复杂度而无收益。"
+        },
+        {
+          "q": "display port 的作用是？",
+          "o": [
+            "给屏幕供电",
+            "把音区与显示屏关联，便于应用按屏查询音区",
+            "设置屏幕分辨率"
+          ],
+          "a": 1,
+          "w": "每个 zone 可带 displays/display port 列表，应用可据此查询某块屏关联的音区，实现音频跟随界面。"
+        }
+      ],
+      "task": "照这份结构给你项目写一份最小可用配置：两个 zone、主 zone 四个 group、后排一个 group，然后把所有 address 与 audio_policy 里的设备逐一核对，列出不匹配的项。",
+      "recap": [
+        "三层结构：zone → group → device → context。",
+        "分组跟着产品需求走，不是越细越好。",
+        "address 必须与 audio_policy 的设备一致，否则映射落空。"
+      ]
+    },
+    {
+      "id": "s20-08",
+      "title": "多区的接口边界：隐藏 API、UID 归属与「切换必须停止播放」",
+      "from": [
+        8
+      ],
+      "level": "进阶",
+      "minutes": 21,
+      "hook": "数据流不能动态切换可用区——想换音区，必须先停止播放，再重新开始。",
+      "scene": "你想做「把音乐从主音区挪到后排耳机」，直觉是调一个 API 就完事。实际上官方给的方式是「停掉播放 → 改 uid 归属 → 重新播放」，因为运行时没有动态迁移通道。",
+      "analogy": "音区归属像户口：你可以在迁户口前搬箱子，但不能一边搬一边改户口；正确的顺序是先停手（停止播放）、改登记（setZoneIdForUid）、再重新开始（重新播放）。",
+      "goal": "能列出多区相关的隐藏 API 及其作用；能解释「必须停止播放才能切换音区」的技术原因；能说清默认归属规则（按 UID）与显式指定的适用场景。",
+      "terms": [
+        {
+          "k": "getAudioZoneIds",
+          "v": "返回当前所有音区 ID，用于枚举可用的声音环境。"
+        },
+        {
+          "k": "getZoneIdForUid",
+          "v": "查询某个 uid 默认归属哪个音区。"
+        },
+        {
+          "k": "setZoneIdForUid",
+          "v": "把某个 uid 的音频归属设到指定音区；属于系统级能力。"
+        },
+        {
+          "k": "clearZoneIdForUid",
+          "v": "清除 uid 的音区指定，回落到默认规则。"
+        },
+        {
+          "k": "getZoneIdForDisplay",
+          "v": "按 Display 查所属音区，配合多屏做「音频跟随界面」。"
+        }
+      ],
+      "points": [
+        "这些 API 都是隐藏 API，只对 OEM 与系统应用开放：普通应用既拿不到也不该改音区归属，否则会破坏产品定义好的声音分区。",
+        "默认归属按 UID：一个 uid 的音频固定落在某个音区，除非被显式 setZoneIdForUid 改写。这解释了「为什么同一个 App 的声音总在同一个地方出」。",
+        "切换必须停止播放：数据流没有动态迁移通道，正在播放的流无法中途换设备；正确流程是 stop → 改归属 → start。",
+        "按 Display 找音区是多屏座舱的关键：界面在哪块屏，声音就该在对应音区，getZoneIdForDisplay 把这两件事连起来。",
+        "工程上的封装建议：把「停播 → 改归属 → 重播」封成一个操作，避免调用方只改归属却忘了停播，导致「改了没生效」。"
+      ],
+      "steps": [
+        {
+          "t": "先枚举音区",
+          "d": "调 getAudioZoneIds 拿到所有音区 ID，确认目标音区存在；硬编码 ID 在不同配置的车型上会错位。"
+        },
+        {
+          "t": "查当前归属",
+          "d": "用 getZoneIdForUid 查应用默认落在哪个音区，判断是否真的需要改。"
+        },
+        {
+          "t": "停掉播放",
+          "d": "在改归属之前先停止播放。正在播放的流无法中途迁移，这是官方明确的限制，不是实现细节。"
+        },
+        {
+          "t": "改归属",
+          "d": "setZoneIdForUid(zoneId, uid) 把该 uid 的音频指到目标音区；系统应用才有此权限。"
+        },
+        {
+          "t": "重新播放并验证",
+          "d": "重新创建播放器并播放，用 dumpsys car_service 确认该 uid 归属已变，且声音从目标设备输出。"
+        },
+        {
+          "t": "按屏联动",
+          "d": "多屏场景下用 getZoneIdForDisplay 把 Display 与音区对上，界面切换时同步切音区归属。"
+        }
+      ],
+      "code": {
+        "title": "多区隐藏 API 与切换顺序（原书 P89–P90）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P89-P90\n\n// 隐藏 API（仅 OEM / 系统应用）\nint[] getAudioZoneIds();\nint   getZoneIdForUid(int uid);\nboolean setZoneIdForUid(int zoneId, int uid);\nvoid  clearZoneIdForUid(int uid);\nint   getZoneIdForDisplay(Display display);\n\n// 正确顺序（原文：数据流无法动态切换可用区）\n1 stop()                          // 必须先停播\n2 setZoneIdForUid(zoneId, uid)    // 改归属\n3 play()                          // 重新开始\n\n// 多屏联动\nzoneId = getZoneIdForDisplay(display)\n// 界面切到后排屏 -> 声音切到后排音区",
+        "note": "把「停播 → 改归属 → 重播」当铁律记。很多团队踩的坑是「改了 setZoneIdForUid 但声音没动」，原因就是流还在播，系统没有迁移通道。"
+      },
+      "car": "座舱里常见的需求「把视频投到后排屏并把声音切到后排耳机」，实现路径就是这两步的组合：先按 Display 找到音区，再停播、改归属、重播。少了任何一步，用户都会看到「画面过去了、声音还在前排」。",
+      "pitfalls": [
+        "以为能热切换音区。数据流不支持动态迁移，必须先停播。",
+        "普通应用去调隐藏 API。权限不足会直接失败，正确做法是由系统服务代为设置。",
+        "硬编码音区 ID。不同车型的音区数量与顺序不同，硬编码在别的项目上就是错的。"
+      ],
+      "quiz": [
+        {
+          "q": "把某个应用的音频切到另一个音区，正确顺序是？",
+          "o": [
+            "直接 setZoneIdForUid",
+            "停止播放 → setZoneIdForUid → 重新播放",
+            "重启设备"
+          ],
+          "a": 1,
+          "w": "数据流无法动态切换可用区，必须先停止播放才能更改归属，之后再重新开始播放。"
+        },
+        {
+          "q": "默认情况下，一个应用的声音归属由什么决定？",
+          "o": [
+            "音量组",
+            "UID",
+            "屏幕尺寸"
+          ],
+          "a": 1,
+          "w": "默认按 UID 归属某个音区，除非系统应用通过 setZoneIdForUid 显式改写。"
+        },
+        {
+          "q": "getZoneIdForDisplay 的典型用途是？",
+          "o": [
+            "设置屏幕亮度",
+            "按显示屏查所属音区，实现音频跟随界面",
+            "查询屏幕分辨率"
+          ],
+          "a": 1,
+          "w": "多屏座舱里界面与声音要一致，getZoneIdForDisplay 把 Display 与音区关联起来，是「画面过去、声音也过去」的关键。"
+        }
+      ],
+      "task": "用 adb shell dumpsys car_service | grep -i zone 找到你设备的音区列表与每个 uid 的归属，然后解释：为什么普通音乐 App 无法自己把声音切到后排？",
+      "recap": [
+        "音区 API 是隐藏 API，只有 OEM 与系统应用能用。",
+        "默认按 UID 归属，切换必须先停播。",
+        "按 Display 找音区，是界面与声音同步的基础。"
+      ]
+    },
+    {
+      "id": "s20-09",
+      "title": "CarAudioFocus 交互矩阵：拒绝、独占、并发三种裁决",
+      "from": [
+        9
+      ],
+      "level": "进阶",
+      "minutes": 27,
+      "hook": "同样是一次焦点请求，结果可能是「直接拒绝」「把别人踢掉」「大家一起来」——区别写在 9×9 的矩阵里。",
+      "scene": "面试官问：「导航播报时音乐被打断了，为什么？能不让它断吗？」标准答案不在 AudioManager 文档里，而在 CarAudioFocus 的交互矩阵里：打断还是并发，取决于请求方用的焦点类型和矩阵的那一格。",
+      "analogy": "矩阵像会议室的发言规则表：谁在发言（行）、谁想插话（列），交叉点写着「拒绝」「请他闭嘴」「让他补充」。规则是预先定好的，不是现场商量。",
+      "goal": "能说清三种交互类型（REJ/EXC/CON）的含义与各自对旧持有者的影响；能读懂矩阵中任意一格的裁决；能说出并发请求必须使用哪种焦点类型。",
+      "terms": [
+        {
+          "k": "REJ（拒绝）",
+          "v": "拒绝新请求，不向旧持有者派发任何丢失事件。典型如提示音请求被拒。"
+        },
+        {
+          "k": "EXC（独占）",
+          "v": "新请求独占，向旧持有者派发 AUDIOFOCUS_LOSS，旧持有者必须停止。"
+        },
+        {
+          "k": "CON（并发）",
+          "v": "允许同时持有，通常不向旧持有者派发丢失事件（除非是闪避场景）。"
+        },
+        {
+          "k": "AUDIOFOCUS_GAIN",
+          "v": "默认的独占式请求类型，会抢占当前焦点。"
+        },
+        {
+          "k": "AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK",
+          "v": "允许闪避的临时请求，是并发交互必须使用的类型。"
+        }
+      ],
+      "points": [
+        "三种交互语义完全不同：REJ 不打扰旧持有者；EXC 让旧持有者收到 LOSS 并停止；CON 允许共存，通常不派丢失事件。",
+        "矩阵是「行=当前持有者、列=请求者」的 9×9 表，交叉点就是裁决。比如「音乐持有、导航请求」是 CON，两者可以同时响。",
+        "并发是有条件的：请求方必须使用 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK，否则按默认独占处理，音乐还是会被打断。",
+        "同一条 bus 上的并发声音会被 AudioFlinger 混音后再交给 HAL；不同 bus 则在功放层合并，这也是「并发」在硬件上的两种落点。",
+        "矩阵可改但代价高：OEM 能定制 CarAudioFocus，但一旦改动，所有依赖标准行为的三方应用都会表现异常。"
+      ],
+      "steps": [
+        {
+          "t": "先分清谁在持有",
+          "d": "矩阵的行是当前焦点持有者（音乐、导航、语音、铃声、通话、闹钟、通知、系统）。先确认现在是谁在响。"
+        },
+        {
+          "t": "再看谁在请求",
+          "d": "列是新的请求者。行列交叉的那一格就是系统给出的裁决，不需要推理，直接查表。"
+        },
+        {
+          "t": "读三种结果",
+          "d": "REJ 表示请求被拒；EXC 表示新请求独占、旧持有者收到 LOSS；CON 表示可以并存。"
+        },
+        {
+          "t": "看请求类型",
+          "d": "并发还要求请求方用 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK。用默认的 AUDIOFOCUS_GAIN，等于要求独占，结果可能变成 EXC。"
+        },
+        {
+          "t": "看硬件落点",
+          "d": "同一 bus 的并发在 AudioFlinger 混音；不同 bus 在功放合并。要判断「会不会互相影响」，先看它们是否同 bus。"
+        },
+        {
+          "t": "验证",
+          "d": "用 adb shell dumpsys audio 看 focus stack；播放音乐后触发导航播报，观察音乐是被暂停（LOSS）还是被压低（duck）。"
+        }
+      ],
+      "code": {
+        "title": "CarAudioFocus 交互矩阵（原书 P90–P91 表 1）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P90-P91（表1）\n# 行 = 当前持有者，列 = 请求者；REJ 拒绝 / EXC 独占 / CON 并发\n\n             请求: 无效  音乐  导航  语音  铃声  通话  闹钟  通知  系统\n持有\n无效             REJ   REJ   REJ   REJ   REJ   REJ   REJ   REJ   REJ\n音乐             REJ   EXC   CON   EXC   EXC   EXC   EXC   CON   CON\n导航             REJ   CON   CON   CON   EXC   EXC   CON   CON   CON\n语音             REJ   CON   REJ   CON   EXC   EXC   REJ   REJ   REJ\n铃声             REJ   REJ   CON   CON   CON   CON   REJ   REJ   CON\n通话             REJ   REJ   CON   REJ   CON   CON   CON   CON   REJ\n闹钟             REJ   CON   CON   EXC   EXC   EXC   CON   CON   CON\n通知             REJ   CON   CON   CON   CON   CON   CON   CON   CON\n系统             REJ   CON   CON   CON   CON   CON   CON   CON   CON\n\n# 三种交互的后果\nREJ  拒绝请求，不向旧持有者派发丢失事件\nEXC  新请求独占，向旧持有者派发 AUDIOFOCUS_LOSS\nCON  允许并存；并发请求需 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK\n\n# 源码\npackages/services/Car/service/src/com/android/car/audio/CarAudioFocus.java",
+        "note": "背矩阵不现实，但要记住规律：音乐对大多数请求是 CON（可共存），对语音与通话是 EXC（让路）；通知与系统几乎总是 CON（不打断别人）。理解规律比死记表格有用。"
+      },
+      "car": "车机上「导航播报把音乐掐掉」这类投诉，答案通常在矩阵与请求类型这两处：音乐对导航本来是 CON，但如果导航用的是 AUDIOFOCUS_GAIN 而不是带 MAY_DUCK 的类型，就会退化成打断。",
+      "pitfalls": [
+        "以为焦点只有「抢」和「不抢」。还有「并发」与「拒绝」两种，行为完全不同。",
+        "并发请求却不带 MAY_DUCK。系统按独占处理，旧持有者照样被打断。",
+        "以为同 bus 与不同 bus 的并发表现一样。混音位置不同，硬件层的影响也不同。"
+      ],
+      "quiz": [
+        {
+          "q": "EXC（独占）对旧持有者的影响是？",
+          "o": [
+            "不打扰",
+            "派发 AUDIOFOCUS_LOSS，旧持有者必须停止",
+            "自动降低音量"
+          ],
+          "a": 1,
+          "w": "独占交互会向旧持有者派发 AUDIOFOCUS_LOSS，通常伴随 AUDIOFOCUS_GAIN 请求；REJ 才是完全不打扰。"
+        },
+        {
+          "q": "希望与正在播放的音乐共存，请求方应使用？",
+          "o": [
+            "AUDIOFOCUS_GAIN",
+            "AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK",
+            "AUDIOFOCUS_NONE"
+          ],
+          "a": 1,
+          "w": "并发交互要求请求 AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK，系统才会按并发处理而不是抢占。"
+        },
+        {
+          "q": "矩阵的行与列分别代表？",
+          "o": [
+            "行=请求者，列=持有者",
+            "行=当前持有者，列=传入的请求者",
+            "行=音量组，列=音区"
+          ],
+          "a": 1,
+          "w": "原书明确：行内容表示当前正持有焦点的应用，列内容表示传入的焦点请求者，交叉点即裁决。"
+        }
+      ],
+      "task": "用手机或车机做一次实验：播放音乐，再用导航播报，观察音乐是被暂停还是被压低。然后到 dumpsys audio 里找到焦点栈，确认是哪种交互（LOSS 还是 duck）。",
+      "recap": [
+        "三种裁决：拒绝、独占、并发，后果完全不同。",
+        "并发有门槛：请求类型必须带 MAY_DUCK。",
+        "规律：音乐可共存但给语音通话让路，通知与系统几乎总不打断。"
+      ]
+    },
+    {
+      "id": "s20-10",
+      "title": "闪避与夺取：收音机怎么给导航让路，有声书为什么只能暂停",
+      "from": [
+        10
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "导航播报时收音机音量自动压低——这不是 AudioManager 干的，是功放里的混音器被 HAL 指挥着闪避。",
+      "scene": "产品问：「为什么有声书在导航播报时是暂停，而音乐只是变小声？」答案是请求里带了一个标志位。这一课讲清闪避（duck）与夺取（loss）两条路径，以及外部音源的特殊处理。",
+      "analogy": "闪避像有人在你旁边说话，你把电视音量调小继续看；夺取像有人要打电话，你只能先暂停。区别在于对方要求的「音量让路」还是「完全让路」。",
+      "goal": "能说清 duck（闪避）与 loss（夺取）两条路径的差异；能解释外部音源（收音机）闪避为什么要在 HAL 下游完成；能说出 AUDIOFOCUS_FLAG_PAUSES_ON_DUCKABLE_LOSS 的作用。",
+      "terms": [
+        {
+          "k": "闪避（ducking）",
+          "v": "降低音量但继续播放，通常由 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK 触发。"
+        },
+        {
+          "k": "config_applyInternalDucking",
+          "v": "框架侧是否自动闪避的开关。设为 false 可绕过框架闪避，交由 HAL 下游混音器处理。"
+        },
+        {
+          "k": "AUDIOFOCUS_FLAG_PAUSES_ON_DUCKABLE_LOSS",
+          "v": "请求标志：当本应用不可闪避时，改为向它发送 LOSS_TRANSIENT，要求其暂停。"
+        },
+        {
+          "k": "AUDIOFOCUS_LOSS_TRANSIENT",
+          "v": "临时丢失焦点，应用应暂停播放并在重新获得焦点后恢复。"
+        },
+        {
+          "k": "外部音源闪避",
+          "v": "收音机等不经 Android 的音源，只能由 HAL 下游混音器完成闪避或移位（如移到后置扬声器）。"
+        }
+      ],
+      "points": [
+        "两条路径由请求类型决定：MAY_DUCK 走闪避（压低继续），AUDIOFOCUS_GAIN 走夺取（派 LOSS，停止或暂停）。",
+        "应用可以选择「不可闪避」：把 setPauseWhenDucked(true) 与 MAY_DUCK 结合，或在请求里带 PAUSES_ON_DUCKABLE_LOSS，系统就改发 LOSS_TRANSIENT 让它暂停。",
+        "外部音源是特例：收音机声音可能不经过 Android，框架的闪避对它无效，只能由 HAL 下游的混音器选择「压低」或「移到后置扬声器」。",
+        "config_applyInternalDucking=false 可以关掉框架闪避：这样外部调谐器继续出声，广播应用完全察觉不到变化，混音器负责最终效果。",
+        "工程判断：能不能闪避取决于「声源是否可控」。可控的走软件闪避，不可控的必须靠 HAL/功放，二者不能混为一谈。"
+      ],
+      "steps": [
+        {
+          "t": "先看请求类型",
+          "d": "请求方用 MAY_DUCK 表示「我只想被听见，可以让别人小声点」；用 GAIN 表示「我要独占」。这一步决定了后续路径。"
+        },
+        {
+          "t": "看框架怎么处理",
+          "d": "框架默认会对音乐流施加闪避因子，压低音量但不暂停；如果 config_applyInternalDucking 为 false，则跳过这一步。"
+        },
+        {
+          "t": "看应用是否接受闪避",
+          "d": "有声书这类「漏一句就断剧情」的应用会声明不可闪避（setPauseWhenDucked(true) 或带 PAUSES_ON_DUCKABLE_LOSS），系统改发 LOSS_TRANSIENT 让它暂停。"
+        },
+        {
+          "t": "看外部音源",
+          "d": "收音机走硬件直通时，框架连它的流都看不到；只能在 HAL 下游由混音器闪避，或把收音机移到后置喇叭。"
+        },
+        {
+          "t": "看多区的影响",
+          "d": "闪避只在同一音区内生效；后排音区正在放电影，前排导航播报不该压低后排音量。"
+        },
+        {
+          "t": "验证",
+          "d": "播放音乐触发导航，观察音量变化曲线；再换有声书重复，确认是暂停而非压低。两种表现证明两条路径都走通了。"
+        }
+      ],
+      "code": {
+        "title": "闪避与夺取的两条路径（原书 P84–P86、P689–P711）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P84-P86 / P689-P711\n\n// 路径一：闪避（duck）\nrequest: AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK\n  -> 框架对音乐流施加 ducking 因子（音量降低，继续播放）\n  -> 若 config_applyInternalDucking = false，跳过框架闪避\n\n// 路径二：夺取（loss）\nrequest: AUDIOFOCUS_GAIN\n  -> 旧持有者收到 AUDIOFOCUS_LOSS，应停止播放\n\n// 有声书：不可闪避 -> 暂停\nrequest flags: AUDIOFOCUS_FLAG_PAUSES_ON_DUCKABLE_LOSS\n  -> 系统改发 AUDIOFOCUS_LOSS_TRANSIENT\n  -> 应用暂停，重新获得焦点后恢复\nsetPauseWhenDucked(true)  // 与 MAY_DUCK 结合时生效\n\n// 外部音源（收音机）\n声音不经 Android 混音栈\n  -> 框架闪避无效\n  -> HAL 下游混音器：压低收音机，或把它移到后置扬声器\n  -> 收音机应用对此无感知",
+        "note": "这课的核心判断是「声源可控性」：能进混音栈的源可以软件闪避；进不来的只能靠硬件。做需求评审时先问「这个声音经不经过 Android」，答案决定了实现方案与工作量。"
+      },
+      "car": "座舱里最典型的闪避需求是「导航播报压低音乐」与「倒车雷达滴滴声压低一切」。前者软件可做，后者往往要求硬件通道具备优先级——因为倒车影像链路常在 QNX 侧，Android 根本管不到。",
+      "pitfalls": [
+        "以为闪避是应用自己调音量。它是焦点机制的一部分，由系统统一施加或由 HAL 完成。",
+        "对不可控音源承诺软件闪避。收音机、倒车提示这类不走混音栈的声音，软件层无能为力。",
+        "忽略多区边界。闪避按音区生效，跨音区压低是不该发生的。"
+      ],
+      "quiz": [
+        {
+          "q": "希望「被听见但可以让别人小声」应请求哪种焦点？",
+          "o": [
+            "AUDIOFOCUS_GAIN",
+            "AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK",
+            "AUDIOFOCUS_LOSS"
+          ],
+          "a": 1,
+          "w": "MAY_DUCK 允许系统对当前持有者做闪避处理（压低而非停止），这是「共存」的实现方式。"
+        },
+        {
+          "q": "有声书为什么会选择暂停而不是被闪避？",
+          "o": [
+            "因为音量太小",
+            "因为它声明不可闪避（如带 PAUSES_ON_DUCKABLE_LOSS），系统改发 LOSS_TRANSIENT",
+            "因为系统 bug"
+          ],
+          "a": 1,
+          "w": "带 AUDIOFOCUS_FLAG_PAUSES_ON_DUCKABLE_LOSS 的请求，系统判定其不可闪避，改发 AUDIOFOCUS_LOSS_TRANSIENT 要求暂停。"
+        },
+        {
+          "q": "收音机的闪避为什么要在 HAL 下游完成？",
+          "o": [
+            "因为 HAL 更省电",
+            "因为其声音可能不经过 Android 混音栈，框架无法直接处理",
+            "因为收音机没有音量"
+          ],
+          "a": 1,
+          "w": "硬件直通的外部音源绕过了 Android 音频栈，框架闪避对它无效，只能在 HAL 下游由混音器压低或移位。"
+        }
+      ],
+      "task": "分别用音乐 App 与有声书 App 做同一实验：播放时触发导航播报，记录表现（压低 / 暂停），再去 dumpsys audio 确认焦点事件类型。两条记录就是你理解闪避与夺取的证据。",
+      "recap": [
+        "MAY_DUCK 走闪避，GAIN 走夺取，区别在请求类型。",
+        "不可闪避的应用会收到 LOSS_TRANSIENT 并被要求暂停。",
+        "声源可控性决定实现位置：软件闪避或 HAL 下游处理。"
+      ]
+    },
+    {
+      "id": "s20-11",
+      "title": "蓝牙音频链路：HFP 打电话、A2DP 放音乐、AVRCP 控播放",
+      "from": [
+        11
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "同一个蓝牙连接，打电话走 HFP，听歌走 A2DP，按方向盘切歌走 AVRCP——三条独立链路，各有各的坑。",
+      "scene": "用户投诉「连上蓝牙能打电话，但放歌没声音」。这类问题无法靠猜，必须知道三条 profile 各自负责什么、以及音频在哪一层转成本地流。这一课把链路拆开。",
+      "analogy": "三条 profile 像三条不同用途的管道：HFP 是电话专线（双向、窄带），A2DP 是音乐水管（单向、宽带），AVRCP 是遥控器线路（只传指令不传声音）。接错管子，功能就不对。",
+      "goal": "能说清 HFP / A2DP / AVRCP 各自的职责与典型故障；能解释蓝牙音频在 Android 侧落到哪条 bus；能判断「能打电话不能放歌」这类问题该查哪条 profile。",
+      "terms": [
+        {
+          "k": "HFP",
+          "v": "Hands-Free Profile，免提通话。双向音频，通常窄带，用于电话与语音助手。"
+        },
+        {
+          "k": "A2DP",
+          "v": "Advanced Audio Distribution Profile，高质量音乐单向传输，用于媒体播放。"
+        },
+        {
+          "k": "AVRCP",
+          "v": "Audio/Video Remote Control Profile，传控制指令（播放/暂停/切歌），不含音频数据。"
+        },
+        {
+          "k": "PBAP / MAP",
+          "v": "电话簿访问与短信访问 profile，常与 HFP 一起用于车机通讯录同步。"
+        },
+        {
+          "k": "SCO",
+          "v": "HFP 音频使用的同步连接通道，带宽窄，音质低于 A2DP。"
+        }
+      ],
+      "points": [
+        "三条 profile 分工明确：HFP 管通话音频（双向、窄带），A2DP 管媒体音频（单向、宽带），AVRCP 管控制指令（不传声音）。",
+        "「能打电话不能放歌」指向 A2DP 未连或未激活；「能放歌但方向盘切歌无效」指向 AVRCP；「都连上但对方听不到我」指向 HFP 的麦克风通道。",
+        "音频落点不同：A2DP 进来的音乐在 Android 侧表现为一条媒体流，走 music 上下文对应的 bus；HFP 通话走 call 上下文对应的 bus。",
+        "蓝牙音频也是「外部音源」的一种，但它经过 Android 蓝牙栈转成本地流，因此可以被闪避、可以按音区分配——这与 FM 直通有本质区别。",
+        "多设备场景要定优先级：同时连手机与平板时，谁的电话优先、谁的音乐可被打断，属于产品策略，需要在连接政策里写清楚。"
+      ],
+      "steps": [
+        {
+          "t": "先看连接状态",
+          "d": "用 dumpsys bluetooth_manager 看已连接的 profile 列表。只连了 HFP 没连 A2DP，就是「能打电话不能放歌」的典型。"
+        },
+        {
+          "t": "分清音频方向",
+          "d": "A2DP 是手机 → 车机的单向音乐流；HFP 是双向通话流（含麦克风回传）。方向不同，排查点也不同。"
+        },
+        {
+          "t": "看控制通道",
+          "d": "AVRCP 只传指令。方向盘按键无反应时，先确认 AVRCP 是否连接、按键事件有没有到 MediaSession。"
+        },
+        {
+          "t": "看音频落点",
+          "d": "音乐流最终落到 music 上下文的 bus，通话流落到 call 上下文的 bus；音量组也分别独立。"
+        },
+        {
+          "t": "看优先级",
+          "d": "多设备同时连接时，通话优先于媒体；来电话时音乐应被暂停或闪避，这条策略由连接政策与焦点共同实现。"
+        },
+        {
+          "t": "验证",
+          "d": "用 btsnoop 抓包看 profile 协商过程，能直接看到 A2DP 是否建立、AVRCP 是否注册、SCO 是否打开。"
+        }
+      ],
+      "code": {
+        "title": "三条 profile 的职责与排查入口（原书 P97–P101）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P97-P101\n\nProfile   用途            音频方向      典型故障\n--------  --------------  ------------  ----------------------------\nHFP       免提通话        双向（含麦）  对方听不到我 / 通话无声\nA2DP      音乐播放        单向手机->车  能打电话不能放歌\nAVRCP     播放控制        无音频        方向盘切歌无效\nPBAP/MAP  通讯录/短信     无音频        通讯录不同步\n\n# 排查命令\nadb shell dumpsys bluetooth_manager | grep -i profile\nadb shell dumpsys media_session | grep -i -A3 bluetooth\nadb shell cmd bluetooth_manager get-state\n\n# 音频落点\nA2DP 音乐 -> music 上下文 -> bus0_media_out（示例）\nHFP 通话  -> call 上下文  -> bus4_call_out（示例）",
+        "note": "这份对照表的价值是「按症状定位 profile」：三类投诉各指向一条 profile，先确认它连没连、再谈音质与音量。比从 audio 层一路往上猜快得多。"
+      },
+      "car": "车机上蓝牙是最常用的音频入口之一，也是投诉最集中的地方：手机型号差异、编解码协商、多设备抢占都会出问题。把「profile 是否连接」作为第一检查项，能过滤掉一半的无效排查。",
+      "pitfalls": [
+        "把「蓝牙音频」当成一条链路。它至少是三条 profile，故障定位必须先分清是哪条。",
+        "以为 A2DP 声音不能被闪避。它经过 Android 蓝牙栈转成本地流，和普通媒体流一样受焦点管理。",
+        "忽略 AVRCP。声音正常但控制失效是独立问题，跟音频链路无关。"
+      ],
+      "quiz": [
+        {
+          "q": "「能打电话但放歌没声音」最可能的原因是？",
+          "o": [
+            "HFP 没连",
+            "A2DP 没连或未激活",
+            "AVRCP 没连"
+          ],
+          "a": 1,
+          "w": "通话走 HFP、音乐走 A2DP；能打电话说明 HFP 正常，音乐无声多半是 A2DP 未建立。"
+        },
+        {
+          "q": "AVRCP 传输的是？",
+          "o": [
+            "音频数据",
+            "播放控制指令（播放/暂停/切歌）",
+            "通讯录"
+          ],
+          "a": 1,
+          "w": "AVRCP 只传控制指令，不含音频；方向盘切歌无效时查它，声音正常与否与它无关。"
+        },
+        {
+          "q": "A2DP 音乐在 Android 侧的表现是？",
+          "o": [
+            "完全绕过音频栈",
+            "转成本地媒体流，走 music 上下文，可被闪避与分音区",
+            "只能走通话通道"
+          ],
+          "a": 1,
+          "w": "蓝牙音频经蓝牙栈转成本地流，因此与普通媒体流一样受焦点、音量组与音区管理——这与 FM 硬件直通不同。"
+        }
+      ],
+      "task": "用手机连车机，分别在只连 HFP、只连 A2DP、两者都连三种状态下测试「打电话」与「放音乐」，记录表现。这张表能让你以后看一眼症状就知道缺哪条 profile。",
+      "recap": [
+        "HFP 管通话、A2DP 管音乐、AVRCP 管控制，三条独立链路。",
+        "按症状定位 profile，比从音频层猜快得多。",
+        "蓝牙音频经 Android 转换，所以可被闪避与分音区。"
+      ]
+    },
+    {
+      "id": "s20-12",
+      "title": "蓝牙连接政策：谁的电话优先，谁的音乐可以让路",
+      "from": [
+        12
+      ],
+      "level": "进阶",
+      "minutes": 21,
+      "hook": "两台手机同时连车机，谁的来电会响？这不是蓝牙栈决定的，是连接政策决定的。",
+      "scene": "用户抱怨「我老婆的手机连着，我的电话进来没声音」。这类问题既不是蓝牙 bug，也不是音频 bug，而是连接政策没定义清楚主次。这一课讲清车机蓝牙的多设备策略。",
+      "analogy": "连接政策像家里的门禁规则：谁能进、谁先进、谁进来时要把电视关掉。规则没写好，就会出现「两个人同时进门，谁也没进来」的尴尬。",
+      "goal": "能说清连接政策要解决的三个问题（谁连、谁优先、冲突怎么办）；能说出车机常见的主副设备策略；能用 adb 命令查看当前连接与音频路由状态。",
+      "terms": [
+        {
+          "k": "连接政策（connection policy）",
+          "v": "定义设备能否自动连接、连接顺序、多设备并发时的优先级与抢占规则。"
+        },
+        {
+          "k": "主设备 / 副设备",
+          "v": "多设备场景下的角色划分：主设备通常占用通话音频，副设备只能媒体或处于待机。"
+        },
+        {
+          "k": "自动连接",
+          "v": "配对后是否在进入范围时自动连上；车机常按上次连接顺序与设备类型决定。"
+        },
+        {
+          "k": "SCO 抢占",
+          "v": "通话建立时对 SCO 通道的占用；两路通话同时来时会触发优先级裁决。"
+        },
+        {
+          "k": "btsnoop",
+          "v": "蓝牙 HCI 抓包日志，可看到连接、profile 协商与音频通道建立的全过程。"
+        }
+      ],
+      "points": [
+        "连接政策要回答三件事：哪些设备允许自动连接、多设备时谁优先、发生冲突（如来电）时怎么抢占。缺一条就会出现「行为不符合预期」的投诉。",
+        "常见策略是「主设备占通话、副设备占媒体」：因为通话音频通路（SCO）通常只有一条，媒体可以多路但最终仍要走同一条音频出口。",
+        "冲突处理要定优先级：来电 > 媒体；导航播报 > 音乐。这些规则同时受蓝牙政策与音频焦点影响，二者必须一致。",
+        "自动连接顺序要可控：按上次连接时间、设备类型或用户手动指定，避免「每次上车连的都是别人手机」。",
+        "所有策略都要可观测：dumpsys bluetooth_manager 与 btsnoop 是唯一可靠证据，靠用户描述定位不了这类问题。"
+      ],
+      "steps": [
+        {
+          "t": "先定义设备角色",
+          "d": "明确主设备（通常主驾手机）与副设备（乘客手机）。角色决定谁占用通话通道、谁只能放媒体。"
+        },
+        {
+          "t": "定义自动连接规则",
+          "d": "按上次连接顺序或设备类型决定自动连接。没有规则时，系统行为取决于扫描与配对顺序，不可控。"
+        },
+        {
+          "t": "定义冲突优先级",
+          "d": "来电话时中断媒体；导航播报压低音乐；两路来电时按主设备优先。规则要写成表格，开发与测试共用。"
+        },
+        {
+          "t": "看音频如何让路",
+          "d": "冲突发生时，蓝牙政策负责切换通道，音频焦点负责让旧流让路。两者不一致会出现「电话接通了但音乐还在响」。"
+        },
+        {
+          "t": "抓包验证",
+          "d": "用 btsnoop 看 HFP 建立、SCO 打开、A2DP 暂停的时序，确认策略真的按预期执行。"
+        },
+        {
+          "t": "回归测试",
+          "d": "用两台手机做矩阵测试：先后连接、同时来电、一方放歌一方来电。三种组合都过，策略才算落地。"
+        }
+      ],
+      "code": {
+        "title": "连接政策的观测手段（原书 P98–P99）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P98-P99\n\n# 当前连接与 profile 状态\nadb shell dumpsys bluetooth_manager | grep -i -E \"profile|connected|state\"\n\n# 蓝牙开关与适配器状态\nadb shell cmd bluetooth_manager get-state\n\n# 音频是否真的走蓝牙\nadb shell dumpsys audio | grep -i -A5 bluetooth\n\n# 抓包（HCI）\nadb shell dumpsys bluetooth_manager --proto  # 部分版本\n# 或开发者选项开启「启用蓝牙 HCI 信息收集日志」，再取 /data/misc/bluetooth/logs/btsnoop_hci.log\n\n# 策略需要回答的三件事\n1 哪些设备允许自动连接\n2 多设备时谁优先（通话 / 媒体）\n3 冲突时谁抢占谁（来电 > 媒体、导航 > 音乐）",
+        "note": "这类问题的核心不是「蓝牙坏了」，而是「策略没定义」。把三件事写成表格，开发、测试、产品三方对齐，比事后一通排查有效得多。"
+      },
+      "car": "家庭用车场景里「两台手机同时上车」是常态。没有明确的主副策略，用户会随机遇到「接不到电话」或「音乐从别人手机放出来」。这类体验问题在试驾时最容易暴露，也最难解释。",
+      "pitfalls": [
+        "以为多设备连接是蓝牙栈自动处理。谁优先、谁抢占必须由连接政策显式定义。",
+        "只测单设备。双设备组合才是车机真实场景，也是最容易出问题的地方。",
+        "不看抓包只凭描述。蓝牙问题靠复现与抓包定位，靠口头描述往往会修错地方。"
+      ],
+      "quiz": [
+        {
+          "q": "连接政策必须回答的三个问题不包括？",
+          "o": [
+            "哪些设备允许自动连接",
+            "多设备时谁优先",
+            "蓝牙芯片型号是哪家"
+          ],
+          "a": 2,
+          "w": "三个问题是自动连接范围、优先级、冲突抢占规则；芯片型号属于硬件信息，不是政策内容。"
+        },
+        {
+          "q": "两台手机同时连接时，常见策略是？",
+          "o": [
+            "两台都能同时通话",
+            "主设备占用通话音频，副设备只能媒体或待机",
+            "随机选一台"
+          ],
+          "a": 1,
+          "w": "通话音频通道（SCO）通常只有一条，常见策略是主设备占通话、副设备放媒体，避免抢占冲突。"
+        },
+        {
+          "q": "定位蓝牙音频问题的可靠证据是？",
+          "o": [
+            "用户描述",
+            "dumpsys bluetooth_manager 与 btsnoop 抓包",
+            "重启设备"
+          ],
+          "a": 1,
+          "w": "连接状态与 HCI 抓包能看到 profile 协商与音频通道建立的时序，是定位这类问题的第一手证据。"
+        }
+      ],
+      "task": "用两台手机做三次测试：先 A 后 B 连接、A 放歌时 B 来电、B 放歌时 A 来电。记录每次音频出口与通话归属，然后写出你认为合理的策略表。",
+      "recap": [
+        "连接政策回答三件事：谁能连、谁优先、冲突谁抢谁。",
+        "常见分工是主设备占通话、副设备占媒体。",
+        "蓝牙问题靠 dumpsys 与 btsnoop 定位，不靠描述。"
+      ]
+    },
+    {
+      "id": "s20-13",
+      "title": "从 CAN 到 VHAL：一个车窗信号是怎么被订阅的",
+      "from": [
+        13
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "CAN 总线上跑的是电压差：显性 0 是 3.5V，隐性 1 是 2.5V。你要读的车速，本质上是这些电平被翻译成的属性值。",
+      "scene": "面试官问：「车机怎么拿到车速？」如果答「读 CAN」，会显得很浅。完整答案是一条七段链路：CAN 物理层 → 帧与仲裁 → MCU/HAL → VHAL → CarPropertyService → CarPropertyManager → 你的回调。",
+      "analogy": "这条链路像快递：CAN 是公路（电平与帧），仲裁是红绿灯（ID 小的先走），网关是分拣中心（MCU 转协议），VHAL 是小区快递柜，CarPropertyService 是物业，你收到的是取件通知（回调）。",
+      "goal": "能说清 CAN 的显性/隐性电平与仲裁规则；能按顺序复述 VHAL 订阅的七步链路；能解释为什么「订阅不到属性」既可能是权限问题也可能是 HAL 没实现。",
+      "terms": [
+        {
+          "k": "CAN",
+          "v": "控制器局域网。Bosch 1986 年发布，1991 年成为 ISO-11898 标准，用一对差分线取代大量点对点电缆。"
+        },
+        {
+          "k": "显性/隐性位",
+          "v": "显性 0（高速 CAN 约 3.5V 压差）会覆盖隐性 1（约 2.5V），这是仲裁的物理基础。"
+        },
+        {
+          "k": "仲裁 ID",
+          "v": "11 位标识符，既标识数据类型也决定优先级：ID 越小优先级越高。"
+        },
+        {
+          "k": "IVehicle.hal",
+          "v": "VHAL 接口定义，含 get / set / subscribe / unsubscribe 四类方法。"
+        },
+        {
+          "k": "CarPropertyService",
+          "v": "CarService 中的属性服务，负责权限校验、频率控制与事件分发。"
+        },
+        {
+          "k": "HalClient",
+          "v": "VHAL 侧的订阅客户端，最终调用 IVehicle.subscribe 把回调注册到 HAL。"
+        }
+      ],
+      "points": [
+        "物理层是可核对的事实：CAN 用差分电平传位，显性 0 覆盖隐性 1，所以「ID 小的先发」不是软件约定而是电气特性。",
+        "一帧前面的 11 位 ID 既标识「这是什么数据」，也决定「谁先说话」。ID 127 与 128 同时要发时，127 赢，128 自动退让等下一轮。",
+        "VHAL 暴露四类方法：get / set / subscribe / unsubscribe。属性是「带 id、类型、权限、变更模式」的信号抽象，不是裸字节。",
+        "订阅链路是七段：CarPropertyManager.registerCallback → ICarProperty.registerListener → CarPropertyService（校验权限）→ PropertyHalService.subscribeProperty（校验属性与频率）→ VehicleHal.subscribeProperty → HalClient.subscribe → IVehicle.subscribe。",
+        "订阅失败有三个层次：应用没权限（SecurityException）、属性不存在（PropertyHalService 校验失败）、HAL 未实现（IVehicle 返回错误码）。三层要分开查。"
+      ],
+      "steps": [
+        {
+          "t": "物理层先传位",
+          "d": "CAN 用一对差分线，显性 0 与隐性 1 靠压差区分。多个节点同时发时，显性会覆盖隐性，这就是仲裁的物理机制。"
+        },
+        {
+          "t": "帧与仲裁",
+          "d": "每帧前面有 11 位 ID。节点边发边监听，一旦发现自己发的是隐性而线上是显性，就退出仲裁——ID 越小越早赢。"
+        },
+        {
+          "t": "MCU 侧翻译",
+          "d": "车上的 MCU 收帧后按 DBC 解析成信号，再通过串行链路或虚拟 CPU 交给 Android 侧。"
+        },
+        {
+          "t": "VHAL 抽象成属性",
+          "d": "HAL 把信号包装成 VehiclePropValue：属性 id、区域、时间戳、值。应用不再关心字节序与位偏移。"
+        },
+        {
+          "t": "注册订阅",
+          "d": "应用调 CarPropertyManager.registerCallback，经 Binder 到 CarPropertyService，校验权限与频率后逐层下传到 HalClient，最终 IVehicle.subscribe。"
+        },
+        {
+          "t": "事件回流",
+          "d": "HAL 检测到属性变化后回调，逐层向上分发到应用的 onChangeEvent。整条链路是异步的，应用不要假设「设置后立刻生效」。"
+        }
+      ],
+      "code": {
+        "title": "CAN 物理层与 VHAL 订阅链路（原书 P103–P106）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P103-P106\n\n# 1) CAN 电气层（差分）\n显性 0：高速 CAN 压差约 3.5V（CAN_H 高 / CAN_L 低）\n隐性 1：压差约 2.5V（两线接近同电位）\n显性覆盖隐性 -> 仲裁的物理基础\n标准：Bosch 1986 发布，ISO-11898 于 1991 正式发布\n\n# 2) 仲裁：ID 越小优先级越高\nN1 ID=127 与 N2 ID=128 同时发送 -> 127 赢，128 退让\n\n# 3) VHAL 接口（hardware/interfaces/automotive/vehicle/2.0/IVehicle.hal）\nget(prop) / set(prop) / subscribe(callback, options) / unsubscribe(callback, propId)\n\n# 4) 订阅链路（自应用向下）\nCarPropertyManager#registerCallback\n  -> ICarProperty#registerListener\n     -> CarPropertyService          校验调用方权限\n        -> PropertyHalService#subscribeProperty   校验属性 id 与更新频率\n           -> VehicleHal#subscribeProperty\n              -> HalClient#subscribe(propId, sampleRate, flags)\n                 -> IVehicle#subscribe",
+        "note": "这条链路要按「校验位置」记：权限在 CarPropertyService、属性与频率在 PropertyHalService、实现能力在 HAL。三层各有各的失败方式，报错信息也不同。"
+      },
+      "car": "座舱里几乎所有「读车辆状态」的功能都走这条链：仪表显示车速、驾驶限制判断挡位、空调同步车内温度。理解链路，你才能判断「这个信号没有」是应用没订阅、权限不够，还是 HAL 根本没实现。",
+      "pitfalls": [
+        "以为 CAN 的优先级是软件排序。它是电气仲裁：ID 小 → 显性位更早占线 → 赢。",
+        "把属性当裸字节。VHAL 已把信号抽象成带权限与变更模式的属性，直接读字节会绕过所有校验。",
+        "忽略订阅是异步的。set 之后立刻 get 可能拿到旧值，事件回流需要时间。"
+      ],
+      "quiz": [
+        {
+          "q": "CAN 仲裁中优先级更高的是？",
+          "o": [
+            "ID 较大的消息",
+            "ID 较小的消息",
+            "随机决定"
+          ],
+          "a": 1,
+          "w": "ID 同时标识数据类型与优先级，ID 越小优先级越高；127 会赢过 128，后者退让等待。"
+        },
+        {
+          "q": "VHAL 订阅链路中，权限校验发生在？",
+          "o": [
+            "CarPropertyService",
+            "HalClient",
+            "IVehicle"
+          ],
+          "a": 0,
+          "w": "CarPropertyService 负责校验调用方权限，PropertyHalService 校验属性 id 与频率，HAL 负责实际实现。"
+        },
+        {
+          "q": "订阅失败可能的原因不包括？",
+          "o": [
+            "应用没有读权限",
+            "属性 id 不存在",
+            "屏幕分辨率太低"
+          ],
+          "a": 2,
+          "w": "三层失败点分别是权限、属性是否存在、HAL 是否实现；屏幕分辨率与属性订阅无关。"
+        }
+      ],
+      "task": "用 adb shell dumpsys car_service --services CarPropertyService 找出一条你关心的属性（如 PERF_VEHICLE_SPEED），记录它的权限、频率与当前值，然后写出「如果应用订阅不到它，你会按什么顺序排查」。",
+      "recap": [
+        "CAN 靠差分电平与显性覆盖隐性完成仲裁，ID 越小越优先。",
+        "VHAL 把信号抽象成带权限的属性，暴露 get/set/subscribe/unsubscribe。",
+        "订阅是七层异步链路，权限在 CarPropertyService，实现在 HAL。"
+      ]
+    }
+  ]
+}

@@ -125,7 +125,7 @@
         '<p class="lede">' + esc(meta.subtitle) + '</p>' +
         '<div class="hero-note"><strong>这是什么：</strong>' + esc(meta.intro) +
           '<br><strong>关于「汽车」：</strong>原目录名多为「Android 手机大厂…」「高级架构师系列」，是 AOSP 通用基础专题；车机 Framework 正是建立在这套机制之上，CarService / Vehicle HAL 属于上层扩展。因此本教程保留原课程顺序，并给每一课补上「车机视角」，告诉你它在真实座舱里对应什么。' +
-          '<br><strong>本次范围：</strong>共 ' + st.stages + ' 个阶段、' + st.lessons + ' 课、' + st.rawSessions + ' 个条目。前 9 个阶段是 AOSP 通用机制与项目线；10~15 阶段补上编译预置、Car Launcher、USB、SOA、蓝牙 BLE、多屏显示；第 16 阶段补上 QNX 与一芯双系统这套底座。阶段 16 的条目为专题知识点整理（QNX 微内核与 Hypervisor 部分资料未覆盖，依官方文档补充），条目前缀标注了来源。后续新增资料只需再加一个阶段数据文件，页面会自动扩展。' +
+          '<br><strong>本次范围：</strong>共 ' + st.stages + ' 个阶段、' + st.lessons + ' 课、' + st.rawSessions + ' 个条目。前 9 个阶段是 AOSP 通用机制与项目线；10~15 阶段补上编译预置、Car Launcher、USB、SOA、蓝牙 BLE、多屏显示；第 16 阶段补上 QNX 与一芯双系统这套底座。17~25 阶段是《Android 车载操作系统开发揭秘》的补充线：EEA 与车载 OS 版图、AAOS 构建与内核、启动链与 CarService、车载音频与多音区、LMKD 查杀、图形缓冲与 VSync、Car App Library 应用开发、FDBus 分层服务发现、AAOS 通知与分发测试。阶段 16 的条目为专题知识点整理（QNX 微内核与 Hypervisor 部分资料未覆盖，依官方文档补充），条目前缀标注了来源。后续新增资料只需再加一个阶段数据文件，页面会自动扩展。' +
         '</div>' +
         '<div class="stat-grid">' +
           '<div class="stat"><b>' + st.stages + '</b><span>阶段</span></div>' +

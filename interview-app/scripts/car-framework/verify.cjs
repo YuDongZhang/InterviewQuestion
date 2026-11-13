@@ -13,9 +13,9 @@ const HTML = path.join(ROOT, 'public/car-framework/index.html');
 
 // 期望值集中在这里：加阶段/加课时只改这一处，其余断言全部引用它
 const EXPECT = {
-  stages: 16,   // 阶段数
-  lessons: 351, // 合并后课程数
-  rawSessions: 556, // 条目总数（阶段 16 为本专题知识点清单）
+  stages: 25,   // 阶段数
+  lessons: 465, // 合并后课程数
+  rawSessions: 670, // 条目总数（阶段 16 为本专题知识点清单）
 };
 
 let pass = 0, fail = 0;

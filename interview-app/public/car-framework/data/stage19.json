@@ -1,0 +1,1468 @@
+{
+  "id": "s19",
+  "no": 19,
+  "title": "AAOS 启动链与 CarService 体系",
+  "subtitle": "init 三次执行 / SELinux 加载 / Zygote 与 preload / SystemServer 三座大山 / CarServiceHelperService 桥接 / ICarImpl 的 30+ 服务 / CarLauncher 起屏",
+  "source": "《Android 车载操作系统开发揭秘》基础篇 8–12 章（P107–P168）：启动详解 Init 篇、Zygote 篇、SystemServer 篇、CarService 篇、CarLauncher 篇",
+  "why": "第三阶段讲的是手机上的开机链，这一段讲的是「车机在同样一条链上多做了什么」。多出来的东西不多，但每一处都关键：init 里两个 car 专属 rc、SystemServer 里一个 hasSystemFeature 判断、一个跑在独立进程里的 CarService、以及一次把 30 多个服务按顺序 init 的 ICarImpl。面试问「车机启动和手机有什么不一样」，答案就在这一段。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "8.1 Init 篇：一次二进制、三次执行"
+    },
+    {
+      "no": 2,
+      "title": "8.2 first stage：挂载清单与 SELinux 加载"
+    },
+    {
+      "no": 3,
+      "title": "8.3 second stage：解析 rc、属性触发与 init.car.rc"
+    },
+    {
+      "no": 4,
+      "title": "9.1 Zygote 篇：app_main → AndroidRuntime → ZygoteInit"
+    },
+    {
+      "no": 5,
+      "title": "9.2 preload 的四类资源与 forkSystemServer 的硬编码参数"
+    },
+    {
+      "no": 6,
+      "title": "10.1 SystemServer：三座大山与 boot phase 阶梯"
+    },
+    {
+      "no": 7,
+      "title": "10.2 CarServiceHelperService：system_server 里的车载桥"
+    },
+    {
+      "no": 8,
+      "title": "11 CarService：独立进程、ICarImpl 与 30+ 服务"
+    },
+    {
+      "no": 9,
+      "title": "11.2 Vehicle HAL 绑定与 boot.car_service_created"
+    },
+    {
+      "no": 10,
+      "title": "12 CarLauncher 篇：从 AMS.systemReady 到 ActivityThread"
+    },
+    {
+      "no": 11,
+      "title": "12.2 多屏：reconfigureSecondaryDisplays 与仪表服务"
+    },
+    {
+      "no": 12,
+      "title": "AAOS 启动链的 13 处增量：把差异一次说清"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s19-01",
+      "title": "init 的三段式：一个二进制，被执行三次",
+      "from": [
+        1
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "init 不是「启动一次」的进程：同一个 /system/bin/init 被 exec 了三次，靠 argv 决定自己这一次扮演谁。",
+      "scene": "面试官问：「init 进程是怎么起来的？」多数人答「内核启动的第一个进程」。再问「它启动了几次」，就答不上来了。三段式（first stage / selinux_setup / second stage）是理解挂载、SELinux、rc 解析顺序的关键。",
+      "analogy": "这像一个人在同一天打三份工：早上先当搬运工（挂载文件系统），中午当安检（装 SELinux 策略），下午当调度员（解析 rc、跑服务）。人还是同一个人（同一个二进制），只是每次带着不同的工牌（argv）。",
+      "goal": "能按顺序说出 init 的三次执行与各自的职责；能解释为什么要用 exec 重新进入而不是在同一个进程里继续；能说清 second stage 的「排队 + epoll」模型。",
+      "terms": [
+        {
+          "k": "FirstStageMain",
+          "v": "第一段 init：挂载 /dev、/proc、/sys 等基础文件系统，建立最小运行环境。"
+        },
+        {
+          "k": "selinux_setup",
+          "v": "第二段 init 的 argv。SetupSelinux → SelinuxInitialize，加载并应用 SELinux 策略。"
+        },
+        {
+          "k": "SecondStageMain",
+          "v": "第三段 init：初始化属性系统、解析 rc、触发 early-init/init/late-init、进入事件循环。"
+        },
+        {
+          "k": "execv",
+          "v": "用新程序替换当前进程映像。init 用它「重启自己」，从而切换阶段而保持 PID 1 不变。"
+        },
+        {
+          "k": "属性触发",
+          "v": "on property:xxx=yyy 语法。属性变化会唤醒 init 执行对应动作，是 Android 启动编排的核心机制。"
+        }
+      ],
+      "points": [
+        "init 是内核启动的第一个用户态进程（PID 1），但它要跑三个阶段，靠 argv 区分：无参进 FirstStageMain，带 selinux_setup 进 SetupSelinux，带 second_stage 进 SecondStageMain。",
+        "用 execv 而不是 fork 是有意的：PID 1 必须一直是同一个进程，否则信号处理、孤儿进程回收、属性服务都会失去依附。",
+        "第一段只做「能跑起来」的最小动作：挂载 /dev、/dev/pts、/dev/socket、/proc、/sys、/dev/kmsg 等，任何一步失败都只能以 panic 收场。",
+        "第二段只做安全：加载 SELinux 策略（可能来自 /odm 或 /vendor 的 split policy），然后立即 exec 进入第三段，让策略从这一刻开始生效。",
+        "第三段才是我们熟悉的 init：property_init 建属性区、LoadBootScripts 解析 rc、QueueEventTrigger 依次触发 early-init/init/late-init，然后 while + epoll 常驻。"
+      ],
+      "steps": [
+        {
+          "t": "内核把控制权交给 init",
+          "d": "内核启动完成后执行 /system/bin/init。此刻还没有 /data、没有属性服务、没有 SELinux，只有内核挂好的 rootfs。"
+        },
+        {
+          "t": "第一段：先把世界搭起来",
+          "d": "FirstStageMain 创建设备节点、挂载 tmpfs 与 proc/sys，把 /dev/kmsg 打开用于日志。这一步的失败几乎无法恢复，代码里用 CHECKCALL 宏统一收集错误。"
+        },
+        {
+          "t": "第一次 exec：切到安全阶段",
+          "d": "第一段末尾 execv(\"/system/bin/init\", {\"selinux_setup\"})。用 exec 是为了保持 PID 1 不变，同时把「加载策略」这件事放到一个干净的上下文里做。"
+        },
+        {
+          "t": "第二段：装 SELinux",
+          "d": "SetupSelinux → SelinuxInitialize → LoadPolicy/LoadSplitPolicy，从 /odm 或 /vendor 取策略文件。策略生效后再 execv 到 second_stage。"
+        },
+        {
+          "t": "第三段：解析 rc 与属性",
+          "d": "property_init 初始化属性区，LoadBootScripts 解析 init.rc 与各目录下的 rc，QueueEventTrigger 把 early-init / init / late-init 依次排进队列。"
+        },
+        {
+          "t": "进入常驻循环",
+          "d": "while(true) 里执行队列中的命令并 epoll 等待属性变化与信号。从这一刻起，init 变成「事件驱动的调度员」，后面所有服务都由它拉起与重启。"
+        }
+      ],
+      "code": {
+        "title": "init 主函数的三段分派（原书 P107–P118 整理）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P107-P118（system/core/init/init.cpp）\n\nint main(int argc, char** argv) {\n    if (!strcmp(basename(argv[0]), \"ueventd\"))  return ueventd_main(argc, argv);\n    if (!strcmp(basename(argv[0]), \"watchdogd\")) return watchdogd_main(argc, argv);\n\n    if (argc > 1 && !strcmp(argv[1], \"subcontext\")) { ... }\n    else if (argc > 1 && !strcmp(argv[1], \"selinux_setup\"))\n        return SetupSelinux(argv);          // 第二段：装载 SELinux 策略\n    else if (argc > 1 && !strcmp(argv[1], \"second_stage\"))\n        return SecondStageMain(argc, argv); // 第三段：解析 rc + 事件循环\n\n    return FirstStageMain(argc, argv);      // 第一段：挂载基础文件系统\n}\n\n// 第一段结尾\nconst char* path = \"/system/bin/init\";\nconst char* args[] = {path, \"selinux_setup\", nullptr};\nexecv(path, const_cast<char**>(args));   // 通过 exec 来启动 init 进程\n\n// 第二段结尾\nconst char* args[] = {path, \"second_stage\", nullptr};\nexecv(path, const_cast<char**>(args));",
+        "note": "读这段代码要抓住「argv 决定身份」：同一个二进制，靠第二个参数切换阶段。所以你在 logcat/串口里看到 selinux_setup 或 second_stage 字样，就知道 init 走到了哪一段。"
+      },
+      "car": "车机上 init 多做两件事：解析 init.car.rc 建 /data/system/car，以及在 CarService 起来后打一条 bootstat。这两处增量都在第三段，所以排查「车机特有的目录没建出来」，第一步就是确认 second stage 是否完整跑完。",
+      "pitfalls": [
+        "以为 init 只启动一次。它是「一个二进制三次执行」，每次职责完全不同，日志里的阶段名就是线索。",
+        "以为 execv 是多余设计。保持 PID 1 不变是硬约束，fork 出新进程会让信号与孤儿回收失去依附。",
+        "把 rc 解析放在第一段。第一段连 /system 都还没挂好，谈不上解析 rc；顺序是挂载 → 安全 → 解析。"
+      ],
+      "quiz": [
+        {
+          "q": "init 的第几段负责加载 SELinux 策略？",
+          "o": [
+            "第一段 FirstStageMain",
+            "第二段 SetupSelinux（argv 为 selinux_setup）",
+            "第三段 SecondStageMain"
+          ],
+          "a": 1,
+          "w": "三段顺序是 FirstStageMain（挂载）→ SetupSelinux（加载策略）→ SecondStageMain（解析 rc 与事件循环），靠 argv 分派。"
+        },
+        {
+          "q": "为什么用 execv 切换阶段而不是 fork 新进程？",
+          "o": [
+            "为了省内存",
+            "为了保持 PID 1 是同一个进程",
+            "因为 fork 在 init 里不可用"
+          ],
+          "a": 1,
+          "w": "init 必须是常驻的 PID 1；exec 替换自身映像但保持 PID 不变，阶段切换后信号处理与孤儿回收仍然有依附。"
+        },
+        {
+          "q": "第三段 init 的常驻模型是？",
+          "o": [
+            "轮询 /proc 状态",
+            "属性初始化 + 解析 rc + 队列触发 + epoll 等待",
+            "定时重启所有服务"
+          ],
+          "a": 1,
+          "w": "property_init → LoadBootScripts → QueueEventTrigger(early-init/init/late-init) → while(true) 执行队列命令并 epoll 等待属性与信号。"
+        }
+      ],
+      "task": "用 adb shell 查看你设备上 init 相关的 rc 文件（ls /system/etc/init | head），随便挑一个服务，画出它从 rc 到被拉起的过程（on 触发器 → service 定义 → 启动）。",
+      "recap": [
+        "init 是一个二进制执行三次：挂载、加载 SELinux、解析 rc。",
+        "用 exec 而不是 fork，是为了保住 PID 1 这个身份。",
+        "第三段之后 init 变成事件驱动调度员，服务由它拉起与重启。"
+      ]
+    },
+    {
+      "id": "s19-02",
+      "title": "first stage 与 SELinux：挂载清单、split policy 与 enforce 的坑",
+      "from": [
+        2
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "改了一行 SELinux 策略，设备直接进 fastboot——因为策略加载失败时，init 连报错的机会都没有。",
+      "scene": "你在调试一个 avc denied，想图省事关掉 enforce，结果重启后设备反复重启。这一课讲清两件事：first stage 到底挂了哪些东西、以及 SELinux 策略是从哪几个目录找出来的。",
+      "analogy": "first stage 像给房子通水电：水管（/dev）、电表（/sys）、下水道（/proc）都得先接好，后面才能住人。SELinux 像门禁系统：门禁装错了，不是「某个房间进不去」，而是整栋楼的人都被锁在外面。",
+      "goal": "能列出 first stage 的关键挂载点及用途；能说出 SELinux 策略的加载链与 split policy 的查找顺序；能解释为什么「关 enforce」在开发期是坑。",
+      "terms": [
+        {
+          "k": "/dev/kmsg",
+          "v": "内核日志设备，first stage 用 makedev(1,11) 打开它，之后内核日志可以通过它读出来。"
+        },
+        {
+          "k": "hidepid=2",
+          "v": "挂载 /proc 时的选项，隐藏其他进程的信息，配合 gid=readproc 只允许特定组读取。"
+        },
+        {
+          "k": "split policy",
+          "v": "把策略拆成 system 与 vendor/odm 两部分，便于分区独立升级；LoadSplitPolicy 负责拼装。"
+        },
+        {
+          "k": "/odm/etc/selinux",
+          "v": "ODM 分区上的策略目录，查找优先级高于 /vendor/etc/selinux，用于覆盖 vendor 策略。"
+        },
+        {
+          "k": "security_setenforce",
+          "v": "切换 enforce/permissive 的接口。失败时可能表现为直接重启或进入 fastboot。"
+        }
+      ],
+      "points": [
+        "first stage 的挂载清单是一张「最小可运行环境」表：/dev（tmpfs）、/dev/pts、/dev/socket、/proc（hidepid=2, gid=readproc）、/sys、/sys/fs/selinux、/dev/kmsg、/mnt、/apex、/debug_ramdisk。少一个，后面某处就会以奇怪的方式失败。",
+        "挂载失败的错误收集靠 CHECKCALL 宏：不是每处都 panic，而是把错误攒起来统一处理，这样一次能报出多个问题而不是反复重启逐个撞。",
+        "Android 10 是 ramdisk 的分水岭：ramdisk 内容被替换为第一阶段的 init 可执行文件，与旧 ramdisk 启动方式不兼容。升级时混用旧 ramdisk，症状就是起不来。",
+        "SELinux 加载链是 SetupSelinux → SelinuxInitialize → LoadPolicy → LoadSplitPolicy → FindPrecompiledSplitPolicy → selinux_android_load_policy_from_fd，策略目录优先 /odm/etc/selinux，其次 /vendor/etc/selinux。",
+        "开发期关 enforce 是坑：策略加载本身失败时，设备可能直接进 fastboot 或循环重启，你连 adb 都连不上；正确做法是改策略或临时用 permissive 域，而不是整机放开。"
+      ],
+      "steps": [
+        {
+          "t": "先建最小文件系统",
+          "d": "挂载 /dev 为 tmpfs，再建 /dev/pts、/dev/socket；挂载 /proc 并加 hidepid=2 与 gid=readproc，限制进程信息可见性。"
+        },
+        {
+          "t": "接上内核接口",
+          "d": "挂载 /sys、/sys/fs/selinux；用 makedev(1,11) 打开 /dev/kmsg，之后内核日志就能被 init 读取并转发。"
+        },
+        {
+          "t": "准备后续阶段要用的目录",
+          "d": "挂载 /mnt、/apex、/debug_ramdisk。apex 关系到模块化系统组件，debug_ramdisk 关系到调试能力。"
+        },
+        {
+          "t": "切到 SELinux 阶段",
+          "d": "execv 到 selinux_setup，进入 SetupSelinux。此阶段只做一件事：把策略装好并在进程上生效。"
+        },
+        {
+          "t": "找策略文件",
+          "d": "LoadPolicy 先看 /odm/etc/selinux（优先级高），再看 /vendor/etc/selinux；split policy 由 LoadSplitPolicy / FindPrecompiledSplitPolicy 拼装。"
+        },
+        {
+          "t": "别轻易关 enforce",
+          "d": "整机 setenforce 0 只是把违规变成日志，不解决策略缺失；而策略没装好时更惨——设备可能直接进 fastboot，连日志都拿不到。"
+        }
+      ],
+      "code": {
+        "title": "first stage 挂载与 SELinux 加载链（原书 P109–P114）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P109-P114\n\n# first stage 挂载（顺序即依赖）\n/dev                 tmpfs\n/dev/pts             devpts\n/dev/socket          tmpfs\n/proc                proc  hidepid=2,gid=readproc\n/sys                 sysfs\n/sys/fs/selinux      selinuxfs\n/dev/kmsg            makedev(1, 11)\n/mnt  /apex  /debug_ramdisk\n\n# 错误收集\n#define CHECKCALL(x) if ((x) != 0) PLOG(FATAL) << #x << \" failed\"\n\n# SELinux 加载链\nSetupSelinux -> SelinuxInitialize -> LoadPolicy -> LoadSplitPolicy\n             -> FindPrecompiledSplitPolicy -> selinux_android_load_policy_from_fd\n\n# 策略目录优先级\n/odm/etc/selinux     优先（可覆盖 vendor）\n/vendor/etc/selinux  其次\n\n# 典型坑（原文）\nAndroid 11 User 版：security_setenforce(false) failed: Invalid argument\n  -> 直接进 fastboot",
+        "note": "记住两件事：first stage 的挂载顺序就是依赖顺序（/dev 没挂好，/dev/kmsg 就打不开）；SELinux 策略是按目录优先级拼出来的，odm 覆盖 vendor。改策略前先确认自己改的是哪一层。"
+      },
+      "car": "车厂定制常把策略放在 odm 分区以覆盖 vendor，这也是「同一个 vendor 镜像配不同车型」的常见手法。排查 avc denied 时先确认策略来自哪个目录，否则你改的文件可能根本没被加载。",
+      "pitfalls": [
+        "以为关掉 enforce 就万事大吉。它只把拒绝变成日志，不解决策略缺失；策略加载失败时设备还可能直接进 fastboot。",
+        "只改 /vendor 下的策略。odm 优先级更高，改错了层会被静默覆盖。",
+        "忽略 Android 10 的 ramdisk 变更。新旧 ramdisk 混用会起不来，且报错往往指向别处。"
+      ],
+      "quiz": [
+        {
+          "q": "first stage 挂载 /proc 时常用的选项是？",
+          "o": [
+            "hidepid=2,gid=readproc",
+            "ro,noexec",
+            "size=4g"
+          ],
+          "a": 0,
+          "w": "hidepid=2 隐藏其他进程信息，gid=readproc 限定可读组，是 Android 上 /proc 的标准挂载参数。"
+        },
+        {
+          "q": "SELinux 策略目录的优先级是？",
+          "o": [
+            "/vendor/etc/selinux 高于 /odm/etc/selinux",
+            "/odm/etc/selinux 高于 /vendor/etc/selinux",
+            "两者等价，随机选"
+          ],
+          "a": 1,
+          "w": "加载链先看 odm 再看 vendor，odm 可覆盖 vendor 的策略——这也是同一 vendor 镜像适配多车型的常用手法。"
+        },
+        {
+          "q": "开发期整机 setenforce 0 的主要问题是？",
+          "o": [
+            "会让系统变慢",
+            "只把拒绝变成日志，不解决策略缺失；策略加载失败时还可能直接进 fastboot",
+            "会导致数据丢失"
+          ],
+          "a": 1,
+          "w": "关 enforce 不是修复，只是降级；若策略本身没装好，设备可能连 adb 都起不来，正确做法是改策略或限定 permissive 域。"
+        }
+      ],
+      "task": "在你设备上执行 adb shell ls -Z /system/bin/init，记录它的 SELinux 上下文；再执行 getenforce 看当前模式。然后解释：如果 init 的上下文标错，会在启动的哪一步出问题？",
+      "recap": [
+        "first stage 只做一件事：把最小文件系统挂好。",
+        "SELinux 策略按 odm → vendor 的优先级拼装，改错层等于白改。",
+        "关 enforce 不是修复：策略没装好时，设备可能直接进 fastboot。"
+      ]
+    },
+    {
+      "id": "s19-03",
+      "title": "second stage：解析 rc、属性触发与两个 car 专属文件",
+      "from": [
+        3
+      ],
+      "level": "进阶",
+      "minutes": 23,
+      "hook": "除了 init.rc，init 还会解析 init.car.rc 与 init.bootstat.rc——车机与手机的差异，从这一行就开始了。",
+      "scene": "你要在开机时建一个车机专用目录，并且希望「CarService 起来后」才记录一条启动耗时。这两件事都不能写在自己的 App 里——它们的正确位置在 rc 文件与属性触发里。",
+      "analogy": "rc 文件像一份「开机值班表」：什么时候（trigger）谁（service）做什么（command）。属性触发则是「等某个灯亮了再行动」——不靠时间点，靠状态。",
+      "goal": "能说清 LoadBootScripts 的解析范围与 QueueEventTrigger 的触发顺序；能写出一个 on property: 触发块；能说出 init.car.rc 与 init.bootstat.rc 各自做了什么。",
+      "terms": [
+        {
+          "k": "LoadBootScripts",
+          "v": "解析 init.rc 及各目录下的 *.rc，把 service / on / import 等段落建成内存中的动作表。"
+        },
+        {
+          "k": "QueueEventTrigger",
+          "v": "把触发器（early-init、init、late-init）排进执行队列，由主循环按序执行。"
+        },
+        {
+          "k": "init.car.rc",
+          "v": "AAOS 增加的 rc：在 on post-fs-data 阶段建 /data/system/car 目录，权限 0700，属主 system:system。"
+        },
+        {
+          "k": "init.bootstat.rc",
+          "v": "AAOS 增加的 rc：on property:boot.car_service_created=1 时调用 bootstat -r car_service_created 记录启动里程碑。"
+        },
+        {
+          "k": "post-fs-data",
+          "v": "init 的一个标准触发器，在 /data 挂载并完成基本准备后触发，适合做数据目录初始化。"
+        }
+      ],
+      "points": [
+        "third stage 的解析顺序是「先属性、再脚本、再触发」：property_init 建属性区 → LoadBootScripts 解析 rc → QueueEventTrigger 依次排队 early-init / init / late-init。",
+        "rc 的解析范围不止 /system/etc/init：还包括 /vendor/etc/init、/odm/etc/init 等分区目录，这就是「同一套系统不同车型行为不同」的落点。",
+        "init.car.rc 做的事很具体：on post-fs-data 时 mkdir /data/system/car 0700 system system，为 car 数据落盘准备目录。手机 AOSP 没有这个文件。",
+        "init.bootstat.rc 用属性触发做打点：on property:boot.car_service_created=1 时执行 bootstat -r car_service_created，把「CarService 已创建」记成启动里程碑。",
+        "属性触发比时间点可靠：CarService 什么时候起来取决于设备性能与配置，用属性触发才能在正确时刻打点，而不是靠 sleep 猜。"
+      ],
+      "steps": [
+        {
+          "t": "先建属性区",
+          "d": "property_init 建立共享内存属性区，之后所有 setprop/getprop 才有落点。属性是 Android 启动编排的「状态总线」。"
+        },
+        {
+          "t": "解析全部 rc",
+          "d": "LoadBootScripts 依次读 /system/etc/init、/vendor/etc/init、/odm/etc/init 等目录，把 service 与 on 段落建表。分区越多，行为差异越多。"
+        },
+        {
+          "t": "排队触发器",
+          "d": "QueueEventTrigger 依次排入 early-init、init、late-init。排队意味着「顺序执行」，前一个触发块里的命令跑完才轮到下一个。"
+        },
+        {
+          "t": "进事件循环",
+          "d": "while(true) 执行队列命令并 epoll 等待。属性变化、子进程退出、信号都会唤醒它，init 由此变成常驻调度器。"
+        },
+        {
+          "t": "看 car 专属的两个文件",
+          "d": "init.car.rc 在 post-fs-data 建 /data/system/car；init.bootstat.rc 监听 boot.car_service_created=1 打点。两处都在第三段生效。"
+        },
+        {
+          "t": "验证方法",
+          "d": "adb shell ls -ld /data/system/car 看目录与权限；adb shell getprop boot.car_service_created 看是否已置 1。两个都对，说明这段链路通了。"
+        }
+      ],
+      "code": {
+        "title": "car 专属 rc 与触发顺序（原书 P118、P665 段）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P118\n\n# 第三段主流程\nproperty_init();\nLoadBootScripts(am, sm);\nam.QueueEventTrigger(\"early-init\");\nam.QueueEventTrigger(\"init\");\nam.QueueEventTrigger(\"late-init\");\nwhile (true) { ExecuteOneCommand(); epoll.Wait(); }\n\n# init.car.rc（AAOS 增量，手机无此文件）\non post-fs-data\n    mkdir /data/system/car 0700 system system\n\n# init.bootstat.rc（AAOS 增量）\non property:boot.car_service_created=1\n    exec - system log -- /system/bin/bootstat -r car_service_created\n\n# 验证\nadb shell ls -ld /data/system/car      # drwx------ system system\nadb shell getprop boot.car_service_created   # 1",
+        "note": "这两个文件是「车机与手机启动链差异」最容易被忽略、又最容易验证的部分：目录在不在、属性是不是 1，两条命令就能确认。面试时能说出这两个文件名，比背一堆函数名更有说服力。"
+      },
+      "car": "量产项目里，这类 rc 增量常被用来做车型差异化：不同配置挂不同目录、不同分区起不同服务。理解「rc 是按分区目录叠加的」，你就明白为什么同一个系统镜像在不同车型上行为不同。",
+      "pitfalls": [
+        "把 rc 解析当成只读 init.rc。vendor 与 odm 目录下的 rc 同样会被解析，行为差异常出在那里。",
+        "用 sleep 代替属性触发。CarService 起来的时间不确定，靠固定延时打点必然不准。",
+        "在 App 里建 /data/system/car。这个目录要在 post-fs-data 阶段由 init 建，App 起来时早已错过时机。"
+      ],
+      "quiz": [
+        {
+          "q": "init.car.rc 在什么阶段建 /data/system/car？",
+          "o": [
+            "on early-init",
+            "on post-fs-data",
+            "on boot"
+          ],
+          "a": 1,
+          "w": "原文：init.car.rc 在 on post-fs-data 执行 mkdir /data/system/car 0700 system system，为 car 数据落盘准备目录。"
+        },
+        {
+          "q": "init.bootstat.rc 的触发条件是？",
+          "o": [
+            "on property:boot.car_service_created=1",
+            "定时器到期",
+            "on charger"
+          ],
+          "a": 0,
+          "w": "它监听 boot.car_service_created 属性置 1，然后执行 bootstat -r car_service_created 记录启动里程碑。"
+        },
+        {
+          "q": "third stage 的正确顺序是？",
+          "o": [
+            "解析 rc → 建属性区 → 触发事件",
+            "建属性区 → 解析 rc → 排队触发 → 事件循环",
+            "触发事件 → 解析 rc → 建属性区"
+          ],
+          "a": 1,
+          "w": "property_init → LoadBootScripts → QueueEventTrigger(early-init/init/late-init) → while + epoll，顺序错了属性与 rc 都会失效。"
+        }
+      ],
+      "task": "用 adb 验证两条：ls -ld /data/system/car 与 getprop boot.car_service_created。如果目录不存在，说明 init.car.rc 没生效——请列出三个可能原因（文件不在、触发器没到、权限被策略拒绝）。",
+      "recap": [
+        "third stage 顺序固定：属性 → rc → 触发 → 事件循环。",
+        "rc 按分区目录叠加，车型差异常藏在 vendor/odm 的 rc 里。",
+        "car 的两个增量：建目录（post-fs-data）与属性打点（bootstat）。"
+      ]
+    },
+    {
+      "id": "s19-04",
+      "title": "Zygote：app_main 到 ZygoteInit 的三段跳",
+      "from": [
+        4
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "zygote 进程名不是天生的：app_process 启动后，靠 setArgv0 把自己改名成 zygote64。",
+      "scene": "面试官问：「Zygote 是怎么起来的？它和普通进程有什么不同？」标准答案不是「fork 出来的」，而是「由 init 起、经 app_process 改名、在 Java 层完成 preload 后才开始 fork」。",
+      "analogy": "Zygote 像一条已经烤好的面包胚：所有 App 都是从这个胚上切下来的一片，切完只需加自己的配料（自己的类与资源）。预烤这一步（preload）就是为了让切下来的片能立刻用。",
+      "goal": "能按顺序说出 init.rc 里的 zygote service 定义、app_main 的三个动作、ZygoteInit.main 的四件事；能解释 setArgv0 改名与 gRegJNI 注册的意义。",
+      "terms": [
+        {
+          "k": "app_process64",
+          "v": "zygote 的可执行文件。init.rc 里以 --zygote --start-system-server 等参数启动它。"
+        },
+        {
+          "k": "setArgv0",
+          "v": "把进程的命令行名改成 zygote/zygote64，使 ps 与 /proc 里显示为 zygote，而不是 app_process。"
+        },
+        {
+          "k": "AndroidRuntime::start",
+          "v": "启动 ART 虚拟机（startVm）、注册 JNI（startReg）、再调用 Java 侧入口（ZygoteInit.main）。"
+        },
+        {
+          "k": "gRegJNI",
+          "v": "框架 native 方法的注册表，startReg 时批量注册；注册失败会直接导致进程 abort。"
+        },
+        {
+          "k": "runSelectLoop",
+          "v": "ZygoteInit 的常驻循环，用 socket 接收 fork 请求，收到后 fork 并返回新进程。"
+        }
+      ],
+      "points": [
+        "init.rc 里的 zygote service 定义决定了它的启动方式：/system/bin/app_process64 -Xzygote /system/bin --zygote --start-system-server --socket-name=zygote，并在 onrestart 时重启 audioserver、cameraserver、media、netd 等关键服务。",
+        "app_main 的第一件事是改名：setArgv0 把进程名改为 zygote/zygote64。这不是装饰——很多脚本与监控都按进程名判断，改名是契约的一部分。",
+        "第二件事是起虚拟机并注册 JNI：AndroidRuntime::start 里依次 startVm、startReg（批量注册 gRegJNI）、然后用 CallStaticVoidMethod 进入 Java 的 ZygoteInit.main。",
+        "第三件事才在 Java 层：ZygoteInit.main 做 preload（预加载类与资源）、forkSystemServer、最后 runSelectLoop 常驻等待 fork 请求。",
+        "「Zygote 预加载」的本质是共享：所有 App 进程 fork 自它，已加载的类与资源在写时复制下被共享，App 启动因此不必重新加载一遍框架。"
+      ],
+      "steps": [
+        {
+          "t": "init 读 rc 起服务",
+          "d": "init 解析到 zygote 的 service 定义，fork+exec 出 app_process64，并把 --zygote 等参数传进去。此刻它还是普通 native 进程。"
+        },
+        {
+          "t": "改名",
+          "d": "app_main 调 setArgv0，把进程名改成 zygote（64 位为 zygote64）。ps 里看到的名字从这一刻起变了。"
+        },
+        {
+          "t": "起虚拟机",
+          "d": "AndroidRuntime::start 调 startVm 创建 ART 虚拟机，再 startReg 注册 JNI。gRegJNI 表里任何一项注册失败，进程都会 abort。"
+        },
+        {
+          "t": "进 Java 入口",
+          "d": "通过 CallStaticVoidMethod 调用 ZygoteInit.main，控制权交给 Java 层。从这里开始才是我们熟悉的 Zygote 逻辑。"
+        },
+        {
+          "t": "预加载",
+          "d": "preload 加载预置类、图片与颜色资源、若干 native 库并初始化 webview，目的是让后续 fork 出的 App 进程启动更快。"
+        },
+        {
+          "t": "常驻待命",
+          "d": "forkSystemServer 拉起 system_server 后，进入 runSelectLoop，用 socket 等待 AMS 的 fork 请求，每来一个就 fork 一个新进程。"
+        }
+      ],
+      "code": {
+        "title": "zygote 的 rc 定义与三段跳（原书 P120–P131）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P120-P131\n\n# init.zygote64_32.rc（节选）\nservice zygote /system/bin/app_process64 -Xzygote /system/bin --zygote \\\n        --start-system-server --socket-name=zygote\n    class_start_main\n    socket zygote stream 660 root system\n    onrestart restart audioserver\n    onrestart restart cameraserver\n    onrestart restart media\n    onrestart restart netd\n    onrestart restart wificond\n\n# 三段跳\napp_main.cpp: main()\n  setArgv0(\"zygote64\")                       // 改名\n  AndroidRuntime::start(\"com.android.internal.os.ZygoteInit\", ...)\n    -> startVm()                             // 起 ART\n    -> startReg()                            // 注册 gRegJNI\n    -> CallStaticVoidMethod(ZygoteInit.main)\n\nZygoteInit.main()\n  preload()          // 预加载类/资源/库/webview\n  forkSystemServer() // 拉起 system_server\n  runSelectLoop()    // 常驻等 fork 请求",
+        "note": "这条链路里最值得记的是「改名 + 起 VM + 进 Java」三件套的顺序。很多「zygote 起不来」的问题，日志里会停在 startReg 阶段——那是 JNI 注册失败，不是 Java 代码错。"
+      },
+      "car": "车机上 zygote 还有第二个实例：zygote_secondary（32 位），并带 --enable-lazy-preload 以加快启动。多 zygote 的存在意味着「App 可能跑在 32 位进程里」，调试时先确认进程位数再谈栈。",
+      "pitfalls": [
+        "以为 zygote 是内核或 init 直接 fork 的 Java 进程。它先是一个 native 进程（app_process），起完 VM 才进 Java。",
+        "忽略 setArgv0。进程名不对会导致按名字匹配的脚本、监控、权限规则全部失效。",
+        "把 startReg 失败当 Java 问题。那是 JNI 注册阶段，日志会显示 native registration 相关 abort。"
+      ],
+      "quiz": [
+        {
+          "q": "zygote 进程名是怎么变成 zygote64 的？",
+          "o": [
+            "由 init.rc 的 service 名决定",
+            "app_main 里调用 setArgv0 改名",
+            "编译时写死"
+          ],
+          "a": 1,
+          "w": "可执行文件是 app_process64，进程名由 setArgv0 改成 zygote64；ps 里看到的名字来自这一步。"
+        },
+        {
+          "q": "AndroidRuntime::start 的三件事顺序是？",
+          "o": [
+            "startVm → startReg → 调用 ZygoteInit.main",
+            "startReg → startVm → main",
+            "main → startVm → startReg"
+          ],
+          "a": 0,
+          "w": "先起虚拟机、再批量注册 JNI（gRegJNI），最后通过 CallStaticVoidMethod 进入 Java 侧入口。"
+        },
+        {
+          "q": "Zygote 预加载的根本目的是？",
+          "o": [
+            "让开机动画更快",
+            "让 fork 出的 App 进程共享已加载的类与资源，加快启动",
+            "减少安装包体积"
+          ],
+          "a": 1,
+          "w": "所有 App 进程 fork 自 Zygote，预加载的类与资源在写时复制下被共享，App 启动就不必重新加载框架。"
+        }
+      ],
+      "task": "用 adb shell ps -A | grep zygote 看有几个 zygote 进程、各自位数与参数，并解释 --enable-lazy-preload 解决了什么问题。",
+      "recap": [
+        "zygote 是 native 进程起家：app_process → 改名 → 起 VM → 进 Java。",
+        "startReg 失败会 abort，那是 JNI 注册问题不是业务代码问题。",
+        "preload 的目的是共享，让 App fork 后启动更快。"
+      ]
+    },
+    {
+      "id": "s19-05",
+      "title": "preload 的四类资源与 forkSystemServer 的硬编码参数",
+      "from": [
+        5
+      ],
+      "level": "进阶",
+      "minutes": 23,
+      "hook": "forkSystemServer 里写死了一串参数：--setuid=1000、--nice-name=system_server、还有一整套 capabilities。",
+      "scene": "你在看 ZygoteInit 源码，发现 forkSystemServer 直接拼了一串字符串参数去 fork。为什么要硬编码？换成配置不行吗？这一课从「预加载哪些东西」讲到「system_server 为什么必须拿这些身份」。",
+      "analogy": "preload 像开学前统一发的教材：全班都发同一套，谁需要再加就自己买。forkSystemServer 的参数像新员工的入职权限包：工号、门禁、系统账号一次配好，不能让他自己去申请。",
+      "goal": "能说出 preload 的四类资源及其目的；能复述 forkSystemServer 的关键参数与 capabilities 裁剪逻辑；能解释为什么这些参数不适合做成可配置。",
+      "terms": [
+        {
+          "k": "preloaded-classes",
+          "v": "/system/etc/preloaded-classes 列出的类清单，开机时被提前加载，App fork 后即可直接用。"
+        },
+        {
+          "k": "preloadResources",
+          "v": "预加载图片与颜色等资源，定义在 frameworks/base/core/res/res/values/arrays.xml。"
+        },
+        {
+          "k": "preloadSharedLibraries",
+          "v": "预加载 native 库，如 android、compiler_rt、jnigraphics 等。"
+        },
+        {
+          "k": "setuid/setgid 1000",
+          "v": "system_server 以 system 用户（uid 1000）运行，这是它能访问系统服务与文件的身份基础。"
+        },
+        {
+          "k": "capabilities",
+          "v": "Linux 能力集。forkSystemServer 按传入的 effective/permitted 掩码裁剪，只保留必要能力。"
+        }
+      ],
+      "points": [
+        "preload 分四类：预置类清单、图片与颜色资源、native 共享库、以及 webview 初始化。四类共同构成「App 出生时就带着的家当」。",
+        "预置类清单来自 /system/etc/preloaded-classes，是构建时生成的；改框架后这份清单会变，能直接影响开机时间与内存占用。",
+        "forkSystemServer 的参数是一串硬编码：--setuid=1000 --setgid=1000 --setgroups=1001,...,3010 --capabilities=... --nice-name=system_server --runtime-args。身份、组、能力、进程名一次给全。",
+        "capabilities 还会被裁剪：capabilities &= data[0].effective | data[1].effective << 32，只保留父进程实际拥有的能力，避免越权。",
+        "这些参数不适合做成配置：system_server 的身份是安全模型的一部分，允许配置等于允许提权；硬编码 + 编译期检查才是正确做法。"
+      ],
+      "steps": [
+        {
+          "t": "先看预置类",
+          "d": "preloadClasses 读 /system/etc/preloaded-classes，逐行加载。这份清单越大，开机越慢、内存越高，但对 App 启动越友好。"
+        },
+        {
+          "t": "再预置资源与库",
+          "d": "preloadResources 加载图片与颜色；preloadSharedLibraries 加载 android、compiler_rt、jnigraphics 等；随后初始化 webview。"
+        },
+        {
+          "t": "进入 forkSystemServer",
+          "d": "ZygoteInit.main 调 forkSystemServer，拼出一串参数：uid/gid 1000、补充组、能力掩码、nice-name、runtime-args。"
+        },
+        {
+          "t": "裁剪能力",
+          "d": "capabilities 与父进程的实际有效能力做按位与，确保子进程不会拿到 zygote 没有的能力，这是最小权限原则的落地。"
+        },
+        {
+          "t": "fork 并等待",
+          "d": "fork 后子进程执行 handleSystemServerProcess 进入 system_server；父进程继续 runSelectLoop，等待后续 App 的 fork 请求。"
+        },
+        {
+          "t": "理解硬编码的理由",
+          "d": "身份与能力一旦可配置，就等于把提权入口开放给配置错误；这类安全边界必须由代码固定，而不是交给运行时。"
+        }
+      ],
+      "code": {
+        "title": "preload 四类资源与 forkSystemServer 参数（原书 P130–P133）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P130-P133\n\n# preload 四类\n1 preloadClasses()         /system/etc/preloaded-classes\n2 preloadResources()       frameworks/base/core/res/res/values/arrays.xml（图片/颜色）\n3 preloadSharedLibraries() android / compiler_rt / jnigraphics ...\n4 WebViewFactory           webview 初始化\n\n# forkSystemServer 硬编码参数\n--setuid=1000\n--setgid=1000\n--setgroups=1001,1002,...,3010\n--capabilities=0x...\n--nice-name=system_server\n--runtime-args\n\n# 能力裁剪\ncapabilities &= data[0].effective | data[1].effective << 32;\n\n# 进入 system_server\nZygoteInit.handleSystemServerProcess() -> SystemServer.main()",
+        "note": "看这段要意识到「安全边界写在代码里」：uid、gid、补充组、capabilities、进程名全部固定。谁想改，就得改代码并重新编译——这正是设计意图。"
+      },
+      "car": "车机上 system_server 的权限边界更敏感：它决定谁能读车辆信号、谁能改音频区域。理解 capabilities 裁剪，你就明白为什么某些「直接读 /dev 节点」的骚操作在多用户车机上会被拒。",
+      "pitfalls": [
+        "以为 preload 越多越好。预置类越多开机越慢、内存越高，是明确的取舍，不是越多越省事。",
+        "以为 forkSystemServer 的参数可以配。身份与能力属于安全边界，可配置等于可提权。",
+        "忽略 capabilities 裁剪。子进程只拿到父进程实际拥有的能力，父进程能力缺失会直接导致 system_server 功能异常。"
+      ],
+      "quiz": [
+        {
+          "q": "preload 的资源不包括下列哪一类？",
+          "o": [
+            "预置类清单",
+            "图片与颜色资源",
+            "用户安装的第三方 APK"
+          ],
+          "a": 2,
+          "w": "preload 只处理系统侧四类：预置类、资源、native 库、webview 初始化；用户 APK 不参与。"
+        },
+        {
+          "q": "forkSystemServer 里 capabilities 的处理方式是？",
+          "o": [
+            "直接给全部能力",
+            "与父进程实际有效能力按位与裁剪",
+            "随机分配"
+          ],
+          "a": 1,
+          "w": "原文：capabilities &= data[0].effective | data[1].effective << 32，只保留父进程实际拥有的能力，遵循最小权限。"
+        },
+        {
+          "q": "system_server 以哪个 uid 运行？",
+          "o": [
+            "0（root）",
+            "1000（system）",
+            "2000（shell）"
+          ],
+          "a": 1,
+          "w": "forkSystemServer 明确 --setuid=1000 --setgid=1000，即 system 用户；root 权限通过 capabilities 精细发放而不是直接用 uid 0。"
+        }
+      ],
+      "task": "在设备上执行 wc -l /system/etc/preloaded-classes，记录行数；再执行 dumpsys meminfo | head -20 看 Zygote 的内存占用。两者放在一起，你就能对「预加载的代价」有具体感受。",
+      "recap": [
+        "preload 四类：类清单、资源、native 库、webview。",
+        "forkSystemServer 的身份、组、能力全部硬编码，属于安全边界。",
+        "capabilities 会与父进程实际能力做与运算，最小权限落地。"
+      ]
+    },
+    {
+      "id": "s19-06",
+      "title": "SystemServer 的三座大山与 boot phase 阶梯",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 26,
+      "hook": "system_server 把上百个服务塞进三个函数：bootstrap、core、other。顺序错了，服务之间就互相找不到。",
+      "scene": "你加了一个系统服务，启动时总报「依赖的服务为 null」。这一课讲清 SystemServer 的三段分工与 boot phase 阶梯——服务不是随便 startService 就行，它还受「阶段」约束。",
+      "analogy": "三座大山像盖楼的三道工序：先打地基（bootstrap，AMS/PMS 这些谁也离不开的），再装水电（core，电池、用量统计），最后装修（other，窗口、通知、蓝牙）。地基没打完就装修，必然返工。",
+      "goal": "能说出 startBootstrapServices / startCoreServices / startOtherServices 各自负责哪些服务；能按顺序背出 boot phase 阶梯；能解释为什么汽车相关服务要放在 other 阶段、且必须在 AMS ready 之后。",
+      "terms": [
+        {
+          "k": "startBootstrapServices",
+          "v": "第一批：Watchdog、Installer、DeviceIdentifiersPolicy、UriGrants、ATMS/AMS、Power、Thermal、RecoverySystem、Lights、Display、PMS、UserManager。"
+        },
+        {
+          "k": "startCoreServices",
+          "v": "第二批：Battery、UsageStats、WebView、CachedDeviceState、BinderCallsStats、LooperStats、Rollback、Bugreport、GPU。"
+        },
+        {
+          "k": "startOtherServices",
+          "v": "第三批：WMS、DropBox、蓝牙、Wi-Fi、通知、音频等大量业务服务。"
+        },
+        {
+          "k": "PHASE_ACTIVITY_MANAGER_READY（550）",
+          "v": "AMS 就绪阶段。汽车相关服务在这一阶段之后才允许启动。"
+        },
+        {
+          "k": "PHASE_BOOT_COMPLETED",
+          "v": "开机完成阶段。多用户预创建、解锁通知等收尾逻辑在这里做。"
+        }
+      ],
+      "points": [
+        "三段的划分逻辑是依赖：bootstrap 里的 AMS/PMS 是几乎所有服务的前提；core 提供统计与监控类能力；other 才是业务服务，数量最多。",
+        "boot phase 是一条阶梯：PHASE_WAIT_FOR_DEFAULT_DISPLAY → PHASE_LOCK_SETTINGS_READY → PHASE_SYSTEM_SERVICES_READY(500) → PHASE_ACTIVITY_MANAGER_READY(550) → PHASE_DEVICE_SPECIFIC_SERVICES_READY → PHASE_THIRD_PARTY_APPS_CAN_START → PHASE_BOOT_COMPLETED。",
+        "服务启动不是「越早越好」：需要 AMS 的服务必须在 550 之后，需要第三方应用可用的必须在 THIRD_PARTY_APPS_CAN_START 之后，否则会拿到空引用。",
+        "汽车相关服务的位置很讲究：CarServiceHelperService 在 AMS.systemReady 回调里启动，位于 PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前——这个位置决定了它既能用 AMS，又比 UI 更早。",
+        "SystemServer 跑完所有阶段后调 Looper.loop() 常驻。也就是说，这个进程从开机到关机一直在跑，是所有系统服务的宿主。"
+      ],
+      "steps": [
+        {
+          "t": "先起 Watchdog 与基础设施",
+          "d": "Watchdog 用来监控系统服务是否卡死；Installer、DeviceIdentifiersPolicy、UriGrants 等为后续服务提供基础能力。任何一个挂了，开机就停在这里。"
+        },
+        {
+          "t": "起 ATMS/AMS 与 PMS",
+          "d": "ActivityTaskManagerService、ActivityManagerService、PackageManagerService 是「三座大山」的核心。它们起来后，才能谈「启动 Activity」与「解析组件」。"
+        },
+        {
+          "t": "起 core 组",
+          "d": "Battery、UsageStats、WebView、CachedDeviceState、BinderCallsStats、LooperStats、Rollback、Bugreport、GPU。这一组偏「观测与状态」，为业务服务提供统计与回滚能力。"
+        },
+        {
+          "t": "起 other 组",
+          "d": "WMS、DropBox、蓝牙、Wi-Fi、通知、音频等。业务服务的启动顺序在代码里是有讲究的，注释里常写「依赖 xxx，必须在其后」。"
+        },
+        {
+          "t": "走 boot phase 阶梯",
+          "d": "每个服务在 systemReady 里注册回调，按 phase 号依次被调用。汽车相关逻辑挂在 AMS ready 之后的阶段。"
+        },
+        {
+          "t": "进入 Looper",
+          "d": "所有阶段跑完，SystemServer 调 Looper.loop() 常驻。后续所有系统服务调用都在这条消息循环里执行。"
+        }
+      ],
+      "code": {
+        "title": "三段分工与 boot phase 阶梯（原书 P136–P154）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P136-P154\n\nstartBootstrapServices()\n  Watchdog / Installer / DeviceIdentifiersPolicy / UriGrants\n  ATMS + AMS / PowerManager / ThermalManager / RecoverySystem\n  Lights / DisplayManager / PackageManager / UserManager\n\nstartCoreServices()\n  Battery / UsageStats / WebView / CachedDeviceState\n  BinderCallsStats / LooperStats / Rollback / Bugreport / GPU\n\nstartOtherServices()\n  WindowManager / DropBox / Bluetooth / Wi-Fi / Notification / Audio …\n\n# boot phase 阶梯（数值即顺序）\nPHASE_WAIT_FOR_DEFAULT_DISPLAY\nPHASE_LOCK_SETTINGS_READY\nPHASE_SYSTEM_SERVICES_READY            500\nPHASE_ACTIVITY_MANAGER_READY           550\nPHASE_DEVICE_SPECIFIC_SERVICES_READY\nPHASE_THIRD_PARTY_APPS_CAN_START\nPHASE_BOOT_COMPLETED",
+        "note": "这个阶梯最实用的地方是「给自己的服务选位置」：需要 AMS 就放 550 之后，需要第三方应用可用就放 THIRD_PARTY_APPS_CAN_START 之后。位置选错，症状永远是「拿到的对象是 null」。"
+      },
+      "car": "车机加定制服务时最常见的错误就是把服务塞进 bootstrap，结果依赖的 AMS 还没 ready。正确做法是放 other 阶段并在 systemReady 回调里按 phase 注册，等 AMS 就绪后再做实际初始化。",
+      "pitfalls": [
+        "把服务塞进 bootstrap 图省事。bootstrap 阶段 AMS/PMS 都还没完全就绪，依赖它们的服务会拿到空引用。",
+        "以为 boot phase 只是通知。它是「允许做什么」的许可，阶段没到就做，等于绕过初始化顺序。",
+        "忽略 SystemServer 是常驻进程。它从开机跑到关机，任何泄漏都会累积成开机越久越卡。"
+      ],
+      "quiz": [
+        {
+          "q": "AMS/PMS 属于哪个阶段启动？",
+          "o": [
+            "startBootstrapServices",
+            "startCoreServices",
+            "startOtherServices"
+          ],
+          "a": 0,
+          "w": "ATMS/AMS、PMS、Power、UserManager 等都在 bootstrap 组，因为几乎所有其他服务都依赖它们。"
+        },
+        {
+          "q": "PHASE_ACTIVITY_MANAGER_READY 的数值是？",
+          "o": [
+            "500",
+            "550",
+            "1000"
+          ],
+          "a": 1,
+          "w": "阶梯中 PHASE_SYSTEM_SERVICES_READY 是 500，PHASE_ACTIVITY_MANAGER_READY 是 550，数值即顺序。"
+        },
+        {
+          "q": "需要「第三方应用已可启动」的服务应放在？",
+          "o": [
+            "PHASE_SYSTEM_SERVICES_READY 之前",
+            "PHASE_THIRD_PARTY_APPS_CAN_START 之后",
+            "PHASE_BOOT_COMPLETED 之后"
+          ],
+          "a": 1,
+          "w": "阶段名即语义：只有过了 THIRD_PARTY_APPS_CAN_START，第三方应用才可被拉起，相关服务应在此之后初始化。"
+        }
+      ],
+      "task": "在你项目的 SystemServer 里找出任意一个自定义服务，记录它在哪个函数启动、依赖哪些服务、注册在哪个 phase。然后判断这个位置是否合理。",
+      "recap": [
+        "三座大山按依赖分批：bootstrap → core → other。",
+        "boot phase 是许可阶梯，位置错了就是拿到 null。",
+        "SystemServer 常驻，任何泄漏都会随开机时长累积。"
+      ]
+    },
+    {
+      "id": "s19-07",
+      "title": "CarServiceHelperService：system_server 里那座「车载桥」",
+      "from": [
+        7
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "CarService 不在 system_server 里，它是个独立 APK 进程；把它拉起来并保持连通的，是 Helper 这个「桥」。",
+      "scene": "面试官问：「CarService 和 SystemServer 是什么关系？」很多人以为 CarService 就是 system_server 里的一个服务。实际上它是独立进程，中间隔着一个 CarServiceHelperService 与一次 bindService。这一课把这座桥的两端讲清。",
+      "analogy": "Helper 像驻外联络处：它属于总部（system_server），但常年跟外面那家公司（com.android.car 进程）打交道，负责签约（bindService）、监视对方是否倒闭（死亡回调），还自带一条专线（JNI 库）处理总部不方便出面的事。",
+      "goal": "能说清 CarServiceHelperService 的归属与职责；能解释为什么 CarService 要放到独立进程；能说出 handleCarServiceConnection / 崩溃处理与 car-framework-service-jni 的作用。",
+      "terms": [
+        {
+          "k": "CarServiceHelperService",
+          "v": "system_server 中的系统服务，全名 com.android.internal.car.CarServiceHelperService，负责拉起并守护 CarService。"
+        },
+        {
+          "k": "bindServiceAsUser",
+          "v": "以指定用户身份绑定服务。Helper 用它绑定 package=com.android.car、action=CAR_SERVICE_INTERFACE 的独立进程。"
+        },
+        {
+          "k": "handleCarServiceConnection",
+          "v": "绑定成功后的回调，拿到 ICarService 的 binder 代理；失败或断开时进入重试/降级路径。"
+        },
+        {
+          "k": "car-framework-service-jni",
+          "v": "Helper 加载的 JNI 库，提供 nativeForceSuspend 等 native 能力，实现车载特有的强制挂起。"
+        },
+        {
+          "k": "FEATURE_AUTOMOTIVE",
+          "v": "PackageManager 的系统特性标记。SystemServer 用它判断「这是不是一台车机」，从而决定是否拉起 car 服务。"
+        }
+      ],
+      "points": [
+        "它在 SystemServer.startOtherServices 里启动，位置很明确：AMS.systemReady 回调内、PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前。这个位置保证它能用 AMS，又比 UI 更早。",
+        "拉起是有条件的：if (mPackageManager.hasSystemFeature(FEATURE_AUTOMOTIVE)) 才 startService(CAR_SERVICE_HELPER_SERVICE_CLASS)。同一份系统镜像，靠这个特性开关区分手机与车机。",
+        "CarService 在独立进程：Helper 通过 bindServiceAsUser(intent, mCarServiceConnection, BIND_AUTO_CREATE, UserHandle.SYSTEM) 绑定 com.android.car，形成「系统服务 → 车控服务」的跨进程桥。",
+        "独立进程的理由是稳定性与权限：车控服务崩了不该拖垮 system_server；同时它可以按自己的权限模型访问车辆与音频硬件。",
+        "Helper 还多加载一个 JNI 库：System.loadLibrary(\"car-framework-service-jni\")，提供 nativeForceSuspend，用于车载特有的强制挂起（如休眠场景）。"
+      ],
+      "steps": [
+        {
+          "t": "先看触发条件",
+          "d": "SystemServer 在 startOtherServices 里判断 hasSystemFeature(FEATURE_AUTOMOTIVE)。是车机才继续，否则这段逻辑对手机完全不存在。"
+        },
+        {
+          "t": "看启动位置",
+          "d": "这段代码在 AMS.systemReady 的回调里，位于 PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前。位置决定了它的能力边界。"
+        },
+        {
+          "t": "看它怎么拉起 CarService",
+          "d": "构造一个带 action=CAR_SERVICE_INTERFACE、package=com.android.car 的 Intent，用 bindServiceAsUser 以 SYSTEM 用户身份绑定，并等待连接回调。"
+        },
+        {
+          "t": "看连接建立后做什么",
+          "d": "handleCarServiceConnection 里拿到 ICarService 代理，后续 system_server 需要车控能力时都通过这个代理跨进程调用。"
+        },
+        {
+          "t": "看异常路径",
+          "d": "CarService 崩溃或断开时，Helper 收到死亡回调并尝试重连；这段逻辑决定了「车控服务重启后系统还能不能用」。"
+        },
+        {
+          "t": "看 JNI 专线",
+          "d": "loadLibrary(\"car-framework-service-jni\") 提供 nativeForceSuspend 等能力，让 system_server 能直接做车载特有的挂起动作，而不必绕到 CarService。"
+        }
+      ],
+      "code": {
+        "title": "Helper 的启动与绑定（原书 P140、P151、P153–P154）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P140 / P151 / P153-P154\n\n// SystemServer.startOtherServices()\nif (mPackageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {\n    traceBeginAndSlog(\"StartCarServiceHelperService\");\n    mSystemServiceManager.startService(CAR_SERVICE_HELPER_SERVICE_CLASS);\n}\n\n// 常量\nCAR_SERVICE_HELPER_SERVICE_CLASS =\n    \"com.android.internal.car.CarServiceHelperService\";\n\n// frameworks/opt/car/services/src/com/android/internal/car/CarServiceHelperService.java\nSystem.loadLibrary(\"car-framework-service-jni\");   // nativeForceSuspend\n\nbindServiceAsUser(intent, mCarServiceConnection,\n                  Context.BIND_AUTO_CREATE, UserHandle.SYSTEM);\n// intent: package=com.android.car, action=CAR_SERVICE_INTERFACE\n\n// boot phase 内的 car 逻辑\nPHASE_THIRD_PARTY_APPS_CAN_START -> checkForCarServiceConnection() + setupAndStartUsers()\nPHASE_BOOT_COMPLETED             -> managePreCreatedUsers() + notifyAllUnlockedUsers()",
+        "note": "这段代码是 AAOS 与手机启动链最核心的分叉点：一个 hasSystemFeature 判断 + 一次 bindService。记住它所在的位置（AMS ready 之后、SystemUI 之前），就能推导出「为什么 CarService 拿不到 UI 相关资源」。"
+      },
+      "car": "量产项目里，Helper 常被用来做「车控服务不可用时的降级」：CarService 起不来，Helper 仍能让 system_server 启动完成，只是车辆相关功能不可用。这条设计让车机不至于因为车控服务崩溃而完全开不了机。",
+      "pitfalls": [
+        "以为 CarService 跑在 system_server 里。它是独立进程，通过 bindService 连接；跨进程意味着所有调用都有 Binder 开销与超时风险。",
+        "忽略 FEATURE_AUTOMOTIVE 开关。同一份镜像靠它区分手机与车机，排查「car 服务没起」先确认这个 feature 是否声明。",
+        "以为 Helper 只负责拉起。它还负责守护、重连与提供 nativeForceSuspend，职责比「启动器」多得多。"
+      ],
+      "quiz": [
+        {
+          "q": "CarServiceHelperService 运行在哪个进程？",
+          "o": [
+            "com.android.car 进程",
+            "system_server",
+            "独立的 native 进程"
+          ],
+          "a": 1,
+          "w": "Helper 是 system_server 里的系统服务；它通过 bindServiceAsUser 连接独立的 com.android.car 进程，形成跨进程桥。"
+        },
+        {
+          "q": "SystemServer 拉起 car 服务的判断条件是？",
+          "o": [
+            "Build.IS_DEBUGGABLE",
+            "hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)",
+            "屏幕尺寸大于 10 寸"
+          ],
+          "a": 1,
+          "w": "只有声明了 FEATURE_AUTOMOTIVE 的设备才会执行 StartCarServiceHelperService 这段逻辑，同一镜像由此区分手机与车机。"
+        },
+        {
+          "q": "car-framework-service-jni 提供的关键能力是？",
+          "o": [
+            "绘制界面",
+            "nativeForceSuspend 等车载特有挂起能力",
+            "网络代理"
+          ],
+          "a": 1,
+          "w": "Helper 加载该 JNI 库，主要提供 nativeForceSuspend 的实现，用于车载特有的强制挂起场景。"
+        }
+      ],
+      "task": "用 adb shell dumpsys activity services | grep -i car 看 CarService 是否在运行、运行在哪个进程；再用 pm list features | grep automotive 确认特性已声明。两条都通，说明桥是通的。",
+      "recap": [
+        "Helper 在 system_server，CarService 在独立进程，中间靠 bindService 连接。",
+        "是否拉起由 FEATURE_AUTOMOTIVE 决定，同一镜像区分手机与车机。",
+        "Helper 不止拉起，还负责守护、重连与 nativeForceSuspend。"
+      ]
+    },
+    {
+      "id": "s19-08",
+      "title": "CarService 与 ICarImpl：一次构造 30 多个服务的「车载版 system_server」",
+      "from": [
+        8
+      ],
+      "level": "进阶",
+      "minutes": 27,
+      "hook": "ICarImpl 的构造函数里排着 30 多个服务：从用户、电源、属性到音频、输入、投影、仪表——注释还特意写了「注意顺序」。",
+      "scene": "你打开 CarService 源码，发现它不是「一个服务」，而是一堆服务的容器。面试官问：「CarService 到底管什么？」标准答案是：它管的是「车机特有的那一整层系统服务」，相当于把 system_server 的职责在车域重演了一遍。",
+      "goal": "能列出 ICarImpl 里至少八类核心服务及各自职责；能解释为什么这里要强调初始化顺序；能说清 CarService 与 system_server 的职责分工。",
+      "analogy": "system_server 是「手机版总部」，ICarImpl 是「车机版总部」：管人（用户）、管电（电源）、管状态（属性、行驶状态）、管限制（UX 限制）、管设备（蓝牙、输入、音频、投影、仪表）。两边结构相似，管的东西不同。",
+      "terms": [
+        {
+          "k": "ICarImpl",
+          "v": "CarService 的核心实现，构造并初始化 30 多个 CarServiceBase 子类，对外通过 Binder 暴露。"
+        },
+        {
+          "k": "CarPropertyService",
+          "v": "车辆属性服务。缓存 Vehicle HAL 的属性列表，按权限过滤后下发，处理 get/set/subscribe。"
+        },
+        {
+          "k": "CarPowerManagementService",
+          "v": "电源管理。处理熄火、休眠、关机流程，与 VHAL 的电源状态联动。"
+        },
+        {
+          "k": "CarUxRestrictionsManagerService",
+          "v": "驾驶限制服务。根据行驶状态下发 UX 限制（如禁止复杂交互），是车机安全的关口。"
+        },
+        {
+          "k": "CarDrivingStateService",
+          "v": "行驶状态服务。把车速、挡位等信号归纳成 parked/idling/moving 等状态，供其他服务使用。"
+        },
+        {
+          "k": "InstrumentClusterService",
+          "v": "仪表服务。管理仪表显示与相关投屏逻辑，是多屏场景的关键。"
+        }
+      ],
+      "points": [
+        "ICarImpl 的角色是容器 + 编排：构造时 new 出 30 多个服务（用户、系统活动监控、电源、属性、行驶状态、UX 限制、包管理、蓝牙、输入、投影、车库模式、应用焦点、音频、夜间模式、固定 Activity、仪表、状态控制、统计、VMS、诊断、存储监控、配置、位置、可信设备、媒体、bugreport 等），再顺序 init。",
+        "顺序是硬约束：代码注释写着「Service depending on other service should be inited later」。比如 UX 限制依赖行驶状态，属性服务依赖 Vehicle HAL，颠倒就会拿到空对象。",
+        "CarPropertyService 的关键动作是「缓存 + 过滤」：init 时缓存 mHal.getPropertyList()，getPropertyList 时逐项用 hasPermission 按读权限过滤，再下发给调用方。",
+        "CarService 与 system_server 的分工清晰：通用 Android 能力（AMS/PMS/WMS）在 system_server；车域能力（电源、属性、行驶状态、UX 限制、音频区域、仪表）在 CarService。两者用 Binder 互调。",
+        "这种「独立进程 + 服务容器」的设计代价是跨进程开销与生命周期管理复杂度，收益是崩溃隔离与权限收敛——车控服务崩了不至于让整机重启。"
+      ],
+      "steps": [
+        {
+          "t": "先看入口",
+          "d": "CarService.onCreate 里第一步是 getVehicle() 拿 Vehicle HAL，随后 new ICarImpl(...)，把上下文、HAL、构造器传进去。"
+        },
+        {
+          "t": "看构造函数",
+          "d": "ICarImpl 构造时依次创建 30 多个服务对象，把它们放进 mAllServices 列表。此刻只是「建对象」，还没开始工作。"
+        },
+        {
+          "t": "看初始化顺序",
+          "d": "随后 for (CarServiceBase service : mAllServices) service.init()。注释明确提醒顺序敏感：依赖别人的服务要排在后面 init。"
+        },
+        {
+          "t": "看属性服务",
+          "d": "CarPropertyService.init 缓存 HAL 的属性列表；getPropertyList 时按读权限逐项过滤。这一层是「谁能看什么信号」的闸门。"
+        },
+        {
+          "t": "看权限与 SELinux",
+          "d": "每个调用都要过 Binder 权限检查与 SELinux 策略，属性访问还额外有 read/write 权限位，三层共同决定一次调用的成败。"
+        },
+        {
+          "t": "看多用户",
+          "d": "CarUserService 与 PerUserCarServiceHelper 处理多用户场景：不同用户看到的车辆能力可能不同，这与座舱多用户并发直接相关。"
+        }
+      ],
+      "code": {
+        "title": "CarService.onCreate 与 ICarImpl 的服务清单（原书 P155–P157）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P155-P157\n\n// CarService.onCreate()\ngetVehicle()                        // 取 Vehicle HAL\nnew ICarImpl(context, mVehicle, ...)\n  -> for (CarServiceBase s : mAllServices) s.init();\nlinkToDeath(mVehicle, mVehicleDeathRecipient)\nServiceManager.addService(\"car_service\", mICarImpl)\nServiceManager.addService(\"car_stats\", ...)\nSystemProperties.set(\"boot.car_service_created\", \"1\")\n\n// ICarImpl 构造的部分服务（30+）\nCarUserService                 SystemActivityMonitoringService\nCarPowerManagementService      CarPropertyService\nCarDrivingStateService         CarUxRestrictionsManagerService\nCarPackageManagerService       PerUserCarServiceHelper\nCarBluetoothService            CarInputService\nCarProjectionService           GarageModeService\nAppFocusService                CarAudioService\nCarNightService                FixedActivityService\nInstrumentClusterService       SystemStateControllerService\nCarStatsService                VMS 三件套\nCarDiagnosticService           CarStorageMonitoringService\nCarConfigurationService        CarLocationService\nCarTrustedDeviceService        CarMediaService\nCarBugreportManagerService\n\n// 注释原文\n// Be careful with order. Service depending on other service should be inited later.",
+        "note": "这份清单的用法是「按问题找服务」：读不到车速找 CarPropertyService，驾驶中按钮变灰找 CarUxRestrictionsManagerService，熄火流程有问题找 CarPowerManagementService。先定位服务，再看代码。"
+      },
+      "car": "在车机上做定制，多数需求最终都落到这 30 多个服务中的某一个。熟悉这份清单，能把「界面行为不对」快速翻译成「哪个服务没配对」，而不是从 UI 层一路往下猜。",
+      "pitfalls": [
+        "把 CarService 当成单个服务。它是容器，30 多个服务各有 Binder 接口与权限，出问题要按服务定位。",
+        "忽略 init 顺序。依赖方先 init 会拿到未初始化对象，症状是空指针或默认值异常。",
+        "以为加了 addService 就完事。注册到 ServiceManager 只是「能被找到」，权限与 SELinux 才是「能不能被调用」。"
+      ],
+      "quiz": [
+        {
+          "q": "ICarImpl 的职责是？",
+          "o": [
+            "只处理车辆属性",
+            "构造并顺序初始化 30 多个车域服务，对外通过 Binder 暴露",
+            "负责绘制车机界面"
+          ],
+          "a": 1,
+          "w": "ICarImpl 是 CarService 的核心实现，构造 30+ 个 CarServiceBase 子类并按顺序 init，是「车域服务容器」。"
+        },
+        {
+          "q": "为什么 init 顺序敏感？",
+          "o": [
+            "为了省内存",
+            "服务之间存在依赖，依赖方必须后初始化",
+            "因为 Binder 有顺序要求"
+          ],
+          "a": 1,
+          "w": "代码注释明确写着 Service depending on other service should be inited later；例如 UX 限制依赖行驶状态服务。"
+        },
+        {
+          "q": "CarPropertyService.getPropertyList 的关键处理是？",
+          "o": [
+            "直接返回全部属性",
+            "按读权限逐项过滤后下发",
+            "随机返回部分属性"
+          ],
+          "a": 1,
+          "w": "init 时缓存 HAL 的属性列表，查询时用 hasPermission 按读权限过滤，确保调用方只能看到被授权的属性。"
+        }
+      ],
+      "task": "从上面 30 多个服务里挑三个与你项目最相关的，分别写出「它解决什么问题、失败时用户看到什么现象」。这是把服务清单变成排障能力的唯一方法。",
+      "recap": [
+        "CarService 不是单个服务，而是 30 多个车域服务的容器。",
+        "init 顺序由依赖决定，颠倒就是空对象。",
+        "属性访问要过权限与 SELinux，addService 只解决「找得到」。"
+      ]
+    },
+    {
+      "id": "s19-09",
+      "title": "Vehicle HAL 绑定：getService、linkToDeath 与那条启动属性",
+      "from": [
+        9
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "取不到 Vehicle HAL 就直接抛 IllegalStateException：\"Vehicle HAL service is not available.\"",
+      "scene": "车机卡在开机、日志里一句 Vehicle HAL service is not available。这一课讲清 CarService 与 HAL 的绑定过程、死亡监听，以及为什么一个属性（boot.car_service_created）能成为整个启动链的里程碑。",
+      "analogy": "HAL 像车辆总线的话务员：CarService 上班第一件事就是找到他并留下对讲机（binder 代理），还要登记「他要是下班了通知我」（linkToDeath）。找不到人，这一天就别开工了。",
+      "goal": "能说出 CarService 获取 Vehicle HAL 的调用与失败处理；能解释 linkToDeath 的作用与重连思路；能说清 boot.car_service_created 属性在启动链上的位置与用途。",
+      "terms": [
+        {
+          "k": "IVehicle.getService()",
+          "v": "HIDL 获取 Vehicle HAL 代理的标准调用（书里是 V2_0.IVehicle），取不到返回 null。"
+        },
+        {
+          "k": "interfaceDescriptor",
+          "v": "记录 HAL 的接口描述符（如 android.hardware.automotive.vehicle@2.0::IVehicle），便于日志与兼容性判断。"
+        },
+        {
+          "k": "linkToDeath",
+          "v": "向 binder 注册死亡通知；HAL 进程挂掉时回调，用于清理状态并触发重连。"
+        },
+        {
+          "k": "car_service",
+          "v": "CarService 注册到 ServiceManager 的服务名，system_server 与其他进程通过它拿到 ICarService。"
+        },
+        {
+          "k": "boot.car_service_created",
+          "v": "CarService 创建完成后置 1 的属性，init.bootstat.rc 监听它打启动里程碑。"
+        }
+      ],
+      "points": [
+        "第一步是拿 HAL：android.hardware.automotive.vehicle.V2_0.IVehicle.getService()。取不到就 throw new IllegalStateException(\"Vehicle HAL service is not available.\")——这是硬失败，不做降级。",
+        "拿到之后记录接口名：mVehicle.interfaceDescriptor()，便于日志里确认 HAL 版本，排查「接口对不上」类问题。",
+        "第二步是注册死亡监听：linkToDeath(mVehicle, mVehicleDeathRecipient)。HAL 进程崩溃时能收到通知，避免持有失效代理继续调用。",
+        "第三步是注册自己：ServiceManager.addService(\"car_service\", mICarImpl) 与 car_stats，让 system_server 与其他进程能找到 CarService。",
+        "最后置属性：SystemProperties.set(\"boot.car_service_created\", \"1\")。这个属性又被 init.bootstat.rc 监听，形成「CarService 就绪 → 启动里程碑」的闭环。"
+      ],
+      "steps": [
+        {
+          "t": "取 HAL 代理",
+          "d": "调 IVehicle.getService()。这是 HIDL 的标准获取方式，返回 binder 代理；null 表示 HAL 服务没注册（服务没起或 selinux 拒绝）。"
+        },
+        {
+          "t": "硬失败而非降级",
+          "d": "取不到直接抛 IllegalStateException。因为车控能力缺失时继续跑，会让上层以为车辆可用，反而更危险。"
+        },
+        {
+          "t": "记录接口名",
+          "d": "mVehicle.interfaceDescriptor() 写进日志。排查版本不匹配时，这一行比任何猜测都有用。"
+        },
+        {
+          "t": "注册死亡监听",
+          "d": "linkToDeath 之后，HAL 崩溃会触发回调；实现里通常会清理缓存并尝试重新 getService，避免一直用失效代理。"
+        },
+        {
+          "t": "注册服务名",
+          "d": "addService(\"car_service\", mICarImpl) 让外部拿到 ICarService；car_stats 单独注册，便于统计与诊断。"
+        },
+        {
+          "t": "置启动属性",
+          "d": "set(\"boot.car_service_created\", \"1\")。init 侧监听到后调用 bootstat 记录里程碑，从此「车机启动到哪一步」有了可量化坐标。"
+        }
+      ],
+      "code": {
+        "title": "HAL 绑定与属性闭环（原书 P155）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P155\n\n// 1) 取 HAL\nmVehicle = android.hardware.automotive.vehicle.V2_0.IVehicle.getService();\nif (mVehicle == null) {\n    throw new IllegalStateException(\"Vehicle HAL service is not available.\");\n}\n\n// 2) 记录接口名\nLog.i(TAG, \"Connected to: \" + mVehicle.interfaceDescriptor());\n\n// 3) 死亡监听\nmVehicle.linkToDeath(mVehicleDeathRecipient, 0);\n\n// 4) 注册服务名\nServiceManager.addService(\"car_service\", mICarImpl);\nServiceManager.addService(\"car_stats\", mCarStatsService);\n\n// 5) 启动里程碑属性\nSystemProperties.set(\"boot.car_service_created\", \"1\");\n// init.bootstat.rc:\n// on property:boot.car_service_created=1\n//     exec - system log -- /system/bin/bootstat -r car_service_created",
+        "note": "这五步是一条闭环：HAL 拿到 → 自己注册 → 属性置位 → init 打点。任何一步断了，症状都不同：HAL 拿不到是开机失败，服务名没注册是上层拿不到 car_service，属性没置位是启动统计缺一段。"
+      },
+      "car": "量产项目里，这条链路是「车辆功能全挂」类问题的第一检查项：先看 HAL 服务在不在（ps 里找 vehicle 服务），再看 selinux 是否拒绝，再看 CarService 有没有拿到代理。三步定位，比读几十个服务快。",
+      "pitfalls": [
+        "以为 HAL 取不到会降级。代码是硬失败：直接抛异常，CarService 起不来，开机流程会卡在车控相关的阶段。",
+        "不注册死亡监听。HAL 崩溃后继续用失效代理，症状是调用超时或 RemoteException 满屏。",
+        "把 boot 属性当普通标记。它是 init 触发打点的依据，也是判断「CarService 是否就绪」的最快手段。"
+      ],
+      "quiz": [
+        {
+          "q": "CarService 取不到 Vehicle HAL 时的行为是？",
+          "o": [
+            "静默降级，继续启动",
+            "抛出 IllegalStateException，启动失败",
+            "自动重启设备"
+          ],
+          "a": 1,
+          "w": "原文：取不到直接 throw new IllegalStateException(\"Vehicle HAL service is not available.\")，属于硬失败不做降级。"
+        },
+        {
+          "q": "linkToDeath 的作用是？",
+          "o": [
+            "监控 HAL 进程死亡并回调，便于清理与重连",
+            "提高 HAL 调用性能",
+            "给 HAL 授权"
+          ],
+          "a": 0,
+          "w": "linkToDeath 注册 binder 死亡通知，HAL 挂掉时回调，避免继续使用失效代理，并可触发重连。"
+        },
+        {
+          "q": "boot.car_service_created 属性的作用是？",
+          "o": [
+            "控制屏幕亮度",
+            "标记 CarService 已创建，供 init.bootstat.rc 打启动里程碑",
+            "关闭 SELinux"
+          ],
+          "a": 1,
+          "w": "CarService 创建完成后置 1，init.bootstat.rc 监听该属性并执行 bootstat -r car_service_created 记录里程碑。"
+        }
+      ],
+      "task": "在设备上跑 adb shell getprop boot.car_service_created 与 adb shell service list | grep car_service。两条命令分别对应这条链路的哪一环？如果第一条是 1 而第二条查不到，你会怎么解释？",
+      "recap": [
+        "取 HAL 是硬失败：拿不到就抛异常，不降级。",
+        "linkToDeath 是守护机制，HAL 崩溃后要能重连。",
+        "boot.car_service_created 把「CarService 就绪」变成可观测的里程碑。"
+      ]
+    },
+    {
+      "id": "s19-10",
+      "title": "CarLauncher 怎么被拉起来：从 AMS.systemReady 到 ActivityThread",
+      "from": [
+        10
+      ],
+      "level": "进阶",
+      "minutes": 26,
+      "hook": "Home 的启动链和手机完全一样，唯一不同的是：解析出来的默认 Launcher 叫 CarLauncher。",
+      "scene": "面试官问：「车机开机后怎么显示桌面？」很多人会从 CarLauncher 开始讲，其实要从 AMS.systemReady 讲起——因为「谁去启动 Home」才是这条链的起点。",
+      "analogy": "这条链像公司开门流程：老板说「开门」（systemReady），行政找人（resolveHomeActivity），人事调用工（startProcess），最后新员工到岗工作（ActivityThread → onCreate）。每一步都有明确交接。",
+      "goal": "能按顺序说出从 AMS.systemReady 到 CarLauncher.onCreate 的关键调用；能解释 startHomeOnAllDisplays 与手机单屏启动的差别；能说清 CarLauncher 进程仍由 Zygote fork 这个事实。",
+      "terms": [
+        {
+          "k": "systemReady",
+          "v": "AMS 就绪后的回调，启动 Home 的起点；车机上它调 startHomeOnAllDisplays。"
+        },
+        {
+          "k": "resolveHomeActivity",
+          "v": "通过 PackageManager 解析 CATEGORY_HOME，choosing best activity，默认命中 CarLauncher。"
+        },
+        {
+          "k": "ActivityStarter",
+          "v": "Activity 启动的执行者，负责校验、任务栈与最终 startSpecificActivityLocked。"
+        },
+        {
+          "k": "startProcess",
+          "v": "AMS 请求 Zygote fork 新进程，processClass 为 android.app.ActivityThread。"
+        },
+        {
+          "k": "ActivityThread.main",
+          "v": "新进程的 Java 入口，attach 到 AMS 后由 TransactionExecutor 驱动生命周期回调。"
+        }
+      ],
+      "points": [
+        "起点是 AMS.systemReady 回调里的 startHomeOnAllDisplays(currentUserId, \"systemReady\")。注意是 AllDisplays——多屏是车机的默认形态。",
+        "解析走标准路径：getHomeIntent() 带 CATEGORY_HOME，PMS 的 resolveIntent + chooseBestActivity 选出默认 Home。车机的差别只是「默认命中 CarLauncher」。",
+        "启动链与手机完全一致：ActivityTaskManagerService.startHomeActivity → RootActivityContainer.startHomeOnDisplay → ActivityStartController → ActivityStarter.execute → startActivityUnchecked → startActivityLocked → resumeFocusedStacksTopActivities → startSpecificActivityLocked。",
+        "新进程仍由 Zygote fork：processClass 是 android.app.ActivityThread，Process.start(useUsapPool=true) → ZYGOTE_PROCESS.start → ActivityThread.main → attach → realStartActivityLocked → TransactionExecutor.execute → Instrumentation.callActivityOnCreate。",
+        "差异体现在 display 判定：多屏场景下 RootActivityContainer 会判断 shouldPlaceSecondaryHomeOnDisplay，必要时把 Home 放到副屏；日志里会出现 Cannot launch home on display 这类提示。"
+      ],
+      "steps": [
+        {
+          "t": "AMS 宣布就绪",
+          "d": "systemReady 回调触发，此时 AMS/PMS/WMS 都已可用。车机在这里调 startHomeOnAllDisplays，而不是只起主屏。"
+        },
+        {
+          "t": "解析 Home",
+          "d": "getHomeIntent 构造带 CATEGORY_HOME 的 Intent，交 PMS 解析。chooseBestActivity 会按优先级与默认设置选出 CarLauncher。"
+        },
+        {
+          "t": "走 ActivityStarter",
+          "d": "ActivityStartController 拿到请求，ActivityStarter.execute 做权限与任务栈校验，再进 startActivityUnchecked / startActivityLocked。"
+        },
+        {
+          "t": "启动进程",
+          "d": "startSpecificActivityLocked 发现进程不存在，调 AMS.startProcess，processClass 为 ActivityThread，通过 Zygote fork 出新进程。"
+        },
+        {
+          "t": "新进程 attach",
+          "d": "ActivityThread.main 进 Looper，attach 到 AMS 后收到 launchActivityItem，TransactionExecutor.execute 驱动 onCreate/onStart/onResume。"
+        },
+        {
+          "t": "多屏分支",
+          "d": "如果是副屏 Home，RootActivityContainer 会判断 shouldPlaceSecondaryHomeOnDisplay，决定放到哪个 display；失败时打 Cannot launch home on display。"
+        }
+      ],
+      "code": {
+        "title": "Home 启动的完整调用栈（原书 P158–P168）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P158-P168\n\nAMS.systemReady()\n  -> startHomeOnAllDisplays(currentUserId, \"systemReady\")\n     -> ActivityTaskManagerService.startHomeActivity()\n        -> RootActivityContainer.startHomeOnDisplay()\n           -> getHomeIntent() / resolveHomeActivity()\n              -> PMS.resolveIntent() + chooseBestActivity()   // 默认 CarLauncher\n           -> ActivityStartController.startHomeActivity()\n              -> ActivityStarter.execute()\n                 -> startActivityUnchecked() -> startActivityLocked()\n                    -> resumeFocusedStacksTopActivities()\n                       -> startSpecificActivityLocked()\n                          -> AMS.startProcess()\n                             -> Process.start(ActivityThread, useUsapPool=true)\n                                -> ZYGOTE_PROCESS.start()   // fork\n                                   -> ActivityThread.main()\n                                      -> attach()\n                                         -> realStartActivityLocked()\n                                            -> TransactionExecutor.execute()\n                                               -> Instrumentation.callActivityOnCreate()",
+        "note": "这条栈的价值在于「每一段都能打断点」：怀疑 Launcher 没起，就从 resolveHomeActivity 的返回值开始看；怀疑进程没起，就看 startProcess；怀疑起了但没显示，就看 resumeFocusedStacksTopActivities 与 display 判定。"
+      },
+      "car": "车机上 Launcher 起不来最常见的两个原因：一是 CATEGORY_HOME 被多个应用声明且默认没设对，二是副屏 Home 的 display 判定失败。前者看 resolveHomeActivity 结果，后者看 Cannot launch home on display 日志。",
+      "pitfalls": [
+        "以为车机 Home 启动链是特制的。它和手机完全一致，只是默认 Launcher 换成 CarLauncher、且走 AllDisplays 分支。",
+        "忽略 CATEGORY_HOME 冲突。多个应用声明 Home 且没有默认设置时，解析结果可能不是你预期的那一个。",
+        "把 fork 与启动混为一谈。fork 只是造进程，真正让界面出现的是后续 attach 与生命周期回调。"
+      ],
+      "quiz": [
+        {
+          "q": "车机启动 Home 的入口调用是？",
+          "o": [
+            "AMS.systemReady 里的 startHomeOnAllDisplays",
+            "CarLauncher.onCreate",
+            "SystemUI 启动后"
+          ],
+          "a": 0,
+          "w": "起点是 AMS.systemReady 回调中的 startHomeOnAllDisplays(currentUserId, \"systemReady\")，之后才走解析与启动流程。"
+        },
+        {
+          "q": "CarLauncher 进程是怎么来的？",
+          "o": [
+            "CarService 直接 fork",
+            "AMS.startProcess 请求 Zygote fork，processClass 为 ActivityThread",
+            "init.rc 里定义的常驻服务"
+          ],
+          "a": 1,
+          "w": "processClass = android.app.ActivityThread，Process.start → ZYGOTE_PROCESS.start 由 Zygote fork 出新进程，再进 ActivityThread.main。"
+        },
+        {
+          "q": "多屏场景下与手机启动链的主要差异在？",
+          "o": [
+            "解析 Intent 的方式",
+            "display 判定与 shouldPlaceSecondaryHomeOnDisplay 分支",
+            "是否使用 Binder"
+          ],
+          "a": 1,
+          "w": "解析与启动链路一致，差异在 RootActivityContainer 对 display 的判断：副屏 Home 要决定放在哪个 display，失败会打 Cannot launch home on display。"
+        }
+      ],
+      "task": "用 adb shell dumpsys activity activities | grep -i home 找到当前 Home 的组件名与所在 display；再用 cmd package resolve-activity -c android.intent.category.HOME 看解析结果。两条对照，你就能确认默认 Launcher 是否被改过。",
+      "recap": [
+        "Home 启动从 AMS.systemReady 开始，车机走 AllDisplays 分支。",
+        "解析、启动、fork 的链路与手机一致，只是默认命中 CarLauncher。",
+        "多屏差异在 display 判定，不在启动机制。"
+      ]
+    },
+    {
+      "id": "s19-11",
+      "title": "多屏与仪表：reconfigureSecondaryDisplays 做了什么",
+      "from": [
+        11
+      ],
+      "level": "进阶",
+      "minutes": 22,
+      "hook": "车机开机时会主动「重配副屏」：reconfigureSecondaryDisplays() 不是被动等热插拔，而是启动阶段就摆好。",
+      "scene": "你在一芯多屏的座舱上发现：主屏正常，副屏和仪表却没内容。日志里有 reconfigureSecondaryDisplays，后面什么都没有。这一课讲清车机多屏在启动链上的两个动作。",
+      "analogy": "多屏启动像布置展厅：主展台（主屏）默认就亮；副展台（副屏）要按图纸重新摆一遍（reconfigure），仪表则是单独的展柜（InstrumentClusterService），有自己的管理员。",
+      "goal": "能说出 reconfigureSecondaryDisplays 在启动链中的位置与作用；能解释 InstrumentClusterService 为什么是独立服务；能列出多屏启动失败时的三个排查点。",
+      "terms": [
+        {
+          "k": "reconfigureSecondaryDisplays",
+          "v": "CarService 启动时对副屏做的重新配置，把副屏纳入 CarService 的显示管理。"
+        },
+        {
+          "k": "InstrumentClusterService",
+          "v": "仪表服务，独立管理仪表显示与相关投屏，是 CarService 里 30 多个服务之一。"
+        },
+        {
+          "k": "display group",
+          "v": "显示分组，决定哪些屏幕共享任务栈与焦点；多屏交互的底层概念。"
+        },
+        {
+          "k": "副屏 Home",
+          "v": "副屏上的 Launcher 实例，由 shouldPlaceSecondaryHomeOnDisplay 判定放在哪个 display。"
+        },
+        {
+          "k": "Cannot launch home on display",
+          "v": "副屏 Home 启动失败的典型日志，指向 display 判定或权限问题。"
+        }
+      ],
+      "points": [
+        "reconfigureSecondaryDisplays 是启动阶段主动做的配置：不等热插拔，CarService 起来时就把副屏纳入自己的显示管理，保证开机即有内容。",
+        "它与 system_server 的 DisplayManager 配合：DisplayManager 负责发现与上报显示，CarService 负责按座舱策略重配（谁主谁副、哪块跑仪表）。",
+        "InstrumentClusterService 独立存在的原因是可隔离：仪表与中控的刷新要求、生命周期、故障后果都不同，做成独立服务才能单独守护。",
+        "多屏失败要看三个点：DisplayManager 有没有发现该 display、CarService 有没有配置成功、Home 有没有被放到正确 display。三点分别对应三层日志。",
+        "这套机制与 Hotplug 事件互补：开机时主动配置，运行中靠热插拔响应，两条路径都要通。"
+      ],
+      "steps": [
+        {
+          "t": "DisplayManager 先发现屏",
+          "d": "system_server 的 DisplayManagerService 从 HAL 拿到显示信息并上报。没有这一步，CarService 根本不知道有副屏。"
+        },
+        {
+          "t": "CarService 重配副屏",
+          "d": "reconfigureSecondaryDisplays 按座舱策略把副屏纳入管理，确定显示分组与用途（中控、副驾、后排）。"
+        },
+        {
+          "t": "仪表单独托管",
+          "d": "InstrumentClusterService 管理仪表显示，与副屏走不同路径；仪表内容通常由专门应用或投屏提供。"
+        },
+        {
+          "t": "Home 落到各屏",
+          "d": "startHomeOnAllDisplays 与 shouldPlaceSecondaryHomeOnDisplay 决定副屏是否起 Home、起在哪个 display。"
+        },
+        {
+          "t": "运行中响应热插拔",
+          "d": "屏幕插拔、分辨率变化会触发 Hotplug 流程，重新走一遍配置；开机配置与热插拔配置必须共用同一套策略。"
+        },
+        {
+          "t": "排查三点",
+          "d": "看 dumpsys display 有没有该屏、看 CarService 日志有没有重配成功、看 Home 是否被放到正确 display。三点逐一排除。"
+        }
+      ],
+      "code": {
+        "title": "多屏启动的两个动作（原书 P157–P158）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P157-P158\n\n// CarService 启动阶段\nmSystemInterface.reconfigureSecondaryDisplays();   // 主动重配副屏\nnew InstrumentClusterService(...)                  // 仪表独立服务\n\n// Home 启动（多屏）\nAMS.systemReady()\n  -> startHomeOnAllDisplays(currentUserId, \"systemReady\")\n     -> shouldPlaceSecondaryHomeOnDisplay(...)     // 决定副屏是否起 Home\n        -> 失败日志：Cannot launch home on display\n\n# 排查三点\n1 dumpsys display           该 display 是否存在、状态如何\n2 CarService 日志           reconfigureSecondaryDisplays 是否成功\n3 dumpsys activity displays  Home 是否落在预期 display",
+        "note": "这课的判断价值在于「分清主动与被动」：开机时的多屏是主动配置（reconfigure），运行中的多屏是被动响应（hotplug）。两条路径共用策略，但排查入口不同。"
+      },
+      "car": "一芯多屏座舱里，副屏黑屏是最常见的现场问题。先看 dumpsys display 有没有这块屏（硬件/驱动层），再看 CarService 有没有重配（策略层），最后看 Home 落点（应用层）——这个顺序能避免在应用层白改一天。",
+      "pitfalls": [
+        "以为多屏只靠热插拔。开机阶段的副屏是主动配置出来的，不走热插拔路径。",
+        "把仪表当普通副屏。InstrumentClusterService 是独立服务，生命周期与故障策略都不同。",
+        "只查应用层。副屏没内容，先确认 display 是否存在，再谈 CarService 与 Home。"
+      ],
+      "quiz": [
+        {
+          "q": "reconfigureSecondaryDisplays 的调用时机是？",
+          "o": [
+            "每次热插拔时",
+            "CarService 启动阶段主动执行",
+            "用户点击设置时"
+          ],
+          "a": 1,
+          "w": "它在 CarService 启动阶段被调用，主动把副屏纳入显示管理，保证开机即有内容；热插拔是另一条路径。"
+        },
+        {
+          "q": "InstrumentClusterService 独立存在的主要理由是？",
+          "o": [
+            "代码复用",
+            "仪表与中控的刷新要求、生命周期与故障后果不同，需要单独守护",
+            "为了省内存"
+          ],
+          "a": 1,
+          "w": "仪表对实时与安全的要求高于中控，独立服务便于单独初始化、守护与降级，这是它不从属于普通显示逻辑的原因。"
+        },
+        {
+          "q": "副屏没内容时，第一步应该查什么？",
+          "o": [
+            "应用代码",
+            "dumpsys display 确认该 display 是否存在",
+            "重刷系统"
+          ],
+          "a": 1,
+          "w": "先确认硬件与显示层是否发现了这块屏；若 display 不存在，后面 CarService 与 Home 都无从谈起。"
+        }
+      ],
+      "task": "在双屏设备上执行 dumpsys display | grep -E \"mDisplayId|state\" 与 dumpsys activity displays，把「屏存在」与「Home 落在哪」两张表对照起来，写出你的排查顺序。",
+      "recap": [
+        "开机多屏是主动重配，运行中多屏是被动热插拔。",
+        "仪表是独立服务，守护策略与中控不同。",
+        "排查顺序：display 存在 → CarService 重配 → Home 落点。"
+      ]
+    },
+    {
+      "id": "s19-12",
+      "title": "AAOS 启动链的 13 处增量：把「车机与手机的不同」一次说清",
+      "from": [
+        12
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "车机启动链与手机 90% 相同，剩下 10% 全在这 13 处——把这 13 条背下来，这类面试题就没有悬念了。",
+      "scene": "面试最后常有一道开放题：「说说车机启动链和手机的区别。」这时候最忌东一句西一句。你需要一套结构：从 init 到 Launcher，按阶段把增量逐条点名，每条一句话讲清作用。",
+      "analogy": "这像给同一条高速公路做「本地化改造清单」：路面（AOSP）没变，但多了两个收费站（init 的 rc）、一个联络处（Helper）、一个独立车队（CarService）、以及一套多车道规则（多屏）。",
+      "goal": "能按 init / SystemServer / CarService / Launcher 四个阶段复述 13 处增量；能在被追问时准确说出对应的类名、函数名或属性名；能解释每一处为什么必须存在。",
+      "terms": [
+        {
+          "k": "init.car.rc",
+          "v": "AAOS 增量 rc：post-fs-data 阶段建 /data/system/car。"
+        },
+        {
+          "k": "boot.car_service_created",
+          "v": "CarService 就绪属性，被 init.bootstat.rc 监听用于打点。"
+        },
+        {
+          "k": "FEATURE_AUTOMOTIVE",
+          "v": "决定是否拉起 CarServiceHelperService 的特性开关。"
+        },
+        {
+          "k": "ICarImpl",
+          "v": "车域服务容器，构造并顺序初始化 30+ 服务。"
+        },
+        {
+          "k": "startHomeOnAllDisplays",
+          "v": "多屏 Home 启动入口，车机默认走这条路径。"
+        }
+      ],
+      "points": [
+        "init 阶段两处：多解析 init.car.rc 与 init.bootstat.rc；前者建 /data/system/car，后者在 boot.car_service_created=1 时打启动里程碑。",
+        "SystemServer 阶段三处：用 hasSystemFeature(FEATURE_AUTOMOTIVE) 决定是否拉起 Helper；Helper 位置在 AMS ready 之后、SystemUI 之前；Helper 额外加载 car-framework-service-jni 提供 nativeForceSuspend。",
+        "桥接阶段两处：CarService 不在 system_server，通过 bindServiceAsUser 绑定 com.android.car 独立进程；两段 boot phase（THIRD_PARTY_APPS_CAN_START 检查连接与启动用户、BOOT_COMPLETED 管理预创建用户）承载 car 专属逻辑。",
+        "CarService 阶段四处：getVehicle 取 HAL 且失败即抛异常；linkToDeath 监听 HAL；注册 car_service 与 car_stats 两个服务名；置 boot.car_service_created。ICarImpl 再构造 30+ 服务并按序 init。",
+        "Launcher 与多屏两处：Home 走 startHomeOnAllDisplays 而非单屏；CarLauncher 进程仍由 Zygote fork，差异只在默认 Launcher 与 display 判定。"
+      ],
+      "steps": [
+        {
+          "t": "按阶段建立骨架",
+          "d": "init → SystemServer → CarService → Launcher 四段。任何一条增量都能挂到某一段上，这样回答就不会乱。"
+        },
+        {
+          "t": "init 段说两条",
+          "d": "init.car.rc 建目录、init.bootstat.rc 打点。两条都用「文件 + 触发器 + 动作」三要素描述，显得具体。"
+        },
+        {
+          "t": "SystemServer 段说三条",
+          "d": "FEATURE_AUTOMOTIVE 开关、Helper 的启动位置、car-framework-service-jni。位置这一点最能体现你读过代码。"
+        },
+        {
+          "t": "桥接与 CarService 段说六条",
+          "d": "独立进程 + bindService、两段 boot phase car 逻辑、HAL 硬失败、linkToDeath、两个服务名 + 一个属性、ICarImpl 的 30+ 服务与顺序。"
+        },
+        {
+          "t": "Launcher 段说两条",
+          "d": "AllDisplays 启动、CarLauncher 仍由 Zygote fork；差异只在默认 Launcher 与 display 判定。"
+        },
+        {
+          "t": "收尾给一句判断",
+          "d": "AAOS 的增量集中在「车控能力如何接入既有 Android 体系」，而不是重写启动链——这句话能把整段回答收紧。"
+        }
+      ],
+      "code": {
+        "title": "13 处增量速查表（原书 P107–P168 汇总）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P107-P168 汇总\n\n[init]\n 1 init.car.rc        on post-fs-data -> mkdir /data/system/car 0700 system system\n 2 init.bootstat.rc   on property:boot.car_service_created=1 -> bootstat -r car_service_created\n\n[SystemServer]\n 3 hasSystemFeature(FEATURE_AUTOMOTIVE) -> startService(CAR_SERVICE_HELPER_SERVICE_CLASS)\n 4 位置：AMS.systemReady 内、PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前\n 5 System.loadLibrary(\"car-framework-service-jni\") -> nativeForceSuspend\n\n[桥接]\n 6 CarService 不在 system_server：bindServiceAsUser(package=com.android.car, BIND_AUTO_CREATE)\n 7 两段 phase：THIRD_PARTY_APPS_CAN_START（检查连接/启动用户）、BOOT_COMPLETED（预创建用户）\n\n[CarService]\n 8 IVehicle.getService()，失败即 throw IllegalStateException\n 9 linkToDeath 监听 HAL 死亡\n10 addService(\"car_service\") + addService(\"car_stats\")\n11 SystemProperties.set(\"boot.car_service_created\", \"1\")\n12 ICarImpl 构造 30+ 服务并顺序 init\n\n[Launcher / 多屏]\n13 startHomeOnAllDisplays + reconfigureSecondaryDisplays；CarLauncher 仍由 Zygote fork",
+        "note": "背这张表不要按序号背，按阶段背：init 两条、SystemServer 三条、桥接两条、CarService 五条、Launcher 一条。按阶段回忆，才不会在面试中途断掉。"
+      },
+      "car": "这 13 条也是排查清单：车机起不来，从上往下走——rc 有没有解析、feature 有没有声明、Helper 有没有起、CarService 有没有绑上、HAL 有没有拿到、服务名有没有注册、Home 有没有落屏。每一步都有对应的日志或 dumpsys。",
+      "pitfalls": [
+        "把所有差异都说成「车机定制」。真正原生的 AAOS 增量只有这十几处，其余都是 AOSP 原有逻辑。",
+        "只记类名不记位置。Helper 的启动位置（AMS ready 之后、SystemUI 之前）比类名更能体现理解深度。",
+        "忽略 Launcher 段的差异其实很小。它和手机同一条链，差异只在默认 Launcher 与多 display 判定。"
+      ],
+      "quiz": [
+        {
+          "q": "下列哪一项不是 AAOS 相对手机的启动链增量？",
+          "o": [
+            "init.car.rc 建 /data/system/car",
+            "CarServiceHelperService 的 bindService 桥接",
+            "Zygote 预加载类"
+          ],
+          "a": 2,
+          "w": "Zygote 预加载是 AOSP 原有机制，手机与车机一致；前两项才是 AAOS 增量。"
+        },
+        {
+          "q": "CarServiceHelperService 的启动位置是？",
+          "o": [
+            "startBootstrapServices 里，AMS 之前",
+            "AMS.systemReady 回调内、PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前",
+            "PHASE_BOOT_COMPLETED 之后"
+          ],
+          "a": 1,
+          "w": "这个位置保证它既能使用 AMS，又比 UI 更早启动，是 car 服务接入的关键时序点。"
+        },
+        {
+          "q": "车机 Launcher 启动链与手机的根本差异是？",
+          "o": [
+            "完全不同的启动机制",
+            "同一条链，差异在默认 Launcher 与多 display 判定",
+            "车机不用 Zygote"
+          ],
+          "a": 1,
+          "w": "CarLauncher 同样由 Zygote fork、同样走 ActivityStarter；差异只是默认命中 CarLauncher 与 startHomeOnAllDisplays 的多屏分支。"
+        }
+      ],
+      "task": "不看笔记，用 3 分钟把这 13 条按四个阶段默写一遍，然后对照本课速查表。缺的那几条，就是你面试时会被问穿的地方。",
+      "recap": [
+        "AAOS 增量集中在「车控能力接入既有体系」，不是重写启动链。",
+        "按 init / SystemServer / 桥接 / CarService / Launcher 五段记忆。",
+        "每一处增量都对应一个可排查的日志或 dumpsys 入口。"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1468 @@
+{
+  "id": "s21",
+  "no": 21,
+  "title": "LMKD 低内存查杀机制（Android 12）",
+  "subtitle": "PSI 压力失速 / vmpressure 回退 / 采样与水位 / kill 决策 / ro.lmk.* 属性 / AMS 交互 / 实测触发",
+  "source": "《Android 车载操作系统开发揭秘》LMKD 章（P185–P236）：一、Android 低内存查杀守护进程；二、PSI 压力失速信息；三、LMKD 的设计原则；四、LMKD 初始化；五、PSI/vmpressure 监视器；六、AMS 与 LMKD；七、填充内存触发查杀；八、查杀规则与配置",
+  "why": "车机内存比手机更紧张：多屏、多用户、多音区一起跑，后台还常驻一堆服务。LMKD 是「内存不够时谁被杀」的唯一裁决者，理解它才能解释「为什么我的服务在后台被杀」「为什么切回导航要重新加载」。这一章是全书唯一一条从内核接口（PSI）一路读到属性表与服务配置的完整机制链，也是最能体现「系统级推理」的章节。",
+  "raw": [
+    {
+      "no": 1,
+      "title": "一、Android 低内存查杀守护进程（Android 12）"
+    },
+    {
+      "no": 2,
+      "title": "二、PSI 压力失速信息"
+    },
+    {
+      "no": 3,
+      "title": "三、LMKD 的设计原则"
+    },
+    {
+      "no": 4,
+      "title": "四、LMKD 初始化：init.rc 与 main()"
+    },
+    {
+      "no": 5,
+      "title": "五、PSI 监视器初始化及工作原理"
+    },
+    {
+      "no": 6,
+      "title": "五、vmpressure 监视器初始化及工作原理"
+    },
+    {
+      "no": 7,
+      "title": "六、采样：vmstat / meminfo / zoneinfo 与水位"
+    },
+    {
+      "no": 8,
+      "title": "六、kill 决策：min_score_adj、thrashing 与 8 种 kill reason"
+    },
+    {
+      "no": 9,
+      "title": "六、ro.lmk.* 属性表与默认值"
+    },
+    {
+      "no": 10,
+      "title": "七、AMS 与 LMKD：updateOomLevels 与 setOomAdj"
+    },
+    {
+      "no": 11,
+      "title": "八、通过填充内存触发查杀（实测）"
+    },
+    {
+      "no": 12,
+      "title": "九、查杀规则与配置调优"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "s21-01",
+      "title": "为什么需要 lmkd：内核 OOM Killer 在 Android 上不够用",
+      "from": [
+        1
+      ],
+      "level": "入门",
+      "minutes": 23,
+      "hook": "Linux 有自己的 OOM Killer，但 Android 不用它做主要裁决——因为它不知道「哪个进程对用户更重要」。",
+      "scene": "面试官问：「Android 内存不够时怎么杀进程？」很多人答「LowMemoryKiller 驱动」。Android 12 上这个答案已经过时：内核驱动被删掉，改成一个用户态守护进程 lmkd 通过 PSI 感知压力并主动杀进程。",
+      "analogy": "内核 OOM Killer 像消防员破门：火大了才砸门，砸哪扇门看运气。lmkd 像物业：知道哪户是老人（前台）、哪户是储物间（缓存进程），按优先级请人离开，而不是砸门。",
+      "goal": "能说清 lmkd 的定位与它和内核 OOM Killer 的分工；能解释为什么 Android 需要「应用感知」的查杀；能说出 lmkd 演进的两个阶段（驱动 → 用户态 + PSI）。",
+      "terms": [
+        {
+          "k": "lmkd",
+          "v": "Low Memory Killer Daemon，用户态守护进程，Android 10 起接管低内存查杀，Android 12 全面基于 PSI。"
+        },
+        {
+          "k": "OOM Killer",
+          "v": "Linux 内核在内存耗尽时按 oom_score 杀进程的机制，是最后的兜底手段。"
+        },
+        {
+          "k": "oom_score_adj",
+          "v": "进程的「被杀死倾向」分值，范围约 -1000 到 1000。分值越高越容易被杀，前台应用分值为负。"
+        },
+        {
+          "k": "PSI",
+          "v": "Pressure Stall Information，内核提供的资源压力指标，能反映「任务因为等内存而卡住」的时长。"
+        },
+        {
+          "k": "vmpressure",
+          "v": "cgroup 提供的内存压力信号，是 PSI 之前的老机制，lmkd 仍保留作为回退。"
+        }
+      ],
+      "points": [
+        "分工是「策略 vs 兜底」：lmkd 负责按重要性主动杀进程（策略），内核 OOM Killer 只在极端情况下兜底。二者不是替代关系，是主备关系。",
+        "Android 的特殊性在于「重要性可判定」：前台、可感知、后台、缓存、空进程有明确层级，映射到 oom_score_adj 分值。内核只看到内存页，看不到这些语义。",
+        "演进分两步：早期用内核 lowmemorykiller 驱动按 minfree 阈值杀进程；Android 10 起改用户态 lmkd；Android 12 起主要依据 PSI 的「压力失速」而非「剩余内存」。",
+        "用「压力」而不是「余量」是理念变化：内存剩得少但没人在等，不该杀；内存看似够但任务一直卡在回收上，才该杀。",
+        "lmkd 是常驻的轻量进程：mlockall 锁内存、SCHED_FIFO 实时调度，保证它自己在内存紧张时也能被调度到——救火的人不能也被困住。"
+      ],
+      "steps": [
+        {
+          "t": "先看内核能做什么",
+          "d": "内核知道每个进程的页表与 oom_score，但不知道「用户正在用哪个 App」。它的裁决只能基于分值，而分值需要外部提供。"
+        },
+        {
+          "t": "看 Android 需要什么",
+          "d": "需要「先杀最不重要的」。前台绝不能杀，可感知的尽量留，缓存与空进程可以先走。这套语义只有框架层知道。"
+        },
+        {
+          "t": "看老方案",
+          "d": "早期靠 lowmemorykiller 驱动：配置 minfree 阈值，内存低于某档就杀对应 oom_score_adj 以上的进程。问题是「余量低」不等于「真的卡」。"
+        },
+        {
+          "t": "看新方案",
+          "d": "Android 10 把它搬到用户态 lmkd，直接读写 /proc 与 cgroup；Android 12 起改为监听 PSI，由「任务等内存的时长」触发决策。"
+        },
+        {
+          "t": "看兜底",
+          "d": "当 lmkd 也救不回来（如内核态大量分配），内核 OOM Killer 仍会出手，那是最后的保险丝。"
+        },
+        {
+          "t": "记住一句话",
+          "d": "lmkd 是「有判断力的杀」，OOM Killer 是「没得选的杀」。讲清这个区别，这道题就答到点了。"
+        }
+      ],
+      "code": {
+        "title": "从驱动到 PSI 的演进（原书 P185–P187）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P185-P187\n\n早期（Android < 10）\n  kernel driver: lowmemorykiller\n  依据 minfree 阈值 + oom_score_adj 分档\n  问题：余量低 != 真的卡（page cache 可回收）\n\nAndroid 10+\n  userspace: /system/bin/lmkd\n  读写 /proc、cgroup，主动 kill\n\nAndroid 12\n  userspace + PSI（/proc/pressure/memory）\n  依据：avg10/avg60/avg300/total 的失速时长\n  理念：看「谁在等内存」，不看「还剩多少」\n\n兜底\n  kernel OOM Killer 仍然保留（极端情况）",
+        "note": "面试里最容易答错的是「lmkd 就是内核驱动」。Android 12 上它是用户态进程，靠 PSI 感知压力。记住这条时间线，能立刻区分「背过旧资料」与「真读过新代码」。"
+      },
+      "car": "车机上后台常驻服务多（音频、蓝牙、车辆属性、多用户），内存压力比手机更大且更持续。理解 lmkd 才能解释「为什么导航在后台十分钟就被杀了」——它不是 bug，是 oom_score_adj 与压力共同作用的结果。",
+      "pitfalls": [
+        "把 lmkd 说成内核驱动。Android 10 之后是用户态守护进程，Android 12 基于 PSI。",
+        "以为 lmkd 会「尽量不杀」。它的目标是保住前台与可感知应用，其余按分值牺牲，属于主动策略。",
+        "以为余量低一定会被杀。PSI 关注「有没有人在等」，可回收的 page cache 不触发查杀。"
+      ],
+      "quiz": [
+        {
+          "q": "Android 12 上 lmkd 主要依据什么做决策？",
+          "o": [
+            "剩余内存绝对值",
+            "PSI 的压力失速信息",
+            "CPU 占用率"
+          ],
+          "a": 1,
+          "w": "Android 12 起 lmkd 监听 /proc/pressure/memory，用 some/full 的失速时长判断是否真的内存紧张。"
+        },
+        {
+          "q": "lmkd 与内核 OOM Killer 的关系是？",
+          "o": [
+            "完全替代",
+            "lmkd 负责按重要性主动查杀，OOM Killer 作为极端情况兜底",
+            "互不相关"
+          ],
+          "a": 1,
+          "w": "lmkd 是策略层（有应用语义），OOM Killer 是最后兜底；二者是主备关系而非替代。"
+        },
+        {
+          "q": "为什么 lmkd 要用 mlockall 与 SCHED_FIFO？",
+          "o": [
+            "为了省电",
+            "保证自身在内存紧张时仍能被调度，不至于也卡住",
+            "为了加快开机"
+          ],
+          "a": 1,
+          "w": "lmkd 要在内存压力下稳定运行：锁住自己的内存页、用实时调度策略，避免「救火的人先被困住」。"
+        }
+      ],
+      "task": "用 adb shell ps -A | grep lmkd 确认设备上 lmkd 的存在与 PID，再执行 cat /proc/pressure/memory 看四项指标。两条命令分别对应「进程在不在」与「它看什么」。",
+      "recap": [
+        "lmkd 是用户态守护进程，Android 12 起基于 PSI。",
+        "它负责「有判断力的杀」，OOM Killer 只是兜底。",
+        "判据从「剩余多少」变成「有没有人在等」。"
+      ]
+    },
+    {
+      "id": "s21-02",
+      "title": "PSI：把「卡住了」变成可读的四个数字",
+      "from": [
+        2
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "/proc/pressure/memory 里有四个数字：avg10、avg60、avg300、total。它们决定了系统该不该开始杀进程。",
+      "scene": "你要判断「这台车机是不是真的内存不够」，而不是「剩余内存看起来很少」。PSI 就是那个能把「卡」量化的接口，也是 lmkd 唯一的第一手依据。",
+      "analogy": "PSI 像医院的分诊指标：不是看「还有几张床」，而是看「有多少人已经在走廊等」。等的人多且等得久，才说明真的挤。",
+      "goal": "能解释 some 与 full 的区别；能说出 avg10/avg60/avg300/total 的含义；能把 PSI 数值与技术决策（是否杀、杀多狠）对应起来。",
+      "terms": [
+        {
+          "k": "some",
+          "v": "至少有一个任务因为等待内存而停住的累计时间占比。轻度压力就会增长。"
+        },
+        {
+          "k": "full",
+          "v": "所有可运行任务都因等待内存而停住的时间占比。full 增长意味着系统几乎停滞。"
+        },
+        {
+          "k": "avg10 / avg60 / avg300",
+          "v": "过去 10 秒 / 60 秒 / 300 秒的指数加权平均失速百分比。"
+        },
+        {
+          "k": "total",
+          "v": "自开机以来的累计失速微秒数，用于计算长期趋势。"
+        },
+        {
+          "k": "stall",
+          "v": "任务因资源不可用而无法推进的时间。PSI 统计的就是它。"
+        }
+      ],
+      "points": [
+        "some 与 full 的区别是「部分等」与「全部等」：some 在轻度压力下就会涨，full 只有整个系统几乎停摆才涨。lmkd 用 some 触发一般查杀、用 full 判断危急。",
+        "四个数字各有用处：avg10 反映瞬时压力（决定是否立刻动手），avg60/avg300 反映趋势（决定是否持续压制），total 用于长期统计与对比。",
+        "PSI 是按窗口统计的：内核每隔固定窗口累加失速时间，再算出百分比。所以它是「统计量」而不是「瞬时快照」，不会因一次抖动误判。",
+        "阈值是参数化的：lmkd 通过向 /proc/pressure/memory 写入 some <stall_us> <window_us> 来注册触发条件，例如 some 70000 1000000 表示 1 秒窗口内累计 70ms 失速就唤醒它。",
+        "这套机制的价值是「可解释」：你可以用同一组数字向产品解释「为什么现在开始杀后台」，而不是说「因为内存少了」。"
+      ],
+      "steps": [
+        {
+          "t": "先读原始文件",
+          "d": "cat /proc/pressure/memory 会看到 some avg10=… avg60=… avg300=… total=… 与 full 同理的两行。数值是百分比，total 是微秒。"
+        },
+        {
+          "t": "分清 some 与 full",
+          "d": "some 表示有任务在等内存，full 表示所有任务都在等。前者是常态压力，后者意味着系统几乎无法推进。"
+        },
+        {
+          "t": "看时间窗口",
+          "d": "avg10 响应最快、avg300 最平滑。判断「要不要立即介入」看 avg10，判断「是不是长期过载」看 avg300。"
+        },
+        {
+          "t": "看怎么注册触发",
+          "d": "lmkd 向该文件写入 some <stall_us> <window_us>，内核据此在满足条件时通过 poll 唤醒它。写入的阈值来自 ro.lmk.psi_partial_stall_ms 等属性。"
+        },
+        {
+          "t": "把数字连到决策",
+          "d": "avg10 越过 partial 阈值 → 进入一般查杀；越过 critical 阈值 → 允许杀到最低分值，甚至杀前台之外的几乎任何进程。"
+        },
+        {
+          "t": "实测观察",
+          "d": "在压测时反复 cat 该文件，能看到 some/full 的 avg10 明显上升；停止压测后逐步回落。这条曲线就是判据的直观证据。"
+        }
+      ],
+      "code": {
+        "title": "PSI 格式与 lmkd 的注册方式（原书 P187–P189、P198）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P187-P189 / P198\n\n$ cat /proc/pressure/memory\nsome  avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull  avg10=0.00 avg60=0.00 avg300=0.00 total=0\n\n# 字段含义\nsome   至少一个任务因等内存停住的时间占比\nfull   所有可运行任务都因等内存停住的时间占比\navg10/60/300  指数加权平均（10s / 60s / 300s）\ntotal  开机以来累计失速微秒数\n\n# lmkd 注册触发条件（写入该文件）\n# 格式：<some|full> <stall_us> <window_us>\nsome 70000 1000000     # 1s 窗口内累计 70ms 失速即唤醒\n\n# 阈值来自属性\nro.lmk.psi_partial_stall_ms   默认 70（低内存设备 200）\nro.lmk.psi_complete_stall_ms  默认 700",
+        "note": "关键认知：PSI 是「写参数、等通知」的机制，不是「读数值、自己判断」。lmkd 把阈值写进内核，内核到点唤醒它——所以调 ro.lmk.* 就能改变灵敏度的根源就在这里。"
+      },
+      "car": "车机上「倒车影像启动慢」有时就是内存压力导致的：相机与显示栈需要立刻分配大块内存，而系统正在回收。看 PSI 的 avg10 能确认「当时是不是真的卡」，比事后猜有用。",
+      "pitfalls": [
+        "把 some 与 full 搞反。some 是部分任务在等（常态），full 是全部停摆（危急）。",
+        "以为 PSI 是瞬时值。它是窗口内的统计平均，短时抖动不会立刻触发。",
+        "忽略窗口参数。同样 70ms 阈值，窗口 1s 与 10s 的敏感度差十倍。"
+      ],
+      "quiz": [
+        {
+          "q": "PSI 中 full 的含义是？",
+          "o": [
+            "内存已满",
+            "所有可运行任务都因等待内存而停住的时间占比",
+            "磁盘写满"
+          ],
+          "a": 1,
+          "w": "full 表示所有可运行任务都被内存阻塞，是系统接近停滞的信号；some 只表示至少有一个任务在等。"
+        },
+        {
+          "q": "lmkd 使用 PSI 的方式是？",
+          "o": [
+            "周期性读取数值自行判断",
+            "向 /proc/pressure/memory 写入 some/full + 阈值，由内核到点唤醒",
+            "轮询 /proc/meminfo"
+          ],
+          "a": 1,
+          "w": "lmkd 写入「some 70000 1000000」这类参数注册触发条件，内核满足时通过 poll 唤醒它，阈值来自 ro.lmk.* 属性。"
+        },
+        {
+          "q": "判断「是否长期过载」应看哪个指标？",
+          "o": [
+            "avg10",
+            "avg300",
+            "total 的绝对值"
+          ],
+          "a": 1,
+          "w": "avg10 反映瞬时压力，avg300 平滑掉抖动后反映长期趋势；判断持续性过载看长窗口更可靠。"
+        }
+      ],
+      "task": "在设备上连续三次采样 /proc/pressure/memory（间隔 10 秒），记录 some 与 full 的 avg10 变化。然后解释：为什么「内存余量很低」时 PSI 可能仍然很平静？",
+      "recap": [
+        "PSI 把「卡住」量化成 some/full 的失速占比。",
+        "lmkd 是「写阈值等通知」，不是「读数值自己算」。",
+        "avg10 看瞬时，avg300 看趋势，full 看危急。"
+      ]
+    },
+    {
+      "id": "s21-03",
+      "title": "LMKD 的设计原则：不杀该活的，只在该杀时杀",
+      "from": [
+        3
+      ],
+      "level": "进阶",
+      "minutes": 21,
+      "hook": "lmkd 的第一原则不是「省内存」，而是「别杀错人」——杀掉前台，用户立刻能感知。",
+      "scene": "你要向产品解释「为什么系统宁可卡一下也不杀导航」。答案在 lmkd 的设计原则里：保护可感知应用优先于短期流畅。理解这条取舍，才能理解后面那一堆阈值为什么这么定。",
+      "analogy": "这像医院的分诊原则：不是先救叫得最响的，而是先保证不会立刻出人命的。lmkd 的「人命」就是前台与可感知应用。",
+      "goal": "能复述 lmkd 的三条设计原则；能解释「保护可感知应用」在分值上如何体现；能说清「延迟查杀」与「自反馈」为什么必要。",
+      "terms": [
+        {
+          "k": "min_score_adj",
+          "v": "本次查杀允许杀到的最高分值（越小越保守）。默认是 PERCEPTIBLE_APP_ADJ+1，即保护可感知应用。"
+        },
+        {
+          "k": "PERCEPTIBLE_APP_ADJ",
+          "v": "可感知进程的分值档位（如后台播放音乐的进程）。lmkd 默认不杀这一档及以上。"
+        },
+        {
+          "k": "thrashing",
+          "v": "抖动：系统把页换出又立刻换回、忙于回收而无实际进展。lmkd 用百分比衡量并设阈值。"
+        },
+        {
+          "k": "kill_timeout_ms",
+          "v": "两次查杀之间的最小间隔，防止连环杀导致系统反复抖动。"
+        },
+        {
+          "k": "自反馈",
+          "v": "lmkd 会根据上一轮查杀是否奏效，动态调整下次的激进度（如衰减 thrashing 阈值）。"
+        }
+      ],
+      "points": [
+        "原则一：优先保护用户可感知的应用。默认 min_score_adj = PERCEPTIBLE_APP_ADJ + 1，意味着音乐播放这类可感知进程不在默认查杀范围内。",
+        "原则二：只在「真的卡」时才动手。判据是 PSI/vmpressure 的压力信号，而不是「剩余内存低于某个数」——可回收的缓存不该引发查杀。",
+        "原则三：动手要有效且可收敛。杀一次要真的释放出内存（killed_size >= 0 才停），同时用 kill_timeout 与阈值衰减避免连环杀。",
+        "极端情况才放开：critical_stall（avg10 超过 critical 阈值）时 min_score_adj 会被置 0，允许杀到几乎所有进程——这是「宁可杀错也不能卡死」的最后手段。",
+        "这三条原则解释了车机上很多「反直觉」现象：后台被杀但前台卡顿仍在，说明压力来自不可回收部分；可感知服务一直活着，说明分值保护生效。"
+      ],
+      "steps": [
+        {
+          "t": "先定「谁不能杀」",
+          "d": "前台与可感知应用是红线。实现方式是把 min_score_adj 设在这些档位之上，让查找循环到不了它们。"
+        },
+        {
+          "t": "再定「什么时候动手」",
+          "d": "由压力信号触发，而不是固定余量。这样缓存可回收时不会误杀，压力真实时不会拖延。"
+        },
+        {
+          "t": "定「杀多少」",
+          "d": "从最高分值往下扫，找到一个能释放足够内存的进程就停（killed_size >= 0）。避免一次杀一片。"
+        },
+        {
+          "t": "定「多久之后才能再杀」",
+          "d": "kill_timeout_ms 限制频率；同时 is_waiting_for_kill 会在等待期间暂停轮询，防止重复触发。"
+        },
+        {
+          "t": "定「下次要不要更狠」",
+          "d": "若上一轮没解决，按 thrashing_limit_decay 衰减阈值，让下一轮更容易触发；若解决了则恢复。"
+        },
+        {
+          "t": "极端兜底",
+          "d": "critical 压力下把 min_score_adj 置 0，允许杀到最低档——这是为了保住系统可用性，代价是用户体验受损。"
+        }
+      ],
+      "code": {
+        "title": "三条原则对应的实现点（原书 P203–P212、P226–P233）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P203-P233\n\n原则一：保护可感知应用\n  min_score_adj = PERCEPTIBLE_APP_ADJ + 1   // 默认\n  critical_stall 时 min_score_adj = 0        // 极端放开\n\n原则二：只在真的卡时动手\n  判据：PSI some/full 失速 或 vmpressure level\n  依据：thrashing 百分比、swap_is_low、水位\n\n原则三：有效且可收敛\n  find_and_kill_process():\n    for (adj = OOM_SCORE_ADJ_MAX; adj >= min_score_adj; --adj)\n        kill_heaviest_task ? proc_get_heaviest(adj) : proc_adj_lru(adj)\n        kill_one_process(...)\n        if (killed_size >= 0) break;          // 有效即停\n  kill_timeout_ms      两次查杀最小间隔\n  is_waiting_for_kill() 等待期间暂停轮询\n  thrashing_limit_decay 阈值衰减（自反馈）",
+        "note": "看这段要意识到「三条原则都在代码里有对应点」：保护对应 min_score_adj、时机对应压力判据、收敛对应 break 条件与超时。面试时按这个结构答，比逐个变量解释清楚得多。"
+      },
+      "car": "车机项目的内存预算通常比手机更保守，因为要保证倒车影像、仪表刷新这类「不能等」的功能。理解 lmkd 的原则，你就能判断「该调属性还是该减常驻服务」：属性只能改策略，减不掉真实占用就没用。",
+      "pitfalls": [
+        "以为 lmkd 会尽量多杀。它是「按需杀一个够用的」，杀多了反而引发反复重启与抖动。",
+        "以为 min_score_adj 越小越安全。太小会导致压力无法缓解，最终触发更暴力的 critical 查杀。",
+        "忽略自反馈机制。连续查杀会衰减阈值，行为会随时间变化，不能只测一次就下结论。"
+      ],
+      "quiz": [
+        {
+          "q": "lmkd 默认的 min_score_adj 是？",
+          "o": [
+            "0",
+            "PERCEPTIBLE_APP_ADJ + 1",
+            "OOM_SCORE_ADJ_MAX"
+          ],
+          "a": 1,
+          "w": "默认保护可感知应用，min_score_adj 设为 PERCEPTIBLE_APP_ADJ+1；只有 critical_stall 时才置 0 全面放开。"
+        },
+        {
+          "q": "「只在真的卡时动手」的判据是？",
+          "o": [
+            "剩余内存低于阈值",
+            "PSI/vmpressure 的压力失速信号",
+            "CPU 使用率"
+          ],
+          "a": 1,
+          "w": "lmkd 依据压力信号（PSI some/full 或 vmpressure level）判断，而不是内存绝对值，避免把可回收缓存当作压力。"
+        },
+        {
+          "q": "find_and_kill_process 的停止条件是？",
+          "o": [
+            "杀满固定数量",
+            "killed_size >= 0，即已释放出可用内存",
+            "遍历完所有进程"
+          ],
+          "a": 1,
+          "w": "循环从最高分值往下扫，一旦某次查杀释放出内存（killed_size >= 0）就 break，避免无差别屠杀。"
+        }
+      ],
+      "task": "查你设备上的 ro.lmk.low / medium / critical 与 ro.lmk.use_minfree_levels，解释这三个值如何体现「分级处理」的设计原则。",
+      "recap": [
+        "lmkd 的第一原则是保护可感知，不是省内存。",
+        "判据是压力而不是余量，避免误杀缓存。",
+        "杀一个够用就停，并靠超时与阈值衰减收敛。"
+      ]
+    },
+    {
+      "id": "s21-04",
+      "title": "lmkd 的启动：init.rc 里的能力集与 main() 的四步",
+      "from": [
+        4
+      ],
+      "level": "进阶",
+      "minutes": 22,
+      "hook": "lmkd 在 init.rc 里只要了四个 capability：DAC_OVERRIDE、KILL、IPC_LOCK、SYS_NICE——每一个都对得上它要干的活。",
+      "scene": "你想在自己的进程里做类似的事，发现 kill 别人进程被拒、锁内存被拒。看 lmkd 的 rc 与 main()，就知道这些能力是显式申请的，不是默认给的。",
+      "analogy": "capability 像工牌上的权限位：DAC_OVERRIDE 是万能门禁，KILL 是驱人权，IPC_LOCK 是占用固定车位（锁内存），SYS_NICE 是调度的优先通道。缺一个，活就干不成。",
+      "goal": "能复述 lmkd 的 rc 定义（socket、capabilities）与 main() 的四步；能解释每个 capability 对应哪项工作；能说清 epoll 事件集合为什么要预留 VMPRESS_LEVEL_COUNT 个位置。",
+      "terms": [
+        {
+          "k": "DAC_OVERRIDE",
+          "v": "绕过文件读写权限检查。lmkd 需要读其他进程的 /proc 信息。"
+        },
+        {
+          "k": "KILL",
+          "v": "向任意进程发送信号的能力，查杀动作必需。"
+        },
+        {
+          "k": "IPC_LOCK",
+          "v": "锁定内存页（配合 mlockall），保证自身不被换出。"
+        },
+        {
+          "k": "SYS_NICE",
+          "v": "调整调度优先级，用于设置 SCHED_FIFO 实时调度。"
+        },
+        {
+          "k": "seqpacket + passcred",
+          "v": "socket 类型与凭据传递选项，用于 AMS 与 lmkd 之间的控制通道鉴权。"
+        }
+      ],
+      "points": [
+        "rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 四项，socket lmkd seqpacket 0660 system system，随 class_start 启动。",
+        "socket 用 seqpacket 而不是 stream：消息有边界、按序到达，适合传控制命令（如 LMK_PROCPRIO、LMK_TARGET）；passcred 让接收方能校验发送方身份。",
+        "main() 的顺序是 update_props → init → mlockall → SCHED_FIFO → mainloop：先读属性定策略，再初始化监视器，然后锁内存、提优先级，最后进事件循环。",
+        "锁内存 + 实时调度是为了「自身可用性」：内存紧张时 lmkd 若也被换出或抢不到 CPU，就没人来做裁决了。",
+        "epoll 的事件数组要预留足够槽位：1 + MAX_DATA_CONN + VMPRESS_LEVEL_COUNT + 1 + 1 + 1，涵盖 socket、AMS 数据连接、vmpressure 各级、PSI 与唤醒事件。"
+      ],
+      "steps": [
+        {
+          "t": "看 rc 怎么定义",
+          "d": "service 指定可执行文件；capabilities 列出四项能力；socket 建立与 AMS 通信的控制通道；class_start_main 让它随主类启动。"
+        },
+        {
+          "t": "看 socket 的选型",
+          "d": "seqpacket 保留消息边界，passcred 传递凭据。控制命令不能像字节流那样粘连，且必须能验证发送方是 system。"
+        },
+        {
+          "t": "读属性",
+          "d": "update_props 读取 ro.lmk.* 系列属性，决定用 PSI 还是 vmpressure、阈值多少、是否用 minfree 表。"
+        },
+        {
+          "t": "初始化监视器",
+          "d": "init_monitors 先尝试 PSI，失败则回退 vmpressure；同时建立 epoll 并把对应 fd 注册进去。"
+        },
+        {
+          "t": "锁内存与提优先级",
+          "d": "mlockall(MCL_CURRENT|MCL_FUTURE) 锁住当前与未来内存；sched_setscheduler 设 SCHED_FIFO。这两步保证「救火队不被困住」。"
+        },
+        {
+          "t": "进主循环",
+          "d": "mainloop 里 epoll_wait 等待事件：socket 消息（AMS 命令）、PSI/vmpressure 通知、以及内部定时（水位刷新每 60s）。"
+        }
+      ],
+      "code": {
+        "title": "lmkd 的 rc 与 main() 四步（原书 P193–P196）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P193-P196\n\n# init.rc\nservice lmkd /system/bin/lmkd\n    class core\n    socket lmkd seqpacket+passcred 0660 system system\n    capabilities DAC_OVERRIDE KILL IPC_LOCK SYS_NICE\n    writepid /dev/cpuset/system-background/tasks\n\n# main()\nupdate_props();                       // 读 ro.lmk.*\ninit();                               // init_monitors / epoll\nmlockall(MCL_CURRENT | MCL_FUTURE);   // 锁内存\nsched_setscheduler(0, SCHED_FIFO, ...); // 实时调度\nmainloop();                           // epoll_wait\n\n# epoll 槽位\nMAX_EPOLL_EVENTS = 1 + MAX_DATA_CONN + VMPRESS_LEVEL_COUNT + 1 + 1 + 1\n# 覆盖：控制 socket、AMS 数据连接、vmpressure 各级、PSI fd、唤醒 fd",
+        "note": "这四步每一步都对应一个「如果没做会怎样」：不读属性 → 策略用默认值；不锁内存 → 紧张时自己被换出；不提优先级 → 抢不到 CPU；不进 epoll → 收不到 AMS 命令与压力通知。"
+      },
+      "car": "车机上调 lmkd 参数最常见的错误是「只改属性不重启 lmkd」。因为 update_props 只在启动时执行一次，改 ro.lmk.* 后不重启进程，新值不会生效。",
+      "pitfalls": [
+        "以为 capability 是自动继承的。它们是 rc 里显式声明的，自己写服务时同样要申请，否则 kill 与锁内存都会失败。",
+        "忽略 socket 类型。用普通 stream socket 传控制命令会出现粘包与边界问题。",
+        "改属性后不重启 lmkd。属性只在启动时读取，热改无效。"
+      ],
+      "quiz": [
+        {
+          "q": "lmkd 申请 SYS_NICE 能力的目的是？",
+          "o": [
+            "提高网络优先级",
+            "设置 SCHED_FIFO 实时调度，保证压力下仍能运行",
+            "降低功耗"
+          ],
+          "a": 1,
+          "w": "SYS_NICE 用于调整调度策略；配合同样申请的 IPC_LOCK（锁内存），保证 lmkd 在内存压力中仍可被调度。"
+        },
+        {
+          "q": "控制 socket 为什么用 seqpacket？",
+          "o": [
+            "速度更快",
+            "保留消息边界，适合传控制命令，并可配合 passcred 鉴权",
+            "省内存"
+          ],
+          "a": 1,
+          "w": "seqpacket 是有边界的报文式 socket，避免粘包；passcred 传递凭据，使 lmkd 能校验发送方。"
+        },
+        {
+          "q": "修改 ro.lmk.* 属性后为什么常常不生效？",
+          "o": [
+            "属性是只读的",
+            "update_props 只在 lmkd 启动时读取一次，需重启 lmkd",
+            "需要重刷系统"
+          ],
+          "a": 1,
+          "w": "lmkd 在 main() 开头读属性并据此初始化监视器，运行中不会重读；必须重启 lmkd 进程才能应用新值。"
+        }
+      ],
+      "task": "用 adb shell cat /proc/$(pidof lmkd)/status | grep -E \"Cap|VmLocked\" 看 lmkd 的实际能力与锁定内存，验证 rc 里声明的能力确实生效。",
+      "recap": [
+        "四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级。",
+        "main() 四步：读属性 → 初始化 → 锁内存与提优先级 → 事件循环。",
+        "属性只在启动时读，改了要重启 lmkd。"
+      ]
+    },
+    {
+      "id": "s21-05",
+      "title": "PSI 监视器：把阈值写进内核，然后等它叫醒你",
+      "from": [
+        5
+      ],
+      "level": "进阶",
+      "minutes": 23,
+      "hook": "init_psi_monitor 做的不是「采样」，而是「往内核写一行参数」，然后挂进 epoll 睡大觉。",
+      "scene": "你困惑于「lmkd 明明没在轮询，怎么知道内存紧张了」。答案是事件驱动：内核按你写的阈值判断，到点通过 fd 可读通知你。这一课把这条「注册-唤醒」机制讲透。",
+      "analogy": "这像给物业设一个报警阈值：水压低于某值就响铃。你不用每分钟去看水表（轮询），铃响了再去处理（事件驱动）。",
+      "goal": "能说出 init_psi_monitor 的关键动作（写参数、取 fd、注册 epoll）；能解释事件驱动相比轮询的优势；能说清阈值与窗口参数改变后灵敏度的变化。",
+      "terms": [
+        {
+          "k": "init_psi_monitor",
+          "v": "lmkd 初始化 PSI 监视器的函数：写触发参数、打开 /proc/pressure/memory、把 fd 加入 epoll。"
+        },
+        {
+          "k": "mp_event_psi",
+          "v": "PSI 事件回调，被唤醒后执行采样与决策。"
+        },
+        {
+          "k": "事件驱动",
+          "v": "由内核在条件满足时通知，而不是进程周期性查询。省 CPU、响应更快。"
+        },
+        {
+          "k": "窗口（window_us）",
+          "v": "统计失速的时间窗口。窗口越小越灵敏，也越容易被短时抖动触发。"
+        },
+        {
+          "k": "回退路径",
+          "v": "PSI 不可用时 lmkd 退回 vmpressure（cgroup 信号）。"
+        }
+      ],
+      "points": [
+        "init_monitors 是分叉点：先尝试 init_psi_monitor，失败才走 init_mp_common（vmpressure）。这解释了为什么老内核上仍能工作。",
+        "init_psi_monitor 的核心是「写参数」：向 /proc/pressure/memory 写 some <stall_us> <window_us>（如 some 70000 1000000），等于告诉内核「满足这个条件就通知我」。",
+        "写完之后取 fd 注册进 epoll：内核在条件满足时让 fd 可读，epoll_wait 返回，lmkd 调 mp_event_psi 处理。",
+        "事件驱动的两个好处：没有压力时几乎零开销；压力出现时立刻响应，不受轮询间隔限制。对车机这种「平时安静、瞬间爆发」的负载尤其合适。",
+        "阈值与窗口是一对参数：stall 越小越容易触发，窗口越小越灵敏。调参时必须成对考虑，否则会出现「太敏感频繁杀」或「太迟钝杀不动」。"
+      ],
+      "steps": [
+        {
+          "t": "选路",
+          "d": "init_monitors 先判断能否使用 PSI（内核支持且属性允许），能则走 PSI，否则回退 vmpressure。两条路的回调不同，但后续决策逻辑共用。"
+        },
+        {
+          "t": "算阈值",
+          "d": "从属性读取 psi_partial_stall_ms 与 psi_complete_stall_ms，换算成微秒；窗口通常固定为 1 秒量级。"
+        },
+        {
+          "t": "写参数",
+          "d": "向 /proc/pressure/memory 写入 \"some <stall_us> <window_us>\"。写成功后，该文件描述符就具备「条件满足即可读」的语义。"
+        },
+        {
+          "t": "注册 epoll",
+          "d": "把 fd 加入 epoll 监听集合。lmkd 进入 mainloop 后就不再主动查询，等着被唤醒。"
+        },
+        {
+          "t": "被唤醒后处理",
+          "d": "mp_event_psi 被调用，先做采样（vmstat/meminfo/zoneinfo），再判断 thrashing、水位与 stall，最后决定是否 kill。"
+        },
+        {
+          "t": "自反馈",
+          "d": "处理完会重置/衰减阈值并设置 kill_timeout，避免短时间内反复触发。这让机制在持续压力下也能收敛。"
+        }
+      ],
+      "code": {
+        "title": "PSI 监视器的初始化与回调（原书 P198–P199、P207–P209）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P198-P209\n\ninit_monitors()\n  if (use_psi && init_psi_monitor(...))  return;   // 优先 PSI\n  init_mp_common(...);                              // 回退 vmpressure\n\ninit_psi_monitor(stall_limit, window)\n  snprintf(buf, \"%s %d %d\", \"some\", stall_us, window_us)\n  write(psi_fd, buf);        // 注册触发条件\n  epoll_ctl(epollfd, EPOLL_CTL_ADD, psi_fd, ...)\n\n# 被唤醒\nepoll_wait() -> mp_event_psi()\n  -> vmstat_parse() / meminfo_parse() / zoneinfo_parse()\n  -> 判断 thrashing / swap / watermark / stall\n  -> find_and_kill_process()\n\n# 阈值来源\nro.lmk.psi_partial_stall_ms   70（低内存设备 200）\nro.lmk.psi_complete_stall_ms  700",
+        "note": "这段代码的教学点是「机制形态」：注册条件 → 等通知 → 采样 → 决策。理解这个形态，你就能读懂其他事件驱动的系统组件（如 Healthd、Watchdog），而不只是记住 lmkd 的函数名。"
+      },
+      "car": "车机上「偶尔卡一下但内存看起来够」的现象，往往与 PSI 窗口有关：短时抖动不触发（窗口平滑掉了），但用户体验已经受影响。这类问题不能只调 lmkd，要从源头减少瞬时大块分配。",
+      "pitfalls": [
+        "以为 lmkd 在轮询 /proc。它是事件驱动，平时休眠，被内核唤醒才工作。",
+        "只调 stall 不调窗口。两者共同决定灵敏度，单独调一个容易出现「要么太敏感要么太迟钝」。",
+        "忽略回退路径。老内核或属性关闭时走 vmpressure，行为与 PSI 有差异，排查时先确认走的是哪条路。"
+      ],
+      "quiz": [
+        {
+          "q": "init_psi_monitor 的核心动作是？",
+          "o": [
+            "周期性读 /proc/meminfo",
+            "向 /proc/pressure/memory 写触发参数并把 fd 注册进 epoll",
+            "启动一个定时器"
+          ],
+          "a": 1,
+          "w": "它把「some <stall_us> <window_us>」写进内核，再用 epoll 等待 fd 可读，从而实现事件驱动。"
+        },
+        {
+          "q": "事件驱动相比轮询的优势是？",
+          "o": [
+            "实现更简单",
+            "无压力时几乎零开销，压力出现时立即响应",
+            "不需要内核支持"
+          ],
+          "a": 1,
+          "w": "平时休眠不占 CPU，条件满足时由内核唤醒，响应不受轮询间隔限制，适合突发型负载。"
+        },
+        {
+          "q": "PSI 不可用时 lmkd 会？",
+          "o": [
+            "直接退出",
+            "回退到 vmpressure 机制",
+            "改用 OOM Killer"
+          ],
+          "a": 1,
+          "w": "init_monitors 先尝试 PSI，失败则调用 init_mp_common 走 vmpressure（cgroup 信号），保证老内核仍能工作。"
+        }
+      ],
+      "task": "用 adb shell cat /proc/pressure/memory 记录一次基线，然后手动压测（如 dd 写大文件占 page cache）再读一次，对比 some/full 的 avg10，验证「阈值写进内核、条件满足才唤醒」的效果。",
+      "recap": [
+        "PSI 监视器是「写阈值 + 挂 epoll」，不是轮询。",
+        "唤醒后先采样再决策，阈值与窗口成对调。",
+        "PSI 不可用会回退 vmpressure，行为有差异。"
+      ]
+    },
+    {
+      "id": "s21-06",
+      "title": "vmpressure 回退路径：cgroup 的内存压力信号与 calc_vmpressure",
+      "from": [
+        6
+      ],
+      "level": "进阶",
+      "minutes": 22,
+      "hook": "PSI 是全局视角，vmpressure 是 cgroup 视角——它来自每个内存 cgroup 的回收事件。",
+      "scene": "你在老平台上调试查杀行为，发现 PSI 文件根本不存在。这时 lmkd 走的是 vmpressure：从 cgroup 的 eventfd 收信号，按 low/medium/critical 三档对应不同分值。",
+      "analogy": "PSI 像城市级的水压监测，vmpressure 像每个小区自己装的水压表。前者看整体，后者看局部，但都能反映「哪里缺水」。",
+      "goal": "能说清 vmpressure 的信号来源（cgroup 回收事件）；能解释 low/medium/critical 三档与 oom_score_adj 的对应；能说出回退路径与 PSI 路径在行为上的差异。",
+      "terms": [
+        {
+          "k": "vmpressure",
+          "v": "cgroup 内存控制器的压力信号，回收越困难级别越高，通过 eventfd 通知用户态。"
+        },
+        {
+          "k": "init_mp_common",
+          "v": "vmpressure 的初始化函数：创建 eventfd、注册 epoll、设置 cgroup 参数。"
+        },
+        {
+          "k": "mp_event_common",
+          "v": "vmpressure 事件回调，读取级别并映射到 min_score_adj。"
+        },
+        {
+          "k": "calc_vmpressure",
+          "v": "把回收事件换算成压力等级的函数。"
+        },
+        {
+          "k": "ro.lmk.low / medium / critical",
+          "v": "三档压力对应的 min_score_adj 值，例如 1001 / 800 / 0。"
+        }
+      ],
+      "points": [
+        "信号来源不同：PSI 统计的是「任务等待内存的时间」，vmpressure 来自「cgroup 回收内存的困难程度」。前者更贴近用户体验，后者更贴近内存子系统状态。",
+        "vmpressure 分三档：low / medium / critical，分别对应 ro.lmk.low / medium / critical 三个 min_score_adj 值，压力越大允许杀得越狠。",
+        "实现是 eventfd + epoll：cgroup 在压力等级变化时写入 eventfd，lmkd 被唤醒后读级别并查表得到 min_score_adj。",
+        "回退路径的粒度更粗：只有三档，不如 PSI 的连续数值细腻；所以在同样压力下，vmpressure 的行为更容易出现「要么不杀要么杀狠」的跳变。",
+        "排查时先确认走哪条路：cat /proc/pressure/memory 存在且 use_psi 为真 → PSI；否则 → vmpressure。两条路的属性与日志都不同。"
+      ],
+      "steps": [
+        {
+          "t": "先判断有没有 PSI",
+          "d": "看 /proc/pressure/memory 是否存在、ro.lmk.use_psi 是否为 true。任何一个不满足，lmkd 就会走回退路径。"
+        },
+        {
+          "t": "建立事件通道",
+          "d": "init_mp_common 创建 eventfd 并注册到 epoll，同时把该 fd 关联到 cgroup 的 memory.pressure_level 接口（老接口）或 memory.events。"
+        },
+        {
+          "t": "收级别",
+          "d": "cgroup 压力等级变化时写入 eventfd，lmkd 读取后得到 low/medium/critical 之一。"
+        },
+        {
+          "t": "换算分值",
+          "d": "mp_event_common 按级别取 ro.lmk.low/medium/critical 对应的 min_score_adj，再进入统一的查杀流程。"
+        },
+        {
+          "t": "统一决策",
+          "d": "无论 PSI 还是 vmpressure，后续的采样、thrashing 判断与 find_and_kill_process 都是同一套代码。"
+        },
+        {
+          "t": "对比差异",
+          "d": "PSI 有连续压力值可做趋势判断；vmpressure 只有三档，更适合「粗略分档」的老平台。"
+        }
+      ],
+      "code": {
+        "title": "vmpressure 初始化与三档映射（原书 P228–P232）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P228-P232\n\ninit_mp_common()\n  eventfd(0, EFD_NONBLOCK)\n  epoll_ctl(EPOLL_CTL_ADD, mp_fd, ...)\n  // 关联 cgroup memory.pressure_level / memory.events\n\nmp_event_common()\n  read(mp_fd) -> level (low / medium / critical)\n  min_score_adj = ro.lmk.low | medium | critical\n  例：low=1001, medium=800, critical=0\n\n# 与 PSI 的差别\nPSI        连续值（avg10/60/300 + total），可判趋势\nvmpressure 三档离散级别，行为容易出现跳变\n\n# 判断当前走哪条\ncat /proc/pressure/memory       存在？\ngetprop ro.lmk.use_psi          true？\n两者都满足 -> PSI；否则 -> vmpressure",
+        "note": "这课的实用价值是「排查前先确认路径」：对着 PSI 的属性调半天，结果设备走的是 vmpressure，等于白调。两条路的属性名都不一样。"
+      },
+      "car": "老平台车机（Android 9 及更早）普遍走 vmpressure。这类设备上升级 Audio/多屏等模块时，内存压力行为可能变化，但 lmkd 策略仍是老逻辑——这是「新功能跑在老底座」时的典型风险点。",
+      "pitfalls": [
+        "以为 lmkd 一定用 PSI。内核不支持或属性关闭时走 vmpressure，属性与日志都不同。",
+        "把三档当成连续值调。vmpressure 只有 low/medium/critical，调再细也不会生效。",
+        "忽略 cgroup 配置。vmpressure 依赖 cgroup 的 memory 控制器挂载与层级，配置缺失就收不到信号。"
+      ],
+      "quiz": [
+        {
+          "q": "vmpressure 的信号来源是？",
+          "o": [
+            "/proc/pressure/memory",
+            "cgroup 内存回收的压力等级事件",
+            "CPU 调度器"
+          ],
+          "a": 1,
+          "w": "vmpressure 由 cgroup 内存控制器在回收困难时发出，等级分 low/medium/critical，通过 eventfd 通知 lmkd。"
+        },
+        {
+          "q": "vmpressure 三档对应的属性是？",
+          "o": [
+            "ro.lmk.psi_partial_stall_ms 等",
+            "ro.lmk.low / medium / critical",
+            "ro.config.low_ram"
+          ],
+          "a": 1,
+          "w": "三档压力分别映射到 ro.lmk.low、ro.lmk.medium、ro.lmk.critical 的 min_score_adj 值，例如 1001/800/0。"
+        },
+        {
+          "q": "与 PSI 相比，vmpressure 的主要不足是？",
+          "o": [
+            "不能用",
+            "只有三档离散级别，缺少连续压力值与趋势",
+            "需要重启"
+          ],
+          "a": 1,
+          "w": "PSI 提供 avg10/60/300 与 total 可判趋势；vmpressure 只有三档，行为更容易跳变。"
+        }
+      ],
+      "task": "在你的设备上确认走的是哪条路：ls /proc/pressure/memory 与 getprop ro.lmk.use_psi。然后说明：如果要在该设备上做「更温和的查杀」，应该调哪个属性？",
+      "recap": [
+        "vmpressure 来自 cgroup 回收压力，只有三档。",
+        "三档映射到 ro.lmk.low/medium/critical 三个分值。",
+        "排查前先确认走 PSI 还是 vmpressure，否则调错属性。"
+      ]
+    },
+    {
+      "id": "s21-07",
+      "title": "采样三件套：vmstat、meminfo 与 zoneinfo 水位",
+      "from": [
+        7
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "lmkd 被唤醒后先看三张表：内存回收得多不多（vmstat）、还有多少可用（meminfo）、水位够不够（zoneinfo）。",
+      "scene": "你看到日志里有一句 Reclaimed ... below min(xxxkb)，不明白它在说什么。这句话来自水位比较：回收后的可用内存低于水位线，所以判定为压力。这一课把三个采样源讲清。",
+      "analogy": "三个采样像医生问诊三件事：你最近出汗多吗（vmstat 回收活跃度）、你现在体力如何（meminfo 可用量）、你的血压到警戒线了吗（zoneinfo 水位）。只看其中一项都会误判。",
+      "goal": "能说出 vmstat / meminfo / zoneinfo 各自提供什么信息；能解释「回收活跃 + 可用量低 + 低于水位」这个组合判据；能说清水位为什么每 60 秒才重算一次。",
+      "terms": [
+        {
+          "k": "vmstat_parse",
+          "v": "解析 /proc/vmstat，关注 pgscan_direct / pgscan_kswapd（扫描页数）与 workingset_refault（工作集回访）。"
+        },
+        {
+          "k": "meminfo_parse",
+          "v": "解析 /proc/meminfo，关注 MemFree、SwapFree、nr_file_pages 等可用内存指标。"
+        },
+        {
+          "k": "zoneinfo_parse",
+          "v": "解析 /proc/zoneinfo，按内存区（zone）取水位线（watermark）用于比较。"
+        },
+        {
+          "k": "calc_zone_watermarks",
+          "v": "计算各 zone 的最低水位阈值，lmkd 每 60 秒重算一次。"
+        },
+        {
+          "k": "thrashing",
+          "v": "回收频繁但工作集反复回访，说明系统在「空转」，是典型的真实压力信号。"
+        }
+      ],
+      "points": [
+        "vmstat 看「回收有多忙」：pgscan_direct 表示进程直接触发的扫描（说明分配时就得回收），pgscan_kswapd 是后台回收；两者都高说明压力已经影响到分配路径。",
+        "meminfo 看「还剩多少」：MemFree 是空闲页，SwapFree 是交换空间剩余，nr_file_pages 是可回收的文件缓存。三者结合才能判断「紧张是否可缓解」。",
+        "zoneinfo 看「有没有跌破水位」：每个 zone 有 min/low/high 水位，低于 min 时内核分配会进入直接回收，lmkd 把这视为强压力信号。",
+        "组合判据比单一指标可靠：只看 MemFree 低会误杀（可能都是可回收缓存）；只看 pgscan 高会误判（可能是后台正常回收）。三者一起才接近真实。",
+        "水位每 60 秒重算：水位与 zone 的大小、低内存模式相关，变化不快；用缓存避免每次采样都解析 zoneinfo，降低开销。"
+      ],
+      "steps": [
+        {
+          "t": "先读 vmstat",
+          "d": "解析 pgscan_direct、pgscan_kswapd 与 workingset_refault。工作集回访高意味着刚换出的页又被要用回来，是抖动的直接证据。"
+        },
+        {
+          "t": "再读 meminfo",
+          "d": "取 MemFree、SwapFree、nr_file_pages。把「可回收」与「真正不可用」分开，避免把缓存当压力。"
+        },
+        {
+          "t": "读 zoneinfo 并比水位",
+          "d": "按 zone 取水位线，与当前可用量比较。低于 min 水位说明分配已经要靠直接回收。"
+        },
+        {
+          "t": "算 thrashing 百分比",
+          "d": "用扫描量与实际回收效果的比例估算抖动程度，与 ro.lmk.thrashing_limit 比较，决定是否继续加压。"
+        },
+        {
+          "t": "组合判断",
+          "d": "thrashing 高 + 水位低 + swap 低 → 真实压力；只有某一项异常 → 先别急着杀，可能只是缓存波动。"
+        },
+        {
+          "t": "定期刷新水位",
+          "d": "水位缓存 60 秒刷新一次（calc_zone_watermarks），避免高频解析；调参时要知道这个延迟存在。"
+        }
+      ],
+      "code": {
+        "title": "三张采样表与水位判据（原书 P202–P205、P229–P232）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P202-P232\n\n# 1) /proc/vmstat\npgscan_direct      进程分配时直接触发的页扫描（压力已在分配路径）\npgscan_kswapd      后台回收线程扫描\nworkingset_refault 工作集页被换出后又立刻回访（抖动证据）\n\n# 2) /proc/meminfo\nMemFree        空闲页\nSwapFree       交换空间剩余\nnr_file_pages  文件缓存页（可回收）\n\n# 3) /proc/zoneinfo\nper-zone: min / low / high 水位\nother_free / other_file 与 lowmem_minfree[i] 比较\n\n# 水位刷新\ncalc_zone_watermarks()   每 60 秒重算一次\n\n# 典型日志\nReclaimed ... below min(xxxkb)   -> 回收后仍低于水位线",
+        "note": "这三个采样源的价值是「互相校验」。工程上判断「要不要减常驻服务」时，也应该同时看回收活跃度与可用量，而不是只看一个 meminfo 数字。"
+      },
+      "car": "车机内存问题的诊断顺序建议是：先看 PSI 是否有压力（是不是真的卡），再看 vmstat（回收是否异常活跃），最后看 meminfo/zoneinfo（是否跌破水位）。三步走完，结论才站得住。",
+      "pitfalls": [
+        "只看 MemFree。大量文件缓存也能让 MemFree 很低，但那是可回收的，不该触发查杀。",
+        "把 pgscan 高当压力。后台 kswapd 正常回收也会让扫描数增长，要结合回访率看。",
+        "忽略水位刷新延迟。刚改配置或刚开机时水位可能还是旧值，判断要留时间余量。"
+      ],
+      "quiz": [
+        {
+          "q": "pgscan_direct 高说明什么？",
+          "o": [
+            "后台回收很勤快",
+            "进程分配内存时被迫直接触发回收，压力已进入分配路径",
+            "CPU 空闲"
+          ],
+          "a": 1,
+          "w": "direct 回收发生在分配上下文中，说明空闲页已不足以满足分配；kswapd 才是后台线程的回收。"
+        },
+        {
+          "q": "判断「可回收缓存是否充足」应看哪个指标？",
+          "o": [
+            "nr_file_pages",
+            "pgscan_kswapd",
+            "total 失速"
+          ],
+          "a": 0,
+          "w": "nr_file_pages 表示文件缓存页数量，代表可回收空间；只看 MemFree 会把缓存误判为压力。"
+        },
+        {
+          "q": "calc_zone_watermarks 的刷新周期是？",
+          "o": [
+            "每 60 秒",
+            "每次事件都刷",
+            "每小时"
+          ],
+          "a": 0,
+          "w": "lmkd 每 60 秒重算一次水位并缓存，避免每次采样都解析 zoneinfo，同时控制开销。"
+        }
+      ],
+      "task": "在设备上同时抓 dumpsys meminfo 与 cat /proc/vmstat | grep -E \"pgscan|workingset\"，记录一次基线。然后在打开大型应用后再抓一次，比较两组数字的变化方向。",
+      "recap": [
+        "vmstat 看回收活跃度，meminfo 看可用量，zoneinfo 看水位。",
+        "三者组合才能判断真实压力，单看一项容易误判。",
+        "水位每 60 秒重算一次，判断时要考虑延迟。"
+      ]
+    },
+    {
+      "id": "s21-08",
+      "title": "kill 决策：从最高分值往下扫，杀一个够用就停",
+      "from": [
+        8
+      ],
+      "level": "进阶",
+      "minutes": 26,
+      "hook": "kill_one_process 不是「杀掉最差的」，而是「从最该死的往下找，找到第一个够用的就停手」。",
+      "scene": "你想知道「为什么被杀的是这个 App 而不是更占内存的那个」。答案在遍历顺序、kill_heaviest_task 开关与 killed_size 停止条件里。这一课把决策链拆到函数级。",
+      "analogy": "这像清理仓库：先扔最没用的（最高分值），扔一件看看腾出多少空间，够用就停；同一档里优先扔最占地的（heaviest）或最久没用的（LRU），取决于你定的规则。",
+      "goal": "能复述 find_and_kill_process 的遍历顺序与停止条件；能解释 kill_heaviest_task 与 proc_adj_lru 的差别；能说出 8 种 kill reason 里最常见的几种。",
+      "terms": [
+        {
+          "k": "find_and_kill_process",
+          "v": "决策主函数：从 OOM_SCORE_ADJ_MAX 递减到 min_score_adj，逐档尝试查杀。"
+        },
+        {
+          "k": "kill_heaviest_task",
+          "v": "属性开关（默认 true）。同一档位内优先杀内存占用最大的进程，反之按 LRU 选最久未用的。"
+        },
+        {
+          "k": "killed_size",
+          "v": "本次查杀释放的内存大小。>= 0 表示有效，循环立即 break。"
+        },
+        {
+          "k": "kill_reason",
+          "v": "查杀原因枚举，如 low memory、critical stall、thrashing、swap low、watermark 等，共 8 种。"
+        },
+        {
+          "k": "stats_write_lmk_state_changed",
+          "v": "把查杀状态写入统计（lmkd 状态变化），供 dumpsys 与日志分析。"
+        }
+      ],
+      "points": [
+        "遍历是「从高到低」：从 OOM_SCORE_ADJ_MAX 开始往下，直到 min_score_adj。分值越高越不重要，所以先扫这些。",
+        "档位内选谁由开关决定：kill_heaviest_task=true 时用 proc_get_heaviest 选内存最大的；false 时用 proc_adj_lru 选最久未使用的。前者省内存快，后者对体验更友好。",
+        "停止条件是「够了就停」：kill_one_process 返回释放大小，killed_size >= 0 就 break。这避免了「一次杀一片」导致的后台全灭。",
+        "8 种 kill_reason 对应不同触发路径：低内存、critical stall、thrashing 超限、swap 不足、低于水位、minfree 分级、vmpressure 等级、以及内存压力回落后的收敛。日志里能看到具体原因。",
+        "查杀后要写统计：stats_write_lmk_state_changed 记录状态变化，配合 dumpsys 可以还原「什么时候、因为什么、杀了多少」。"
+      ],
+      "steps": [
+        {
+          "t": "先定扫描区间",
+          "d": "上界是 OOM_SCORE_ADJ_MAX，下界是本次算出的 min_score_adj。区间之外的分值（前台、可感知）不会被扫到。"
+        },
+        {
+          "t": "逐档扫描",
+          "d": "for 循环从高到低，每一档挑一个候选。逐档而不是一次挑全部，保证「能少杀就少杀」。"
+        },
+        {
+          "t": "档内选人",
+          "d": "按 kill_heaviest_task 决定用 proc_get_heaviest（内存最大）还是 proc_adj_lru（最久未用）。两者取舍不同：前者见效快，后者少打断用户常用 App。"
+        },
+        {
+          "t": "执行查杀",
+          "d": "kill_one_process 发信号并统计释放量。返回值为负数表示这次没释放出有效内存（可能刚被杀过或无法回收）。"
+        },
+        {
+          "t": "判断是否继续",
+          "d": "killed_size >= 0 就 break；否则继续往下一档扫。这让「杀一个就够」成为常态，而不是「杀到阈值以下」。"
+        },
+        {
+          "t": "记录与反馈",
+          "d": "写 stats 与日志（含 kill_reason），并设置 kill_timeout 防止立刻再次触发。"
+        }
+      ],
+      "code": {
+        "title": "查杀决策主循环（原书 P232）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P232\n\nfind_and_kill_process(min_score_adj)\n  for (adj = OOM_SCORE_ADJ_MAX; adj >= min_score_adj; --adj) {\n      proc = kill_heaviest_task ? proc_get_heaviest(adj)\n                                : proc_adj_lru(adj);\n      if (!proc) continue;\n      killed_size = kill_one_process(proc, ...);\n      if (killed_size >= 0) break;      // 有效即停\n  }\n  stats_write_lmk_state_changed(...);\n\n# 8 类 kill_reason（原文归类）\nLOW_MEMORY / CRITICAL_STALL / THRASHING / SWAP_LOW\nWATERMARK / MINFREE_LEVELS / VMPRESSURE / CONVERGED\n\n# 属性\nro.lmk.kill_heaviest_task = true    // 档内优先杀最占内存的\nro.lmk.kill_timeout_ms              // 两次查杀最小间隔",
+        "note": "「杀一个够用就停」是这套设计最容易被误解的地方：它不是杀得不够狠，而是刻意避免连锁杀。真需要狠的时候，靠的是 min_score_adj 被降到 0，而不是一次杀很多个。"
+      },
+      "car": "车机上经常出现「导航在后台被杀，切回来要重新加载」。要判断是「策略太激进」还是「内存真不够」，就看 kill_reason 与当时的分值：如果是 low memory 且分值不低，说明真实压力大；如果是 thrashing 触发，可能是回收效率问题。",
+      "pitfalls": [
+        "以为会杀到「内存足够」为止。它是「杀一个够用就停」，剩余压力留给下一轮或内核回收。",
+        "忽略 kill_heaviest_task 的影响。开着它，同一档里占地最大的先死，不管用户是不是刚用过。",
+        "把所有查杀都归因为内存不足。8 种 kill_reason 里 thrashing、swap low、watermark 各有不同处置方向。"
+      ],
+      "quiz": [
+        {
+          "q": "find_and_kill_process 的遍历顺序是？",
+          "o": [
+            "从低分值到高分值",
+            "从 OOM_SCORE_ADJ_MAX 递减到 min_score_adj",
+            "随机顺序"
+          ],
+          "a": 1,
+          "w": "从最高分值（最不重要）往下扫，保证先牺牲最不重要的进程，直到 min_score_adj 为止。"
+        },
+        {
+          "q": "kill_heaviest_task=true 时，同一档位内优先杀？",
+          "o": [
+            "最久未使用的进程",
+            "内存占用最大的进程",
+            "启动时间最早的进程"
+          ],
+          "a": 1,
+          "w": "true 时用 proc_get_heaviest 选内存占用最大的；false 时用 proc_adj_lru 选最久未使用的。"
+        },
+        {
+          "q": "循环的停止条件是？",
+          "o": [
+            "杀满 N 个进程",
+            "killed_size >= 0，即已释放出可用内存",
+            "遍历完所有进程"
+          ],
+          "a": 1,
+          "w": "kill_one_process 返回释放大小，一旦有效（>=0）就 break，避免一次杀过多进程。"
+        }
+      ],
+      "task": "抓一段含 lowmemorykiller 的 logcat，找出 Kill 行的 oom_score_adj 与被杀进程名，判断它属于哪一档、可能对应哪种 kill_reason。",
+      "recap": [
+        "从高分值往下扫，到 min_score_adj 为止。",
+        "档内按 heaviest 或 LRU 选人，取决于属性开关。",
+        "杀一个够用就停，避免连锁杀。"
+      ]
+    },
+    {
+      "id": "s21-09",
+      "title": "ro.lmk.* 属性表：每个开关改变哪一种行为",
+      "from": [
+        9
+      ],
+      "level": "进阶",
+      "minutes": 25,
+      "hook": "lmkd 的行为几乎全部由 ro.lmk.* 决定：阈值、选人策略、是否用 minfree 表、甚至是否启用新策略。",
+      "scene": "产品说「后台 App 保留得太少，能不能别杀那么狠」。你需要知道该改哪个属性、改了有什么副作用，而不是笼统地说「调一下内存策略」。这一课把属性表按功能分组。",
+      "analogy": "这张表像相机的一组拨盘：有的管灵敏度（阈值），有的管对焦策略（选人），有的管连拍间隔（timeout）。乱拧一个，画质就变了。",
+      "goal": "能按功能把 ro.lmk.* 分成四组（启用与兼容、阈值、选人与节奏、统计与调试）；能说出至少六个关键属性的默认值；能解释每个属性的副作用。",
+      "terms": [
+        {
+          "k": "ro.lmk.use_psi",
+          "v": "是否使用 PSI。true 走压力失速，false 回退 vmpressure。"
+        },
+        {
+          "k": "ro.lmk.use_minfree_levels",
+          "v": "是否用 minfree 分级表（老策略）。true 时按 other_free/other_file 与 lowmem_minfree 表比较。"
+        },
+        {
+          "k": "ro.lmk.psi_partial_stall_ms",
+          "v": "一般压力阈值，默认 70ms（低内存设备 200ms）。"
+        },
+        {
+          "k": "ro.lmk.psi_complete_stall_ms",
+          "v": "危急压力阈值，默认 700ms。"
+        },
+        {
+          "k": "ro.lmk.thrashing_limit",
+          "v": "抖动容忍上限，默认 100（低内存设备 30）；超过即认为回收效率过低。"
+        },
+        {
+          "k": "ro.lmk.swap_free_low_percentage",
+          "v": "交换空间剩余低于该百分比视为不足，默认 20（低内存设备 10）。"
+        }
+      ],
+      "points": [
+        "启用与兼容组：use_psi（是否用 PSI）、use_new_strategy（新策略开关）、use_minfree_levels（是否用老 minfree 表）。这一组决定「走哪条路」，改错等于换了一套算法。",
+        "阈值组：psi_partial_stall_ms=70、psi_complete_stall_ms=700、thrashing_limit=100、thrashing_limit_critical、swap_util_max=100、swap_free_low_percentage=20、filecache_min_kb=0。这一组决定「多敏感」。",
+        "选人与节奏组：kill_heaviest_task=true（档内杀最占内存的）、kill_timeout_ms（两次查杀间隔）、thrashing_limit_decay=10（阈值衰减速度）。这一组决定「杀谁、多久杀一次、下次是否更狠」。",
+        "分级分值组：low / medium / critical 三个 min_score_adj（示例 1001 / 800 / 0），对应 vmpressure 三档与 PSI 的不同压力级别。这一组决定「允许杀到多深」。",
+        "统计与调试组：ro.lmk.debug（打开后日志更详细）、ro.config.low_ram（低内存设备标记，会改变多项默认值）。这一组不影响决策，但决定你能不能看清决策。"
+      ],
+      "steps": [
+        {
+          "t": "先确认走哪条路",
+          "d": "看 use_psi 与 use_minfree_levels。前者决定压力来源，后者决定是否用老 minfree 表；两者组合决定实际算法分支。"
+        },
+        {
+          "t": "调灵敏度",
+          "d": "partial/complate stall 决定多快触发，thrashing_limit 决定容忍多少抖动。调低更容易杀，调高更保守但可能卡。"
+        },
+        {
+          "t": "调深度",
+          "d": "low/medium/critical 三个分值决定各档允许杀到哪一层。把 critical 设成 0 等于允许杀到几乎所有进程。"
+        },
+        {
+          "t": "调节奏",
+          "d": "kill_timeout_ms 防止连环杀；thrashing_limit_decay 决定持续压力下阈值衰减快慢，影响「是否越来越激进」。"
+        },
+        {
+          "t": "开调试",
+          "d": "ro.lmk.debug=true 让日志包含更多决策细节（分值、原因、候选），排查时先开它比猜快。"
+        },
+        {
+          "t": "注意设备差异",
+          "d": "ro.config.low_ram=true 会让多个默认值变化（如 partial 200ms、thrashing 30）。同一套参数在不同设备上行为不同，别照搬。"
+        }
+      ],
+      "code": {
+        "title": "ro.lmk.* 属性表（原书 P186、P200、P233）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P186 / P200 / P233\n\n# A 启用与兼容\nro.lmk.use_psi=true             使用 PSI（false 回退 vmpressure）\nro.lmk.use_new_strategy         新策略开关\nro.lmk.use_minfree_levels=false 是否用老 minfree 分级表\n\n# B 阈值（灵敏度）\nro.lmk.psi_partial_stall_ms=70     一般压力，低内存设备 200\nro.lmk.psi_complete_stall_ms=700   危急压力\nro.lmk.thrashing_limit=100         抖动容忍，低内存设备 30\nro.lmk.thrashing_limit_decay=10    阈值衰减，低内存设备 50\nro.lmk.thrashing_limit_critical    危急抖动阈值\nro.lmk.swap_util_max=100\nro.lmk.swap_free_low_percentage=20 低内存设备 10\nro.lmk.filecache_min_kb=0\n\n# C 选人与节奏\nro.lmk.kill_heaviest_task=true   档内优先杀最占内存的\nro.lmk.kill_timeout_ms           两次查杀最小间隔\n\n# D 分级分值\nro.lmk.low=1001\nro.lmk.medium=800\nro.lmk.critical=0\n\n# E 调试\nro.lmk.debug=true\nro.config.low_ram=false",
+        "note": "这张表的正确用法是「一次只改一组」：先确认路径（A），再调灵敏度（B），再看深度（D），最后调节奏（C）。同时改三个以上，出问题无法归因。"
+      },
+      "car": "车机上常见的调参诉求是「别杀我的导航」与「别让系统卡」。这两个目标天然冲突：前者要降低深度（调小 critical 的激进程度），后者要提高灵敏度。工程上通常的做法是把导航这类关键服务固定在较低 oom_score_adj，而不是全局放宽。",
+      "pitfalls": [
+        "不看 use_psi 就调 PSI 阈值。走 vmpressure 时这些阈值不生效。",
+        "把 thrashing_limit 调得很高。系统会更晚才认为回收无效，表现为持续卡顿。",
+        "忽略 ro.config.low_ram。低内存设备上多项默认值不同，照搬手机参数会误判。"
+      ],
+      "quiz": [
+        {
+          "q": "ro.lmk.use_minfree_levels=true 表示？",
+          "o": [
+            "启用 PSI",
+            "启用基于 minfree 分级表的老策略",
+            "关闭查杀"
+          ],
+          "a": 1,
+          "w": "该属性为 true 时按 other_free/other_file 与 lowmem_minfree 表比较取 min_score_adj，是 minfree 时代的策略。"
+        },
+        {
+          "q": "psi_complete_stall_ms 的默认值是？",
+          "o": [
+            "70",
+            "700",
+            "7000"
+          ],
+          "a": 1,
+          "w": "partial 默认 70ms（低内存设备 200ms），complete 默认 700ms；后者对应危急压力。"
+        },
+        {
+          "q": "kill_timeout_ms 的作用是？",
+          "o": [
+            "设置进程超时",
+            "限制两次查杀之间的最小间隔，避免连环杀",
+            "设置采样周期"
+          ],
+          "a": 1,
+          "w": "它约束查杀节奏，配合 is_waiting_for_kill 防止在短时间内反复杀进程导致系统抖动。"
+        }
+      ],
+      "task": "用 getprop | grep lmk 导出你设备上全部 lmk 属性，按「路径 / 阈值 / 选人与节奏 / 分级分值 / 调试」分组整理，并标出与默认值不同的项。",
+      "recap": [
+        "属性分五组：路径、阈值、选人与节奏、分级分值、调试。",
+        "一次只改一组，否则出问题无法归因。",
+        "低内存设备（ro.config.low_ram）多项默认值不同，参数不能照搬。"
+      ]
+    },
+    {
+      "id": "s21-10",
+      "title": "AMS 与 lmkd：谁告诉谁「这个进程值多少分」",
+      "from": [
+        10
+      ],
+      "level": "进阶",
+      "minutes": 24,
+      "hook": "lmkd 不认识 App，它只知道分值。分值是谁算的？是 AMS 通过一个 socket 一条条发过去的。",
+      "scene": "你奇怪「lmkd 怎么知道哪个是前台」。答案是它根本不知道——AMS 在进程状态变化时调 setOomAdj 把分值推给它。理解这条通道，你才能解释「为什么我的服务被误判」。",
+      "analogy": "lmkd 像执行队，AMS 像法官：法官写判决（分值），执行队只负责按分值高低执行。判决错了，执行队不会自己纠正。",
+      "goal": "能说清 AMS 与 lmkd 之间的三类命令（LMK_TARGET / LMK_PROCPRIO 等）；能解释 updateOomLevels 与 setOomAdj 的触发时机；能判断「分值不对」该从哪一侧查。",
+      "terms": [
+        {
+          "k": "LMK_TARGET",
+          "v": "AMS 下发 minfree 与对应分值的分级表，lmkd 据此在 minfree 策略下工作。"
+        },
+        {
+          "k": "LMK_PROCPRIO",
+          "v": "为某个 pid 设置 oom_score_adj，是最频繁的一条命令。"
+        },
+        {
+          "k": "updateOomLevels",
+          "v": "AMS 根据设备内存总量计算 minfree 分级，并通过 writeLmkd 下发。"
+        },
+        {
+          "k": "setOomAdj",
+          "v": "进程状态变化时更新分值，经 ctrl_command_handler 落到 lmkd。"
+        },
+        {
+          "k": "ctrl_command_handler",
+          "v": "lmkd 侧处理控制命令的函数，解析 socket 消息并更新内部状态。"
+        }
+      ],
+      "points": [
+        "分工明确：AMS 决定「每个进程值多少分」，lmkd 决定「什么时候、按什么顺序杀」。前者需要应用语义，后者只需要分值与压力。",
+        "updateOomLevels 在开机与内存配置变化时调用：按总内存算出 minfree 分级表（每档 MB 对应一个分值），通过 LMK_TARGET 下发。",
+        "setOomAdj 在进程状态变化时调用（前台切后台、服务启动停止等）：把新分值通过 LMK_PROCPRIO 推给 lmkd，lmkd 更新内部记录。",
+        "通道是 seqpacket socket：有消息边界、带凭据校验，保证只有 system 能改分值。这也解释了为什么普通进程无法自己「调低分值保命」。",
+        "排查分值问题看两侧：AMS 侧用 dumpsys activity processes 看 oomAdj，lmkd 侧看日志里的分值；两边不一致说明命令没送达或 lmkd 未及时处理。"
+      ],
+      "steps": [
+        {
+          "t": "看开机时做了什么",
+          "d": "AMS 启动后调 updateOomLevels，按设备内存算出 minfree 分级表，用 LMK_TARGET 下发。这是「分级表」的来源。"
+        },
+        {
+          "t": "看运行中怎么变",
+          "d": "进程从后台转前台、服务被绑定、通知可见性变化，都会触发 setOomAdj，把新分值推给 lmkd。"
+        },
+        {
+          "t": "看通道实现",
+          "d": "writeLmkd 通过 socket 发命令，格式为「命令 + 参数」。lmkd 的 ctrl_command_handler 解析后更新对应 pid 的记录。"
+        },
+        {
+          "t": "看分值语义",
+          "d": "负值代表重要（前台、可感知），正值代表可牺牲（后台、缓存、空进程）。lmkd 只按数值比较，不理解业务。"
+        },
+        {
+          "t": "看一致性",
+          "d": "用 dumpsys activity processes 与 lmkd 日志对照同一 pid 的分值，不一致就是通道或时序问题。"
+        },
+        {
+          "t": "看后果",
+          "d": "分值算错会导致误杀：例如后台播放音乐被算成普通后台，就会在压力下被杀；这时问题在 AMS 侧的分值策略，不在 lmkd。"
+        }
+      ],
+      "code": {
+        "title": "AMS 与 lmkd 的命令通道（原书 P216–P222）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P216-P222\n\n// AMS 侧\nupdateOomLevels()  -> writeLmkd(LMK_TARGET, minfree[], adj[])   // 开机/配置变化\nsetOomAdj(pid, adj) -> writeLmkd(LMK_PROCPRIO, pid, adj)        // 状态变化\n\n// lmkd 侧\nctrl_command_handler()\n  case LMK_TARGET:    更新 minfree/adj 分级表\n  case LMK_PROCPRIO:  更新该 pid 的 oom_score_adj\n  case LMK_PROCREMOVE: 移除记录\n\n// 通道\nsocket lmkd seqpacket+passcred 0660 system system\n\n# 对照\nadb shell dumpsys activity processes | grep -i oom\nadb shell getprop sys.lmk.minfree_levels     # 示例\n# sys.lmk.minfree_levels=18432:0,23040:100,27648:200,32256:250,55296:900,80640:950",
+        "note": "这段的关键认知是「分值由 AMS 算，lmkd 只执行」。所以「为什么我的进程被杀」这个问题，要先问「它当时的分值是多少」，再问「这个分值合理吗」。"
+      },
+      "car": "车机上多用户与常驻服务多，分值策略比手机复杂：同一服务在不同用户、不同行驶状态下可能有不同分值。这类定制通常在 AMS 侧完成，lmkd 不需要也不应该知道业务语义。",
+      "pitfalls": [
+        "以为 lmkd 能识别前台。它只有分值，前台语义由 AMS 换算成分值后下发。",
+        "以为改了 lmkd 就能保住进程。真正决定「值多少分」的是 AMS，调 lmkd 只能改「什么时候杀」。",
+        "忽略通道权限。只有 system 能改分值，普通进程无法自我保命，这是安全设计。"
+      ],
+      "quiz": [
+        {
+          "q": "LMK_PROCPRIO 命令的作用是？",
+          "o": [
+            "设置 minfree 分级表",
+            "为某个 pid 设置 oom_score_adj",
+            "重启 lmkd"
+          ],
+          "a": 1,
+          "w": "LMK_TARGET 下发分级表，LMK_PROCPRIO 针对单个 pid 更新分值，是运行中最频繁的命令。"
+        },
+        {
+          "q": "谁负责计算进程的 oom_score_adj？",
+          "o": [
+            "lmkd",
+            "AMS（依据进程状态与策略）",
+            "内核"
+          ],
+          "a": 1,
+          "w": "AMS 根据前台/服务/后台等状态算出分值并通过 socket 下发；lmkd 只按分值执行查杀。"
+        },
+        {
+          "q": "判断「进程被误杀」时应先查什么？",
+          "o": [
+            "lmkd 源码",
+            "该进程被杀时的 oom_score_adj 是否合理",
+            "内存总量"
+          ],
+          "a": 1,
+          "w": "先确认分值：若分值把可感知服务算成了普通后台，问题在 AMS 侧的分值策略，而非 lmkd 的查杀逻辑。"
+        }
+      ],
+      "task": "用 dumpsys activity processes | grep -A3 \"oom adj\" 找到你关心的进程，记录它的 oomAdj；再对照 lmkd 日志看同一 pid 的分值。两边一致，说明通道正常。",
+      "recap": [
+        "AMS 算分值，lmkd 按分值杀，职责清晰。",
+        "LMK_TARGET 下发分级表，LMK_PROCPRIO 更新单个进程。",
+        "排查误杀先看分值是否合理，再看查杀逻辑。"
+      ]
+    },
+    {
+      "id": "s21-11",
+      "title": "动手验证：用 tmpfs + dd 把 lmkd 逼出来",
+      "from": [
+        11
+      ],
+      "level": "进阶",
+      "minutes": 22,
+      "hook": "挂一个 4G 的 tmpfs，再用 dd 写 100 次 50MB——你会亲眼看到 lowmemorykiller 的 Kill 日志。",
+      "scene": "课本上看一百遍决策逻辑，不如自己触发一次。这一课给一套可复现的压测步骤与三个关键日志，让你能在任何设备上验证 lmkd 行为。",
+      "analogy": "这像给系统做压力测试的「体检套餐」：先造一个能吃内存的容器（tmpfs），再往里灌水（dd），观察分诊台（lmkd）什么时候开始请人离开。",
+      "goal": "能复现一次 lmkd 查杀；能读懂 Kill 与 Reclaimed 两类日志；能解释为什么用 tmpfs 而不是普通文件占内存。",
+      "terms": [
+        {
+          "k": "tmpfs",
+          "v": "内存文件系统。写入的文件全部占用内存与 swap，不会被 page cache 回收，是造内存压力的理想工具。"
+        },
+        {
+          "k": "dd",
+          "v": "按块写入数据的命令，用于快速灌满 tmpfs。"
+        },
+        {
+          "k": "Kill 日志",
+          "v": "lowmemorykiller 输出：被杀进程、oom_score_adj、释放的 rss 与 swap。"
+        },
+        {
+          "k": "Reclaimed 日志",
+          "v": "回收结果日志：说明回收量是否低于 min 水位线。"
+        },
+        {
+          "k": "sys.lmk.minfree_levels",
+          "v": "当前生效的 minfree 分级表（MB:adj 对），可用来对照日志中的档位。"
+        }
+      ],
+      "points": [
+        "用 tmpfs 造压力最直接：写入的数据不可回收，会真实占用内存，逼 lmkd 做决策；普通文件写多了只是 page cache，容易被回收掉，压不出查杀。",
+        "压测要可控：mount 时限制 size（如 4g），dd 用固定块大小与次数，避免把设备彻底打死到无法恢复。",
+        "观察窗口是 logcat 的 lowmemorykiller tag：Kill 行给出 pid、进程名、oom_score_adj 与释放量，是验证决策是否符合预期的直接证据。",
+        "Reclaimed 行说明「回收后仍低于水位」，对应水位判据；它常与 Kill 成对出现，说明系统同时在做回收与查杀。",
+        "压测完必须清理：umount tmpfs 并删除挂载点，否则内存一直被占用，后续测试全部失真。"
+      ],
+      "steps": [
+        {
+          "t": "先记录基线",
+          "d": "adb shell cat /proc/pressure/memory 与 dumpsys meminfo 各记一次，作为对照。压测后对比，才能证明「是我的操作造成的」。"
+        },
+        {
+          "t": "挂 tmpfs",
+          "d": "adb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"（路径与大小按设备调整）。挂载点要先建好。"
+        },
+        {
+          "t": "灌数据",
+          "d": "dd if=/dev/zero of=/data/local/tmp/balloon/fill bs=50M count=100。分多次写，边写边观察 pressure 与 logcat。"
+        },
+        {
+          "t": "盯日志",
+          "d": "另开一个窗口 logcat -s lowmemorykiller。一旦出现 Kill 行，记录分值、进程与释放量。"
+        },
+        {
+          "t": "读两种行",
+          "d": "Kill 行说明杀了谁、为什么；Reclaimed 行说明回收后是否仍低于 min 水位。两者结合能还原当时的压力水平。"
+        },
+        {
+          "t": "清理",
+          "d": "停止 dd、umount 挂载点、删除目录。确认 pressure 回落、内存恢复，再做下一轮实验。"
+        }
+      ],
+      "code": {
+        "title": "压测脚本与关键日志（原书 P223–P224）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P223-P224\n\n# 1) 造内存压力（tmpfs + dd）\nadb shell su -c \"mkdir -p /data/local/tmp/balloon\"\nadb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"\nadb shell su -c \"dd if=/dev/zero of=/data/local/tmp/balloon/fill bs=50M count=100\"\n\n# 2) 观察\nadb shell cat /proc/pressure/memory\nadb logcat -s lowmemorykiller\n\n# 3) 关键日志\n# lowmemorykiller: Kill 'com.example.app' (12345), uid 10xxx,\n#   oom_score_adj 100 to free 45678kB rss, 0kB swap\n# lowmemorykiller: Reclaimed 12345kB below min(18432kB)\n\n# 4) 对照分级表\nadb shell getprop sys.lmk.minfree_levels\n# 18432:0,23040:100,27648:200,32256:250,55296:900,80640:950\n\n# 5) 清理\nadb shell su -c \"umount /data/local/tmp/balloon\"",
+        "note": "压测的价值是「可复现地验证策略」：你调了 ro.lmk.low，就可以用同一套脚本对比调前调后的 Kill 触发点。没有复现手段的调参都是猜。"
+      },
+      "car": "车机上做内存回归测试时，这套方法可以做成自动化：固定脚本灌到指定水位，记录第几个进程被杀、杀在哪个分值。版本迭代后跑一遍，就能发现「策略被偷偷改动了」。",
+      "pitfalls": [
+        "用普通文件造压力。写大文件只是 page cache，会被回收，压不出查杀。",
+        "不限制 size 直接写。可能把设备写到完全无响应，连 adb 都断。",
+        "压完不清理。tmpfs 内容一直占内存，后续所有测试都不准。"
+      ],
+      "quiz": [
+        {
+          "q": "为什么用 tmpfs 造内存压力？",
+          "o": [
+            "它速度快",
+            "写入内容真实占用内存且不被 page cache 回收",
+            "它能提高 CPU 频率"
+          ],
+          "a": 1,
+          "w": "普通文件写入主要是 page cache，容易被回收；tmpfs 的数据常驻内存与 swap，能真实制造压力。"
+        },
+        {
+          "q": "日志中 oom_score_adj 100 的含义是？",
+          "o": [
+            "该进程很重要",
+            "该进程处于可牺牲档位（正分值越高越容易被杀）",
+            "它是系统进程"
+          ],
+          "a": 1,
+          "w": "负值代表重要（前台/可感知），正值代表可牺牲；100 通常是后台/缓存档位，属于较早被牺牲的层级。"
+        },
+        {
+          "q": "Reclaimed ... below min(xxxkb) 说明？",
+          "o": [
+            "回收成功且内存充足",
+            "回收后可用内存仍低于水位线，压力未解除",
+            "进程被杀完了"
+          ],
+          "a": 1,
+          "w": "该日志表示回收量不足以回到 min 水位之上，因此系统可能继续查杀或加压回收。"
+        }
+      ],
+      "task": "按上面脚本跑一次压测，记录首次出现 Kill 时的 pressure 数值与被杀进程分值。然后把 ro.lmk.kill_heaviest_task 改成 false 重启 lmkd，再跑一次，对比「被杀的是谁」。",
+      "recap": [
+        "tmpfs + dd 是可控的内存压测手段。",
+        "Kill 行给决策证据，Reclaimed 行给压力证据。",
+        "压测必须清理，否则后续测试全部失真。"
+      ]
+    },
+    {
+      "id": "s21-12",
+      "title": "查杀规则与调优：改属性、改分值，还是减服务",
+      "from": [
+        12
+      ],
+      "level": "进阶",
+      "minutes": 23,
+      "hook": "内存不够时有三条路：改 lmkd 策略（更激进）、改 AMS 分值（更保护）、减常驻服务（真解决）。多数团队只在第一条路上打转。",
+      "scene": "线上反馈「导航在后台被杀」。你面前有三个方案，选错方向会反复返工。这一课给一张决策表：什么症状对应哪条路，以及每条路的代价。",
+      "analogy": "这像家里电不够用：可以换更狠的保险丝（改策略）、把冰箱插到独立回路（改分值）、或者干脆少开几台电器（减服务）。前者治症状，后者治根。",
+      "goal": "能按症状判断该调 lmkd、调 AMS 分值还是减占用；能说出改 lmkd 的常见误区；能设计一套可回归的验证方法。",
+      "terms": [
+        {
+          "k": "分级保护",
+          "v": "通过 AMS 给关键服务设置较低（更重要）的 oom_score_adj，使其在压力下不易被选中。"
+        },
+        {
+          "k": "常驻成本",
+          "v": "一个常驻服务占用的内存、CPU 与唤醒次数；车机上常驻服务多，成本会累积。"
+        },
+        {
+          "k": "回归基线",
+          "v": "同一套压测脚本在版本间产生的查杀顺序与触发点，用于发现策略漂移。"
+        },
+        {
+          "k": "策略漂移",
+          "v": "配置或代码在迭代中被无意改动，导致行为与设计不符。"
+        },
+        {
+          "k": "minfree 表",
+          "v": "minfree 分级表（MB:adj 对），minfree 策略下决定各档触发的内存阈值。"
+        }
+      ],
+      "points": [
+        "先分清症状：被杀的是「谁」、发生在「什么场景」、当时「分值多少」。三个信息决定该动哪一侧。",
+        "改 lmkd 属性（阈值/深度/节奏）见效快但风险高：放宽会卡、收紧会杀更多；且它是全局的，会影响所有进程。",
+        "改 AMS 分值更精准：把导航、仪表这类关键服务固定在可感知或更低分值，比全局调参安全得多，代价是要理解分值体系。",
+        "减常驻服务才是根治：车机上大量服务常驻（音频、蓝牙、属性、多用户），每个都占内存与唤醒；砍掉不必要的是唯一能改变「总量」的动作。",
+        "任何改动都要有回归基线：用固定压测脚本记录「第几个进程被杀、分值多少」，版本间对比才能发现策略漂移。"
+      ],
+      "steps": [
+        {
+          "t": "先取证",
+          "d": "拿 logcat 的 Kill 行与当时的 pressure 数据，确认被杀进程、分值、触发原因（kill_reason）。没有证据的调参都是猜。"
+        },
+        {
+          "t": "判断问题类型",
+          "d": "分值不合理（该保护没保护）→ 改 AMS；触发太早/太晚 → 改 lmkd 阈值；压力长期偏高 → 减占用。三类问题对应三条路。"
+        },
+        {
+          "t": "优先改分值",
+          "d": "对关键服务做分级保护，成本低、影响面可控；改动放在 AMS 侧，符合「分值由框架算」的设计。"
+        },
+        {
+          "t": "其次改阈值",
+          "d": "确认要调的是 stall 阈值、thrashing 上限还是查杀深度，一次只改一个，并记录改动前后同一压测下的差异。"
+        },
+        {
+          "t": "最后减占用",
+          "d": "盘点常驻服务的内存与唤醒，砍掉能延迟启动或按需启动的；这一步收益最大但工作量也最大。"
+        },
+        {
+          "t": "建立基线",
+          "d": "把压测脚本与预期结果固化进 CI 或发布检查单，每次版本对比，防止策略被无意改动。"
+        }
+      ],
+      "code": {
+        "title": "三条路的判断与验证（原书 P216、P224、P233 综合）",
+        "body": "# 出处：Android车载操作系统开发揭秘 P216 / P224 / P233\n\n症状 -> 路径\n  关键服务在后台被杀，分值明显偏高   -> 改 AMS 分值（分级保护）\n  压力不大就开始杀                   -> 调高 psi_partial_stall_ms / thrashing_limit\n  压力很大却迟迟不杀，一直卡           -> 调低阈值，或检查 min_score_adj 是否过大\n  长期压力高、反复杀                   -> 减常驻服务（根治）\n\n# 验证基线\nadb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"\nadb shell su -c \"dd if=/dev/zero of=/data/local/tmp/balloon/fill bs=50M count=100\"\nadb logcat -s lowmemorykiller | tee lmk-baseline.log\n# 记录：第几个进程被杀 / oom_score_adj / kill_reason\n\n# 对照\nadb shell getprop sys.lmk.minfree_levels\nadb shell dumpsys activity processes | grep -i oom",
+        "note": "这课的核心是「先分类再动手」：三条路的成本与收益完全不同。绝大多数「内存优化」项目失败，是因为一上来就调 lmkd，而真正该做的是减少常驻内存。"
+      },
+      "car": "车机项目的内存预算通常在立项时就定死（如 4G 里的固定分配）。真正有效的优化往往发生在「砍掉一个不必要的常驻服务」而非「把阈值调准 5ms」——后者只是让同样的内存更晚被耗尽。",
+      "pitfalls": [
+        "一有问题就调 lmkd。它是执行层，改它只能改变「什么时候杀」，改不了「占了多少」。",
+        "把关键服务靠「放前台」保命。前台有明确语义，滥用会破坏系统的状态判定。",
+        "没有基线就调参。改动效果无法量化，下次出问题也不知道是不是自己改坏的。"
+      ],
+      "quiz": [
+        {
+          "q": "关键服务在后台被误杀，最合适的处理是？",
+          "o": [
+            "调高 lmkd 阈值",
+            "在 AMS 侧为它设置更重要的 oom_score_adj",
+            "关闭 lmkd"
+          ],
+          "a": 1,
+          "w": "误杀本质是分值不合理；调整 AMS 的分值策略比全局放宽 lmkd 更精准、影响面更小。"
+        },
+        {
+          "q": "「压力不大就开始杀」应该？",
+          "o": [
+            "调低阈值",
+            "调高 psi 阈值或 thrashing_limit，降低灵敏度",
+            "减少常驻服务"
+          ],
+          "a": 1,
+          "w": "触发过早是灵敏度问题：提高 psi_partial_stall_ms 或 thrashing_limit 可以让系统更晚才认为压力成立。"
+        },
+        {
+          "q": "为什么说减常驻服务才是根治？",
+          "o": [
+            "因为属性改不了",
+            "因为只有减少占用才能改变内存总量的缺口，调参只是改变耗尽时机",
+            "因为服务不重要"
+          ],
+          "a": 1,
+          "w": "lmkd 与阈值只决定「何时杀谁」，真正的内存缺口来自常驻占用；减少占用才能从根本上缓解压力。"
+        }
+      ],
+      "task": "给你项目里被杀最多的三个进程各写一句结论：属于「分值不合理」「阈值不合适」还是「占用过高」，并给出对应的第一条动作。这张表比一份内存优化方案更有用。",
+      "recap": [
+        "先取证：谁被杀、什么场景、多少分值、什么原因。",
+        "三条路按成本排序：改分值 → 改阈值 → 减占用。",
+        "没有回归基线的调参，等于没有调参。"
+      ]
+    }
+  ]
+}
