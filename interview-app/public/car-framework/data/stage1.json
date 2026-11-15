@@ -188,7 +188,85 @@
         "Framework 是 App 和硬件之间的那层物业：Activity、Window、Binder、系统服务都在这里。",
         "车机 = AOSP + CarService/VHAL，机制同源，只是多了一层车规约束。",
         "学会的标准不是背类名，而是看到一个现象能定位到哪一层、下一步抓什么 log。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "「Framework」指的到底是哪一层",
+          "p": "AOSP 里 framework 不是某一个模块，而是「App 与内核之间那一整段」。往下是 kernel 与 HAL，往上是 App；中间这一段还要再切一刀：`frameworks/base` 是 Java 侧的公共 API 与系统服务，`frameworks/native`、`frameworks/av` 是 native 侧的 SurfaceFlinger、AudioFlinger、Camera，`system_server` 里跑的是 AMS、PMS、WMS 这些常驻服务。\n\n所以「改 Framework」在车机上通常只指三件事之一：给 App 加一个 API、改系统服务的行为、改 native 的合成与显示路径。先弄清自己改的是哪一层，才知道要编哪个模块、推哪个镜像、重启哪个进程——这三件事弄错，改完看不到效果。\n\n```text\nframeworks/base/core/java/android/app/              应用层 API：Activity、Service、Application\nframeworks/base/services/core/java/com/android/server/am/    AMS（活动与进程）\nframeworks/base/services/core/java/com/android/server/wm/    WMS（窗口）\nframeworks/native/services/surfaceflinger/          SurfaceFlinger（合成）\n```"
+        },
+        {
+          "h": "一次点击穿过的五个角色，就是整门课的骨架",
+          "p": "从手指按下到首帧上屏，这条链被后面所有阶段反复引用：Input 子系统把硬件中断变成 `MotionEvent` → InputDispatcher 按焦点窗口派发给 App 主线程 → App 调 `startActivity` → 经 Binder 进 system_server 的 ATMS/AMS → 决定要不要新进程、新任务、新栈 → WMS 算窗口布局并申请 `Surface` → App 把画面画进 Surface 的缓冲区 → SurfaceFlinger 合成后交给显示控制器上屏。\n\n每一步都跨一次边界，每次跨边界都要回答三个问题：谁在调、消息怎么过去、失败会在哪个地方留痕迹。这三个问题就是后面所有排障题的通用骨架。"
+        },
+        {
+          "h": "流程动画的七步，分别落在后面哪些阶段",
+          "p": "页面上的可播放流程图不是装饰，它把「按下屏幕 → 找到处理者 → App 调 API → Binder 送进 system_server → 系统服务处理 → 下到 HAL → 上屏」这七步固定下来。第 1 步对应 Input 阶段，第 4 步对应 Binder 阶段，第 5 步对应系统服务与启动链，第 6、7 步对应 HAL 与显示合成。\n\n建议的用法是先记住这条链的形状，之后每学一个专题就回来把它填厚一层。反过来——从第一个名词开始背，学到 Binder 就会散架，因为那些名词之间没有挂点。"
+        },
+        {
+          "h": "怎么算学懂了：三个自检问题",
+          "p": "拿任意一个现象问自己三句：谁发起的（App、系统服务、还是硬件中断）；跨没跨进程（跨了就是 Binder，没跨就是同进程回调）；失败时痕迹在哪（logcat 的 tag、dumpsys 的哪个 service、trace 里的哪个线程）。\n\n这三问能答上，说明你在用链路思考；答不上，说明还在背名词。车机上还要多加一问：这件事与哪个域、哪块屏、哪个音区有关——座舱会把同一套机制放大成好几份，漏掉这一问，手机上的答案搬到车上就会错。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "一次点击到首帧上屏：四个参与者，七次交接",
+        "actors": [
+          "触摸屏 / 内核 Input",
+          "system_server",
+          "App 进程",
+          "SurfaceFlinger"
+        ],
+        "steps": [
+          {
+            "label": "① 硬件中断：InputReader 把中断读成事件",
+            "detail": "这一层与 App 无关。input 设备的中断进内核，InputReader 线程按上报率读出原始事件，再交给 InputDispatcher。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "② InputDispatcher 派发给焦点窗口",
+            "detail": "系统不知道“你点了什么按钮”，它只知道“当前焦点窗口是哪个”。派发依据是焦点窗口加触摸区域命中，不是应用自己接。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "③ App 主线程响应，调 Framework API",
+            "detail": "事件来到主线程的输入队列，View 树做命中测试得到目标 View，你在 onClick 里写的那行代码这时才执行。",
+            "from": 2,
+            "to": 1
+          },
+          {
+            "label": "④ Binder 进 system_server，ATMS/AMS 决策",
+            "detail": "如果这一步是 startActivity，就跨进程了：ATMS 决定活动栈、是否新建任务、要不要新进程；AMS 负责进程生命周期。",
+            "from": 2,
+            "to": 1
+          },
+          {
+            "label": "⑤ WMS 算窗口布局，申请 Surface",
+            "detail": "同一进程里的另一个服务：按层级、按可见区域算窗口大小，并为窗口申请一层 Surface。到这里还是“没有画面”。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "⑥ App 把内容画进缓冲区",
+            "detail": "App 在自己的渲染线程里 measure/layout/draw，把结果写进 Surface 的 GraphicBuffer，然后 queue 给 SurfaceFlinger。",
+            "from": 2,
+            "to": 2
+          },
+          {
+            "label": "⑦ SurfaceFlinger 合成，交显示器上屏",
+            "detail": "合成线程按 vsync 把多个图层合成为一帧，交给显示控制器。用户看到的“点了有反应”，到这里才发生。",
+            "from": 2,
+            "to": 3
+          }
+        ],
+        "commit": {
+          "label": "这条链的长度，就是用户感知到的时延",
+          "detail": "冷启动优化之所以难，是因为优化点分布在四个参与者身上。任何一处卡住，用户看到的现象都是同一个：点了没反应。",
+          "from": 0,
+          "to": 3
+        }
+      }
     },
     {
       "id": "s1-02",
@@ -306,7 +384,82 @@
         "AOSP 是多仓拼装，repo 负责调度；-c --no-tags 能省大量时间，中断后直接续传。",
         "lunch 决定编给谁用，真车机必须用厂商 target，纯 AOSP 只适合模拟器。",
         "内存决定 -j，磁盘决定能不能全量；改一个模块用 mmm，别每次全编。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "真正的门槛是机器，不是那几条命令",
+          "p": "AOSP 13 全量 `repo sync` 约 100~180GB，编译中间产物再占 100GB 以上；并行度按内存估，16GB 内存大致对应 `-j4`，32GB 才敢上 `-j8`~`-j12`。内存不够时 `soong_build` 或 javac 会被 OOM killer 直接杀掉，表现是「编到一半整个进程没了」，很多人误当成代码错误，反复 `make clean` 白耗一整天。\n\n磁盘也要留余量：`out/` 目录在 `make` 过程中最吃空间，磁盘满了报的是各种莫名其妙的写失败。"
+        },
+        {
+          "h": "repo 是多仓库的壳，不是 git 的替代品",
+          "p": "AOSP 由上千个独立 git 仓库组成。`repo init` 做的事情只是选了一份 manifest、记进 `.repo/manifests`（哪个仓、哪个分支、哪个 commit），`repo sync` 再按这份清单并发拉取。所以换分支的本质是换 manifest，而不是在某个目录里 `git checkout`。\n\n实用参数：`-c` 只拉当前分支，`--no-tags` 省流量，`--fail-fast` 早失败；中断直接重跑即可，repo 是增量续传的。排查「我改的这段代码是不是同一版本」时，`repo forall -c \"git log -1 --oneline\"` 能一次性打出所有仓的 HEAD，比逐个目录看快得多。"
+        },
+        {
+          "h": "编出来的东西到底在哪（定位问题的第一站）",
+          "p": "所有产物都落在 `out/target/product/<device>/`，记住下面五个路径就能定位绝大多数问题：\n\n```text\nout/target/product/<device>/system.img                  整包镜像，刷机用这个\nout/target/product/<device>/system/framework/framework.jar   改 Java 框架的直接产物\nout/target/product/<device>/system/app/                 预置应用\nout/target/product/<device>/system/bin/                 系统可执行文件\nout/target/product/<device>/obj/                        中间产物，增量编译靠它\n```"
+        },
+        {
+          "h": "模拟器目标与真机目标，决定了后面所有「刷不上」的坑",
+          "p": "`lunch` 的本质是选一套 product + 编译变体。跑模拟器选 `aosp_x86_64-userdebug`，验证 AAOS 选 `aosp_car_x86_64-userdebug`；要上真车机必须用厂商的 `device/<vendor>/<board>` target，因为分区表、HAL 实现、签名都跟着它走。\n\n变体决定权限：只有 `userdebug` 与 `eng` 才有 `adb root`、`adb remount` 和完整的 log 开关，`user` 版本把这些全部关上。所以「刷完自己编的包，adb 推不进去」通常不是操作错了，而是 lunch 选错。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "AOSP 环境搭建七步：从装依赖到能开机",
+        "actors": [
+          "装系统依赖",
+          "git 与 repo 工具",
+          "repo init 定分支",
+          "repo sync 拉代码",
+          "source 与 lunch",
+          "make 编译",
+          "起模拟器 / 刷真机"
+        ],
+        "steps": [
+          {
+            "label": "装系统依赖",
+            "detail": "Ubuntu 上装 git、curl、openjdk、各类 -dev 库。官方文档有一行 apt install 的完整命令，别凭记忆抄，漏一个库会在编译时才报错。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "配置 git 身份与 repo 工具",
+            "detail": "git config 的邮箱必须可用；repo 是可执行的 python 脚本，放到 PATH 里。企业内网通常还要配好 http proxy 或 mirror。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "repo init 指定分支",
+            "detail": "这一步只拉 manifest（清单），不拉代码本体。分支选错后面全白干，先确认你要的就是这条 release 分支。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "repo sync 拉代码",
+            "detail": "成千上万个仓库并行下载，耗时从几小时到一天不等。中断直接重跑，它是增量的；不要 rm -rf 重来。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "source 环境 + lunch 选目标",
+            "detail": "source build/envsetup.sh 把 m、mmm、lunch 这些命令加进来；lunch 选产品，决定了编给谁用。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "make 编译",
+            "detail": "首次全编几小时起。并发数按内存给，宁可慢也别 OOM；盯着 out/ 目录增长能判断有没有真在干活。",
+            "from": 4,
+            "to": 5
+          },
+          {
+            "label": "起模拟器 / 刷真机",
+            "detail": "emulator 启动验证镜像能开机；真机走 fastboot。能开机说明工具链完整，可以开始改代码了。",
+            "from": 5,
+            "to": 6
+          }
+        ]
+      }
     },
     {
       "id": "s1-03",
@@ -419,7 +572,75 @@
         "先确认版本：8.1 之后没有 Jack，报错往往是工具链混用。",
         "两大根因：端口被占（多用户/残留进程）与 TLS-JDK 版本不匹配。",
         "排错顺序是看日志 → 查端口 → 对配置 → 核 JDK → 最后才删目录重建。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "Jack 是被淘汰的编译链，报错却一直流传",
+          "p": "Jack（Java Android Compiler Kit）在 Android 7/8 时期用来取代 javac + dx，从 8.1 起被 D8/R8 取代，AOSP 主干早已没有 jack-server。但你仍会在厂商 BSP、老分支、旧源码包里遇到它。\n\n它的工作方式很关键：一个常驻后台服务加一个客户端，两者用 TCP 通信、用自签证书互认。所以报错几乎都落在「通信」这一层，而不是编译逻辑——这决定了排查顺序：先看端口和证书，再看代码。"
+        },
+        {
+          "h": "两类根因：端口，和证书",
+          "p": "典型现象是 `Failed to contact Jack server`、`Communication error with Jack server (35)` 或 `Connection refused`。根因只有两类。\n\n第一类是端口：`~/.jack-settings` 与 `~/.jack-server/config.properties` 里的 `SERVER_PORT` 与 `SERVER_SERVICE_PORT` 必须一致，且没被别人占住。\n\n```bash\ngrep -n PORT ~/.jack-settings ~/.jack-server/config.properties\nss -ltnp | grep -E \"8070|8071\"     # 看端口被哪个进程占了\n```\n\n第二类是 TLS：jack-server 用自签证书做客户端认证，两份配置里的 `SERVER_KEY_ALIAS` 与证书库必须对应；换过机器、复制过 home 目录、`.jack-server` 权限不是 700，都会让证书读不出来，表现仍是一句含糊的 contact failed。"
+        },
+        {
+          "h": "为什么「删目录重来」几乎总能解决",
+          "p": "`rm -rf ~/.jack-server` 之后再编译，服务端会按默认端口重新生成 key 与证书，配置一并重建，端口错配与证书错配被一次性抹平——这就是它对各种玄学报错都灵的原因。\n\n代价是你手工配过的端口一起丢了。如果这台机器上还有别的构建在占 8070，重启后同样冲突，所以删之前先用 `ss -ltnp` 看一眼，确认能省一整轮试错。"
+        },
+        {
+          "h": "该修，还是该绕过去",
+          "p": "先判断这条分支到底还需不需要 jack：如果 `build/soong` 里已经搜不到 jack 相关脚本，报错只是残留环境变量（`JACK_SERVER`、`JACK_PORT` 之类）在作祟，清掉变量即可。\n\n确实是老分支时，修好端口与证书之后，更务实的做法是 `export JACK_SERVER=false` 直接关掉它，让编译走慢一点的 javac 路径——先把功能验证掉，编译速度的治理留到后面单独做。手上有交付时间时，别跟编译链较劲。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "jack-server 报错：从错误类型查到端口与 JDK",
+        "actors": [
+          "读第一行错误",
+          "确认 Android 版本",
+          "查端口占用",
+          "对比两处端口配置",
+          "核对 JDK 版本",
+          "清目录重建"
+        ],
+        "steps": [
+          {
+            "label": "读第一行错误",
+            "detail": "是 Failed to contact（连不上）、Problem reading socket（读不了）、还是 SSL error（握不上手）？三种指向三个不同根因，别混着修。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "确认 Android 版本",
+            "detail": "看 build/core/version_defaults.mk 的 PLATFORM_VERSION。8.1 以上就不该有 Jack，先解决工具链混用问题。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "查端口占用",
+            "detail": "ss -lntp 或 netstat 看 8076/8077 被谁占着。多用户编译机上很常见的是别人的 jack-server 还在跑。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "对比两处端口配置",
+            "detail": "~/.jack-settings 的 SERVER_PORT 与 ~/.jack-server/config.properties 的 port.service 必须一致，改一致再重启服务。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "核对 JDK 版本",
+            "detail": "java -version 看主版本；Android 8.0 要 8，9/10 要 9 或 11。版本不对，TLS 一定失败。",
+            "from": 3,
+            "to": 1
+          },
+          {
+            "label": "清目录重建",
+            "detail": "前几步都排除后，删 ~/.jack-server 与 ~/.jack-settings 重新 make，让它按当前环境重建配置。",
+            "from": 1,
+            "to": 5
+          }
+        ]
+      }
     },
     {
       "id": "s1-04",
@@ -537,7 +758,79 @@
         "改 Framework 的产物落在 system 分区：资源出 framework-res.apk，服务出 services.jar。",
         "生效靠重启框架（stop/start），不是靠 push 本身；push 只是把文件换掉。",
         "userdebug 才能 remount，量产 user 版本必须签名刷整包。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "从改代码到「设备上看得见」的三条路",
+          "p": "成本依次递增：单模块编译后 `adb sync`（最快，几秒到几分钟）；整包 `make` 出镜像再刷（最稳，十几分钟起）；手工 push 单个文件（最快，也最容易不生效）。\n\n绝大多数「改了没反应」都发生在第三条。原因不在命令，而在类的加载时机。"
+        },
+        {
+          "h": "为什么 push 一个文件常常不生效",
+          "p": "zygote 在开机时就把 `framework.jar` 里的一大批类预先加载进内存，清单写在 `frameworks/base/config/preloaded-classes`；之后 fork 出的每个应用进程直接继承这些已加载的类。你替换了磁盘上的 jar，内存里那份还是旧的，所以必须让 zygote 重新初始化：\n\n```bash\nadb root && adb remount\nadb sync system        # 把 out/target/product/<device>/system 增量推到设备\nadb shell stop && adb shell start    # 只重启框架层，不重启内核\n```\n\n`stop` / `start` 重启的是 zygote 与 system_server，整机内核不动，所以比 reboot 快得多——这是迭代阶段最常用的手法。"
+        },
+        {
+          "h": "改系统服务、改 App 层 API、改 native 库：验证方式完全不同",
+          "p": "改系统服务（AMS、WMS 这类）：必须重启框架，验证靠 `dumpsys` 看状态加 logcat 看 tag；改 App 层 API：只影响调用它的进程，杀掉 App 即可；改 native 库（SurfaceFlinger、AudioFlinger）：要重启对应进程，严重时整机重启。\n\n判断标准只有一条：你改的类由谁加载、在什么时机加载。答得出这一句，就不用再靠重启一切来碰运气。"
+        },
+        {
+          "h": "先准备好能回退，再动手改",
+          "p": "刷机前把原始 `system.img` 拷出来（或用厂商原包），同时确认 `adb sync` 能覆盖到哪些分区。`adb remount` 在部分机型上会因 dm-verity / avb 校验失败而被拒，此时需要 `adb disable-verity` 再 `adb reboot`。\n\n车机上还多一道：HAL 与系统签名通常由 bootloader 或安全启动把关，个人开发要用 `userdebug` 且关闭校验的板子，否则推送会被直接打回——这不是命令写错了，是校验没关。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "改一行代码到设备上看得见：谁在什么时候加载类",
+        "actors": [
+          "开发机（Linux）",
+          "adb / 设备",
+          "zygote + system_server",
+          "App 进程"
+        ],
+        "steps": [
+          {
+            "label": "① 单模块编译：只编你改的那个模块",
+            "detail": "改系统服务时编 frameworks/base/services 就够，比整体 make 快一个数量级。产物落在 out/target/product 下。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "② adb root && adb remount：让 system 可写",
+            "detail": "userdebug 版本才有这两条。部分机型会被 dm-verity / avb 拦住，需要先 disable-verity 并重启，否则推送直接被拒。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "③ adb sync：把 out 里的 system 增量推到设备",
+            "detail": "推的是文件，不是内存。这一步成功后，磁盘上已经是新代码了——但系统行为一点没变。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "④ adb shell stop：框架层整体退出",
+            "detail": "zygote 与 system_server 一起退出。为什么必须停：它们持有的类已经加载进内存，替换磁盘文件不会影响已加载的类。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "⑤ adb shell start：zygote 重新预加载",
+            "detail": "重启时 zygote 按 frameworks/base/config/preloaded-classes 重新预加载，这时才真正读到你新编的 framework.jar。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "⑥ App 重新 fork，继承新类",
+            "detail": "之后 fork 出的每个应用进程都继承 zygote 的新内存镜像。所以验证要“杀进程重开”，而不是只重建 Activity。",
+            "from": 2,
+            "to": 3
+          }
+        ],
+        "commit": {
+          "label": "一句话判据：不在重启框架，就等于没生效",
+          "detail": "改系统服务 / 框架 API 必须 stop+start；改 App 自己杀进程；改 native 库重启对应进程甚至整机。判据只有一条——你改的类由谁加载、什么时候加载。",
+          "from": 0,
+          "to": 2
+        }
+      }
     },
     {
       "id": "s1-05",
@@ -651,7 +944,75 @@
         "索引卡死是范围问题：收窄 source root、排除 out 与 prebuilts 比加内存有效。",
         "idegen 做整树、aidegen 做单模块；车机代码要单独 aidegen packages/services/Car。",
         "不开 IDE 也能读源码：rg 搜符号 + git log -S 搜改动，覆盖大部分场景。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "整树索引为什么一定会卡死",
+          "p": "AOSP 主干几十万个文件，Android Studio 打开根目录后会对每个模块建索引，默认堆内存根本不够；表现是「一直 indexing」、IDE 假死、风扇狂转，最后可能 OutOfMemory。\n\n正确的入口不是「用 AS 打开源码根目录」，而是先用 `idegen.sh` 生成 `android.ipr`——它只把真正参与编译的模块纳入进来，把 out、prebuilt、测试资源这些噪音排除掉：\n\n```bash\nsource build/envsetup.sh\nlunch aosp_car_x86_64-userdebug\ndevelopment/tools/idegen/idegen.sh      # 生成 android/ipr/iml\n# 之后用 Android Studio 打开 android.ipr，而不是打开 ~/aosp\n```"
+        },
+        {
+          "h": "三条路线，按你当前要解决的问题选",
+          "p": "第一条是整树（idegen + ipr）：能跳转、能看依赖，代价是首次索引半小时起步，机器要好。第二条是单模块：只把 `frameworks/base/services` 这类目录当普通 Java/Gradle 工程打开，把编译产物 jar 挂成依赖，索引几秒完成，改一个服务够用。第三条是根本不开 IDE：`ctags`/`cscope` 建符号 + `grep -rn` + VS Code/vim，读源码时反而最快，因为读 AOSP 多半是顺着调用链找，而不是改一个文件。\n\n选择标准很朴素：要改代码就上第一条，要理解机制就用第三条。"
+        },
+        {
+          "h": "系统基础：目录职责速查（读代码前先知道该去哪一层）",
+          "p": "```text\nbionic/                    libc 与运行时（每个进程的地基）\nframeworks/base/           Java 框架与系统服务（AMS/WMS/PMS 都在这）\nframeworks/native/         native 服务与库（SurfaceFlinger、InputFlinger）\nsystem/core/               init、logd、adbd 等系统程序\npackages/apps/             系统应用（Settings、Launcher）\npackages/services/Car/     AAOS 的 CarService（车机扩展入口）\nhardware/interfaces/       HAL 接口定义（HIDL/AIDL）\ndevice/ 、vendor/          厂商板级配置与私有实现\n```"
+        },
+        {
+          "h": "读懂一个模块之前，先读三样东西",
+          "p": "顺序固定：先看 `Android.bp`（这个模块怎么编、依赖谁、产物是什么），再看 `AndroidManifest.xml`（组件、权限、sharedUserId），最后看 SEAndroid policy（`device/<vendor>/sepolicy`）——它决定你的进程有没有权限做这件事。\n\n很多人改完代码报权限拒绝，就是漏了第三样。车上尤其严格：车机权限、SELinux 域、签名三者缺一，功能就起不来，而这三件事全在编译期决定，不是运行期能绕过的。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "Android Studio 导入 AOSP：idegen 六步",
+        "actors": [
+          "先 lunch 选目标",
+          "编出 idegen",
+          "生成工程文件",
+          "裁剪索引范围",
+          "Studio 等索引",
+          "命令行三件套"
+        ],
+        "steps": [
+          {
+            "label": "先 lunch 选好目标",
+            "detail": "idegen 依赖当前的编译环境变量，没 lunch 会生成失败或路径错乱。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "编出 idegen 工具",
+            "detail": "mmm development/tools/idegen/ 生成 idegen.jar；这一步不成功，后面 idegen.sh 一定报错。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "生成工程文件",
+            "detail": "执行 development/tools/idegen/idegen.sh，根目录会出现 android.ipr 与 android.iml。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "裁剪索引范围",
+            "detail": "在 android.iml 里删掉不看的 sourceFolder、加上 excludeFolder（out、prebuilts、.repo、cts 等），这是决定成败的一步。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "Studio 打开并等索引",
+            "detail": "打开 ipr 后先别急着搜，等索引建完（状态栏无进度）；中途做别的大操作会拖更久。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "日常不用 IDE 也能查",
+            "detail": "rg 搜符号、git log -S 搜改动历史、dumpsys 看运行时状态，这三样组合能覆盖大部分排查。",
+            "from": 4,
+            "to": 4
+          }
+        ]
+      }
     },
     {
       "id": "s1-06",
@@ -765,7 +1126,75 @@
         "任何系统需求先答四问：数据从哪来、在哪拦、改哪些文件、怎么证明没改坏。",
         "界面限制优先放 CarUxRestriction，不要在 App 里各写一遍。",
         "车机方案必须带状态矩阵与可回退开关，否则测试与量产都会翻车。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "需求单落到代码，只回答四个问题",
+          "p": "拿到「倒车时自动降低媒体音量」这类需求，别急着搜代码，先写四句话：数据从哪来、在哪一层拦、要改哪几个文件、怎么证明没改坏别的。\n\n这四句话就是一份最小设计。四问里任何一问答不出来，说明还没到动手的时候——动手越早，返工越贵。"
+        },
+        {
+          "h": "第一问：数据从哪来",
+          "p": "倒车信号的源头是 VHAL，经 CarService 分发，应用侧通过 `CarPropertyManager` 读 `GEAR_SELECTION`（挡位）或 `PERF_VEHICLE_SPEED`。找源头最快的办法是从属性名反查：\n\n```bash\ngrep -rn \"GEAR_SELECTION\" packages/services/Car/ frameworks/base/services/core/java/com/android/server/\nadb shell dumpsys car_service | grep -A5 \"Property\"    # 确认这台车上该属性是否真的上报\n```\n\n最后一句很重要：属性没被厂商实现时，代码写得再对也拿不到值，这类「需求本身不可达」的情况在车机上并不少见。"
+        },
+        {
+          "h": "第二问：在哪一层拦，决定后续维护成本",
+          "p": "三个可选层次，代价完全不同。VHAL 层：最底层，所有上层自动受益，但要厂商配合、改动进 BSP，升级容易冲突。CarService 层：车机语义最集中的地方，需求与代码距离最近，改动范围可控，是多数座舱需求的落点。App/Framework 层：改一个应用最快，但只覆盖自己，换个播放器就失效。\n\n判断原则：需求是整车行为就往下放，是单个应用行为就往上放；不确定时选 CarService，它在中间，可退可进。"
+        },
+        {
+          "h": "第三、四问：改动面与回归证明",
+          "p": "改动面不是靠感觉列的，而是从 `Android.bp` 的依赖关系反查：你改的类被谁 import，谁就在受影响范围内。回归清单至少覆盖五件事：开机是否正常、多用户切换、多屏各自显示、休眠唤醒恢复、以及 OTA 升级后是否仍然生效。\n\n最小改动原则：先加开关（feature flag 或属性配置）把行为包起来，默认关闭、单车型打开，验证通过后再扩大范围。系统级改动一旦写死，回退成本比新加功能高一个量级。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "系统需求开发六步：从读完需求到过评审",
+        "actors": [
+          "读需求圈条件",
+          "确认数据源",
+          "选拦截层",
+          "列改动清单",
+          "设计验证与回归",
+          "过评审再动手"
+        ],
+        "steps": [
+          {
+            "label": "读需求，圈出可判定条件",
+            "detail": "把「车速超过 20km/h」翻译成明确的属性 + 阈值 + 迟滞（20 上下抖动会疯狂切换，通常要加 ±2km/h 回差）。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "确认数据源存在",
+            "detail": "dumpsys car_service 看属性有没有上报、更新频率多少。没有现成属性就先立「加属性」的子任务，别急着写策略。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "选拦截层",
+            "detail": "界面交互 → CarUxRestriction；业务行为 → 服务层；临时验证 → App 层。优先级从上到下，因为越靠系统层越统一。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "列改动清单",
+            "detail": "按「读属性 / 判策略 / 给反馈 / 加开关」四块列文件与函数，估出工时与联调依赖。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "设计验证与回归",
+            "detail": "列出 P 挡、D 挡低速、D 挡高速、倒车四种状态的预期结果，再补 CTS 相关用例与开关关闭后的行为。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "过评审再动手",
+            "detail": "把上面四段写成方案给 mentor/测试看：数据源确认了吗、拦在哪、改哪些文件、怎么验。评审通过再写第一行代码。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      }
     },
     {
       "id": "s1-07",
@@ -883,7 +1312,82 @@
         "先定性再选工具：状态不对用 dumpsys，事件异常用 logcat，耗时长用 atrace/perfetto。",
         "logcat 要按 pid 和 events 缓冲过滤，am_activity_launch_time 比 main 日志更能反映启动耗时。",
         "结论要落到「哪条命令、什么时间窗、看到什么」，可复现才有价值。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "三件套各回答一个问题",
+          "p": "`dumpsys` 回答「现在是什么状态」（谁在前台、窗口在哪、服务里存了什么）；`logcat` 回答「按顺序发生了什么」（事件序列与异常）；trace 回答「时间花在哪」（线程在什么状态、等了多久）。\n\n排障的顺序通常是：先 trace 定位时间，再用 log 对上具体事件，最后 dumpsys 看状态是否一致。反过来做，容易在成百上千行 log 里迷路。"
+        },
+        {
+          "h": "为什么卡顿先抓 trace，而不是先翻 log",
+          "p": "卡顿与 ANR 本质是时间问题，而 log 只有离散事件点，没有「这段时间线程在干什么」。一次 10 秒的系统级采样，就能看出主线程是在 measure、在等锁、还是在等 Binder 回包：\n\n```bash\nadb shell atrace -t 10 -b 8192 -a com.example.app gfx view wm binder_driver sched freq db\n```\n\n看 trace 时先找主线程，再看它与谁在等：等锁 → 找持锁线程；等 Binder → 看服务端那次调用耗时；Runnable 但 CPU 满 → 看 sched 与 freq，多半是核被占满或被限频。"
+        },
+        {
+          "h": "ANR 的证据链在三个地方",
+          "p": "`/data/anr/` 下的 traces 文件（主线程栈，判断是否阻塞在主线程）、logcat 里的 `ANR in` 记录（发生时刻与原因分类）、以及 dropbox 里的对应条目（用于事后取回）。\n\n根因只有三类：主线程做了耗时操作；Binder 调用超时（真正慢的是服务端）；系统资源饱和（CPU、IO、内存压力）。车机上还要算上第四类：休眠唤醒与多屏切换时的集中调度，trace 里会看到大量线程同时 Runnable。"
+        },
+        {
+          "h": "systrace 已退役，perfetto 是现在的入口",
+          "p": "perfetto 支持更长的采样、更细的 track，配置用 textproto，命令行最省事的写法是直接给 categories：\n\n```bash\nadb shell perfetto -o /data/misc/perfetto-traces/trace -t 15s sched freq idle am wm gfx view binder_driver\nadb pull /data/misc/perfetto-traces/trace\n```\n\n抓完用 ui.perfetto.dev 打开。它和 atrace 抓的是同一套 ftrace 数据，区别在于能拉长时间、能同时看多个进程——多屏与开机耗时这类跨进程问题必须用它。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "系统调试追踪：定性、抓现场、看时间轴",
+        "actors": [
+          "定性：错还是慢",
+          "抓现场快照",
+          "按进程过滤日志",
+          "抓一段 trace",
+          "时间轴找异常",
+          "交叉验证",
+          "整理复现步骤"
+        ],
+        "steps": [
+          {
+            "label": "定性：是错还是慢",
+            "detail": "有明确错误信息、功能不生效 → 走 logcat + dumpsys；只是「慢/卡」且无报错 → 直接上 atrace，别在日志里耗。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "抓现场快照",
+            "detail": "用 dumpsys 对应服务看当前状态，确认系统「认为」的情况和你看到的是否一致，很多问题在这一步就露馅。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "按进程过滤日志",
+            "detail": "logcat --pid 只看目标进程，配合 -b events 看系统事件，排除其他进程的噪音。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "抓一段 trace",
+            "detail": "atrace -t 5 -b 4096 sched binder_driver view wm am freq 抓到文件，或 perfetto 录更长时间。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "在时间轴上找异常段",
+            "detail": "先找那 2 秒的空白区间，看主线程状态、看 Binder 调用、看 SurfaceFlinger 有没有在合成。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "交叉验证",
+            "detail": "用 dumpsys 或日志确认 trace 里的推断（比如怀疑 SurfaceFlinger 没拿到 buffer，就去 dumpsys SurfaceFlinger 看图层）。",
+            "from": 4,
+            "to": 5
+          },
+          {
+            "label": "整理成可复现步骤",
+            "detail": "把命令与结论写成三五行发给同事，让别人能一键复现你的现场。",
+            "from": 5,
+            "to": 6
+          }
+        ]
+      }
     },
     {
       "id": "s1-08",
@@ -1005,7 +1509,92 @@
         "一次冷启动分五段：发起、ATMS 决策、Zygote 拉进程、客户端建实例、WMS+SF 首帧可见。",
         "进程是否已存在决定了走冷启动还是热启动，两者耗时结构完全不同。",
         "TotalTime 到 onResume 为止，用户看到的白屏还要等首帧，必须用 trace 补齐。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "这条链跨了五次进程边界",
+          "p": "点图标 → Launcher 通过 Binder 请求 system_server → ATMS/AMS 决策 → 若目标进程不存在，system_server 请求 zygote fork → 新进程启动并向 system_server 注册 → AMS 回调该进程执行生命周期 → WMS 建窗口、SurfaceFlinger 负责上屏。\n\n五次边界意味着五处可能失败，也意味着五个可观测点：trace 里的两次 Binder 往返、zygote fork 的耗时、Application 初始化、以及首帧的时间戳。"
+        },
+        {
+          "h": "关键源码路径与方法链（面试与排查都要背这一串）",
+          "p": "```text\nframeworks/base/services/core/java/com/android/server/wm/ActivityTaskManagerService.java\n  startActivity() → ActivityStarter.executeRequest() → RootWindowContainer.resumeFocusedTasksTopActivities()\nframeworks/base/services/core/java/com/android/server/wm/ActivityStarter.java\n  校验 Intent、查/建 Task、决定是否新建进程\nframeworks/base/core/java/android/app/ActivityThread.java\n  main() → attach() → handleLaunchActivity() → performLaunchActivity() → handleResumeActivity()\nframeworks/base/core/java/android/app/ApplicationThread.java   AMS 侧调用的 Binder 服务端\n```"
+        },
+        {
+          "h": "冷启动的三段，分别对应三种优化手段",
+          "p": "第一段是进程创建：fork、运行时初始化、`preloaded-classes` 预加载、`Application.onCreate`——优化手段是减少 Application 初始化、用启动器预热或常驻。第二段是 Activity 生命周期到 onResume：`onCreate` 里的 IO 与反射是主要凶手——手段是懒加载与时移到子线程。第三段是首帧：WMS 建窗、Surface 分配缓冲、measure/layout/draw、合成上屏——手段是砍布局层级、避免首帧前的同步 IO。\n\n三段各有各的计时点，冷启动优化必须先把时间归到某一段，否则容易在第三段反复折腾而收益为零。"
+        },
+        {
+          "h": "三个高频追问",
+          "p": "为什么先显示一个空白窗口：为了避免白屏，系统用主题背景的 startingWindow 占位，它由 WMS 在目标窗口就绪前显示，所以你会先看到一块纯色。\n\nrelaunch 与配置变更：`configChanges` 未声明的变更（如语言、屏幕尺寸）会走 relaunch——销毁重建，`onConfigurationChanged` 只有在你声明后才回调。\n\n为什么有的启动没有过渡动画：`ActivityOptions` 的 transition 与启动主题共同决定，车机为缩短感知时延经常直接关掉，于是「快」和「看得出层次」需要取舍。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "Activity 启动：五次跨进程边界，五个可观测点",
+        "actors": [
+          "Launcher（App）",
+          "system_server · ATMS/AMS",
+          "zygote",
+          "新 App 进程",
+          "WMS / SF"
+        ],
+        "steps": [
+          {
+            "label": "① Launcher 通过 Binder 请求启动",
+            "detail": "一次 startActivity 就是一次跨进程调用。日志里对应的是 ActivityTaskManager 的 START 记录，带发起包名。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "② ActivityStarter 校验 Intent、查或建 Task",
+            "detail": "校验权限与 Intent 合法性，判断要复用现有 Task 还是新建，决定要不要新进程。这一层决定的是“去哪”，不是“怎么画”。",
+            "from": 1,
+            "to": 1
+          },
+          {
+            "label": "③ 目标进程不存在 → 请求 zygote fork",
+            "detail": "冷启动的分界线就在这里。进程存在则跳过 fork，直接回调；这是热启动比冷启动快一个量级的原因。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "④ zygote fork，新进程跑 ActivityThread.main",
+            "detail": "fork 出的进程继承 zygote 的预加载类，然后进入 ActivityThread.main，准备消息循环——这时还没有任何界面代码执行。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "⑤ attachApplication：新进程注册到 AMS",
+            "detail": "新进程把 ApplicationThread 这个 Binder 服务端注册给 AMS。AMS 有了可回调的入口，才谈得上启动 Activity。",
+            "from": 3,
+            "to": 1
+          },
+          {
+            "label": "⑥ AMS 回调 launchActivity",
+            "detail": "一次跨进程回调，把启动参数送回新进程。这一步之后才进入 handleLaunchActivity——你的 onCreate 从这里开始。",
+            "from": 1,
+            "to": 3
+          },
+          {
+            "label": "⑦ handleLaunchActivity → onCreate / onResume",
+            "detail": "Application.onCreate、Activity 生命周期都在这里跑。这段是应用侧能优化的部分：懒加载、去掉首帧前的同步 IO。",
+            "from": 3,
+            "to": 3
+          },
+          {
+            "label": "⑧ WMS addWindow，首帧交给 SurfaceFlinger",
+            "detail": "窗口注册、Surface 分配、首帧绘制与合成。三段冷启动的最后一段就是它，砍布局层级比砍业务代码更有效。",
+            "from": 1,
+            "to": 4
+          }
+        ],
+        "commit": {
+          "label": "面试与排障都用这五个点定位",
+          "detail": "两次 Binder 往返、一次 fork、一次 Application 初始化、一次首帧合成——每个点都有对应的时间戳与 trace 切片。说不清是哪一段慢，就等于没定位。",
+          "from": 0,
+          "to": 4
+        }
+      }
     },
     {
       "id": "s1-09",
@@ -1120,7 +1709,75 @@
         "去广告的本质是「在广告页拉起前改掉意图」，位置要么在系统侧，要么在 APK 里。",
         "系统侧可长期生效但要带开关与白名单；改 APK 见效快但 OTA 一升级就失效。",
         "判断可行性的关键：直接启动主界面能不能正常用，以及广告页是否是法规要求的提示页。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "广告页的技术本质：三种实现，对应三种打法",
+          "p": "第三方 App 的开屏广告通常只有三种形态：一是独立 Activity（常见名 `SplashActivity`、`AdActivity`），由 Launcher 的 Intent 直接拉起或 App 自己在 `onCreate` 里跳转；二是同一 Activity 上的浮层，用自定义 View 加倒计时线程画出来；三是 SDK 在 `Application.onCreate` 里初始化后自行拉起。\n\n三种形态的拦截点完全不同。判断方法很直接——先看当前跑的是谁：\n\n```bash\nadb shell dumpsys activity activities | grep -E \"mResumedActivity|topResumedActivity\"\nadb shell dumpsys window | grep -E \"mCurrentFocus\"\n```\n\n如果 Activity 名换了，说明是独立页；如果始终停在主 Activity 而画面仍有广告，就是浮层，只能从绘制或 SDK 初始化下手。"
+        },
+        {
+          "h": "两种方法的分界：改系统，还是改应用",
+          "p": "方法一（系统层）：在 ATMS / `ActivityStarter` 里对「包名 + Activity 名」做过滤，或在 Launcher 发起 Intent 时清洗。优点是全局生效、不动第三方 apk；代价是要改系统、要签名、要 OTA 支撑，升级时容易与厂商补丁冲突。\n\n方法二（应用侧）：在自家 App 里用 `ActivityLifecycleCallbacks` 提前 `finish`，或在启动前把 SDK 初始化挪走。优点是风险小、可回退；代价是只覆盖自己这一路。\n\n选择原则：需求说「整车上所有第三方应用的启动都要干净」，只能走方法一；说「我们预装的那几个应用」，方法二就够，别为几个应用去改系统。"
+        },
+        {
+          "h": "动手前的取证顺序，别跳过",
+          "p": "三步顺序不能反：第一步确认是独立 Activity 还是浮层；第二步确认它由谁拉起（logcat 里搜 `START u0` 与包名，能看到发起进程与 Intent）；第三步才是选拦截点。\n\n跳过取证直接改代码，最常见的失败是「拦了 Activity，广告还在」——因为那是浮层；或者「拦了自家 App，别的应用照旧」——因为拉起者是 Launcher。取证五分钟，能省半天。"
+        },
+        {
+          "h": "车机上的合规与可维护性",
+          "p": "系统级改动要同时过四道：平台签名、SELinux 域、分区可写性与 OTA 兼容。改完还要留开关和日志，否则下一版升级时没人说得清这段逻辑为什么在。\n\n另一件事必须摆在明面上：去除第三方应用广告涉及该应用的分发协议与法务边界，内部样车验证与自研预装属于工程议题，但对用户手上的设备这么做不属于常规手段。工程上能做，不等于商业与法律上可以直接做——这一句是这一课真正的结论。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "去广告页实战：从找入口到三态验证",
+        "actors": [
+          "确认入口与广告页",
+          "判断是否独立页面",
+          "选方案",
+          "实现拦截规则",
+          "加开关与白名单",
+          "三态验证"
+        ],
+        "steps": [
+          {
+            "label": "确认入口与广告 Activity",
+            "detail": "resolve-activity 拿入口，再冷启动一次看 events 日志里第一个 launch 的 Activity 名，两者对比。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "判断广告是否独立页面",
+            "detail": "独立 SplashActivity 最好拦；如果广告和主页是同一个 Activity（先渲染广告布局再切换），系统侧改目标就没用。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "选方案",
+            "detail": "能改系统且要长期生效 → 方法 A；只是临时验证或单机调试 → 方法 B；车规项目默认走 A 且必须带开关。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "实现拦截规则",
+            "detail": "在决策点判断包名 + Activity 名，命中则替换目标为主界面；规则数据放配置，不硬编码。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "加开关与白名单",
+            "detail": "用系统属性或 Settings 控制开关，白名单限定生效范围，避免影响其他应用的正常跳转。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "三态验证",
+            "detail": "冷启动、热启动、App 升级后各测一次；再关掉开关确认行为回到原始状态（可回退）。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      }
     },
     {
       "id": "s1-10",
@@ -1235,7 +1892,75 @@
         "AOSP 只能在 Linux 侧编译，Windows 负责跑 emulator 与 adb。",
         "-sysdir 指向自编产物、-writable-system 才能持久化改动，缺一不可。",
         "模拟器验逻辑（界面、服务、Input），HAL 与多屏必须上真机。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "编译必须在 Linux 侧，运行可以在 Windows",
+          "p": "不是习惯问题，是硬约束：AOSP 构建依赖大小写敏感的文件系统、repo 的多仓机制、以及一整套 Linux 工具链（bison、flex、lzop、gcc/clang 交叉工具）。Windows 原生存放源码会在路径大小写、软链接、可执行位上接连翻车。\n\n所以正确分工是：WSL2（或一台 Linux 机器）负责 `repo sync` 与 `make`，Windows 只负责把编好的镜像跑起来、看效果。中间交接物就是 `out/target/product/<device>/` 这个目录。"
+        },
+        {
+          "h": "WSL2 上编 AOSP 的三个坑",
+          "p": "第一，源码必须落在 Linux 的文件系统里（`/home/...`）。放在 `/mnt/c/...` 上编，IO 跨层转换会让整个编译慢五到十倍，而且大小写语义仍是 Windows 的。\n\n第二，内存要显式给。默认 WSL2 只拿一半物理内存，`-j8` 很容易 OOM：\n\n```ini\n# C:\\Users\\<you>\\.wslconfig\n[wsl2]\nmemory=24GB\nprocessors=8\nswap=8GB\n```\n\n第三，虚拟化加速要单独开：Windows 侧启用 Hyper-V / WHPX，或装 AEHD 驱动，否则模拟器会退化到纯软件模拟，开机等到失去耐心。"
+        },
+        {
+          "h": "把自编镜像塞进 emulator",
+          "p": "AOSP 自带的 emulator 支持直接指定产物目录，不必先做成 AVD：\n\n```bash\n# 在 Linux 侧编完之后\nemulator -sysdir out/target/product/<device> -no-snapshot -gpu swiftshader_indirect\n```\n\n更省事的做法是编完直接 `emulator`——环境里有 `ANDROID_PRODUCT_OUT`，它会自动找到刚编出来的镜像。选目标时用 `aosp_x86_64-userdebug`（手机形态）或 `aosp_car_x86_64-userdebug`（车机形态），后者才有 CarService 与车机 Launcher。"
+        },
+        {
+          "h": "Windows 侧直接运行：可行，但有前提",
+          "p": "把 `out/target/product/<device>/` 整个拷到 Windows，用 AOSP 自带的 `emulator.exe` 加 `-sysdir` 指过去，是可以跑起来的——前提是镜像为 x86_64。\n\nARM 镜像在 Windows 上只能走软件模拟，开机十几分钟、界面卡到无法交互，验证功能没意义。所以这条路成立的条件写成一句话：**目标架构选 x86_64，加速用 WHPX 或 AEHD，源码留在 Linux 侧编**。三条缺一，体验都会崩。"
+        }
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "Windows 上的车载模拟器：自编镜像六步",
+        "actors": [
+          "Linux/WSL 准备源码",
+          "编出可启动镜像",
+          "建一个 AVD",
+          "指向镜像启动",
+          "验证改动",
+          "固化与复用"
+        ],
+        "steps": [
+          {
+            "label": "在 Linux/WSL 里准备源码",
+            "detail": "按上一课搭好环境，lunch 选 car 的 x86 目标；Windows 只负责运行模拟器与 adb。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "编出可启动镜像",
+            "detail": "make -j 全编一次，产物在 out/target/product/<device>/，确认 system.img 与 ramdisk.img 都在。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "建一个 AVD",
+            "detail": "用 avdmanager 或 emulator -avd 首次创建；机型选通用 Pixel 类即可，镜像路径稍后用 -sysdir 覆盖。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "指向自编镜像启动",
+            "detail": "emulator -avd <名字> -sysdir <产物目录> -writable-system -gpu swiftshader_indirect，等它开机。",
+            "from": 2,
+            "to": 1
+          },
+          {
+            "label": "验证改动",
+            "detail": "adb root && adb remount，push 你的产物（apk/jar），adb shell stop && start，看界面变化。",
+            "from": 1,
+            "to": 4
+          },
+          {
+            "label": "固化与复用",
+            "detail": "把启动命令写成脚本；下次只说「编模块 + 推 + 重启框架」，不用每次全量重建 AVD。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      }
     },
     {
       "id": "s1-11",
@@ -1351,7 +2076,133 @@
         "系统应用 = 放对位置（priv-app）+ 平台签名 + 权限白名单登记，缺一不可。",
         "Android.bp 里 privileged / certificate / platform_apis 三个属性各管一件事，别混。",
         "车机还要在 CarService 侧登记车机权限，且 OTA 会整包覆盖，改动要可回退。"
-      ]
+      ],
+      "deep": [
+        {
+          "h": "内置应用与普通 App，差别只有三件事",
+          "p": "不是代码量，也不是会不会写 Activity，而是：一、编译进 system 分区（用 `PRODUCT_PACKAGES` 打进镜像）；二、签名（平台签名或共享 uid，决定了它能拿到哪些签名级权限）；三、权限（system/privileged app 定位、privapp-permissions 白名单、以及 SELinux 域）。\n\n这三件在编译期就定死，运行期绕不过去。很多人 `adb install` 装上去能跑，一放进镜像就起不来，原因就在这里。"
+        },
+        {
+          "h": "第一件：编进镜像",
+          "p": "在 `packages/apps/` 下建模块（`Android.bp` 用 `android_app`），然后把模块名加进产品的 makefile：\n\n```make\n# device/<vendor>/<board>/device.mk\nPRODUCT_PACKAGES += MyCarApp\n```\n\n想让它替换掉同名的可卸载应用，用 `PRODUCT_PACKAGES` 配 `LOCAL_OVERRIDES_PACKAGES`；想让它开机就跑，别指望普通 App 的 `BOOT_COMPLETED`——车机上更可靠的做法是由 CarService 或 Launcher 在合适时机拉起。"
+        },
+        {
+          "h": "第二、三件：签名与权限白名单",
+          "p": "平台签名在 `Android.bp` 里加 `certificate: \"platform\"`；要共享 uid 就要在 manifest 声明（新版已不推荐共享 uid，优先走权限而不是共享进程）。\n\n特权应用必须放进 `system/priv-app`，并在 `privapp-permissions-*.xml` 里显式声明，否则会被系统直接拒绝：\n\n```xml\n<privapp-permissions package=\"com.example.carapp\">\n  <permission name=\"android.permission.INTERACT_ACROSS_USERS\" />\n  <permission name=\"android.permission.MODIFY_AUDIO_ROUTING\" />\n</privapp-permissions>\n```\n\n车机权限（`android.car.permission.*`）还要额外过 CarService 的校验：权限声明了、白名单也加了，但 CarService 不给，照样拿不到车速。"
+        },
+        {
+          "h": "验证：三条命令看它到底怎么了",
+          "p": "```bash\nadb shell pm path com.example.carapp          # 装在哪个分区（system 还是 data）\nadb shell dumpsys package com.example.carapp  # 签名、权限授予状态、privapp 标记\nadb logcat | grep -iE \"PackageManager|not whitelisted|Permission\"   # 被拒的原因\n```\n\n第一条最常被忽略：如果路径是 `/data/app/...`，说明它还是普通应用，前面的白名单当然不生效。内置应用的改动必须重刷 system 分区才生效，`adb install` 覆盖不了。"
+        }
+      ],
+      "diagram": {
+        "kind": "tree",
+        "title": "一个系统内置应用要同时满足的四层条件",
+        "nodes": [
+          {
+            "id": "root",
+            "label": "system.img（system 分区）",
+            "note": "刷进去才会被系统当成自带应用"
+          },
+          {
+            "id": "pkg",
+            "label": "PRODUCT_PACKAGES",
+            "parent": "root",
+            "note": "写进 device.mk 才会被打进镜像"
+          },
+          {
+            "id": "priv",
+            "label": "system/priv-app（特权）",
+            "parent": "root",
+            "note": "要签名级权限就得放这里"
+          },
+          {
+            "id": "app",
+            "label": "system/app（普通系统应用）",
+            "parent": "root",
+            "note": "不需要特权放这里即可"
+          },
+          {
+            "id": "sig",
+            "label": "platform 签名",
+            "parent": "priv",
+            "note": "certificate: \"platform\"，编译期决定"
+          },
+          {
+            "id": "wp",
+            "label": "privapp-permissions 白名单",
+            "parent": "priv",
+            "note": "缺白名单会被直接拒绝启动"
+          },
+          {
+            "id": "se",
+            "label": "SEAndroid 域策略",
+            "parent": "priv",
+            "note": "进程能不能做这件事由它说了算"
+          },
+          {
+            "id": "car",
+            "label": "android.car.permission.*",
+            "parent": "priv",
+            "note": "车机权限还要过 CarService 的校验"
+          }
+        ],
+        "steps": [
+          {
+            "label": "① 先让它进镜像",
+            "detail": "在 packages/apps 下建模块，把模块名加进 device.mk 的 PRODUCT_PACKAGES。不加这一步，你只是编出了一个 apk，系统不会自动装上它。",
+            "nodes": [
+              "pkg"
+            ]
+          },
+          {
+            "label": "② 选对分区：priv-app 还是 app",
+            "detail": "要用签名级或特权权限就必须放 system/priv-app；普通系统应用放 system/app 即可。放错分区，白名单写得再全也不生效。",
+            "nodes": [
+              "priv",
+              "app"
+            ]
+          },
+          {
+            "label": "③ 平台签名：决定你能拿什么权限",
+            "detail": "Android.bp 里 certificate: \"platform\"。没有平台签名，同一个权限名在别人手里只是普通权限，在你手里才可能是签名级权限。",
+            "nodes": [
+              "sig"
+            ]
+          },
+          {
+            "label": "④ 权限白名单：特权应用的准入证",
+            "detail": "system/priv-app 里的应用必须在 privapp-permissions-*.xml 里逐条声明，否则 PackageManager 直接拒绝。日志里搜 “not whitelisted” 就能看到。",
+            "nodes": [
+              "wp"
+            ]
+          },
+          {
+            "label": "⑤ SELinux 域：别让权限拿到了却做不了事",
+            "detail": "权限是“能不能申请”，SELinux 是“能不能真的做”。权限全给、策略没放行，表现同样是失败，而且报错更难读。",
+            "nodes": [
+              "se"
+            ]
+          },
+          {
+            "label": "⑥ 车机权限：最后一关在 CarService",
+            "detail": "android.car.permission.* 由 CarService 自己校验。清单声明了、白名单也加了，CarService 不认，照样读不到车速。",
+            "nodes": [
+              "car"
+            ]
+          }
+        ],
+        "commit": {
+          "label": "四层缺一，就是「装得进去、跑不起来」",
+          "detail": "最典型的误诊是只查权限：权限给了还是不生效，因为分区不对；分区对了还不生效，因为 SELinux 没放行。按这四层顺序逐层排除，比看日志猜快得多。",
+          "nodes": [
+            "priv",
+            "sig",
+            "wp",
+            "se"
+          ]
+        }
+      }
     }
   ]
 }

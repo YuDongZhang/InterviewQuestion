@@ -19,6 +19,8 @@
         hook: l.hook || '', scene: l.scene || '', analogy: l.analogy, goal: l.goal,
         terms: l.terms || [], points: l.points, flow: l.flow, steps: l.steps || [],
         code: l.code || null, car: l.car, pitfalls: l.pitfalls, quiz: l.quiz, task: l.task,
+        diagram: l.diagram || null,
+        cls: l.cls || null,
         recap: l.recap || [], deep: l.deep || [],
         stage: s, stageIndex: si, lessonIndex: li, globalIndex: flat.length
       });
@@ -159,6 +161,67 @@
         '<a class="btn ghost" href="#index">看原目录与合并对照</a>' +
       '</div>' +
       '<p class="index-intro" style="margin-top:18px">' + esc(meta.note) + '<br>' + esc(meta.sourceNote) + '</p>';
+  }
+
+  // 详细讲解里的简易表格：连续以 | 开头的行 → 表头 + 数据行（--- 分隔行自动丢弃）
+  // 小节正文里允许两种最常用的标记：`行内代码` 与 **加粗**，其余一律转义
+  function inlineMd(s) {
+    return esc(s).replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  }
+  function deepTable(lines) {
+    var rows = lines.map(function (ln) {
+      return ln.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(function (c) { return c.trim(); });
+    }).filter(function (r) {
+      return !r.every(function (c) { return /^:?-{2,}:?$/.test(c); });
+    });
+    if (rows.length < 2) return '';
+    var head = rows[0], body = rows.slice(1);
+    var cell = function (c, tag) {
+      return '<' + tag + '>' + inlineMd(c) + '</' + tag + '>';
+    };
+    return '<div class="deep-table-wrap"><table class="deep-table"><thead><tr>' +
+      head.map(function (c) { return cell(c, 'th'); }).join('') +
+      '</tr></thead><tbody>' +
+      body.map(function (r) {
+        return '<tr>' + r.map(function (c) { return cell(c, 'td'); }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function deepBlock(seg) {
+    var lines = seg.split(/\r?\n/);
+    var meaningful = lines.filter(function (ln) { return ln.replace(/\s+/g, '') !== ''; });
+    var isTable = meaningful.length >= 2 && meaningful.every(function (ln) { return /^\s*\|/.test(ln); });
+    if (isTable) {
+      var t = deepTable(meaningful);
+      if (t) return t;
+    }
+    return '<p>' + inlineMd(seg).replace(/\n/g, '<br>') + '</p>';
+  }
+  // 详细讲解正文：支持 ```lang 代码块（渲染成代码卡片，源码不挤在段落里）
+  // 与 `行内代码`；其余按空行分段、单换行保留，全部转义后输出
+  function deepHtml(src) {
+    var codes = [];
+    var text = String(src == null ? '' : src).replace(/```([\w+#.\-]*)\r?\n?([\s\S]*?)```/g, function (m, lang, body) {
+      codes.push({
+        lang: (lang || 'text').toLowerCase(),
+        body: String(body).replace(/\r/g, '').replace(/^\n/, '').replace(/\s+$/, '')
+      });
+      return '\u0001' + (codes.length - 1) + '\u0001';
+    });
+    var parts = text.split(/\u0001(\d+)\u0001/);
+    var out = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 1) {
+        var c = codes[Number(parts[i])] || { lang: 'text', body: '' };
+        out += '<div class="deep-code"><div class="deep-code-head">' + esc(c.lang) + '</div>' +
+          '<pre><code>' + esc(c.body) + '</code></pre></div>';
+        continue;
+      }
+      var seg = parts[i].replace(/^\s+|\s+$/g, '');
+      if (!seg) continue;
+      out += seg.split(/\n{2,}/).map(deepBlock).join('');
+    }
+    return out;
   }
 
   /* ---------- 流程动画 ---------- */
@@ -363,6 +426,611 @@
     setFlowStep(Math.max(0, Math.min(flowMax - 1, flowIndex + delta)));
   }
 
+  /* ---------- 图解：时序图 / 结构树，点一步、高亮一步 ---------- */
+  var dgDia = null;
+  var dgIdx = 0;
+  var dgRO = null;
+
+  function dgAllSteps(d) {
+    var out = (d && Array.isArray(d.steps)) ? d.steps.slice() : [];
+    if (d && d.commit) {
+      out.push({
+        label: d.commit.label, detail: d.commit.detail, nodes: d.commit.nodes || [],
+        from: d.commit.from, to: d.commit.to, commit: true
+      });
+    }
+    return out;
+  }
+
+  // 中文按 1 个字宽、英文数字按 0.56，用来估算换行位置（不依赖测量，file:// 下同样准）
+  function dgCharW(ch, fs) { return /[\x00-\xff]/.test(ch) ? fs * 0.56 : fs; }
+  function dgTextW(t, fs) {
+    var w = 0;
+    for (var i = 0; i < t.length; i++) w += dgCharW(t.charAt(i), fs);
+    return w;
+  }
+  function dgLines(t, maxW, fs, maxLines) {
+    var tokens = String(t == null ? '' : t).match(/[A-Za-z0-9_.\/#+\-]+|\s+|[\s\S]/g) || [];
+    var lines = [], cur = '';
+    tokens.forEach(function (tk) {
+      if (cur && dgTextW(cur + tk, fs) > maxW) {
+        lines.push(cur.replace(/\s+$/, ''));
+        cur = (tk === ' ') ? '' : tk;
+      } else {
+        cur += tk;
+      }
+    });
+    if (cur.replace(/\s+$/, '')) lines.push(cur.replace(/\s+$/, ''));
+    if (!lines.length) lines.push(String(t || ''));
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = lines[maxLines - 1] + '…';
+    }
+    return lines;
+  }
+  function dgTreeModel(d) {
+    var children = {}, byId = {}, order = [];
+    (d.nodes || []).forEach(function (n) {
+      byId[n.id] = n;
+      var p = n.parent || '__root';
+      (children[p] = children[p] || []).push(n);
+    });
+    (function walk(pid, depth) {
+      (children[pid] || []).forEach(function (n) {
+        order.push({ node: n, depth: depth });
+        walk(n.id, depth + 1);
+      });
+    })('__root', 0);
+    return { order: order, byId: byId };
+  }
+
+  function dgTreeSvg(d, avail) {
+    var A = Math.max(320, Math.round(avail || 820));
+    var model = dgTreeModel(d);
+    var allSteps = dgAllSteps(d);
+    var commitAt = (d.commit && allSteps.length) ? allSteps.length - 1 : -1;
+    // 每个节点被哪些步骤作用：图上一眼能看出「这一步动的是谁」，不点也能读
+    var refMap = {};
+    allSteps.forEach(function (st, si) {
+      (st.nodes || []).forEach(function (id) {
+        (refMap[id] = refMap[id] || []).push(si);
+      });
+    });
+    var PAD = 16, IND = 28, NH = 50, VGAP = 9;
+    var rows = model.order;
+    var H = PAD * 2 + rows.length * NH + Math.max(0, rows.length - 1) * VGAP;
+    var rowOf = {};
+    var out = '';
+    rows.forEach(function (r, i) {
+      rowOf[r.node.id] = i;
+      var x = PAD + r.depth * IND;
+      var y = PAD + i * (NH + VGAP);
+      var w = A - PAD * 2 - r.depth * IND;
+      if (i > 0) {
+        var parent = r.node.parent && model.byId[r.node.parent];
+        if (parent) {
+          var pi = rowOf[parent.id];
+          if (pi !== undefined) {
+            var px = PAD + rows[pi].depth * IND + 15;
+            var py = PAD + pi * (NH + VGAP) + NH;
+            out += '<polyline class="dg-link" points="' + px + ',' + py + ' ' + px + ',' + (y + NH / 2) + ' ' + (x - 9) + ',' + (y + NH / 2) + '"></polyline>';
+          }
+        }
+      }
+      var refs = refMap[r.node.id] || [];
+      var label = r.node.label || r.node.id;
+      var hasNote = !!r.node.note;
+      var labelMax = w - 26 - refs.length * 18;
+      var labelLines = dgLines(label, Math.max(60, labelMax), 12.5, hasNote ? 1 : 2);
+      var labelY = hasNote ? y + 21 : y + NH / 2 - (labelLines.length - 1) * 7 + 4;
+      out += '<g class="dg-node" data-id="' + esc(r.node.id) + '">' +
+        '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + NH + '" rx="9"></rect>' +
+        '<text class="dg-node-label" x="' + (x + 13) + '" y="' + labelY + '">' +
+        labelLines.map(function (ln, li) {
+          return '<tspan x="' + (x + 13) + '" dy="' + (li === 0 ? 0 : 15) + '">' + esc(ln) + '</tspan>';
+        }).join('') + '</text>';
+      if (hasNote) {
+        var noteLines = dgLines(r.node.note, Math.max(60, labelMax), 10.5, 1);
+        out += '<text class="dg-node-note" x="' + (x + 13) + '" y="' + (y + 38) + '">' + esc(noteLines[0]) + '</text>';
+      }
+      if (refs.length) {
+        var bx = x + w - 13;
+        for (var ri = refs.length - 1; ri >= 0; ri--) {
+          var sti = refs[ri];
+          var isCommit = sti === commitAt;
+          bx -= 18;
+          out += '<g class="dg-badge' + (isCommit ? ' commit' : '') + '">' +
+            '<rect x="' + (bx - 8) + '" y="' + (y + NH / 2 - 8) + '" width="16" height="16" rx="' + (isCommit ? 4 : 8) + '"></rect>' +
+            '<text text-anchor="middle" x="' + bx + '" y="' + (y + NH / 2 + 3.5) + '">' +
+            (isCommit ? 'C' : String(sti + 1)) + '</text></g>';
+        }
+      }
+      out += '</g>';
+    });
+    return '<svg class="dg-svg" viewBox="0 0 ' + A + ' ' + H + '" preserveAspectRatio="xMidYMid meet" ' +
+      'style="width:100%;height:auto;max-width:' + A + 'px" role="img" aria-label="' + esc(d.title || '结构图') + '">' + out + '</svg>';
+  }
+
+  function dgSeqSvg(d, avail) {
+    var A = Math.max(320, Math.round(avail || 820));
+    var actors = d.actors || [];
+    var steps = dgAllSteps(d);
+    var n = Math.max(1, actors.length);
+    var PAD = 14, colW = (A - PAD * 2) / n;
+    var HEAD = 52, TOP = HEAD + 44, ROW = 66;
+    var H = TOP + steps.length * ROW + 18;
+    var xs = actors.map(function (a, i) { return PAD + colW * i + colW / 2; });
+    var out = '';
+    out += '<defs><marker id="dgArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">' +
+      '<path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs>';
+    actors.forEach(function (name, i) {
+      var bw = Math.min(colW - 2, 190);
+      var fs = bw >= 168 ? 11 : bw >= 130 ? 10.2 : 9.2;
+      var nameLines = dgLines(name, bw - 10, fs, 2);
+      var baseY = nameLines.length > 1 ? 23 : 31;
+      out += '<g class="dg-actor">' +
+        '<rect x="' + (xs[i] - bw / 2) + '" y="6" width="' + bw + '" height="40" rx="8"></rect>' +
+        '<text text-anchor="middle" style="font-size:' + fs + 'px" x="' + xs[i] + '" y="' + baseY + '">' +
+        nameLines.map(function (ln, li) {
+          return '<tspan x="' + xs[i] + '" dy="' + (li === 0 ? 0 : 13) + '">' + esc(ln) + '</tspan>';
+        }).join('') + '</text></g>';
+      out += '<line class="dg-lifeline" x1="' + xs[i] + '" y1="46" x2="' + xs[i] + '" y2="' + (H - 10) + '"></line>';
+    });
+    steps.forEach(function (st, i) {
+      var y = TOP + i * ROW;
+      var from = Math.max(0, Math.min(xs.length - 1, st.from == null ? 0 : st.from));
+      var to = Math.max(0, Math.min(xs.length - 1, st.to == null ? 0 : st.to));
+      var x1 = xs[from], x2 = xs[to];
+      var body = '';
+      if (from === to) {
+        body += '<path class="dg-arrow" marker-end="url(#dgArrow)" d="M ' + (x1 + 6) + ',' + (y - 8) +
+          ' C ' + (x1 + 46) + ',' + (y - 8) + ' ' + (x1 + 46) + ',' + (y + 20) + ' ' + (x1 + 14) + ',' + (y + 20) + '"></path>';
+      } else {
+        var dir = x2 > x1 ? 1 : -1;
+        body += '<line class="dg-arrow" marker-end="url(#dgArrow)" x1="' + (x1 + dir * 4) + '" y1="' + y +
+          '" x2="' + (x2 - dir * 6) + '" y2="' + y + '"></line>';
+      }
+      var labelMax = Math.max(120, Math.min(A - 40, Math.abs(x2 - x1) - 30));
+      if (labelMax < 160) labelMax = Math.max(colW * 1.5, 160);
+      var lines = dgLines(st.label || '', labelMax, 11.5, 2);
+      var midX = (x1 + x2) / 2;
+      var labelY = y - 10 - (lines.length - 1) * 14;
+      body += '<text class="dg-msg-label' + (st.commit ? ' commit' : '') + '" text-anchor="middle" x="' + midX + '" y="' + labelY + '">' +
+        lines.map(function (ln, li) {
+          return '<tspan x="' + midX + '" dy="' + (li === 0 ? 0 : 14) + '">' + esc(ln) + '</tspan>';
+        }).join('') + '</text>';
+      if (st.commit) {
+        body += '<circle class="dg-commit-dot" cx="' + (PAD + 2) + '" cy="' + y + '" r="4"></circle>';
+      }
+      out += '<g class="dg-msg' + (st.commit ? ' commit' : '') + '" data-at="' + i + '">' + body + '</g>';
+    });
+    return '<svg class="dg-svg dg-seq" viewBox="0 0 ' + A + ' ' + H + '" preserveAspectRatio="xMidYMid meet" ' +
+      'style="width:100%;height:auto;max-width:' + A + 'px" role="img" aria-label="' + esc(d.title || '时序图') + '">' + out + '</svg>';
+  }
+
+  // 状态机图：状态纵排，迁移用左右两条通道画箭头，箭头旁挂步骤编号
+  function dgStateSvg(d, avail) {
+    var A = Math.max(360, Math.round(avail || 820));
+    var PAD = 16, NH = 58, GAP = 52, CH = 58;
+    var nodes = d.nodes || [];
+    var allSteps = dgAllSteps(d);
+    var commitAt = (d.commit && allSteps.length) ? allSteps.length - 1 : -1;
+    var refMap = {}, iOf = {};
+    nodes.forEach(function (nd, i) { iOf[nd.id] = i; });
+    var edges = [], edgeBy = {};
+    allSteps.forEach(function (st, si) {
+      var ns = st.nodes || [];
+      ns.forEach(function (id) { (refMap[id] = refMap[id] || []).push(si); });
+      if (ns.length === 2 && ns[0] !== ns[1]) {
+        var key = ns[0] + '>' + ns[1];
+        var e = edgeBy[key];
+        if (!e) { e = edgeBy[key] = { from: ns[0], to: ns[1], steps: [] }; edges.push(e); }
+        e.steps.push(si);
+      }
+    });
+    var x0 = PAD + CH, W = A - 2 * (PAD + CH);
+    var H = PAD * 2 + nodes.length * NH + Math.max(0, nodes.length - 1) * GAP;
+    var out = '<defs><marker id="dgArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">' +
+      '<path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs>';
+    var yOf = function (i) { return PAD + i * (NH + GAP); };
+    edges.forEach(function (e) {
+      var i = iOf[e.from], j = iOf[e.to];
+      if (i === undefined || j === undefined) return;
+      var sy = yOf(i) + NH / 2, ty = yOf(j) + NH / 2, down = j > i;
+      var cx = down ? PAD + 26 : A - PAD - 26;
+      var sx = down ? x0 - 12 : x0 + W + 12;
+      var ex = down ? x0 - 8 : x0 + W + 8;
+      var on = e.steps.indexOf(dgIdx) >= 0;
+      var past = !on && e.steps.some(function (si) { return si < dgIdx; });
+      out += '<g class="dg-edge' + (on ? ' on' : past ? ' past' : '') + '" data-steps="' + e.steps.join(',') + '">' +
+        '<path class="dg-edge-path" marker-end="url(#dgArrow)" d="M ' + sx + ' ' + sy +
+        ' L ' + cx + ' ' + sy + ' L ' + cx + ' ' + ty + ' L ' + ex + ' ' + ty + '"></path>';
+      var by = (sy + ty) / 2;
+      e.steps.forEach(function (si, k) {
+        var yy = by + k * 19 - (e.steps.length - 1) * 9.5;
+        var isC = si === commitAt;
+        out += '<g class="dg-badge' + (isC ? ' commit' : '') + '" transform="translate(' + cx + ',' + (yy - 8) + ')">' +
+          '<rect x="-8" y="0" width="16" height="16" rx="' + (isC ? 4 : 8) + '"></rect>' +
+          '<text text-anchor="middle" x="0" y="11.5">' + (isC ? 'C' : String(si + 1)) + '</text></g>';
+      });
+      out += '</g>';
+    });
+    nodes.forEach(function (nd, i) {
+      var y = yOf(i);
+      var refs = refMap[nd.id] || [];
+      var labelMax = W - 30 - refs.length * 18;
+      out += '<g class="dg-node dg-state" data-id="' + esc(nd.id) + '">' +
+        '<rect x="' + x0 + '" y="' + y + '" width="' + W + '" height="' + NH + '" rx="10"></rect>' +
+        '<text class="dg-node-label" x="' + (x0 + 15) + '" y="' + (nd.note ? y + 24 : y + NH / 2 + 5) + '">' +
+        esc(dgLines(nd.label || nd.id, Math.max(70, labelMax), 13, 1)[0]) + '</text>';
+      if (nd.note) {
+        out += '<text class="dg-node-note" x="' + (x0 + 15) + '" y="' + (y + 42) + '">' +
+          esc(dgLines(nd.note, Math.max(70, labelMax), 10.5, 1)[0]) + '</text>';
+      }
+      if (refs.length) {
+        var bx = x0 + W - 13;
+        for (var ri = refs.length - 1; ri >= 0; ri--) {
+          var si = refs[ri], isC = si === commitAt;
+          bx -= 18;
+          out += '<g class="dg-badge' + (isC ? ' commit' : '') + '">' +
+            '<rect x="' + (bx - 8) + '" y="' + (y + NH / 2 - 8) + '" width="16" height="16" rx="' + (isC ? 4 : 8) + '"></rect>' +
+            '<text text-anchor="middle" x="' + bx + '" y="' + (y + NH / 2 + 3.5) + '">' +
+            (isC ? 'C' : String(si + 1)) + '</text></g>';
+        }
+      }
+      out += '</g>';
+    });
+    return '<svg class="dg-svg dg-state-svg" viewBox="0 0 ' + A + ' ' + H + '" preserveAspectRatio="xMidYMid meet" ' +
+      'style="width:100%;height:auto;max-width:' + A + 'px" role="img" aria-label="' + esc(d.title || '状态机图') + '">' + out + '</svg>';
+  }
+
+  // 嵌套结构树：穿插在详细讲解里，只读不改（不参与点步骤高亮）
+  // 颜色按「层深 + 同层序号」取色，同一课里不同分支不同色，不做统一色板
+  var DG_NEST_COLORS = ['#0f766e', '#4338ca', '#b45309', '#be123c', '#6d28d9',
+    '#0369a1', '#4d7c0f', '#c2410c', '#0e7490', '#7c2d12'];
+  function dgNestSvg(d, avail) {
+    var A = Math.max(300, Math.round(avail || 740));
+    var model = dgTreeModel(d);
+    var PAD = 13, IND = 26, NH = 44, VGAP = 8;
+    var rows = model.order;
+    var H = PAD * 2 + rows.length * NH + Math.max(0, rows.length - 1) * VGAP;
+    var sibIdx = {}, seen = {};
+    (d.nodes || []).forEach(function (n) {
+      var p = n.parent || '__root';
+      seen[p] = (seen[p] || 0);
+      sibIdx[n.id] = seen[p]++;
+    });
+    var rowOf = {}, out = '';
+    rows.forEach(function (r, i) {
+      rowOf[r.node.id] = i;
+      var x = PAD + r.depth * IND;
+      var y = PAD + i * (NH + VGAP);
+      var w = A - PAD * 2 - r.depth * IND;
+      var color = DG_NEST_COLORS[(r.depth * 3 + (sibIdx[r.node.id] || 0)) % DG_NEST_COLORS.length];
+      if (i > 0 && r.node.parent && model.byId[r.node.parent]) {
+        var pi = rowOf[r.node.parent];
+        if (pi !== undefined) {
+          var px = PAD + rows[pi].depth * IND + 14;
+          var py = PAD + pi * (NH + VGAP) + NH;
+          out += '<polyline class="dg-nest-link" points="' + px + ',' + py + ' ' + px + ',' +
+            (y + NH / 2) + ' ' + (x - 8) + ',' + (y + NH / 2) + '"></polyline>';
+        }
+      }
+      var label = r.node.label || r.node.id;
+      var hasNote = !!r.node.note;
+      var labelLines = dgLines(label, Math.max(60, w - 30), 12, hasNote ? 1 : 2);
+      var labelY = hasNote ? y + 19 : y + NH / 2 - (labelLines.length - 1) * 7 + 4;
+      out += '<g class="dg-nest-node" data-id="' + esc(r.node.id) + '">' +
+        '<rect class="dg-nest-rect" x="' + x + '" y="' + y + '" width="' + w + '" height="' + NH + '" rx="8" ' +
+        'style="stroke:' + color + '"></rect>' +
+        '<rect class="dg-nest-bar" x="' + x + '" y="' + y + '" width="4" height="' + NH + '" rx="2" ' +
+        'style="fill:' + color + '"></rect>' +
+        '<text class="dg-nest-label" x="' + (x + 13) + '" y="' + labelY + '">' +
+        labelLines.map(function (ln, li) {
+          return '<tspan x="' + (x + 13) + '" dy="' + (li === 0 ? 0 : 14) + '">' + esc(ln) + '</tspan>';
+        }).join('') + '</text>';
+      if (hasNote) {
+        out += '<text class="dg-nest-note" x="' + (x + 13) + '" y="' + (y + 33) + '">' +
+          esc(dgLines(r.node.note, Math.max(60, w - 30), 10, 1)[0]) + '</text>';
+      }
+      out += '</g>';
+    });
+    return '<div class="deep-nest"><div class="deep-nest-head">' + esc(d.title || '结构图') + '</div>' +
+      '<svg class="dg-svg dg-nest-svg" viewBox="0 0 ' + A + ' ' + H + '" preserveAspectRatio="xMidYMid meet" ' +
+      'style="width:100%;height:auto;max-width:' + A + 'px" role="img" aria-label="' + esc(d.title || '结构图') + '">' +
+      out + '</svg></div>';
+  }
+
+  function dgDraw(avail) {
+    var box = document.getElementById('dgCanvas');
+    if (!box || !dgDia) return;
+    box.innerHTML = dgDia.kind === 'tree' ? dgTreeSvg(dgDia, avail)
+      : dgDia.kind === 'state' ? dgStateSvg(dgDia, avail)
+        : dgSeqSvg(dgDia, avail);
+    setDgStep(dgIdx);
+  }
+  function dgSetCaption(html) {
+    var cap = document.getElementById('dgCaption');
+    if (cap) cap.innerHTML = html;
+  }
+  function setDgStep(i) {
+    if (!dgDia) return;
+    var steps = dgAllSteps(dgDia);
+    dgIdx = Math.max(0, Math.min(steps.length - 1, i));
+    var st = steps[dgIdx];
+    document.querySelectorAll('.dg-step').forEach(function (b) {
+      b.classList.toggle('on', Number(b.dataset.i) === dgIdx);
+    });
+    if (dgDia.kind === 'tree' || dgDia.kind === 'state') {
+      var model = dgDia.kind === 'tree' ? dgTreeModel(dgDia) : null;
+      var on = {}, ctx = {};
+      (st.nodes || []).forEach(function (id) {
+        on[id] = 1;
+        if (!model) return;
+        var p = model.byId[id] && model.byId[id].parent;
+        while (p && model.byId[p]) { ctx[p] = 1; p = model.byId[p].parent; }
+      });
+      document.querySelectorAll('.dg-node').forEach(function (g) {
+        var id = g.dataset.id;
+        g.classList.toggle('on', !!on[id]);
+        g.classList.toggle('ctx', !!ctx[id] && !on[id]);
+      });
+      document.querySelectorAll('.dg-edge').forEach(function (g) {
+        var ss = (g.dataset.steps || '').split(',').map(Number);
+        var here = ss.indexOf(dgIdx) >= 0;
+        g.classList.toggle('on', here);
+        g.classList.toggle('past', !here && ss.some(function (s) { return s < dgIdx; }));
+      });
+    }
+    document.querySelectorAll('.dg-msg').forEach(function (g) {
+      var at = Number(g.dataset.at);
+      g.classList.toggle('on', at === dgIdx);
+      g.classList.toggle('past', at < dgIdx);
+    });
+    dgSetCaption('<b>第 ' + (dgIdx + 1) + ' / ' + steps.length + ' 步</b>　<span class="dg-cap-t">' +
+      esc(st.label || '') + '</span><span class="dg-cap-d">' + esc(st.detail || '') + '</span>');
+  }
+  function dgFocusNode(id) {
+    if (!dgDia || (dgDia.kind !== 'tree' && dgDia.kind !== 'state')) return;
+    var chain = {}, node = null;
+    if (dgDia.kind === 'tree') {
+      var model = dgTreeModel(dgDia);
+      node = model.byId[id];
+      if (!node) return;
+      var p = node.parent;
+      while (p && model.byId[p]) { chain[p] = 1; p = model.byId[p].parent; }
+    } else {
+      (dgDia.nodes || []).forEach(function (nd) { if (nd.id === id) node = nd; });
+      if (!node) return;
+    }
+    document.querySelectorAll('.dg-step').forEach(function (b) { b.classList.remove('on'); });
+    document.querySelectorAll('.dg-node').forEach(function (g) {
+      g.classList.toggle('on', g.dataset.id === id);
+      g.classList.toggle('ctx', !!chain[g.dataset.id]);
+    });
+    dgSetCaption('<b>' + (dgDia.kind === 'state' ? '状态' : '节点') + '</b>　<span class="dg-cap-t">' + esc(node.label || id) + '</span>' +
+      '<span class="dg-cap-d">' + esc(node.note || '（这个容器没有被单列说明）') + '</span>');
+  }
+  function dgMount() {
+    var box = document.getElementById('dgCanvas');
+    if (!box || !dgDia) return;
+    var w = Math.round(box.clientWidth || 0);
+    dgDraw(w > 240 ? w : 820);
+    if (typeof ResizeObserver !== 'undefined') {
+      if (dgRO) { dgRO.disconnect(); dgRO = null; }
+      var lastW = w;
+      dgRO = new ResizeObserver(function (entries) {
+        var nw = Math.round(entries[0].contentRect.width);
+        if (!nw || Math.abs(nw - lastW) < 24) return;
+        lastW = nw;
+        dgDraw(nw);
+      });
+      dgRO.observe(box);
+    }
+  }
+  /* ---------- 分层图：左「操作序列」+ 右「彩色嵌套容器」+ 底部一次提交 ---------- */
+  var NF_PALETTE = [
+    { line: '#6d28d9', bg: '#f6f4ff' }, { line: '#1d4ed8', bg: '#f1f5ff' },
+    { line: '#0f766e', bg: '#effbf7' }, { line: '#b45309', bg: '#fffaf0' },
+    { line: '#0369a1', bg: '#f0f9ff' }, { line: '#4d7c0f', bg: '#f8fee9' },
+    { line: '#7c3aed', bg: '#f7f3ff' }, { line: '#0e7490', bg: '#edfeff' },
+    { line: '#a16207', bg: '#fefce8' }, { line: '#3f6212', bg: '#f9fbe9' }
+  ];
+  function nfBuild(d) {
+    var steps = dgAllSteps(d);
+    var all = (d.nodes || []).slice();
+    var byId = {};
+    all.forEach(function (nd) { byId[nd.id] = nd; });
+    var root = { id: '@root', label: '', note: '', children: [], badges: [], depth: 0 };
+    var push = function (parent, nd, depth) {
+      var n = { id: nd.id, label: nd.label || nd.id, note: nd.note || '', children: [], badges: [], depth: depth };
+      parent.children.push(n);
+      byId[nd.id] = byId[nd.id] || nd;
+      return n;
+    };
+    if (d.kind === 'tree') {
+      var kids = all.filter(function (nd) { return !nd.parent; });
+      // 只有一个根节点时，直接用它当最外层框，不再套一层标题（避免和标题条重复）
+      if (kids.length === 1) {
+        root = { id: '@root', originId: kids[0].id, label: kids[0].label || kids[0].id, note: kids[0].note || '', children: [], badges: [], depth: 0 };
+        var wrapRoot = function (parent, node, depth) {
+          all.filter(function (x) { return x.parent === node.id; }).forEach(function (c) {
+            var w = push(parent, c, depth);
+            wrapRoot(w, c, depth + 1);
+          });
+        };
+        wrapRoot(root, kids[0], 1);
+      } else {
+        root.label = d.title || '容器树';
+        root.note = '层级归属 · ' + steps.length + ' 步';
+        var walk = function (parent, node, depth) {
+          var wrapped = push(parent, node, depth);
+          all.filter(function (x) { return x.parent === node.id; }).forEach(function (c) {
+            walk(wrapped, c, depth + 1);
+          });
+        };
+        kids.forEach(function (k) { walk(root, k, 1); });
+      }
+      var idOf = {};
+      var flatten = function (n) { if (n.id !== '@root') idOf[n.id] = n; else if (n.originId) idOf[n.originId] = n; n.children.forEach(flatten); };
+      flatten(root);
+      steps.forEach(function (st, si) {
+        (st.nodes || []).forEach(function (id) {
+          if (idOf[id]) idOf[id].badges.push(si);
+        });
+      });
+    } else if (d.kind === 'state') {
+      root.label = '状态机';
+      root.note = (d.nodes || []).length + ' 个状态 · ' + steps.length + ' 步迁移';
+      var ids = {};
+      (d.nodes || []).forEach(function (nd) { var w = push(root, nd, 1); ids[nd.id] = w; });
+      steps.forEach(function (st, si) {
+        var ns = st.nodes || [];
+        var target = ns.length > 1 ? ns[1] : ns[0];
+        if (ids[target]) {
+          ids[target].badges.push(si);
+          var leaf = { id: 'st' + si, label: '第 ' + (si + 1) + ' 步 · ' + nfClean(st.label), note: nfTrim(st.detail), children: [], badges: [si], depth: 2 };
+          ids[target].children.push(leaf);
+        } else if (ids[ns[0]]) {
+          ids[ns[0]].badges.push(si);
+        }
+      });
+    } else {
+      var actors = d.actors || [];
+      root.label = '整条链路';
+      root.note = actors.length + ' 个参与者 · ' + steps.length + ' 步（左列的每一步落在右边哪个模块）';
+      var anodes = {};
+      actors.forEach(function (name, i) {
+        var w = push(root, { id: 'a' + i, label: name, note: '参与者' }, 1);
+        anodes[i] = w;
+      });
+      steps.forEach(function (st, si) {
+        var to = st.to == null ? st.from : st.to;
+        var from = st.from == null ? to : st.from;
+        [from, to].forEach(function (ix) {
+          if (ix != null && anodes[ix] && anodes[ix].badges.indexOf(si) < 0) anodes[ix].badges.push(si);
+        });
+        var host = anodes[to] || anodes[from];
+        if (!host) return;
+        host.children.push({
+          id: 'st' + si,
+          label: '第 ' + (si + 1) + ' 步 · ' + nfClean(st.label),
+          note: nfTrim(st.detail),
+          children: [], badges: [si], depth: 2
+        });
+      });
+    }
+    var paint = function (n) {
+      var p = NF_PALETTE[((n.depth || 0) * 3 + n.children.length) % NF_PALETTE.length];
+      n.cls = p;
+      n.children.forEach(paint);
+    };
+    paint(root);
+    return { root: root, steps: steps };
+  }
+  function nfClean(t) {
+    return String(t || '').replace(/^[①-⑳㉑-㉟\s]+/, '').replace(/^第\s*\d+\s*步[：:·\s]*/, '').trim();
+  }
+  function nfTrim(t) {
+    var s = String(t || '').replace(/\s+/g, ' ').trim();
+    return s.length > 60 ? s.slice(0, 58) + '…' : s;
+  }
+  function nfNodeHtml(n) {
+    var badge = n.badges.map(function (si) {
+      var st = nfModelRef.steps[si];
+      var isC = st && st.commit;
+      return '<span class="nf-badge' + (isC ? ' commit' : '') + '">' + (isC ? 'C' : String(si + 1)) + '</span>';
+    }).join('');
+    var kids = n.children.length ? '<div class="nf-children">' + n.children.map(nfNodeHtml).join('') + '</div>' : '';
+    return '<div class="nf-node nf-d' + n.depth + '" data-id="' + esc(n.id) + '" data-badges="' + n.badges.join(',') + '"' +
+      ' style="--nf-line:' + n.cls.line + ';--nf-bg:' + n.cls.bg + '">' +
+      '<div class="nf-head"><span class="nf-label">' + esc(n.label) + '</span>' +
+      (badge ? '<span class="nf-badges">' + badge + '</span>' : '') + '</div>' +
+      (n.note ? '<div class="nf-note">' + esc(n.note) + '</div>' : '') + kids + '</div>';
+  }
+  var nfModelRef = null;
+  // 详细讲解里的嵌套树也用同一套彩色容器框，整站视觉统一
+  function nstHtml(nest) {
+    var model = nfBuild({ kind: 'tree', nodes: nest.nodes || [], title: nest.title || '', steps: [] });
+    // nfNodeHtml 通过 nfModelRef 取步骤信息；这里只在渲染期间临时替换，
+    // 结束后必须还原成主图解的 model，否则 nfSetStep 会拿到一个 0 步模型。
+    var saved = nfModelRef;
+    nfModelRef = model;
+    var html = '<div class="nf-embed"><div class="nf-embed-head">' + esc(nest.title || '结构') + '</div>' +
+      '<div class="nf-tree">' + nfNodeHtml(model.root) + '</div></div>';
+    nfModelRef = saved;
+    return html;
+  }
+  function nfHtml(l) {
+    var d = l.diagram;
+    var model = nfBuild(d);
+    nfModelRef = model;
+    var steps = model.steps;
+    return '<div class="block"><div class="block-label"><i>图</i> 图解 · 点左侧一步，右侧节点亮起来' +
+      '<span class="dg-kind">' + (d.kind === 'tree' ? '容器树' : d.kind === 'state' ? '状态机' : '链路分层') + '</span></div>' +
+      '<div class="nf-card">' +
+        '<div class="nf-title">' + esc(d.title || '') +
+        '<span class="nf-kicker">点左侧步骤 → 高亮右侧节点</span></div>' +
+        '<div class="nf-body">' +
+          '<div class="nf-left">' +
+            '<div class="nf-left-head">操作序列' + (d.subtitle ? '<span class="nf-sub">（' + esc(d.subtitle) + '）</span>' : '') + '</div>' +
+            steps.map(function (st, i) {
+              return '<button type="button" class="nf-step' + (st.commit ? ' commit' : '') + '" data-i="' + i + '">' +
+                '<span class="nf-no">' + (st.commit ? 'C' : i + 1) + '</span>' +
+                '<span class="nf-t">' + esc(nfClean(st.label)) + '</span></button>';
+            }).join('') +
+          '</div>' +
+          '<div class="nf-right">' +
+            '<div class="nf-right-head">层级结构 <span class="nf-legend"><i></i>红色 = 当前这一步动的节点</span></div>' +
+            '<div class="nf-tree" id="nfTree">' + nfNodeHtml(model.root) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="nf-cap" id="dgCaption"></div>' +
+      '</div></div>';
+  }
+  function nfSetStep(i) {
+    if (!nfModelRef || !nfModelRef.steps || !nfModelRef.steps.length) return;
+    var steps = nfModelRef.steps;
+    var idx = Math.max(0, Math.min(steps.length - 1, i));
+    nfIdx = idx;
+    var st = steps[idx];
+    document.querySelectorAll('.nf-step').forEach(function (b) {
+      b.classList.toggle('on', Number(b.dataset.i) === idx);
+    });
+    document.querySelectorAll('.nf-node').forEach(function (el) {
+      var bs = (el.dataset.badges || '').split(',').filter(Boolean).map(Number);
+      el.classList.toggle('on', bs.indexOf(idx) >= 0);
+      el.classList.remove('ctx');
+    });
+    document.querySelectorAll('.nf-node.on').forEach(function (el) {
+      var p = el.parentElement ? el.parentElement.closest('.nf-node') : null;
+      while (p) { p.classList.add('ctx'); p = p.parentElement ? p.parentElement.closest('.nf-node') : null; }
+    });
+    dgSetCaption('<b>第 ' + (idx + 1) + ' / ' + steps.length + ' 步</b>　<span class="dg-cap-t">' +
+      esc(nfClean(st.label)) + '</span>' + (st.commit ? '<span class="nf-commit-tag">一次提交</span>' : '') +
+      '<span class="dg-cap-d">' + esc(st.detail || '') + '</span>');
+  }
+  var nfIdx = 0;
+
+  function dgHtml(l) {
+    var d = l.diagram;
+    var steps = dgAllSteps(d);
+    return '<div class="block"><div class="block-label"><i>图</i> 图解 · 点一步，看一步' +
+      '<span class="dg-kind">' + (d.kind === 'tree' ? '容器树' : d.kind === 'state' ? '状态机' : '时序图') + '</span></div>' +
+      '<div class="dg-card">' +
+        '<div class="dg-title">' + esc(d.title || '') + '</div>' +
+        '<div class="dg-body">' +
+          '<div class="dg-steps" id="dgSteps">' + steps.map(function (st, i) {
+            return '<button type="button" class="dg-step' + (st.commit ? ' commit' : '') + '" data-i="' + i + '">' +
+              '<span class="dg-no">' + (st.commit ? 'C' : i + 1) + '</span>' +
+              '<span class="dg-name">' + esc(st.label || '') + '</span></button>';
+          }).join('') + '</div>' +
+          '<div class="dg-canvas" id="dgCanvas"></div>' +
+        '</div>' +
+        '<div class="dg-caption" id="dgCaption"></div>' +
+      '</div></div>';
+  }
+
   /* ---------- 自测 ---------- */
   function quizHtml(l) {
     return l.quiz.map(function (q, i) {
@@ -412,6 +1080,34 @@
   }
 
   /* ---------- 单课 ---------- */
+  // 「进程 · 类」速查：这课的动作落在哪个进程、由哪个类执行
+  function clsHtml(cls) {
+    var procs = cls.procs || [];
+    var labelOf = {};
+    procs.forEach(function (p) { labelOf[p.k] = p.n; });
+    var procHtml = procs.map(function (p) {
+      return '<div class="cl-proc"><b>' + esc(p.n) + '</b><span>' + esc(p.r) + '</span></div>';
+    }).join('');
+    var klassHtml = (cls.klass || []).map(function (k) {
+      var tag = labelOf[k.p];
+      return '<div class="cl-item">' +
+        '<div class="cl-name">' + esc(k.n) + '</div>' +
+        '<div class="cl-role">' + esc(k.r) + '</div>' +
+        (tag ? '<div class="cl-tag">@ ' + esc(tag) + '</div>' : '') +
+        '</div>';
+    }).join('');
+    return '<div class="cls-card">' +
+      '<div class="cls-col cls-col-p">' +
+        '<div class="cls-head">这些动作落在哪些进程</div>' +
+        '<div class="cls-procs">' + procHtml + '</div>' +
+      '</div>' +
+      '<div class="cls-col cls-col-k">' +
+        '<div class="cls-head">动手的类（按名字去源码里搜）</div>' +
+        '<div class="cls-klass">' + klassHtml + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function renderLesson(l) {
     currentLesson = l;
     quizAnswers = {};
@@ -466,14 +1162,15 @@
         return '<div class="point"><span class="pn">' + (i + 1) + '</span><p>' + esc(p) + '</p></div>';
       }).join('') + '</div>');
 
+    if (l.diagram) html += nfHtml(l);
+    if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
+
     if (l.deep && l.deep.length) {
       html += block('详细讲解 · 把机制讲透',
         '<div class="deep">' + l.deep.map(function (sec) {
-          var paras = String(sec.p).split(/\n{2,}/).map(function (para) {
-            return '<p>' + esc(para).replace(/\n/g, '<br>') + '</p>';
-          }).join('');
           return '<section class="deep-sec">' +
-            (sec.h ? '<h3>' + esc(sec.h) + '</h3>' : '') + paras + '</section>';
+            (sec.h ? '<h3>' + esc(sec.h) + '</h3>' : '') + deepHtml(sec.p) +
+            (sec.nest ? nstHtml(sec.nest) : '') + '</section>';
         }).join('') + '</div>');
     }
 
@@ -519,6 +1216,9 @@
     }
 
     content.innerHTML = html;
+    dgDia = l.diagram || null;
+    dgIdx = 0;
+    nfSetStep(0);
     mountFlow();
     setFlowStep(0);
     renderPager(l);
@@ -559,6 +1259,8 @@
     });
     content.innerHTML = html;
     watchFlowResize();   // 离开单课页时断开流程尺寸监听
+    if (dgRO) { dgRO.disconnect(); dgRO = null; }   // 图解同理，避免监听已移除的节点
+    dgDia = null;
   }
 
   /* ---------- 搜索 ---------- */
@@ -639,6 +1341,22 @@
     if (t.closest('#flowPlay')) { toggleFlow(); return; }
     if (t.closest('#flowPrev')) { stepFlow(-1); return; }
     if (t.closest('#flowNext')) { stepFlow(1); return; }
+    var nstep = t.closest('.nf-step');
+    if (nstep && nfModelRef) { nfSetStep(Number(nstep.dataset.i)); return; }
+    var nnode = t.closest('.nf-node');
+    if (nnode && nfModelRef) {
+      var el = nnode;
+      nfSetStep(Number(nstep ? nstep.dataset.i : nfIdx));
+      el.classList.add('on');
+      var lab = el.querySelector('.nf-label');
+      dgSetCaption('<b>节点</b>　<span class="dg-cap-t">' + esc(lab ? lab.textContent : '') + '</span>' +
+        '<span class="dg-cap-d">' + esc((el.querySelector('.nf-note') || {}).textContent || '（这个容器没有单列说明）') + '</span>');
+      return;
+    }
+    var dstep = t.closest('.dg-step');
+    if (dstep && dgDia) { setDgStep(Number(dstep.dataset.i)); return; }
+    var dnode = t.closest('.dg-node');
+    if (dnode && dgDia && dgDia.kind === 'tree') { dgFocusNode(dnode.dataset.id); return; }
     var opt = t.closest('.quiz-opt');
     if (opt && currentLesson) { onQuizClick(currentLesson, opt); return; }
     if (t.closest('#quizReset') && currentLesson) {

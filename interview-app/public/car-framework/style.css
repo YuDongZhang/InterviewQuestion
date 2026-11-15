@@ -559,3 +559,241 @@ html[data-theme="dark"] pre { background: #0a1115; }
   .pager a { max-width: 48%; min-width: 0; }
   .pager a strong { overflow-wrap: anywhere; }
 }
+
+/* ---------- 详细讲解里的源码块 ---------- */
+/* 与「代码 / 命令」卡片同族，但更紧凑：讲解里经常一段话配一小段源码 */
+.deep-code {
+  margin: 4px 0 13px; border: 1px solid var(--line); border-radius: 9px;
+  overflow: hidden; box-shadow: var(--shadow);
+}
+.deep-code-head {
+  padding: 6px 12px; background: var(--panel-2); border-bottom: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted);
+}
+.deep-code pre {
+  border-radius: 0; padding: 12px 14px; font-size: 11.5px; line-height: 1.62;
+}
+/* ---------- 详细讲解里的对照表 / 嵌套结构树 ---------- */
+.deep-table-wrap {
+  margin: 6px 0 14px; overflow-x: auto; border: 1px solid var(--line);
+  border-radius: 9px; box-shadow: var(--shadow);
+}
+.deep-table { border-collapse: collapse; width: 100%; font-size: 11.5px; line-height: 1.6; }
+.deep-table th, .deep-table td {
+  padding: 8px 11px; border-bottom: 1px solid var(--line); text-align: left;
+  vertical-align: top; overflow-wrap: anywhere;
+}
+.deep-table thead th {
+  background: var(--panel-2); font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  color: var(--accent-text); white-space: nowrap;
+}
+.deep-table tbody tr:last-child td { border-bottom: 0; }
+.deep-table tbody tr:nth-child(even) { background: rgba(0, 0, 0, .012); }
+.deep-table td:first-child { font-weight: 600; }
+.deep-table td code { font-size: 11px; }
+
+.deep-nest {
+  margin: 8px 0 14px; padding: 10px 10px 8px; border: 1px dashed var(--line);
+  border-radius: 10px; background: var(--panel-2);
+}
+.deep-nest-head {
+  font-size: 11px; font-weight: 700; color: var(--accent-text);
+  letter-spacing: .03em; margin: 0 2px 8px;
+}
+.dg-nest-svg { display: block; }
+.dg-nest-node rect.dg-nest-rect {
+  fill: var(--panel); stroke-width: 1.6; stroke-opacity: .95;
+}
+.dg-nest-node .dg-nest-bar { stroke: none; }
+.dg-nest-label { font-size: 12px; fill: var(--text); font-weight: 600; }
+.dg-nest-note { font-size: 10px; fill: var(--muted); }
+.dg-nest-link { fill: none; stroke: var(--line); stroke-width: 1.5; }
+/* ---------- 图解：时序图 / 容器树（点一步，高亮一步） ---------- */
+.dg-kind {
+  margin-left: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em;
+  color: var(--accent-text); background: var(--accent-soft);
+  border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px;
+}
+.dg-card {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); box-shadow: var(--shadow); overflow: hidden;
+}
+.dg-title {
+  padding: 11px 16px; background: var(--panel-2); border-bottom: 1px solid var(--line);
+  font-size: 12.5px; font-weight: 700; color: var(--accent-text); overflow-wrap: anywhere;
+}
+.dg-body {
+  display: grid; grid-template-columns: 238px minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.dg-steps {
+  border-right: 1px solid var(--line); background: var(--panel-2);
+  padding: 8px; display: grid; gap: 4px; align-content: start;
+  max-height: 470px; overflow: auto;
+}
+.dg-step {
+  display: flex; gap: 8px; align-items: flex-start; text-align: left; cursor: pointer;
+  padding: 6px 8px; border-radius: 8px; border: 1px solid transparent;
+  background: transparent; color: var(--text); font: inherit; font-size: 11.5px; line-height: 1.42;
+}
+.dg-step:hover { background: var(--accent-soft); }
+.dg-step.on { background: var(--accent-soft); border-color: var(--accent); }
+.dg-step .dg-no {
+  flex: 0 0 18px; height: 18px; margin-top: 1px; border-radius: 50%;
+  background: var(--panel); border: 1px solid var(--line); color: var(--accent-text);
+  font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+}
+.dg-step.on .dg-no { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dg-step.commit .dg-no { border-radius: 6px; }
+.dg-step .dg-name { overflow-wrap: anywhere; }
+.dg-step.commit .dg-name { font-weight: 700; color: var(--accent-text); }
+.dg-canvas { padding: 10px 8px 6px; min-width: 0; overflow-x: auto; }
+.dg-svg { display: block; }
+.dg-svg marker path, #dgArrow path { fill: var(--accent); }
+
+/* 容器树 */
+.dg-link { fill: none; stroke: var(--line); stroke-width: 1.6; }
+.dg-node rect {
+  fill: var(--panel); stroke: var(--line); stroke-width: 1.4;
+  transition: fill .16s ease, stroke .16s ease; cursor: pointer;
+}
+.dg-node-label { font-size: 12.5px; fill: var(--text); font-weight: 600; }
+.dg-node-note { font-size: 10.5px; fill: var(--muted); }
+.dg-node.ctx rect { fill: var(--accent-soft); stroke: var(--accent); }
+.dg-node.on rect { fill: var(--accent); stroke: var(--accent-text); }
+.dg-node.on .dg-node-label { fill: #ffffff; }
+.dg-node.on .dg-node-note { fill: #d8f3ee; }
+
+/* 时序图 */
+.dg-actor rect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.3; }
+.dg-actor text { font-size: 10.5px; fill: var(--text); font-weight: 700; }
+.dg-lifeline { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.dg-msg { opacity: .55; transition: opacity .18s ease; }
+.dg-msg.past { opacity: .55; }
+.dg-msg.on { opacity: 1; }
+.dg-msg .dg-arrow { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+.dg-msg.on .dg-arrow { stroke: var(--accent); stroke-width: 2.1; }
+.dg-msg-label { font-size: 11.5px; fill: var(--text); paint-order: stroke fill; stroke: var(--panel); stroke-width: 3; stroke-linejoin: round; }
+.dg-msg.on .dg-msg-label { fill: var(--accent-text); font-weight: 700; }
+.dg-msg-label.commit, .dg-msg.on .dg-msg-label.commit { fill: var(--accent); font-weight: 800; }
+.dg-commit-dot { fill: var(--accent); }
+.dg-msg.on .dg-commit-dot { fill: var(--accent-text); }
+
+.dg-caption {
+  padding: 10px 14px; background: var(--panel-2); color: var(--text);
+  font-size: 12.5px; line-height: 1.72; overflow-wrap: anywhere;
+}
+.dg-caption b { color: var(--accent-text); }
+.dg-cap-t { font-weight: 700; }
+.dg-cap-d { color: var(--muted); }
+
+@media (max-width: 720px) {
+  .dg-body { grid-template-columns: 1fr; }
+  .dg-steps {
+    border-right: 0; border-bottom: 1px solid var(--line);
+    grid-auto-flow: column; grid-auto-columns: max-content; max-height: none; overflow-x: auto;
+  }
+  .dg-step { max-width: 210px; }
+}
+/* 节点上的步骤编号徽标：不点也能看出每一步作用于哪个容器 */
+.dg-badge rect { fill: var(--accent-soft); stroke: var(--line); stroke-width: 1; }
+.dg-badge text { font-size: 9px; font-weight: 800; fill: var(--accent-text); }
+.dg-badge.commit rect { fill: var(--accent); stroke: var(--accent-text); }
+.dg-badge.commit text { fill: #ffffff; }
+.dg-node.on .dg-badge rect { fill: rgba(255, 255, 255, .9); stroke: rgba(255, 255, 255, .6); }
+.dg-node.on .dg-badge text { fill: var(--accent-text); }
+.dg-node.on .dg-badge.commit rect { fill: #ffffff; }
+/* 状态机图：状态纵排 + 左右两条迁移通道 */
+.dg-edge-path {
+  fill: none; stroke: var(--line); stroke-width: 1.6; opacity: .5;
+  transition: opacity .18s ease, stroke .18s ease;
+}
+.dg-edge.on .dg-edge-path { stroke: var(--accent); stroke-width: 2.4; opacity: 1; }
+.dg-edge.past .dg-edge-path { opacity: .32; }
+.dg-state rect { rx: 10; }
+.dg-state-svg .dg-node-label { font-size: 13px; }
+
+/* ---------- 分层图（照分屏讲义版式）：左步骤 / 右彩色嵌套容器 / 底部一次提交 ---------- */
+.nf-card { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+.nf-title {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 16px; background: #22314d; color: #fff;
+  font-size: 14px; font-weight: 800; letter-spacing: .3px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.nf-kicker { font-size: 11px; font-weight: 500; color: #b7c9f2; white-space: nowrap; }
+.nf-body { display: grid; grid-template-columns: minmax(232px, 292px) minmax(0, 1fr); gap: 12px; padding: 13px; }
+.nf-left { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--panel-2); align-self: start; }
+.nf-left-head { font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.nf-sub { font-weight: 500; color: var(--muted); font-size: 11px; }
+.nf-step {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 10px; margin-bottom: 6px; font-size: 12.5px; color: var(--text); line-height: 1.45;
+  transition: border-color .15s, background .15s;
+}
+.nf-step:hover { border-color: var(--accent); }
+.nf-step .nf-no {
+  flex: 0 0 auto; width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid var(--accent);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10.5px; font-weight: 800; color: var(--accent-text);
+}
+.nf-step .nf-t { overflow-wrap: anywhere; }
+.nf-step.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 700; }
+.nf-step.on .nf-no { background: var(--accent); color: #fff; border-color: var(--accent); }
+.nf-step.commit .nf-no { border-radius: 4px; }
+.nf-right { min-width: 0; }
+.nf-right-head { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nf-legend { font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.nf-legend i { width: 9px; height: 9px; border-radius: 2px; background: #dc2626; display: inline-block; }
+.nf-tree { display: flex; flex-direction: column; gap: 10px; }
+.nf-node {
+  border: 2px solid var(--nf-line); border-radius: 12px; padding: 8px 11px 9px;
+  background: color-mix(in srgb, var(--nf-line) 9%, var(--panel));
+  transition: box-shadow .15s, border-color .15s, background .15s;
+}
+.nf-node.on { border-color: #dc2626; background: color-mix(in srgb, #dc2626 10%, var(--panel)); box-shadow: 0 0 0 2px rgba(220, 38, 38, .22); }
+.nf-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.nf-label { font-size: 13.5px; font-weight: 800; color: var(--text); line-height: 1.45; overflow-wrap: anywhere; }
+.nf-d0 .nf-label { font-size: 14.5px; }
+.nf-d2 .nf-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.nf-badges { display: inline-flex; flex-wrap: wrap; gap: 3px; flex: 0 0 auto; }
+.nf-badge {
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 9px; background: #dfe8ff; color: #24439b;
+  font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.nf-badge.commit { border-radius: 4px; background: #d8ecff; color: #1d4ed8; }
+.nf-node.on .nf-badge { background: #dc2626; color: #fff; }
+.nf-note { font-size: 11px; color: var(--muted); line-height: 1.55; margin-top: 2px; overflow-wrap: anywhere; }
+.nf-children { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.nf-children > .nf-node { flex: 1 1 248px; min-width: 0; }
+.nf-children > .nf-node.nf-d2 { flex: 1 1 100%; }
+.nf-cap { padding: 11px 15px; background: var(--panel-2); border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.72; overflow-wrap: anywhere; }
+.nf-cap b { color: var(--accent-text); }
+.nf-commit-tag {
+  margin: 0 6px; padding: 1px 6px; border-radius: 4px; background: #dbeafe; color: #1d4ed8;
+  font-size: 10.5px; font-weight: 700; vertical-align: 1px;
+}
+@media (max-width: 860px) {
+  .nf-body { grid-template-columns: 1fr; }
+  .nf-children > .nf-node { flex: 1 1 100%; }
+}
+.nf-node.ctx { border-color: #f2838f; border-style: dashed; background: var(--panel); }
+.nf-embed { margin: 12px 0 2px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.nf-embed-head { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+
+/* 「进程 · 类」速查 */
+.cls-card { display: grid; grid-template-columns: minmax(230px, 300px) 1fr; gap: 14px; align-items: start; }
+.cls-col { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 12px; }
+.cls-col-p { background: var(--panel-2); }
+.cls-head { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 9px; letter-spacing: .02em; }
+.cls-procs { display: flex; flex-direction: column; gap: 7px; }
+.cl-proc { border-left: 3px solid #2563eb; background: var(--panel); border-radius: 0 8px 8px 0; padding: 7px 9px; }
+.cl-proc b { display: block; font-size: 12.5px; color: #1d4ed8; word-break: break-all; }
+.cl-proc span { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.cls-klass { display: flex; flex-direction: column; gap: 8px; }
+.cl-item { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
+.cl-item .cl-name { grid-column: 1; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; color: #6d28d9; word-break: break-all; }
+.cl-item .cl-role { grid-column: 1 / -1; font-size: 12.5px; color: var(--text); line-height: 1.55; }
+.cl-item .cl-tag { grid-column: 2; grid-row: 1; align-self: start; font-size: 11.5px; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+@media (max-width: 760px) { .cls-card { grid-template-columns: 1fr; } }

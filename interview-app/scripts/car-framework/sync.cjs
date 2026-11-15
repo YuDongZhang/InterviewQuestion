@@ -42,6 +42,15 @@ const TEACH_KEYS = ['hook', 'scene', 'steps', 'terms', 'recap'];
 const TYPOS = ['Parce l', 'AL OGD', 'binder 之外的驱动', 'U+FFFD'];
 
 const deepStats = [];          // 带「详细讲解」的课：{ id, stage, len }
+const diagramStats = [];       // 带「图解」的课：{ id, stage, kind, steps }
+const clsStats = [];           // 带「进程 · 类」速查的课：{ id, stage, procs, klass }
+
+// 进程/类速查由 gen-classes.cjs 生成，这里只负责挂到每课并校验
+const CLASSMAP_FILE = path.join(DATA_DIR, 'classmap.json');
+const CLASSMAP = fs.existsSync(CLASSMAP_FILE)
+  ? JSON.parse(fs.readFileSync(CLASSMAP_FILE, 'utf8'))
+  : {};
+
 
 const stages = STAGE_FILES.map((name, i) => {
   const file = path.join(DATA_DIR, name);
@@ -123,8 +132,82 @@ const stages = STAGE_FILES.map((name, i) => {
       deepStats.push({ id: lesson.id, stage: stage.no, len: deepLen });
     }
 
-    if (!Array.isArray(lesson.quiz) || lesson.quiz.length < 2) fail(`${tag} 自测题少于 2 题`);
-    for (const [qi, q] of (lesson.quiz || []).entries()) {
+    // 图解（可选）：时序图 seq / 容器树 tree。每一步都必须能落到图上的箭头或节点，
+    // 否则「点一步看一步」这个交互就名存实亡。
+    if (lesson.diagram !== undefined) {
+      const dg = lesson.diagram;
+      const sTag = `${tag} diagram`;
+      if (!dg || typeof dg !== 'object') {
+        fail(`${sTag} 必须是对象`);
+      } else {
+        if (dg.kind !== 'seq' && dg.kind !== 'tree' && dg.kind !== 'state') fail(`${sTag}.kind 只能是 seq / tree / state`);
+        if (typeof dg.title !== 'string' || dg.title.trim().length < 6) fail(`${sTag} 缺 title`);
+        if (!Array.isArray(dg.steps) || dg.steps.length < 3) fail(`${sTag}.steps 少于 3 步`);
+        const ids = new Set();
+        if (dg.kind === 'tree' || dg.kind === 'state') {
+          if (!Array.isArray(dg.nodes) || dg.nodes.length < 3) {
+            fail(`${sTag} ${dg.kind === 'tree' ? '容器树' : '状态机'}至少 3 个节点`);
+          }
+          for (const nd of dg.nodes || []) {
+            if (!nd || !nd.id || !nd.label) fail(`${sTag} 节点缺 id 或 label`);
+            else if (ids.has(nd.id)) fail(`${sTag} 节点 id 重复 ${nd.id}`);
+            else ids.add(nd.id);
+          }
+          if (dg.kind === 'tree') {
+            for (const nd of dg.nodes || []) {
+              if (nd && nd.parent && !ids.has(nd.parent)) fail(`${sTag} 节点 ${nd.id} 的 parent 不存在：${nd.parent}`);
+            }
+          }
+        } else if (!Array.isArray(dg.actors) || dg.actors.length < 2) {
+          fail(`${sTag} 时序图至少 2 个参与者`);
+        }
+        const checkRef = (st, at) => {
+          if (dg.kind === 'tree' || dg.kind === 'state') {
+            if (!Array.isArray(st.nodes) || !st.nodes.length) fail(`${sTag} ${at} 没有绑定节点`);
+            for (const nid of st.nodes || []) if (!ids.has(nid)) fail(`${sTag} ${at} 指向不存在的节点 ${nid}`);
+          } else {
+            for (const k of ['from', 'to']) {
+              const v = st[k];
+              if (!Number.isInteger(v) || v < 0 || v >= dg.actors.length) fail(`${sTag} ${at} 的 ${k} 非法：${v}`);
+            }
+          }
+        };
+        (dg.steps || []).forEach((st, si) => {
+          if (!st || typeof st.label !== 'string' || !st.label.trim()) fail(`${sTag} 第 ${si + 1} 步缺 label`);
+          if (typeof st.detail !== 'string' || st.detail.trim().length < 12) fail(`${sTag} 第 ${si + 1} 步讲解过短`);
+          checkRef(st || {}, `第 ${si + 1} 步`);
+        });
+        if (dg.commit) {
+          if (typeof dg.commit.label !== 'string' || !dg.commit.label.trim()) fail(`${sTag} commit 缺 label`);
+          if (typeof dg.commit.detail !== 'string' || dg.commit.detail.trim().length < 12) fail(`${sTag} commit 讲解过短`);
+          checkRef(dg.commit, 'commit');
+        }
+        diagramStats.push({
+          id: lesson.id, stage: stage.no, kind: dg.kind,
+          steps: (dg.steps || []).length + (dg.commit ? 1 : 0)
+        });
+      }
+    }
+
+    // 进程 · 类速查（由 gen-classes.cjs 生成，缺了就报出来）
+    const cls = CLASSMAP[lesson.id];
+    if (!cls) {
+      fail(`${tag} 缺少进程/类速查（跑 node scripts/car-framework/gen-classes.cjs）`);
+    } else {
+      if (!Array.isArray(cls.klass) || cls.klass.length < 2) fail(`${tag} 类速查少于 2 个类`);
+      for (const k of cls.klass || []) {
+        if (!k || !k.n || !k.p) fail(`${tag} 类速查条目缺类名或进程`);
+        if (typeof k.r !== 'string' || k.r.trim().length < 6) fail(`${tag} 类 ${k.n} 的职责说明过短`);
+      }
+      if (!Array.isArray(cls.procs) || !cls.procs.length) fail(`${tag} 进程速查为空`);
+      for (const p of cls.procs || []) {
+        if (!p || !p.n || typeof p.r !== 'string' || p.r.trim().length < 6) fail(`${tag} 进程条目缺名字或说明`);
+      }
+      lesson.cls = cls;
+      clsStats.push({ id: lesson.id, stage: stage.no, procs: cls.procs.length, klass: cls.klass.length });
+    }
+
+    if (!Array.isArray(lesson.quiz) || lesson.quiz.length < 2) fail(`${tag} 自测题少于 2 题`);    for (const [qi, q] of (lesson.quiz || []).entries()) {
       if (!q.q || !Array.isArray(q.o) || q.o.length !== 3) fail(`${tag} 第 ${qi + 1} 题选项不是 3 个`);
       if (!Number.isInteger(q.a) || q.a < 0 || q.a > 2) fail(`${tag} 第 ${qi + 1} 题答案下标非法`);
       if (!q.w) fail(`${tag} 第 ${qi + 1} 题缺解析`);
@@ -200,8 +283,26 @@ if (deepStats.length) {
     + `平均 ${Math.round(total / deepStats.length)} 字/课`);
   console.log('  覆盖分布：' + Object.entries(byStage).map(([k, v]) => `阶段${k}:${v}课`).join(' '));
 }
-if (teachMiss) {
+if (diagramStats.length) {
+  const seqN = diagramStats.filter((d) => d.kind === 'seq').length;
+  const treeN = diagramStats.filter((d) => d.kind === 'tree').length;
+  const stateN = diagramStats.filter((d) => d.kind === 'state').length;
+  const stepN = diagramStats.reduce((a, d) => a + d.steps, 0);
   const byStage = {};
+  for (const d of diagramStats) byStage[d.stage] = (byStage[d.stage] || 0) + 1;
+  console.log(`  图解：${diagramStats.length}/${lessonCount} 课已配图（时序图 ${seqN} · 容器树 ${treeN} · 状态机 ${stateN}），`
+    + `共 ${stepN} 个可点击步骤`);
+  console.log('  配图分布：' + Object.entries(byStage).map(([k, v]) => `阶段${k}:${v}课`).join(' '));
+}
+if (clsStats.length) {
+  const klassTotal = clsStats.reduce((a, d) => a + d.klass, 0);
+  const byStage = {};
+  for (const d of clsStats) byStage[d.stage] = (byStage[d.stage] || 0) + 1;
+  console.log(`  进程/类速查：${clsStats.length}/${lessonCount} 课已补，共 ${klassTotal} 个类（平均 `
+    + `${(klassTotal / clsStats.length).toFixed(1)} 个/课）`);
+  console.log('  速查分布：' + Object.entries(byStage).map(([k, v]) => `阶段${k}:${v}课`).join(' '));
+}
+if (teachMiss) {  const byStage = {};
   for (const m of missingTeach) {
     const sid = m.split('.')[0].split('-')[0];
     byStage[sid] = (byStage[sid] || 0) + 1;

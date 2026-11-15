@@ -187,6 +187,148 @@
         "一个 buffer 只有四态六跃迁，闭环在 FREE 与 FREE 之间。",
         "状态与三个容器（mQueue / mActiveBuffers / mFreeBuffers）互为镜像，排查要一起看。",
         "acquire 的上限判断带 +1 豁免，是双缓冲切换的设计需要。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "BufferQueue 三端模型：一个 buffer 的六次状态跃迁",
+        "actors": [
+          "三个框",
+          "六个动作",
+          "状态标注",
+          "容器对上",
+          "留一道口子",
+          "落到排查"
+        ],
+        "steps": [
+          {
+            "label": "先画三个框",
+            "detail": "把 Producer、BufferQueue（Core 在中间）、Consumer 并排画出。所有操作都是「某一端 ↔ 中间的 Core」，不存在 Producer 直接找 Consumer 的路径。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "标出六个动作",
+            "detail": "dequeueBuffer / queueBuffer / acquireBuffer / releaseBuffer 四个主动作，加 Fill Buffer 与 DRAW BUFFER 两个端内动作。图上按时间从上往下排，就是原书的时序图。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "在每个动作旁写状态",
+            "detail": "dequeue 后标 DEQUEUED，queue 后标 QUEUED，acquire 后标 ACQUIRED，release 后回到 FREE。四态闭环，一眼看出没有第五种状态。",
+            "from": 1,
+            "to": 1
+          },
+          {
+            "label": "把容器对上",
+            "detail": "DEQUEUED 与 ACQUIRED 都在 mActiveBuffers；QUEUED 额外在 mQueue；FREE 在 mFreeBuffers。这样 dumpsys 里看到数量就能反推当前卡在哪一环。",
+            "from": 1,
+            "to": 3
+          },
+          {
+            "label": "留一道口子",
+            "detail": "注意 acquire 的上限判断是 count + 1。想清楚为什么必须留这一个：双缓冲切换时新旧 buffer 会短暂共存。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "落到排查上",
+            "detail": "掉帧先看 mQueue 是否堆积（消费跟不上），黑帧先看 acquire 是否拿到 stale buffer（生产端复用了未释放的 slot）。状态机是唯一的坐标系。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：一个 buffer 的六次状态跃迁。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：六次跃迁是固定的：dequeueBuffer 拿 FREE→DEQUEUED；queueBuffer 让 DEQUEUED→QUEUED 并进 mQueue；acquireBuffer 让 QUEUED→ACQUIRED…\n\n合上笔记自测：先画三个框 之后系统里多了什么？把容器对上 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接这一阶段的开头，往下交「onFrameAvailable 的六层传递：一个…」。\n\n真实场景：面试官在白板上画三个框：Producer、BufferQueue、Consumer，问「一个 buffer 从申请到复用，中间状态怎么变？谁在什么时候改它？」——这题答不上来，后面所有掉帧、花屏、黑屏问题都只能靠猜。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "BufferQueue 三端模型：一个 buffer 的六次状态跃迁",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 先画三个框",
+                "parent": "g0",
+                "note": "把 Producer、BufferQueu…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 标出六个动作",
+                "parent": "g0",
+                "note": "dequeueBuffer / queue…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 在每个动作旁写状态",
+                "parent": "g1",
+                "note": "dequeue 后标 DEQUEUED…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 把容器对上",
+                "parent": "g1",
+                "note": "DEQUEUED 与 ACQUIRED 都…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 留一道口子",
+                "parent": "g2",
+                "note": "注意 acquire 的上限判断是 cou…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 落到排查上",
+                "parent": "g2",
+                "note": "掉帧先看 mQueue 是否堆积（消费跟不…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 先画三个框**\n把 Producer、BufferQueue（Core 在中间）、Consumer 并排画出。所有操作都是「某一端 ↔ 中间的 Core」，不存在 Producer 直接找 Consumer 的路径。\n为什么放在这个位置：这一步不产出业务结果，它只负责把场地清干净；场地带着脏前提，后面每一步都要返工。\n这一步做错的典型后果：起点条件没确认就往下做，最后排查只能从结果反推，成本翻几倍。\n\n**第 2 步 · 标出六个动作**\ndequeueBuffer / queueBuffer / acquireBuffer / releaseBuffer 四个主动作，加 Fill Buffer 与 DRAW BUFFER 两个端内动作。图上按时间从上往下排，就是原书的时序图。\n为什么放在这个位置：写之前先想清楚写到哪一层：默认值、单例、每实例、每用户，改错层级表现是「有时生效有时不生效」。\n这一步做错的典型后果：写了一半的状态被下游读到，行为介于新旧之间。\n\n**第 3 步 · 在每个动作旁写状态**\ndequeue 后标 DEQUEUED，queue 后标 QUEUED，acquire 后标 ACQUIRED，release 后回到 FREE。四态闭环，一眼看出没有第五种状态。\n为什么放在这个位置：一次写一个变量、写完立刻确认；批量写看着快，出错时定位成本最高。\n这一步做错的典型后果：写了但没生效，一切看起来正常。\n\n**第 4 步 · 把容器对上**\nDEQUEUED 与 ACQUIRED 都在 mActiveBuffers；QUEUED 额外在 mQueue；FREE 在 mFreeBuffers。这样 dumpsys 里看到数量就能反推当前卡在哪一环。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 5 步 · 留一道口子**\n注意 acquire 的上限判断是 count + 1。想清楚为什么必须留这一个：双缓冲切换时新旧 buffer 会短暂共存。\n为什么放在这个位置：判断依据必须写清（哪个字段、什么阈值、优先级谁高），否则同一现象两个人会得出两个结论。\n这一步做错的典型后果：默认分支没定义，未命中任何规则时行为随机。\n\n**第 6 步 · 落到排查上**\n掉帧先看 mQueue 是否堆积（消费跟不上），黑帧先看 acquire 是否拿到 stale buffer（生产端复用了未释放的 slot）。状态机是唯一的坐标系。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「BufferQueue 三端时序与状态（原书 P331、P336–P340）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nProducer            BufferQueue(Core)             Consumer\n   | dequeueBuffer  ->  [FREE -> DEQUEUED]\n   | Fill Buffer\n   | queueBuffer    ->  [DEQUEUED -> QUEUED]  入 mQueue\n   |                       | --onFrameAvailable-->|\n   |                       |<----acquireBuffer----|\n   |                    [QUEUED -> ACQUIRED]\n   |                       |      DRAW BUFFER\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：把这六个状态背成肌肉记忆。车机上遇到「画面顿一下」，先判断是 mQueue 堆积（消费慢）还是 acquire 被 PRESENT_LATER 挡住（时间戳不对），两个方向的修法完全不同。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 先画三个框 | 把 Producer、BufferQueue（Core 在中间）、Consumer 并排画出… | 边界没划清，改动溢出，联调时说不清是谁的影响。 |\n| 标出六个动作 | dequeueBuffer / queueBuffer / acquireBuffer / releaseBuffer 四… | 写了但没生效，一切看起来正常。 |\n| 在每个动作旁写状态 | dequeue 后标 DEQUEUED，queue 后标 QUEUED，acquire 后标 ACQUIRED… | 写在了默认值上，覆盖不到实际路径，只有新装设备才对。 |\n| 把容器对上 | DEQUEUED 与 ACQUIRED 都在 mActiveBuffers；QUEUED 额外在 mQueue… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 留一道口子 | 注意 acquire 的上限判断是 count + 1。想清楚为什么必须留这一个：双缓冲切换时新旧 buffer 会短暂共… | 选错分支，后面每一步都在正确答案的反面执行。 |\n| 落到排查上 | 掉帧先看 mQueue 是否堆积（消费跟不上），黑帧先看 acquire 是否拿到 stale buffer（生产端复用了… | 没有基线，改完也说不清是变好了还是感觉快了。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 把状态说成三种（漏掉 DEQUEUED）。DEQUEUED 是 Producer 正在填充的阶段，最长也最关键… | 六次跃迁是固定的：dequeueBuffer 拿 FREE→DEQUEUED；queueBuffer 让 DEQUEUED→QUEUED 并进 mQueu… | 一个 buffer 只有四态六跃迁，闭环在 FREE 与 FREE 之间。 |\n| 以为 Producer 能直接通知 Consumer。没有直连路径… | 三端共享一个 mMutex：Producer 和 Consumer 的每个操作都在同一把锁下改状态… | 回到第 1 步重新对齐前置条件，再跑一次同样的验证 |\n| 看到 acquire 返回 INVALID_OPERATION 就以为是 bug。这是上限保护… | mMaxAcquiredBufferCount 判断用的是 >= count + 1：允许 Consumer 临时多持有一个… | 把这六个状态背成肌肉记忆。车机上遇到「画面顿一下」，先判断是 mQueue 堆积（消费慢）还是 acquire 被 PRESENT… |\n\n动手验证：在设备上执行 adb shell dumpsys SurfaceFlinger --layers 或直接 dumpsys SurfaceFlinger，找到当前前台 layer，读出它的 buffer 数量与 activeBuffer 信息。然后对着三端时序图，判断此刻 buffer 更可能落在 mQueue、mActiveBuffers 还是 mFreeBuffers。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. 一个 buffer 只有四态六跃迁，闭环在 FREE 与 FREE 之间。\n\n2. 状态与三个容器（mQueue / mActiveBuffers / mFreeBuffers）互为镜像，排查要一起看。\n\n3. acquire 的上限判断带 +1 豁免，是双缓冲切换的设计需要。"
+        }
       ]
     },
     {
@@ -305,6 +447,148 @@
         "通知链有六跳，跨进程边界在 ProxyConsumerListener 这一层。",
         "两个 listener 分层：mConsumerListener 管通信，mFrameAvailableListener 管业务。",
         "回调在 Producer 的调用栈里同步执行，回调里不能做重活。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "onFrameAvailable 的六层传递：回调怎么被装上去",
+        "actors": [
+          "queueBuffer 起手",
+          "listener 身份",
+          "往上找消费者",
+          "业务对象那一跳",
+          "stackdump 验证",
+          "落到改动"
+        ],
+        "steps": [
+          {
+            "label": "从 queueBuffer 起手",
+            "detail": "打开 BufferQueueProducer.cpp 的 queueBuffer，找到 frameAvailableListener = mCore->mConsumerListener 这一行。这就是通知的起点。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "确认 listener 的身份",
+            "detail": "回到 P332 的 BufferQueueConsumer::connect，看 mCore->mConsumerListener = consumerListener。它拿到的是 ProxyConsumerListener。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "往上找消费者",
+            "detail": "ConsumerBase 构造函数里 mConsumer->consumerConnect(proxy, controlledByApp)，proxy 由 static_cast<ConsumerListener*>(this) 生成。所以 Core 上的 listener 最终指向 ConsumerBase 派生对象。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "换到业务对象那一跳",
+            "detail": "ConsumerBase::onFrameAvailable 里 promote mFrameAvailableListener。这个成员是 setFrameAvailableListener 设的，调用者是 BLASTBufferQueue 构造函数。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "用 stackdump 验证",
+            "detail": "在 BufferQueueConsumer::acquireBuffer 里打 CallStack，看 #00 到 #08 的帧。八帧正好对上整条链，从 Surface::queueBuffer 一路到 BufferQueueConsumer。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "落到改动上",
+            "detail": "要做逐帧处理就挂在 BLASTBufferQueue::onFrameAvailable 之后，而不是 queueBuffer 里——后者在 Producer 侧，拿不到 Consumer 语义。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：一个回调是怎么被装上去的。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：链路是六跳：queueBuffer → mConsumerListener->onFrameAvailable → ProxyConsumerListener::onFrameAvailable → ConsumerBase::onFrameAvailabl…\n\n合上笔记自测：从 queueBuffer 起手 之后系统里多了什么？换到业务对象那一跳 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「BufferQueue 三端模型：一个 buffe…」，往下交「acquireBuffer 的丢帧裁决：buffe…」。\n\n真实场景：「Producer 写完 buffer 后怎么通知 Consumer？」很多人答「通过 Binder 回调」。再追问一句「那个 listener 对象是谁、在哪一行代码赋值的？」就答不出来了。这道题考的是读源码时能不能顺着一条链追到底。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "onFrameAvailable 的六层传递：一个回调是怎么被装上去的",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 从 queueBuffer 起手",
+                "parent": "g0",
+                "note": "打开 BufferQueueProduce…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 确认 listener 的身份",
+                "parent": "g0",
+                "note": "回到 P332 的 BufferQueue…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 往上找消费者",
+                "parent": "g1",
+                "note": "ConsumerBase 构造函数里 mC…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 换到业务对象那一跳",
+                "parent": "g1",
+                "note": "ConsumerBase::onFrame…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 用 stackdump 验证",
+                "parent": "g2",
+                "note": "在 BufferQueueConsumer…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 落到改动上",
+                "parent": "g2",
+                "note": "要做逐帧处理就挂在 BLASTBuffer…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 从 queueBuffer 起手**\n打开 BufferQueueProducer.cpp 的 queueBuffer，找到 frameAvailableListener = mCore->mConsumerListener 这一行。这就是通知的起点。\n为什么放在这个位置：创建和绑定是两件事：创建决定「有没有」，绑定决定「连不连得上」，两个都要验。\n这一步做错的典型后果：启动顺序错位，依赖方读到的是未初始化的值。\n\n**第 2 步 · 确认 listener 的身份**\n回到 P332 的 BufferQueueConsumer::connect，看 mCore->mConsumerListener = consumerListener。它拿到的是 ProxyConsumerListener。\n为什么放在这个位置：至少验两种状态：正常路径一次、异常或关闭一次，只测顺利路径等于没测。\n这一步做错的典型后果：没验就交付，问题留到联调或上车才暴露。\n\n**第 3 步 · 往上找消费者**\nConsumerBase 构造函数里 mConsumer->consumerConnect(proxy, controlledByApp)，proxy 由 static_cast<ConsumerListener*>(this) 生成。所以 Core 上的 listener 最终指向 ConsumerBase 派生对象。\n为什么放在这个位置：这是「落到系统里」的动作：写进去的东西才是后面 dump 得到的，写在错的层级等于没写。\n这一步做错的典型后果：写在了默认值上，覆盖不到实际路径，只有新装设备才对。\n\n**第 4 步 · 换到业务对象那一跳**\nConsumerBase::onFrameAvailable 里 promote mFrameAvailableListener。这个成员是 setFrameAvailableListener 设的，调用者是 BLASTBufferQueue 构造函数。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 5 步 · 用 stackdump 验证**\n在 BufferQueueConsumer::acquireBuffer 里打 CallStack，看 #00 到 #08 的帧。八帧正好对上整条链，从 Surface::queueBuffer 一路到 BufferQueueConsumer。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 6 步 · 落到改动上**\n要做逐帧处理就挂在 BLASTBufferQueue::onFrameAvailable 之后，而不是 queueBuffer 里——后者在 Producer 侧，拿不到 Consumer 语义。\n为什么放在这个位置：这是「落到系统里」的动作：写进去的东西才是后面 dump 得到的，写在错的层级等于没写。\n这一步做错的典型后果：写在了默认值上，覆盖不到实际路径，只有新装设备才对。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「六层回调链与 stackdump 验证（原书 P331–P334）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) Core 上的 listener 在 connect 时装入\nstatus_t BufferQueueConsumer::connect(\n        const sp<IConsumerListener>& consumerListener, bool controlledByApp) {\n    mCore->mConsumerListener = consumerListener;   // 指向 ProxyConsumerListener\n    mCore->mConsumerControlledByApp = controlledByApp;\n}\n\n# 2) 业务对象的 listener 在 BLASTBufferQueue 构造时装入\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里能说出「两个 listener 分属两层」就已经超过多数人：ProxyConsumerListener 管跨进程通信，BLASTBufferQueue 管业务。再加一句「mFrameAvailableListener 是 wp，所以每次都要 promote 判空」，对方会确认你真读过源码。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 从 queueBuffer 起手 | 打开 BufferQueueProducer.cpp 的 queueBuffer… | 对象不存在，后面拿到空句柄，报错落在下游，看起来像别人的问题。 |\n| 确认 listener 的身份 | 回到 P332 的 BufferQueueConsumer::connect… | 只测了正常态，切挡位 / 断连 / 低内存时全部失效。 |\n| 往上找消费者 | ConsumerBase 构造函数里 mConsumer->consumerConnect(proxy, controll… | 写了一半的状态被下游读到，行为介于新旧之间。 |\n| 换到业务对象那一跳 | ConsumerBase::onFrameAvailable 里 promote mFrameAvailableListe… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 用 stackdump 验证 | 在 BufferQueueConsumer::acquireBuffer 里打 CallStack… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 落到改动上 | 要做逐帧处理就挂在 BLASTBufferQueue::onFrameAvailable 之后… | 写了一半的状态被下游读到，行为介于新旧之间。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为 queueBuffer 里直接调业务回调。中间隔了 ProxyConsumerListener 与 Cons… | 两个 listener 分两层：ProxyConsumerListener 装在 Core 上（跨进程边界）… | 面试里能说出「两个 listener 分属两层」就已经超过多数人：ProxyConsumerListener 管跨进程通信… |\n| 把 mConsumerListener 与 mFrameAvailableListener 混为一谈… | 赋值时机是「连接建立时」：ConsumerBase 构造 → consumerConnect → BufferQueueConsumer::connect… | 面试里能说出「两个 listener 分属两层」就已经超过多数人：ProxyConsumerListener 管跨进程通信… |\n| 忘记 promote 判空。用 wp 弱引用时业务对象可能已析构，不判空会崩在 onFrameAvailable。 | mFrameAvailableListener 用 wp 弱引用：避免 BufferQueue 与业务对象互相强引用造成泄漏… | 面试里能说出「两个 listener 分属两层」就已经超过多数人：ProxyConsumerListener 管跨进程通信… |\n| 在 onFrameAvailable 里做耗时操作。同进程时它是同步调用，直接拖慢 Producer 入队… | 回调里必须尽快返回：onFrameAvailable 是在 Producer 的 queueBuffer 调用栈里同步执行的（同进程时）… | 面试里能说出「两个 listener 分属两层」就已经超过多数人：ProxyConsumerListener 管跨进程通信… |\n\n动手验证：在你手上的 AOSP 源码里打开 frameworks/native/libs/gui/BufferQueueProducer.cpp，定位 queueBuffer 中给 frameAvailableListener 赋值的那一行，然后顺着 ConsumerBase.cpp 找到 setFrameAvailableListener。两处截图对比，确认「装 listener」的两个位置相距多少个文件。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. 通知链有六跳，跨进程边界在 ProxyConsumerListener 这一层。\n\n2. 两个 listener 分层：mConsumerListener 管通信，mFrameAvailableListener 管业务。\n\n3. 回调在 Producer 的调用栈里同步执行，回调里不能做重活。"
+        }
       ]
     },
     {
@@ -428,6 +712,148 @@
         "acquireBuffer 先尝试丢旧帧，再判断队首能否现在给，两段不可颠倒。",
         "bufferIsDue 看时间是否到点（含垃圾时间戳豁免），consumerIsReady 看帧号是否超限。",
         "PRESENT_LATER 是明确语义的返回码，也是 systrace 里的可观测标记。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "acquireBuffer 的丢帧裁决：bufferIsDue 与 PRESENT_LATER",
+        "actors": [
+          "数量上限",
+          "空队列",
+          "丢帧循环",
+          "两个布尔量",
+          "给出裁决",
+          "读日志验证"
+        ],
+        "steps": [
+          {
+            "label": "先看数量上限",
+            "detail": "进函数先数 mActiveBuffers 里处于 acquired 状态的 slot。达到 max + 1 就返回 INVALID_OPERATION。这一步在时间逻辑之前，先保证不超持。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "处理空队列",
+            "detail": "mQueue 为空且非共享 buffer 模式，直接 NO_BUFFER_AVAILABLE。共享 buffer 模式例外，它可以从 mSharedBufferSlot 复用。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "进入丢帧循环",
+            "detail": "while (mQueue.size() > 1 && !mQueue[0].mIsAutoTimestamp)：比较 mQueue[1] 的 desiredPresent 与 expectedPresent，落在一秒窗内就丢 mQueue[0]，然后重设 front 继续。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "算两个布尔量",
+            "detail": "desiredPresent = front->mTimestamp；bufferIsDue 按到点或超窗判断；consumerIsReady 按 frameNumber 与 maxFrameNumber 比较。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "给出裁决",
+            "detail": "任一为假就 ATRACE_NAME(\"PRESENT_LATER\") 并返回。两个都真才继续往下取 slot、填 outBuffer。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "读日志验证",
+            "detail": "抓 BQ_LOGV 的 drop / nodrop / defer / accept 四类日志。drop 是丢帧，nodrop 是「想丢但时间戳不合理所以没丢」，defer 是推迟，accept 是放行。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：bufferIsDue、consumerIsReady 与 PRESENT_LATER。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：结构是「两段式」：先用 while 循环尝试把旧帧丢掉（让队列里更准时的帧提前），再判断队首该不该现在给。丢帧发生在判断之前，这是理解顺序的关键。\n\n合上笔记自测：先看数量上限 之后系统里多了什么？算两个布尔量 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「onFrameAvailable 的六层传递：一个…」，往下交「releaseBuffer 与 releaseFe…」。\n\n真实场景：「这帧为什么被丢了？」这是显示类问题里最难回答的一句。答案藏在 acquireBuffer 的四十行代码里：它先尝试丢旧帧，再判断当前帧该不该现在给。三个布尔量决定一切。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "acquireBuffer 的丢帧裁决：bufferIsDue…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 先看数量上限",
+                "parent": "g0",
+                "note": "进函数先数 mActiveBuffers …"
+              },
+              {
+                "id": "st1",
+                "label": "2. 处理空队列",
+                "parent": "g0",
+                "note": "mQueue 为空且非共享 buffer …"
+              },
+              {
+                "id": "st2",
+                "label": "3. 进入丢帧循环",
+                "parent": "g1",
+                "note": "while (mQueue.size() …"
+              },
+              {
+                "id": "st3",
+                "label": "4. 算两个布尔量",
+                "parent": "g1",
+                "note": "desiredPresent = fron…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 给出裁决",
+                "parent": "g2",
+                "note": "任一为假就 ATRACE_NAME(\"PR…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 读日志验证",
+                "parent": "g2",
+                "note": "抓 BQ_LOGV 的 drop / no…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 先看数量上限**\n进函数先数 mActiveBuffers 里处于 acquired 状态的 slot。达到 max + 1 就返回 INVALID_OPERATION。这一步在时间逻辑之前，先保证不超持。\n为什么放在这个位置：这是全链的起点条件，条件不成立时不要硬往下走，先在这里把缺口补齐。\n这一步做错的典型后果：前提缺一项，现象会在很靠后才炸，而且看起来像别的模块的问题。\n\n**第 2 步 · 处理空队列**\nmQueue 为空且非共享 buffer 模式，直接 NO_BUFFER_AVAILABLE。共享 buffer 模式例外，它可以从 mSharedBufferSlot 复用。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 3 步 · 进入丢帧循环**\nwhile (mQueue.size() > 1 && !mQueue[0].mIsAutoTimestamp)：比较 mQueue[1] 的 desiredPresent 与 expectedPresent，落在一秒窗内就丢 mQueue[0]，然后重设 front 继续。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 4 步 · 算两个布尔量**\ndesiredPresent = front->mTimestamp；bufferIsDue 按到点或超窗判断；consumerIsReady 按 frameNumber 与 maxFrameNumber 比较。\n为什么放在这个位置：算的时候盯住单位与量纲：毫秒和秒、字节和 KB 混一次，结论会差三个数量级。\n这一步做错的典型后果：阈值差一档，行为整个翻面。\n\n**第 5 步 · 给出裁决**\n任一为假就 ATRACE_NAME(\"PRESENT_LATER\") 并返回。两个都真才继续往下取 slot、填 outBuffer。\n为什么放在这个位置：这里是分支点：走哪条路在这一步定下来，之后都只是执行，不再有第二种可能。\n这一步做错的典型后果：判据不唯一，同样输入两次跑出两种结果，问题变得不可复现。\n\n**第 6 步 · 读日志验证**\n抓 BQ_LOGV 的 drop / nodrop / defer / accept 四类日志。drop 是丢帧，nodrop 是「想丢但时间戳不合理所以没丢」，defer 是推迟，accept 是放行。\n为什么放在这个位置：验证要能在别人机器上重放：命令、期望输出、失败长什么样，三样缺一不可。\n这一步做错的典型后果：验的是「有没有报错」而不是「结果对不对」，无害的错误被放过。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「acquireBuffer 的裁决逻辑（原书 P336–P340）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 第一段：尝试丢旧帧\nwhile (mCore->mQueue.size() > 1 && !mCore->mQueue[0].mIsAutoTimestamp) {\n    const BufferItem& bufferItem(mCore->mQueue[1]);\n    if (maxFrameNumber && bufferItem.mFrameNumber > maxFrameNumber) break;\n    nsecs_t desiredPresent = bufferItem.mTimestamp;\n    if (desiredPresent < expectedPresent - MAX_REASONABLE_NSEC ||\n            desiredPresent > expectedPresent) {\n        BQ_LOGV(\"acquireBuffer: nodrop ...\");  // 时间戳不合理，不丢\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里被问「掉帧怎么查」，答「看 acquireBuffer 返回 PRESENT_LATER 还是走了 drop 分支」就能立刻区分两类问题：推迟是时间不对，丢帧是队列里已经有更新的帧。这两类的修法完全不同。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 先看数量上限 | 进函数先数 mActiveBuffers 里处于 acquired 状态的 slot… | 起点条件没确认就往下做，最后排查只能从结果反推，成本翻几倍。 |\n| 处理空队列 | mQueue 为空且非共享 buffer 模式，直接 NO_BUFFER_AVAILABLE。共享 buffer 模式例外… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 进入丢帧循环 | while (mQueue.size() > 1 && !mQueue[0].mIsAutoTimestamp)：比较 m… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 算两个布尔量 | desiredPresent = front->mTimestamp；bufferIsDue 按到点或超窗判断… | 单位 / 量纲错了，配置写进去也永远不触发。 |\n| 给出裁决 | 任一为假就 ATRACE_NAME(\"PRESENT_LATER\") 并返回。两个都真才继续往下取 slot… | 默认分支没定义，未命中任何规则时行为随机。 |\n| 读日志验证 | 抓 BQ_LOGV 的 drop / nodrop / defer / accept 四类日志。drop 是丢帧… | 没验就交付，问题留到联调或上车才暴露。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 把 PRESENT_LATER 当错误。它是正常返回码，表示稍后再取，调用方应当等下一次 VSync。 | 返回 PRESENT_LATER 前会打 BQ_LOGV 并埋 ATRACE_NAME：这就是你在 systrace 里看到 PRESENT_LATER … | PRESENT_LATER 是明确语义的返回码，也是 systrace 里的可观测标记。 |\n| 以为丢帧是「直接把队列元素删掉」。丢掉的 buffer 必须走 freeQueued 归还到 mFreeBuffe… | 丢帧时要把 slot 归还：mSlots[front->mSlot].mBufferState.freeQueued() 并移入 mFreeBuffers… | 面试里被问「掉帧怎么查」，答「看 acquireBuffer 返回 PRESENT_LATER 还是走了 drop 分支」就能立刻… |\n| 忽略 mIsAutoTimestamp 的短路。自动时间戳场景下不该按时间戳丢帧，漏掉这个条件会误丢 App 的帧。 | 丢帧有三个前置条件同时成立才动手：队列长度 > 1、队首不是自动时间戳、下一个帧的时间戳落在 expectedPresent 前后 1 秒内… | bufferIsDue 看时间是否到点（含垃圾时间戳豁免），consumerIsReady 看帧号是否超限。 |\n| 以为 numDroppedBuffers 只用于统计。它在函数尾部还要参与后续逻辑，是丢帧行为的正式记录。 | 丢帧时要把 slot 归还：mSlots[front->mSlot].mBufferState.freeQueued() 并移入 mFreeBuffers… | 面试里被问「掉帧怎么查」，答「看 acquireBuffer 返回 PRESENT_LATER 还是走了 drop 分支」就能立刻… |\n\n动手验证：打开 devices 上的 bufferqueue 日志开关（或直接看 systrace 的 SurfaceFlinger 轨道），在播放视频时搜索 PRESENT_LATER 与 drop 两类标记，统计各出现多少次。然后判断当前丢帧是「时间戳问题」还是「消费跟不上」。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. acquireBuffer 先尝试丢旧帧，再判断队首能否现在给，两段不可颠倒。\n\n2. bufferIsDue 看时间是否到点（含垃圾时间戳豁免），consumerIsReady 看帧号是否超限。\n\n3. PRESENT_LATER 是明确语义的返回码，也是 systrace 里的可观测标记。"
+        }
       ]
     },
     {
@@ -547,6 +973,148 @@
         "releaseBuffer 三校验：越界、frameNumber、ACQUIRED 状态，缺一不可。",
         "状态 FREE 不等于可写，要等 releaseFence signaled。",
         "回调放在锁外，唤醒用 mDequeueCondition.notify_all()。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "releaseBuffer 与 releaseFence：归还了为什么还不能写",
+        "actors": [
+          "参数校验",
+          "frameNumber",
+          "状态核对",
+          "写回 fence",
+          "搬容器并唤醒",
+          "锁外回调"
+        ],
+        "steps": [
+          {
+            "label": "先看参数校验",
+            "detail": "slot < 0 || slot >= NUM_BUFFER_SLOTS || releaseFence == nullptr 就 BAD_VALUE。fence 不许为空，这一条本身就说明了它的必要性。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "核对 frameNumber",
+            "detail": "frameNumber != mSlots[slot].mFrameNumber 且非共享 buffer，返回 STALE_BUFFER_SLOT。旧 buffer 的释放请求直接丢弃。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "核对状态",
+            "detail": "!mBufferState.isAcquired() 就报 BAD_VALUE 并打出当前状态字符串。重复释放会在这里被拦住。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "写回 fence 与状态",
+            "detail": "存 mEglDisplay / mEglFence / mFence，然后 mBufferState.release() 置 FREE。fence 被记在 slot 上供下一次 dequeue 检查。",
+            "from": 2,
+            "to": 2
+          },
+          {
+            "label": "搬容器并唤醒",
+            "detail": "从 mActiveBuffers 移到 mFreeBuffers，mDequeueCondition.notify_all()。睡在 dequeueBuffer 上的 Producer 此刻被唤醒。",
+            "from": 2,
+            "to": 4
+          },
+          {
+            "label": "锁外回调",
+            "detail": "出了 Autolock 作用域再 listener->onBufferReleased()。记住这一条，自己写类似模块时同样适用。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：为什么 buffer 归还了却还不能写。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：三个校验的顺序有意义：先查 slot 范围（防越界）、再查 frameNumber（防释放已重分配的 slot）、最后查状态必须是 ACQUIRED（防重复释放）。任一不过就早退，不碰状态。\n\n合上笔记自测：先看参数校验 之后系统里多了什么？写回 fence 与状态 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「acquireBuffer 的丢帧裁决：buffe…」，往下交「BLASTBufferQueue 的反向链：从 B…」。\n\n真实场景：Producer 拿到一个 FREE 的 buffer，直接往里写数据，结果屏幕出现撕裂。原因是 FREE 只代表「Consumer 不再读了」，不代表「硬件已经读完」。这中间的差，就是 releaseFence。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "releaseBuffer 与 releaseFence：为什么 bu…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 先看参数校验",
+                "parent": "g0",
+                "note": "slot < 0 || slot >= N…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 核对 frameNumber",
+                "parent": "g0",
+                "note": "frameNumber != mSlots…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 核对状态",
+                "parent": "g1",
+                "note": "!mBufferState.isAcqui…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 写回 fence 与状态",
+                "parent": "g1",
+                "note": "存 mEglDisplay / mEglF…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 搬容器并唤醒",
+                "parent": "g2",
+                "note": "从 mActiveBuffers 移到 m…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 锁外回调",
+                "parent": "g2",
+                "note": "出了 Autolock 作用域再 list…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 先看参数校验**\nslot < 0 || slot >= NUM_BUFFER_SLOTS || releaseFence == nullptr 就 BAD_VALUE。fence 不许为空，这一条本身就说明了它的必要性。\n为什么放在这个位置：只改你要改的那个字段，其余保持原样；改完 dump 或 diff 一次，别把格式和顺序也带进去。\n这一步做错的典型后果：声明了能力却没接线，能枚举、就是没有数据流。\n\n**第 2 步 · 核对 frameNumber**\nframeNumber != mSlots[slot].mFrameNumber 且非共享 buffer，返回 STALE_BUFFER_SLOT。旧 buffer 的释放请求直接丢弃。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 3 步 · 核对状态**\n!mBufferState.isAcquired() 就报 BAD_VALUE 并打出当前状态字符串。重复释放会在这里被拦住。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 4 步 · 写回 fence 与状态**\n存 mEglDisplay / mEglFence / mFence，然后 mBufferState.release() 置 FREE。fence 被记在 slot 上供下一次 dequeue 检查。\n为什么放在这个位置：这是「落到系统里」的动作：写进去的东西才是后面 dump 得到的，写在错的层级等于没写。\n这一步做错的典型后果：写在了默认值上，覆盖不到实际路径，只有新装设备才对。\n\n**第 5 步 · 搬容器并唤醒**\n从 mActiveBuffers 移到 mFreeBuffers，mDequeueCondition.notify_all()。睡在 dequeueBuffer 上的 Producer 此刻被唤醒。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 6 步 · 锁外回调**\n出了 Autolock 作用域再 listener->onBufferReleased()。记住这一条，自己写类似模块时同样适用。\n为什么放在这个位置：一次写一个变量、写完立刻确认；批量写看着快，出错时定位成本最高。\n这一步做错的典型后果：写了但没生效，一切看起来正常。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「releaseBuffer 的校验与归还（原书 P344–P346）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nstatus_t BufferQueueConsumer::releaseBuffer(int slot, uint64_t frameNumber,\n        const sp<Fence>& releaseFence, EGLDisplay eglDisplay, EGLSyncKHR eglFence) {\n    if (slot < 0 || slot >= BufferQueueDefs::NUM_BUFFER_SLOTS ||\n            releaseFence == nullptr) {\n        return BAD_VALUE;   // fence 不许为空\n    }\n    sp<IProducerListener> listener;\n    { std::lock_guard<std::mutex> lock(mCore->mMutex);\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：被问到「buffer 什么时候才能真正复用」，标准答案是「状态为 FREE 且 releaseFence 已 signaled」。只答 FREE 会漏掉硬件管线还没读完的情况，那正是撕裂的根因。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 先看参数校验 | slot < 0 || slot >= NUM_BUFFER_SLOTS || releaseFence == nullp… | 开关没打开，整套新机制处于关闭态，看起来像「功能不存在」。 |\n| 核对 frameNumber | frameNumber != mSlots[slot].mFrameNumber 且非共享 buffer… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 核对状态 | !mBufferState.isAcquired() 就报 BAD_VALUE 并打出当前状态字符串… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 写回 fence 与状态 | 存 mEglDisplay / mEglFence / mFence，然后 mBufferState.release() … | 写了一半的状态被下游读到，行为介于新旧之间。 |\n| 搬容器并唤醒 | 从 mActiveBuffers 移到 mFreeBuffers，mDequeueCondition.notify_all… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 锁外回调 | 出了 Autolock 作用域再 listener->onBufferReleased()。记住这一条… | 写在了默认值上，覆盖不到实际路径，只有新装设备才对。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为 releaseBuffer 后就能立即写。必须等 releaseFence signaled… | notify_all 在锁内、listener 回调在锁外：源码里 listener->onBufferReleased() 写在 Autolock 作用… | 被问到「buffer 什么时候才能真正复用」，标准答案是「状态为 FREE 且 releaseFence 已 signaled」… |\n| 把 STALE_BUFFER_SLOT 当错误处理。它是正常情形，直接忽略这次释放即可。 | frameNumber 不一致返回 STALE_BUFFER_SLOT 而不是报错：因为 buffer 可能已被重新分配… | 回到第 1 步重新对齐前置条件，再跑一次同样的验证 |\n| 在持有 mCore->mMutex 时调用 listener。源码刻意把回调放到锁外，自己写代码时也要守这条。 | notify_all 在锁内、listener 回调在锁外：源码里 listener->onBufferReleased() 写在 Autolock 作用… | 回调放在锁外，唤醒用 mDequeueCondition.notify_all()。 |\n| 重复 release 同一个 slot。状态校验会拦住，但如果绕过校验直接改状态… | 状态置 FREE 后要搬容器：mActiveBuffers.erase(slot) + mFreeBuffers.push_back(slot)… | releaseBuffer 三校验：越界、frameNumber、ACQUIRED 状态，缺一不可。 |\n\n动手验证：在 AOSP 里打开 BufferQueueConsumer.cpp 的 releaseBuffer，数一数从函数入口到 return NO_ERROR 之间一共加了几次锁、又在哪一行出了锁作用域。再对照 dequeueBuffer 里等待 mDequeueCondition 的位置，画出「生产端睡、消费端叫醒」的对应关系。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. releaseBuffer 三校验：越界、frameNumber、ACQUIRED 状态，缺一不可。\n\n2. 状态 FREE 不等于可写，要等 releaseFence signaled。\n\n3. 回调放在锁外，唤醒用 mDequeueCondition.notify_all()。"
+        }
       ]
     },
     {
@@ -670,6 +1238,148 @@
         "BLAST 的 buffer 释放由 SurfaceFlinger 事务完成回调驱动，不由应用主动调用。",
         "反向链四跳：TransactionCompletedListener → thunk → releaseBufferCallback → releaseBuffer。",
         "thunk 用 wp 弱引用保证对象已析构时安全返回。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "BLAST 的反向链：从 Binder 回调到 releaseBufferCallback",
+        "actors": [
+          "正向入口",
+          "acquire 参数",
+          "事务提交",
+          "反向链",
+          "经过 thunk",
+          "落回 releaseBuffer"
+        ],
+        "steps": [
+          {
+            "label": "从正向入口看起",
+            "detail": "BLASTBufferQueue::onFrameAvailable 被 ConsumerBase 调起，里面只有一句核心：processNextBufferLocked(nextTransactionSet())。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "看 acquire 的参数",
+            "detail": "processNextBufferLocked 里 mBufferItemConsumer->acquireBuffer(&bufferItem, 0, false)：expectedPresent 传 0，maxFrameNumber 传 false。所以它不按时间推迟、也不按帧号限制。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "看事务怎么提交",
+            "detail": "拿到 buffer 后组装 SurfaceControl 事务并提交给 SurfaceFlinger。commit 是异步的，完成时间不确定，这决定了释放必须由回调驱动。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "换到反向链",
+            "detail": "SurfaceFlinger 事务完成后 Binder 回调 onTransactionCompleted，进入 TransactionCompletedListener，它调用 releaseBufferCallbackThunk。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "经过 thunk",
+            "detail": "thunk 从 wp<BLASTBufferQueue> promote 出对象，调 BLASTBufferQueue::releaseBufferCallback(ReleaseCallbackId, fence, currentMaxAcquired, ...)。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "落回 releaseBuffer",
+            "detail": "BLASTBufferQueue 再调 BufferItemConsumer::releaseBuffer → ConsumerBase::releaseBufferLocked → BufferQueueConsumer::releaseBuffer，状态回 FREE。用 stackdump 可验证这四跳。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：从 Binder 回调到 releaseBufferCallback。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：为什么要反向：BLAST 下 buffer 的显示由 SurfaceControl 事务驱动，事务提交是异步的。若应用在 acquire 之后自己算准时间释放，可能事务还没生效，屏幕会看到「已释放但仍被引用」的 buffer。\n\n合上笔记自测：从正向入口看起 之后系统里多了什么？换到反向链 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「releaseBuffer 与 releaseFe…」，往下交「ProducerListener 为什么是个「空壳…」。\n\n真实场景：前面讲的都是「应用侧主动调」，但 BLAST 的关键设计是反过来：由 SurfaceFlinger 在事务真正提交完成后，通过 Binder 回调通知应用「这个 buffer 可以释放了」。这一条反向链是 Android 11 之后显示架构的核心。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "BLASTBufferQueue 的反向链：从 Binder 回调到 …",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 从正向入口看起",
+                "parent": "g0",
+                "note": "BLASTBufferQueue::onF…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 看 acquire 的参数",
+                "parent": "g0",
+                "note": "processNextBufferLock…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 看事务怎么提交",
+                "parent": "g1",
+                "note": "拿到 buffer 后组装 Surface…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 换到反向链",
+                "parent": "g1",
+                "note": "SurfaceFlinger 事务完成后 …"
+              },
+              {
+                "id": "st4",
+                "label": "5. 经过 thunk",
+                "parent": "g2",
+                "note": "thunk 从 wp<BLASTBuffe…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 落回 releaseBuffer",
+                "parent": "g2",
+                "note": "BLASTBufferQueue 再调 B…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 从正向入口看起**\nBLASTBufferQueue::onFrameAvailable 被 ConsumerBase 调起，里面只有一句核心：processNextBufferLocked(nextTransactionSet())。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 2 步 · 看 acquire 的参数**\nprocessNextBufferLocked 里 mBufferItemConsumer->acquireBuffer(&bufferItem, 0, false)：expectedPresent 传 0，maxFrameNumber 传 false。所以它不按时间推迟、也不按帧号限制。\n为什么放在这个位置：结构的次序是固定的：声明 → 能力 → 连接 → 默认 / 开关。少一段，症状都是「能查到、不工作」。\n这一步做错的典型后果：配置写了但没生效：默认值、overlay 或加载顺序把它盖掉了。\n\n**第 3 步 · 看事务怎么提交**\n拿到 buffer 后组装 SurfaceControl 事务并提交给 SurfaceFlinger。commit 是异步的，完成时间不确定，这决定了释放必须由回调驱动。\n为什么放在这个位置：这是「落到系统里」的动作：写进去的东西才是后面 dump 得到的，写在错的层级等于没写。\n这一步做错的典型后果：写在了默认值上，覆盖不到实际路径，只有新装设备才对。\n\n**第 4 步 · 换到反向链**\nSurfaceFlinger 事务完成后 Binder 回调 onTransactionCompleted，进入 TransactionCompletedListener，它调用 releaseBufferCallbackThunk。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 5 步 · 经过 thunk**\nthunk 从 wp<BLASTBufferQueue> promote 出对象，调 BLASTBufferQueue::releaseBufferCallback(ReleaseCallbackId, fence, currentMaxAcquired, ...)。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 6 步 · 落回 releaseBuffer**\nBLASTBufferQueue 再调 BufferItemConsumer::releaseBuffer → ConsumerBase::releaseBufferLocked → BufferQueueConsumer::releaseBuffer，状态回 FREE。用 stackdump 可验证这四跳。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「BLAST 正反两条链（原书 P334、P343–P344）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 正向：入队 -> 取 buffer -> 提交事务\nvoid BLASTBufferQueue::onFrameAvailable(const BufferItem& item) {\n    processNextBufferLocked(nextTransactionSet());\n}\nvoid BLASTBufferQueue::processNextBufferLocked(bool useNextTransaction) {\n    BufferItem bufferItem;\n    status_t status = mBufferItemConsumer->acquireBuffer(\n            &bufferItem, 0 /* expectedPresent */, false);\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里能说出「BLAST 下 releaseBuffer 不是应用主动调，而是 SurfaceFlinger 事务完成回调触发的」这一句，就证明你理解的是 Android 11+ 的新架构，而不是旧文档里的三缓冲模型。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 从正向入口看起 | BLASTBufferQueue::onFrameAvailable 被 ConsumerBase 调起… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 看 acquire 的参数 | processNextBufferLocked 里 mBufferItemConsumer->acquireBuffer(… | 声明了能力却没接线，能枚举、就是没有数据流。 |\n| 看事务怎么提交 | 拿到 buffer 后组装 SurfaceControl 事务并提交给 SurfaceFlinger… | 写了一半的状态被下游读到，行为介于新旧之间。 |\n| 换到反向链 | SurfaceFlinger 事务完成后 Binder 回调 onTransactionCompleted… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 经过 thunk | thunk 从 wp<BLASTBufferQueue> promote 出对象… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 落回 releaseBuffer | BLASTBufferQueue 再调 BufferItemConsumer::releaseBuffer → Consu… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为应用侧会主动调 releaseBuffer。BLAST 下是事务完成回调驱动，应用只调 queueBuffer。 | 链路是四跳：Binder 线程收到 onTransactionCompleted → releaseBufferCallbackThunk → BLAST… | 面试里能说出「BLAST 下 releaseBuffer 不是应用主动调，而是 SurfaceFlinger 事务完成回调触发的」… |\n| 把两条 Binder 链混为一谈。一条是应用→SurfaceFlinger 的 queueBuffer/事务提交… | 反向链走的是另一个 Binder 对象：不是 queueBuffer 的那个，而是 ITransactionCompletedListener… | 反向链四跳：TransactionCompletedListener → thunk → releaseBufferCallbac… |\n| 忽略 thunk 的 promote 判空。对象已销毁时回调仍可能到达，不判空必崩。 | thunk 用 wp 弱引用是为了生命周期安全：回调可能在任何时刻到达，此刻 BLASTBufferQueue 可能已经 destroy… | 反向链四跳：TransactionCompletedListener → thunk → releaseBufferCallbac… |\n| 为了降延迟直接改 acquire 的 expectedPresent。BLAST 传 0 是有意的，顺序由事务保证… | processNextBufferLocked 是正向入口：onFrameAvailable → processNextBufferLocked → ac… | 面试里能说出「BLAST 下 releaseBuffer 不是应用主动调，而是 SurfaceFlinger 事务完成回调触发的」… |\n\n动手验证：在 AOSP 中搜索 releaseBufferCallbackThunk 的实现文件，读出它 promote 之后判空的那几行。然后在 BLASTBufferQueue.cpp 里找到 releaseBufferCallback 的函数签名，数出它一共接收几个参数，并说明每个参数对应什么信息。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. BLAST 的 buffer 释放由 SurfaceFlinger 事务完成回调驱动，不由应用主动调用。\n\n2. 反向链四跳：TransactionCompletedListener → thunk → releaseBufferCallback → releaseBuffer。\n\n3. thunk 用 wp 弱引用保证对象已析构时安全返回。"
+        }
       ]
     },
     {
@@ -789,6 +1499,148 @@
         "StubProducerListener 是「不关心」的完整实现，不是未完成代码。",
         "needsReleaseNotify 是先问后调的省流开关，false 时连记录都没有。",
         "要拿复用通知必须同时改两个方法，BLAST 里还多一层 AsyncProducerListener。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "ProducerListener 为什么是空壳：Stub 与 needsReleaseNotify",
+        "actors": [
+          "接口",
+          "默认实现",
+          "安装点",
+          "短路位置",
+          "异步封装",
+          "落到实践"
+        ],
+        "steps": [
+          {
+            "label": "先看接口",
+            "detail": "打开 IProducerListener.h，确认是两个方法：onBufferReleased 通知释放，needsReleaseNotify 询问是否需要通知。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "看默认实现",
+            "detail": "找到 StubProducerListener，两个方法一个空体、一个 return false。这就是「不关心」的完整表达。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "看安装点",
+            "detail": "Surface::connect 里 static 创建并传入 connect(api, listener)，一路到 BufferQueueProducer::connect 写入 mConnectedProducerListener。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "看短路位置",
+            "detail": "BufferQueueCore 在记录 listener 时会检查 needsReleaseNotify，false 就不留引用。之后 releaseBuffer 里 listener 变量始终为空，回调自然不发生。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "看异步封装",
+            "detail": "BLASTBufferQueue 用 AsyncProducerListener 包一层，回调落到自己的线程。这是为事务链减负的设计。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "落到实践",
+            "detail": "要拿复用通知就实现子类并把两个方法都改对，然后打印时间戳确认回调频率与帧率一致。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：StubProducerListener 与 needsReleaseNotify。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：空实现是刻意的最优解：绝大多数场景（如播放器）不需要知道 buffer 何时可复用，因为它按自己的节奏出帧。无条件回调就是白白付出跨进程开销。\n\n合上笔记自测：先看接口 之后系统里多了什么？看短路位置 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「BLASTBufferQueue 的反向链：从 B…」，往下交「connect / disconnect 与 fr…」。\n\n真实场景：读源码时最容易卡住的地方：明明有一堆地方在调 listener->onBufferReleased()，追到最后发现 Surface::connect 里装的是一个 StubProducerListener——方法体是空的。这不是没用，是一个精心设计的分层。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "ProducerListener 为什么是个「空壳」：StubProd…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 先看接口",
+                "parent": "g0",
+                "note": "打开 IProducerListener.…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 看默认实现",
+                "parent": "g0",
+                "note": "找到 StubProducerListen…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 看安装点",
+                "parent": "g1",
+                "note": "Surface::connect 里 st…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 看短路位置",
+                "parent": "g1",
+                "note": "BufferQueueCore 在记录 l…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 看异步封装",
+                "parent": "g2",
+                "note": "BLASTBufferQueue 用 As…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 落到实践",
+                "parent": "g2",
+                "note": "要拿复用通知就实现子类并把两个方法都改对…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 先看接口**\n打开 IProducerListener.h，确认是两个方法：onBufferReleased 通知释放，needsReleaseNotify 询问是否需要通知。\n为什么放在这个位置：这是全链的起点条件，条件不成立时不要硬往下走，先在这里把缺口补齐。\n这一步做错的典型后果：前提缺一项，现象会在很靠后才炸，而且看起来像别的模块的问题。\n\n**第 2 步 · 看默认实现**\n找到 StubProducerListener，两个方法一个空体、一个 return false。这就是「不关心」的完整表达。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 3 步 · 看安装点**\nSurface::connect 里 static 创建并传入 connect(api, listener)，一路到 BufferQueueProducer::connect 写入 mConnectedProducerListener。\n为什么放在这个位置：先把边界划出来：哪些是这次要动的、哪些不许碰。边界不清，改动一定会溢出到别人的模块。\n这一步做错的典型后果：边界没划清，改动溢出，联调时说不清是谁的影响。\n\n**第 4 步 · 看短路位置**\nBufferQueueCore 在记录 listener 时会检查 needsReleaseNotify，false 就不留引用。之后 releaseBuffer 里 listener 变量始终为空，回调自然不发生。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 5 步 · 看异步封装**\nBLASTBufferQueue 用 AsyncProducerListener 包一层，回调落到自己的线程。这是为事务链减负的设计。\n为什么放在这个位置：这一步不产出业务结果，它只负责把场地清干净；场地带着脏前提，后面每一步都要返工。\n这一步做错的典型后果：起点条件没确认就往下做，最后排查只能从结果反推，成本翻几倍。\n\n**第 6 步 · 落到实践**\n要拿复用通知就实现子类并把两个方法都改对，然后打印时间戳确认回调频率与帧率一致。\n为什么放在这个位置：验证要能在别人机器上重放：命令、期望输出、失败长什么样，三样缺一不可。\n这一步做错的典型后果：验的是「有没有报错」而不是「结果对不对」，无害的错误被放过。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「Stub 与 needsReleaseNotify 的短路（原书 P347–P348）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 接口两个方法\nclass IProducerListener : public virtual RefBase {\npublic:\n    virtual void onBufferReleased() = 0;\n    virtual bool needsReleaseNotify() = 0;\n};\n\n# 2) 默认空壳\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这题看似冷门，但很能区分「读过接口定义」和「读过实现」：能说出 needsReleaseNotify 是个省流开关的人，通常也理解 Android HAL 里那些「先问能力再调用」的惯例。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 先看接口 | 打开 IProducerListener.h，确认是两个方法：onBufferReleased 通知释放… | 起点条件没确认就往下做，最后排查只能从结果反推，成本翻几倍。 |\n| 看默认实现 | 找到 StubProducerListener，两个方法一个空体、一个 return false… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 看安装点 | Surface::connect 里 static 创建并传入 connect(api, listener)… | 前提缺一项，现象会在很靠后才炸，而且看起来像别的模块的问题。 |\n| 看短路位置 | BufferQueueCore 在记录 listener 时会检查 needsReleaseNotify… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 看异步封装 | BLASTBufferQueue 用 AsyncProducerListener 包一层，回调落到自己的线程… | 边界没划清，改动溢出，联调时说不清是谁的影响。 |\n| 落到实践 | 要拿复用通知就实现子类并把两个方法都改对，然后打印时间戳确认回调频率与帧率一致。 | 没验就交付，问题留到联调或上车才暴露。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为空实现是没写完。它是完整实现，语义就是「不关心」。 | 空实现是刻意的最优解：绝大多数场景（如播放器）不需要知道 buffer 何时可复用，因为它按自己的节奏出帧。无条件回调就是白白付出跨进程开销。 | StubProducerListener 是「不关心」的完整实现，不是未完成代码。 |\n| 只重写 onBufferReleased 忘记 needsReleaseNotify。前者不会被调到… | 需要回调就要自己实现子类：重写 onBufferReleased 做业务，同时 needsReleaseNotify 返回 true… | 这题看似冷门，但很能区分「读过接口定义」和「读过实现」：能说出 needsReleaseNotify 是个省流开关的人… |\n| 期望默认 listener 会打印日志。加 log 也打不出来，因为根本不会进这个函数。 | needsReleaseNotify 是「先问后调」的省流设计：BufferQueue 在设置 listener 时先问 needsReleaseNoti… | StubProducerListener 是「不关心」的完整实现，不是未完成代码。 |\n| 把 mConnectedProducerListener 和 mConsumerListener 搞混… | 静态 listener 的生命周期与进程一致：Surface::connect 里用 static sp<IProducerListener> liste… | 要拿复用通知必须同时改两个方法，BLAST 里还多一层 AsyncProducerListener。 |\n\n动手验证：在 AOSP 里找到 StubProducerListener 的定义文件，确认它的两个方法体各是什么。然后在 BufferQueueCore 中搜索 needsReleaseNotify 被判断的位置，记录它短路发生在哪一行、短路后哪些代码不再执行。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. StubProducerListener 是「不关心」的完整实现，不是未完成代码。\n\n2. needsReleaseNotify 是先问后调的省流开关，false 时连记录都没有。\n\n3. 要拿复用通知必须同时改两个方法，BLAST 里还多一层 AsyncProducerListener。"
+        }
       ]
     },
     {
@@ -908,6 +1760,148 @@
         "connect 只登记 api 与 listener，buffer 在 dequeue 时才分配。",
         "disconnect 三方各自清引用，清完不等于显存已归还。",
         "判断泄漏要看多次操作后的统计趋势，不能看单次数值。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "connect / disconnect 与 freeAllBuffers：内存真释放了吗",
+        "actors": [
+          "调用入口",
+          "connect",
+          "disconnect 清理",
+          "引用的意义",
+          "真正的泄漏点",
+          "统计验证"
+        ],
+        "steps": [
+          {
+            "label": "先看调用入口",
+            "detail": "MediaCodec 的 connectToSurface 调 nativeWindowConnect(surface, reason)，内部就是 native_window_api_connect(surface, NATIVE_WINDOW_API_MEDIA)。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "看 connect 做了什么",
+            "detail": "Surface::connect(api) 用静态 StubProducerListener 转到 connect(api, listener)，再进 BufferQueueProducer::connect，记录 api 与 listener，不分配 buffer。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "看 disconnect 分几处清",
+            "detail": "Surface 侧 freeAllBuffers 遍历 mDequeuedSlots；producer 侧清自己未入队的；consumer 侧清自己已 acquire 的。三处写法都是 clear 或置 nullptr。",
+            "from": 1,
+            "to": 1
+          },
+          {
+            "label": "理解引用的意义",
+            "detail": "这些清理只减引用计数。GraphicBuffer 析构时才会调 freeBuffer 通知 gralloc 归还。所以清理完成不等于显存立刻可回收。",
+            "from": 1,
+            "to": 3
+          },
+          {
+            "label": "找真正泄漏点",
+            "detail": "如果显存持续不降，去别的进程找 importBuffer 未配对 freeBuffer 的地方。跨进程共享的 handle 是常见漏点。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "用统计验证",
+            "detail": "反复 connect/disconnect 若干次，每次 dump 一次 GraphicBufferAllocator 统计。看曲线是稳定还是单调上升。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：内存到底释放了没有。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：connect 是「登记身份」而非分配资源：Surface::connect 走 BufferQueueProducer::connect，记录 api 类型与 listener，buffer 本身在 dequeueBuffer 时才真正分配。\n\n合上笔记自测：先看调用入口 之后系统里多了什么？理解引用的意义 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「ProducerListener 为什么是个「空壳…」，往下交「SurfaceView 的三个 SurfaceCo…」。\n\n真实场景：原书在这里提了一个很尖锐的问题：disconnect 时 producer、consumer、surface 三处都在 clear buffer，那到底是谁真正释放了那块显存？答案是——谁都不是，真正的释放在最后一个引用消失时。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "connect / disconnect 与 freeAllBuffe…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 先看调用入口",
+                "parent": "g0",
+                "note": "MediaCodec 的 connectT…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 看 connect 做了什么",
+                "parent": "g0",
+                "note": "Surface::connect(api)…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 看 disconnect 分几处清",
+                "parent": "g1",
+                "note": "Surface 侧 freeAllBuff…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 理解引用的意义",
+                "parent": "g1",
+                "note": "这些清理只减引用计数。GraphicBuf…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 找真正泄漏点",
+                "parent": "g2",
+                "note": "如果显存持续不降，去别的进程找 impor…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 用统计验证",
+                "parent": "g2",
+                "note": "反复 connect/disconnect…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 先看调用入口**\nMediaCodec 的 connectToSurface 调 nativeWindowConnect(surface, reason)，内部就是 native_window_api_connect(surface, NATIVE_WINDOW_API_MEDIA)。\n为什么放在这个位置：这一步不产出业务结果，它只负责把场地清干净；场地带着脏前提，后面每一步都要返工。\n这一步做错的典型后果：起点条件没确认就往下做，最后排查只能从结果反推，成本翻几倍。\n\n**第 2 步 · 看 connect 做了什么**\nSurface::connect(api) 用静态 StubProducerListener 转到 connect(api, listener)，再进 BufferQueueProducer::connect，记录 api 与 listener，不分配 buffer。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 3 步 · 看 disconnect 分几处清**\nSurface 侧 freeAllBuffers 遍历 mDequeuedSlots；producer 侧清自己未入队的；consumer 侧清自己已 acquire 的。三处写法都是 clear 或置 nullptr。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 4 步 · 理解引用的意义**\n这些清理只减引用计数。GraphicBuffer 析构时才会调 freeBuffer 通知 gralloc 归还。所以清理完成不等于显存立刻可回收。\n为什么放在这个位置：收口决定下一次能不能干净重来；收不干净，问题会以「偶发」的形式回来。\n这一步做错的典型后果：资源没还，跑久了才开始崩，且崩在无关的地方。\n\n**第 5 步 · 找真正泄漏点**\n如果显存持续不降，去别的进程找 importBuffer 未配对 freeBuffer 的地方。跨进程共享的 handle 是常见漏点。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 6 步 · 用统计验证**\n反复 connect/disconnect 若干次，每次 dump 一次 GraphicBufferAllocator 统计。看曲线是稳定还是单调上升。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「connect / disconnect 的清理路径（原书 P348–P357）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 入口\nstatus_t nativeWindowConnect(ANativeWindow *surface, const char *reason) {\n    ALOGD(\"connecting to surface %p, reason %s\", surface, reason);\n    status_t err = native_window_api_connect(surface, NATIVE_WINDOW_API_MEDIA);\n    return err;\n}\n\n# 2) connect 只登记，不分配\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这题的价值在于破除一个直觉：看到「clear 了」就以为「释放了」。Android 里几乎所有对象都是引用计数管理，清理动作只是放手。判断泄漏必须看统计趋势，而不是看代码有没有调清理。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 先看调用入口 | MediaCodec 的 connectToSurface 调 nativeWindowConnect(surface, … | 边界没划清，改动溢出，联调时说不清是谁的影响。 |\n| 看 connect 做了什么 | Surface::connect(api) 用静态 StubProducerListener 转到 connect(api… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 看 disconnect 分几处清 | Surface 侧 freeAllBuffers 遍历 mDequeuedSlots；producer 侧清自己未入队的… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 理解引用的意义 | 这些清理只减引用计数。GraphicBuffer 析构时才会调 freeBuffer 通知 gralloc 归还… | 退出没通知下游，对端一直以为连接还在。 |\n| 找真正泄漏点 | 如果显存持续不降，去别的进程找 importBuffer 未配对 freeBuffer 的地方… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 用统计验证 | 反复 connect/disconnect 若干次，每次 dump 一次 GraphicBufferAllocator 统… | 没有基线，改完也说不清是变好了还是感觉快了。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为 disconnect 会立刻归还显存。它只是减引用，还在别处的引用会让显存留着。 | disconnect 三方各自清理：producer 清自己 dequeue 但未 queue 的 slot… | disconnect 三方各自清引用，清完不等于显存已归还。 |\n| 只在一处加清理。producer、consumer、surface 三处都要清，漏一处就留悬空引用。 | disconnect 三方各自清理：producer 清自己 dequeue 但未 queue 的 slot… | 这题的价值在于破除一个直觉：看到「clear 了」就以为「释放了」。Android 里几乎所有对象都是引用计数管理… |\n| 重复 connect 同一个 api 导致失败却不查。api 类型是有并发限制的，重连前要先 disconnect。 | api 类型决定并发生产者数量：NATIVE_WINDOW_API_MEDIA 与 NATIVE_WINDOW_API_CAMERA 的语义不同… | connect 只登记 api 与 listener，buffer 在 dequeue 时才分配。 |\n| 用单次 dump 判断泄漏。必须看多次操作后的趋势，单次数值包含缓存。 | 验证方法：连续多次 connect/disconnect，观察 dumpsys SurfaceFlinger 的 Total allocated 是否单调… | 判断泄漏要看多次操作后的统计趋势，不能看单次数值。 |\n\n动手验证：在设备上对一个视频应用做十次「进入播放再退出」，每轮结束执行一次 adb shell dumpsys SurfaceFlinger，记录 GraphicBufferAllocator 的 Total allocated 数值。把十个数字列出来，判断是稳定还是上升趋势。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. connect 只登记 api 与 listener，buffer 在 dequeue 时才分配。\n\n2. disconnect 三方各自清引用，清完不等于显存已归还。\n\n3. 判断泄漏要看多次操作后的统计趋势，不能看单次数值。"
+        }
       ]
     },
     {
@@ -1031,6 +2025,148 @@
         "一个 SurfaceView 对应三个 layer：容器层、BLAST 层、背景层。",
         "容器层挂 boundsLayer，两个子层挂容器层，移动只改容器层。",
         "Java SurfaceControl 只是句柄，native layer 生命周期在 native 侧管理。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "SurfaceView 的三个 SurfaceControl：Java 到 native 三层映射",
+        "actors": [
+          "updateSurface",
+          "三个 Builder",
+          "parent 链",
+          "BLASTBufferQueue 绑定",
+          "走一遍 JNI",
+          "dump 验证"
+        ],
+        "steps": [
+          {
+            "label": "从 updateSurface 起",
+            "detail": "看 updateSurface 里 creating 分支：mUseBlastAdapter 为 true 就调 createBlastSurfaceControls(viewRoot, name)，否则调 createSurfaceControls。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "看三个 Builder",
+            "detail": "createBlastSurfaceControls 里依次建容器层（setContainerLayer）、BLAST 层（setBLASTLayer）、背景层（createBackgroundControl）。三个名字可区分。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "确认 parent 链",
+            "detail": "容器层 setParent(viewRoot.getBoundsLayer())；BLAST 层与背景层都 setParent(mSurfaceControl)。这就是 dump 出来的树形结构。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "看 BLASTBufferQueue 绑定",
+            "detail": "最后 new BLASTBufferQueue(name, mBlastSurfaceControl, mSurfaceWidth, mSurfaceHeight, mFormat)，把入队能力绑到 BLAST 层。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "走一遍 JNI",
+            "detail": "SurfaceControl 构造函数调 nativeCreate，JNI 里拿 SurfaceComposerClient，createSurfaceChecked 建 layer，把 sp<SurfaceControl> 地址返回存进 mNativeObject。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "dump 验证",
+            "detail": "dumpsys SurfaceFlinger 看 layer 树，确认三个层存在且父子关系正确，特别注意 zOrderRelativeOf 与 activeBuffer 字段。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：Java 到 native 的三层映射。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：三层结构是为了隔离关注点：容器层负责整体位置与裁剪（跟随 View 布局），BLAST 层负责内容与事务，背景层负责底色。分开后各层可独立更新，避免每次内容刷新都动布局。\n\n合上笔记自测：从 updateSurface 起 之后系统里多了什么？看 BLASTBufferQueu… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「connect / disconnect 与 fr…」，往下交「Gralloc 四级架构与 Allocator /…」。\n\n真实场景：在车机上做一个视频播放页，dump 出来的 layer 列表里出现了三个名字相似的层：SurfaceView[xxx]、SurfaceView[xxx](BLAST)、Background for SurfaceView[xxx]。为什么是三个？少一个会怎样？\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "SurfaceView 的三个 SurfaceControl：Java…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 从 updateSurface 起",
+                "parent": "g0",
+                "note": "看 updateSurface 里 cre…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 看三个 Builder",
+                "parent": "g0",
+                "note": "createBlastSurfaceCon…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 确认 parent 链",
+                "parent": "g1",
+                "note": "容器层 setParent(viewRoo…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 看 BLASTBufferQueue 绑定",
+                "parent": "g1",
+                "note": "最后 new BLASTBufferQue…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 走一遍 JNI",
+                "parent": "g2",
+                "note": "SurfaceControl 构造函数调 …"
+              },
+              {
+                "id": "st5",
+                "label": "6. dump 验证",
+                "parent": "g2",
+                "note": "dumpsys SurfaceFlinge…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 从 updateSurface 起**\n看 updateSurface 里 creating 分支：mUseBlastAdapter 为 true 就调 createBlastSurfaceControls(viewRoot, name)，否则调 createSurfaceControls。\n为什么放在这个位置：创建和绑定是两件事：创建决定「有没有」，绑定决定「连不连得上」，两个都要验。\n这一步做错的典型后果：启动顺序错位，依赖方读到的是未初始化的值。\n\n**第 2 步 · 看三个 Builder**\ncreateBlastSurfaceControls 里依次建容器层（setContainerLayer）、BLAST 层（setBLASTLayer）、背景层（createBackgroundControl）。三个名字可区分。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 3 步 · 确认 parent 链**\n容器层 setParent(viewRoot.getBoundsLayer())；BLAST 层与背景层都 setParent(mSurfaceControl)。这就是 dump 出来的树形结构。\n为什么放在这个位置：到这里才有资格说「成了」；没有这一步，前面全是假设。\n这一步做错的典型后果：只测了正常态，切挡位 / 断连 / 低内存时全部失效。\n\n**第 4 步 · 看 BLASTBufferQueue 绑定**\n最后 new BLASTBufferQueue(name, mBlastSurfaceControl, mSurfaceWidth, mSurfaceHeight, mFormat)，把入队能力绑到 BLAST 层。\n为什么放在这个位置：连接是双向确认：发起方建好、接收方也认了，才算连上；只做一半，调用会一直挂着。\n这一步做错的典型后果：连接建立了但没注册死亡监听，对端挂掉后本地还在往一个死地址发消息。\n\n**第 5 步 · 走一遍 JNI**\nSurfaceControl 构造函数调 nativeCreate，JNI 里拿 SurfaceComposerClient，createSurfaceChecked 建 layer，把 sp<SurfaceControl> 地址返回存进 mNativeObject。\n为什么放在这个位置：一次写一个变量、写完立刻确认；批量写看着快，出错时定位成本最高。\n这一步做错的典型后果：写了但没生效，一切看起来正常。\n\n**第 6 步 · dump 验证**\ndumpsys SurfaceFlinger 看 layer 树，确认三个层存在且父子关系正确，特别注意 zOrderRelativeOf 与 activeBuffer 字段。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「三个 SurfaceControl 的创建（原书 P358–P364）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 入口分支\nif (mUseBlastAdapter) {\n    createBlastSurfaceControls(viewRoot, name);\n} else {\n    mDeferredDestroySurfaceControl = createSurfaceControls(viewRoot, name);\n}\n\n// 2) 三个层，先父后子\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里被问「SurfaceView 为什么要三个 layer」，从「布局跟随」和「内容独立刷新」两个角度答：容器层跟随 View 布局，BLAST 层独立承接事务，背景层提供底色。这样每次内容刷新都不用改布局，是性能设计。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 从 updateSurface 起 | 看 updateSurface 里 creating 分支：mUseBlastAdapter 为 true 就调 crea… | 对象不存在，后面拿到空句柄，报错落在下游，看起来像别人的问题。 |\n| 看三个 Builder | createBlastSurfaceControls 里依次建容器层（setContainerLayer）… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 确认 parent 链 | 容器层 setParent(viewRoot.getBoundsLayer())… | 验的是「有没有报错」而不是「结果对不对」，无害的错误被放过。 |\n| 看 BLASTBufferQueue 绑定 | 最后 new BLASTBufferQueue(name, mBlastSurfaceControl, mSurfaceW… | 只创建没连接，服务在列表里能看到，调用却一直超时。 |\n| 走一遍 JNI | SurfaceControl 构造函数调 nativeCreate，JNI 里拿 SurfaceComposerClien… | 写在了默认值上，覆盖不到实际路径，只有新装设备才对。 |\n| dump 验证 | dumpsys SurfaceFlinger 看 layer 树，确认三个层存在且父子关系正确… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为一个 SurfaceView 对应一个 layer。实际是三个… | parent 关系决定了移动方式：容器层挂在 viewRoot 的 boundsLayer 上，所以 View 移动时只改容器层；两个子层相对容器定位… | 一个 SurfaceView 对应三个 layer：容器层、BLAST 层、背景层。 |\n| 颠倒创建顺序。子层创建要父层的 native handle，顺序错了拿不到 parent。 | 创建顺序是先父后子：先 mSurfaceControl（容器），再 mBlastSurfaceControl 与 mBackgroundControl（子… | Java SurfaceControl 只是句柄，native layer 生命周期在 native 侧管理。 |\n| 忽略 mUseBlastAdapter 分支。关掉它走老路径，行为不同，排查时要先确认开关状态。 | 兼容分支仍在：mUseBlastAdapter 为 false 时走 createSurfaceControls… | 面试里被问「SurfaceView 为什么要三个 layer」，从「布局跟随」和「内容独立刷新」两个角度答：容器层跟随 View … |\n| Java 层 SurfaceControl 用完不 release。它只是句柄… | mNativeObject 是 Java 与 native 的桥：Java SurfaceControl 的所有操作经 JNI 转发到 native 对象… | Java SurfaceControl 只是句柄，native layer 生命周期在 native 侧管理。 |\n\n动手验证：在设备上跑一个使用 SurfaceView 的视频应用，执行 adb shell dumpsys SurfaceFlinger 并在输出中搜索 SurfaceView，把三个相关 layer 的名字、parent、zOrder 抄下来。对照 createBlastSurfaceControls 的三行 setParent 验证层级关系。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. 一个 SurfaceView 对应三个 layer：容器层、BLAST 层、背景层。\n\n2. 容器层挂 boundsLayer，两个子层挂容器层，移动只改容器层。\n\n3. Java SurfaceControl 只是句柄，native layer 生命周期在 native 侧管理。"
+        }
       ]
     },
     {
@@ -1154,6 +2290,148 @@
         "Gralloc 分四级：使用者、libgui、libui、Gralloc HAL，下层为上层服务。",
         "Allocator 只管分配（绑定式），Mapper 管映射与访问（直通式）。",
         "跨进程传的是 handle 不是地址，访问必须走 importBuffer→lock→unlock→freeBuffer。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "Gralloc 四级架构与 Allocator / Mapper 两个 HAL",
+        "actors": [
+          "四层架构",
+          "allocator 接口",
+          "mapper 接口",
+          "部署模式",
+          "访问流程",
+          "stride 与 usage"
+        ],
+        "steps": [
+          {
+            "label": "从上往下画四层",
+            "detail": "使用者 → libgui（BufferQueue 三端） → libui（GraphicBufferAllocator/Mapper） → Gralloc HAL（Allocator/Mapper）。箭头方向是「下层为上层提供服务」。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "看 allocator 接口",
+            "detail": "IAllocator.hal 只有 allocate(descriptor, count)，返回 Error、stride、vec<handle>。注意 descriptor 是 IMapper 建的。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "看 mapper 接口",
+            "detail": "IMapper.hal 有 createDescriptor、importBuffer、freeBuffer、lock、unlock、get、set。这七个方法覆盖 buffer 全生命周期。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "分清部署模式",
+            "detail": "allocator 是绑定式，运行在独立进程，通过 getService 拿远程代理；mapper 是直通式，dlopen 加载共享库，同进程调用。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "记访问流程",
+            "detail": "importBuffer → lock → 读写 → unlock → freeBuffer。少一步就会泄漏 handle 或读到未就绪数据。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "注意 stride 与 usage",
+            "detail": "算偏移用 stride 不用 width；usage 按场景组合位掩码，别随手填 0 或全 1。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：Gralloc 四级架构与 Allocator / Mapper 两个 HAL。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：四级分工清晰：使用者（SF/Skia/Hwui/GLES）只关心 buffer 怎么用；libgui 提供 BufferQueue 把生产者与消费者连起来；libui 把 gralloc 调用包成 GraphicBufferAllocator/Mapper…\n\n合上笔记自测：从上往下画四层 之后系统里多了什么？分清部署模式 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「SurfaceView 的三个 SurfaceCo…」，往下交「GraphicBuffer 的创建：usage 位…」。\n\n真实场景：面试官问：「一块显卡显存是哪个进程分配的？应用拿到的是什么？」正确答案会让人意外：应用拿到的不是内存地址，是一个 opaque handle；显存由 gralloc HAL 在分配进程里分配，别的进程只做映射。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "Gralloc 四级架构与 Allocator / Mapper 两个…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 从上往下画四层",
+                "parent": "g0",
+                "note": "使用者 → libgui（BufferQu…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 看 allocator 接口",
+                "parent": "g0",
+                "note": "IAllocator.hal 只有 all…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 看 mapper 接口",
+                "parent": "g1",
+                "note": "IMapper.hal 有 createD…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 分清部署模式",
+                "parent": "g1",
+                "note": "allocator 是绑定式…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 记访问流程",
+                "parent": "g2",
+                "note": "importBuffer → lock →…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 注意 stride 与 usage",
+                "parent": "g2",
+                "note": "算偏移用 stride 不用 width…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 从上往下画四层**\n使用者 → libgui（BufferQueue 三端） → libui（GraphicBufferAllocator/Mapper） → Gralloc HAL（Allocator/Mapper）。箭头方向是「下层为上层提供服务」。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 2 步 · 看 allocator 接口**\nIAllocator.hal 只有 allocate(descriptor, count)，返回 Error、stride、vec<handle>。注意 descriptor 是 IMapper 建的。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 3 步 · 看 mapper 接口**\nIMapper.hal 有 createDescriptor、importBuffer、freeBuffer、lock、unlock、get、set。这七个方法覆盖 buffer 全生命周期。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 4 步 · 分清部署模式**\nallocator 是绑定式，运行在独立进程，通过 getService 拿远程代理；mapper 是直通式，dlopen 加载共享库，同进程调用。\n为什么放在这个位置：这一步通常有失败即终止的语义，所以它必须做「硬失败」，不能降级混过去。\n这一步做错的典型后果：对象不存在，后面拿到空句柄，报错落在下游，看起来像别人的问题。\n\n**第 5 步 · 记访问流程**\nimportBuffer → lock → 读写 → unlock → freeBuffer。少一步就会泄漏 handle 或读到未就绪数据。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 6 步 · 注意 stride 与 usage**\n算偏移用 stride 不用 width；usage 按场景组合位掩码，别随手填 0 或全 1。\n为什么放在这个位置：把定性问题压成定量判据，是这一步存在的意义——压不出来，后面就没法自动决策。\n这一步做错的典型后果：边界条件（空、满、刚好等于阈值）没覆盖，压力一上来才暴露。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「Gralloc 两接口与四级架构（原书 P365–P369）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 四级架构\n使用者        SurfaceFlinger / Skia / Hwui / OpenGL ES\n   |\nlibgui        BufferQueueProducer / BufferQueueConsumer -> BufferQueueCore\n   |\nlibui         GraphicBufferAllocator / GraphicBufferMapper\n              -> Gralloc4Allocator / Gralloc4Mapper\n   |\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里被问「GraphicBuffer 跨进程传的是什么」，答「传 handle 不传地址」是基础，能补一句「所以 mapper 要在另一个进程做 importBuffer 才能用」才是完整答案。这也解释了为什么 mapper 必须是直通式——它需要在调用进程内直接操作硬件。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 从上往下画四层 | 使用者 → libgui（BufferQueue 三端） → libui（GraphicBufferAllocator/M… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 看 allocator 接口 | IAllocator.hal 只有 allocate(descriptor, count)，返回 Error、stride… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 看 mapper 接口 | IMapper.hal 有 createDescriptor、importBuffer、freeBuffer、lock… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 分清部署模式 | allocator 是绑定式，运行在独立进程，通过 getService 拿远程代理；mapper 是直通式… | 创建失败被吞掉，系统带着半个世界继续启动。 |\n| 记访问流程 | importBuffer → lock → 读写 → unlock → freeBuffer… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 注意 stride 与 usage | 算偏移用 stride 不用 width；usage 按场景组合位掩码，别随手填 0 或全 1。 | 阈值差一档，行为整个翻面。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 用 width 计算行偏移。必须用 stride，两者在多数硬件上不相等。 | width 与 stride 的区别是实战坑：width 是像素列数，stride 是一行的实际跨度（可能因对齐更大）。按 width 算偏移会花屏… | 面试里被问「GraphicBuffer 跨进程传的是什么」，答「传 handle 不传地址」是基础… |\n| 以为 descriptor 可以直接手写。它应由 IMapper::createDescriptor 生成… | Allocator 只有一个方法但信息量全在 descriptor：capacity 靠 count，属性靠 BufferDescriptorInfo… | Allocator 只管分配（绑定式），Mapper 管映射与访问（直通式）。 |\n| 忘记配对 freeBuffer。importBuffer 之后必须 freeBuffer，否则 handle 泄漏。 | Mapper 是「进入」的门：importBuffer 把 raw handle 转成当前进程可用的 handle，lock 才拿到可读写的 CPU 指针… | 跨进程传的是 handle 不是地址，访问必须走 importBuffer→lock→unlock→freeBuffer。 |\n| 把 mapper 当成绑定式 HAL 去查独立进程。它是直通式，同进程 dlopen，ps 里看不到对应服务进程。 | 两种部署模式决定性能与隔离：allocator 走 HWBINDER（独立进程，跨进程调用但有权限隔离）… | 面试里被问「GraphicBuffer 跨进程传的是什么」，答「传 handle 不传地址」是基础… |\n\n动手验证：在 AOSP 的 hardware/interfaces/graphics/mapper/4.0/IMapper.hal 中数出 IMapper 一共有几个方法，并写出每个方法在生命周期中的位置（描述 / 映射 / 访问 / 释放 / 元数据）。然后对照 IAllocator.hal 确认它只有几个方法。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. Gralloc 分四级：使用者、libgui、libui、Gralloc HAL，下层为上层服务。\n\n2. Allocator 只管分配（绑定式），Mapper 管映射与访问（直通式）。\n\n3. 跨进程传的是 handle 不是地址，访问必须走 importBuffer→lock→unlock→freeBuffer。"
+        }
       ]
     },
     {
@@ -1277,6 +2555,148 @@
         "创建分三跳：allocate 转发、allocateHelper 记账、Gralloc4Allocator 组装 descriptor 并调用 HAL。",
         "usage 是位掩码，决定 gralloc 的内存布局选择，填错直接影响性能。",
         "sAllocList 只存属性记录，是 dumpsys 表的唯一数据源。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "GraphicBuffer 创建：usage 位掩码与 sAllocList 记账",
+        "actors": [
+          "dequeueBuffer 起点",
+          "allocate 转发",
+          "allocateHelper 记账",
+          "Gralloc4Allocator",
+          "回调里 import",
+          "dump 验证"
+        ],
+        "steps": [
+          {
+            "label": "从 dequeueBuffer 看起点",
+            "detail": "生产者请求 buffer 时，若 mFreeBuffers 为空就要新建，最终走到 GraphicBufferAllocator::allocate。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "看 allocate 转发",
+            "detail": "GraphicBufferAllocator::allocate 只做一件事：调 allocateHelper(..., true)，最后那个 true 就是 importBuffer 标志。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "看 allocateHelper 记账",
+            "detail": "先调 mAllocator->allocate 走 gralloc；再算 bufferSize；再构造 alloc_rec_t 加入 sAllocList。三步都在这个函数里。",
+            "from": 1,
+            "to": 1
+          },
+          {
+            "label": "看 Gralloc4Allocator 组装",
+            "detail": "构造 BufferDescriptorInfo → mMapper.createDescriptor 生成 descriptor → mAllocator->allocate(descriptor, count, callback)。",
+            "from": 1,
+            "to": 3
+          },
+          {
+            "label": "看回调里 import",
+            "detail": "分配成功后逐块 mMapper.importBuffer(tmpBuffers[i], &outBufferHandles[i])。任一失败要把前面已成功的 freeBuffer 回滚。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "用 dump 验证",
+            "detail": "dumpsys SurfaceFlinger 看 GraphicBufferAllocator buffers 表，或用 GraphicBuffer::dumpAllocationsToSystemLog 在应用内自查。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：usage 位掩码与 sAllocList 记账。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：三跳都有明确职责：GraphicBufferAllocator::allocate 只是转发；allocateHelper 是真正的组装与记账；Gralloc4Allocator::allocate 完成 descriptor 构建、HAL 调用…\n\n合上笔记自测：从 dequeueBuffer 看… 之后系统里多了什么？看 Gralloc4Allocat… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「Gralloc 四级架构与 Allocator /…」，往下交「GraphicBuffer 跨进程共享：nativ…」。\n\n真实场景：dumpsys SurfaceFlinger 里有一张表，列出每个已分配 buffer 的 Handle / Size / W(Stride) x H / Layers / Format / Usage / Requestor。这张表是怎么来的？为什么能统计到「谁要的」？答案在 allocateHelper 的二十行记账代码里。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "GraphicBuffer 的创建：usage 位掩码与 sAlloc…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 从 dequeueBuffer 看起点",
+                "parent": "g0",
+                "note": "生产者请求 buffer 时…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 看 allocate 转发",
+                "parent": "g0",
+                "note": "GraphicBufferAllocato…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 看 allocateHelper 记账",
+                "parent": "g1",
+                "note": "先调 mAllocator->alloca…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 看 Gralloc4Allocator 组装",
+                "parent": "g1",
+                "note": "构造 BufferDescriptorIn…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 看回调里 import",
+                "parent": "g2",
+                "note": "分配成功后逐块 mMapper.impor…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 用 dump 验证",
+                "parent": "g2",
+                "note": "dumpsys SurfaceFlinge…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 从 dequeueBuffer 看起点**\n生产者请求 buffer 时，若 mFreeBuffers 为空就要新建，最终走到 GraphicBufferAllocator::allocate。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 2 步 · 看 allocate 转发**\nGraphicBufferAllocator::allocate 只做一件事：调 allocateHelper(..., true)，最后那个 true 就是 importBuffer 标志。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 3 步 · 看 allocateHelper 记账**\n先调 mAllocator->allocate 走 gralloc；再算 bufferSize；再构造 alloc_rec_t 加入 sAllocList。三步都在这个函数里。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 4 步 · 看 Gralloc4Allocator 组装**\n构造 BufferDescriptorInfo → mMapper.createDescriptor 生成 descriptor → mAllocator->allocate(descriptor, count, callback)。\n为什么放在这个位置：这一步不产出业务结果，它只负责把场地清干净；场地带着脏前提，后面每一步都要返工。\n这一步做错的典型后果：起点条件没确认就往下做，最后排查只能从结果反推，成本翻几倍。\n\n**第 5 步 · 看回调里 import**\n分配成功后逐块 mMapper.importBuffer(tmpBuffers[i], &outBufferHandles[i])。任一失败要把前面已成功的 freeBuffer 回滚。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 6 步 · 用 dump 验证**\ndumpsys SurfaceFlinger 看 GraphicBufferAllocator buffers 表，或用 GraphicBuffer::dumpAllocationsToSystemLog 在应用内自查。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「GraphicBuffer 创建与记账（原书 P370–P377）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 转发\nstatus_t GraphicBufferAllocator::allocate(uint32_t width, uint32_t height, PixelFormat format,\n        uint32_t layerCount, uint64_t usage, buffer_handle_t* handle, uint32_t* stride,\n        uint64_t, std::string requestorName) {\n    return allocateHelper(width, height, format, layerCount, usage, handle, stride,\n            requestorName, true);   // 最后一个 true = importBuffer\n}\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这张 dumpsys 表是显示问题排查的第一现场：Total 接近上限说明显存紧张；Requestor 列能直接指出是谁占的；Usage 列能看出有没有用错路径。会读这张表，比读十遍源码都实用。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 从 dequeueBuffer 看起点 | 生产者请求 buffer 时，若 mFreeBuffers 为空就要新建… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 看 allocate 转发 | GraphicBufferAllocator::allocate 只做一件事：调 allocateHelper(..., … | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 看 allocateHelper 记账 | 先调 mAllocator->allocate 走 gralloc；再算 bufferSize… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 看 Gralloc4Allocator 组装 | 构造 BufferDescriptorInfo → mMapper.createDescriptor 生成 descrip… | 边界没划清，改动溢出，联调时说不清是谁的影响。 |\n| 看回调里 import | 分配成功后逐块 mMapper.importBuffer(tmpBuffers[i], &outBufferHandles… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 用 dump 验证 | dumpsys SurfaceFlinger 看 GraphicBufferAllocator buffers 表… | 没有基线，改完也说不清是变好了还是感觉快了。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 把 sAllocList 当成 buffer 缓存池。它只存属性记录，不含内存。 | sAllocList 只记账不放数据：存 alloc_rec_t（width/height/stride/format/layerCount/usage/… | sAllocList 只存属性记录，是 dumpsys 表的唯一数据源。 |\n| 以为 Size 是精确值。它是按 stride*height*4 估算的，实际可能有对齐差异。 | bufferSize 的算法值得注意：stride 为 0 时按 width*height*4 估算，否则按 stride*height*4… | 创建分三跳：allocate 转发、allocateHelper 记账、Gralloc4Allocator 组装 descript… |\n| usage 随手填 USAGE_HW_MASK 或 0。前者可能让 HAL 选不到布局，后者会走最慢的软件路径。 | usage 不是枚举而是位集合：可以组合，例如视频解码输出常见 HW_TEXTURE | HW_COMPOSER。填错会导致要么性能极差（用了软件路径）… | usage 是位掩码，决定 gralloc 的内存布局选择，填错直接影响性能。 |\n| importBuffer 失败不回滚。源码逐级 freeBuffer 是必要的，漏掉会泄漏前面成功的 handle。 | importBuffers 参数决定是否立刻映射：为 true 时分配完立即逐块 importBuffer，失败要把已成功的回滚 freeBuffer… | 这张 dumpsys 表是显示问题排查的第一现场：Total 接近上限说明显存紧张；Requestor 列能直接指出是谁占的… |\n\n动手验证：在设备上执行 adb shell dumpsys SurfaceFlinger | grep -A 30 'GraphicBufferAllocator buffers'，把整张表抄下来并按 Size 降序排序，找出占用最大的三个 Requestor。然后针对其中一个，说明它用的是哪类 usage。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. 创建分三跳：allocate 转发、allocateHelper 记账、Gralloc4Allocator 组装 descriptor 并调用 HAL。\n\n2. usage 是位掩码，决定 gralloc 的内存布局选择，填错直接影响性能。\n\n3. sAllocList 只存属性记录，是 dumpsys 表的唯一数据源。"
+        }
       ]
     },
     {
@@ -1400,6 +2820,148 @@
         "跨进程传的是属性 + fd，不是像素，这是 Binder 能承载大图的根本原因。",
         "unflatten 只重建结构，importBuffer 才建立映射，两步行完才能 lock。",
         "unlock + freeBuffer 必须成对，否则 fd 泄漏会在长时间运行后爆发。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "GraphicBuffer 跨进程共享：native_handle 与 flatten",
+        "actors": [
+          "生产侧序列化",
+          "跨进程传输",
+          "消费侧反序列化",
+          "映射进进程",
+          "访问与归还",
+          "验证共享成立"
+        ],
+        "steps": [
+          {
+            "label": "生产侧序列化",
+            "detail": "GraphicBuffer::flatten 把 ANativeWindowBuffer 的宽高、stride、format、usage 等写入 buffer 数组，把 handle 里的 fd 写入 fds 数组，返回 mTransportNumFds。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "跨进程传输",
+            "detail": "通过 Binder IPC 把这两个数组传过去。数据量只有几十字节，与图像分辨率无关。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "消费侧反序列化",
+            "detail": "GraphicBuffer::unflatten 读出属性并重建 handle（用 native_handle_create 按 numFds/numInts 分配），此时只重建了结构，未映射。",
+            "from": 1,
+            "to": 0
+          },
+          {
+            "label": "映射进进程",
+            "detail": "GraphicBufferMapper::importBuffer(handle) 让 mapper HAL 在当前进程建立映射，得到可用的 buffer_handle_t。",
+            "from": 0,
+            "to": 3
+          },
+          {
+            "label": "访问与归还",
+            "detail": "lock 拿 CPU 指针读写，unlock 交出 releaseFence，freeBuffer 结束映射。四步成对，缺一泄漏。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "验证共享确实成立",
+            "detail": "在生产进程里改像素，在消费进程 lock 后读，能读到改动就说明共享的是同一块物理内存，而不是拷贝。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：native_handle_t 与 flatten / unflatten。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：传的是「说明书 + 钥匙」：flatten 输出两个数组，buffer 存属性（宽、高、stride、format、usage 等），fds 存文件描述符。像素数据一个字节都不传。\n\n合上笔记自测：生产侧序列化 之后系统里多了什么？映射进进程 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「GraphicBuffer 的创建：usage 位…」，往下交「HIDL 两种模式：allocator 为什么是绑…」。\n\n真实场景：Binder 一次最多传 1MB 数据，一帧 1080p 图像是 8MB。那跨进程共享图像是怎么做到的？答案只有一句话：传的不是像素，是「怎么看这块内存」的说明书，加上一个文件描述符。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "GraphicBuffer 跨进程共享：native_handle_t…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 生产侧序列化",
+                "parent": "g0",
+                "note": "GraphicBuffer::flatte…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 跨进程传输",
+                "parent": "g0",
+                "note": "通过 Binder IPC 把这两个数组传…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 消费侧反序列化",
+                "parent": "g1",
+                "note": "GraphicBuffer::unflat…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 映射进进程",
+                "parent": "g1",
+                "note": "GraphicBufferMapper::…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 访问与归还",
+                "parent": "g2",
+                "note": "lock 拿 CPU 指针读写…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 验证共享确实成立",
+                "parent": "g2",
+                "note": "在生产进程里改像素，在消费进程 lock …"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 生产侧序列化**\nGraphicBuffer::flatten 把 ANativeWindowBuffer 的宽高、stride、format、usage 等写入 buffer 数组，把 handle 里的 fd 写入 fds 数组，返回 mTransportNumFds。\n为什么放在这个位置：写之前先想清楚写到哪一层：默认值、单例、每实例、每用户，改错层级表现是「有时生效有时不生效」。\n这一步做错的典型后果：写了一半的状态被下游读到，行为介于新旧之间。\n\n**第 2 步 · 跨进程传输**\n通过 Binder IPC 把这两个数组传过去。数据量只有几十字节，与图像分辨率无关。\n为什么放在这个位置：算的时候盯住单位与量纲：毫秒和秒、字节和 KB 混一次，结论会差三个数量级。\n这一步做错的典型后果：阈值差一档，行为整个翻面。\n\n**第 3 步 · 消费侧反序列化**\nGraphicBuffer::unflatten 读出属性并重建 handle（用 native_handle_create 按 numFds/numInts 分配），此时只重建了结构，未映射。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 4 步 · 映射进进程**\nGraphicBufferMapper::importBuffer(handle) 让 mapper HAL 在当前进程建立映射，得到可用的 buffer_handle_t。\n为什么放在这个位置：判断依据必须写清（哪个字段、什么阈值、优先级谁高），否则同一现象两个人会得出两个结论。\n这一步做错的典型后果：默认分支没定义，未命中任何规则时行为随机。\n\n**第 5 步 · 访问与归还**\nlock 拿 CPU 指针读写，unlock 交出 releaseFence，freeBuffer 结束映射。四步成对，缺一泄漏。\n为什么放在这个位置：退出路径要和进入路径一样被测试，否则只有重启才恢复。\n这一步做错的典型后果：残留状态让下一次进入时表现异常，像随机故障。\n\n**第 6 步 · 验证共享确实成立**\n在生产进程里改像素，在消费进程 lock 后读，能读到改动就说明共享的是同一块物理内存，而不是拷贝。\n为什么放在这个位置：到这里才有资格说「成了」；没有这一步，前面全是假设。\n这一步做错的典型后果：只测了正常态，切挡位 / 断连 / 低内存时全部失效。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「flatten / unflatten 与共享流程（原书 P378–P384）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) native_handle_t 结构\ntypedef struct native_handle {\n    int version;   /* sizeof(native_handle_t) */\n    int numFds;    /* number of file-descriptors at &data[0] */\n    int numInts;   /* number of ints at &data[numFds] */\n    int data[0];   /* numFds + numInts ints */\n} native_handle_t;\ntypedef const native_handle_t* buffer_handle_t;\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里被问「Binder 怎么传大图」，标准答案是「传 handle 与 fd，不传数据」。再补一句「所以接收方必须 importBuffer 才能用，用完要 freeBuffer 否则泄漏 fd」，就是完整回答。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 生产侧序列化 | GraphicBuffer::flatten 把 ANativeWindowBuffer 的宽高、stride… | 写了但没生效，一切看起来正常。 |\n| 跨进程传输 | 通过 Binder IPC 把这两个数组传过去。数据量只有几十字节，与图像分辨率无关。 | 单位 / 量纲错了，配置写进去也永远不触发。 |\n| 消费侧反序列化 | GraphicBuffer::unflatten 读出属性并重建 handle（用 native_handle_creat… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 映射进进程 | GraphicBufferMapper::importBuffer(handle) 让 mapper HAL 在当前进程建… | 选错分支，后面每一步都在正确答案的反面执行。 |\n| 访问与归还 | lock 拿 CPU 指针读写，unlock 交出 releaseFence，freeBuffer 结束映射。四步成对… | 资源没还，跑久了才开始崩，且崩在无关的地方。 |\n| 验证共享确实成立 | 在生产进程里改像素，在消费进程 lock 后读，能读到改动就说明共享的是同一块物理内存，而不是拷贝。 | 验的是「有没有报错」而不是「结果对不对」，无害的错误被放过。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为 Binder 真的传了像素。传的是属性与 fd，数据量极小。 | 传的是「说明书 + 钥匙」：flatten 输出两个数组，buffer 存属性（宽、高、stride、format、usage 等），fds 存文件描述符… | 跨进程传的是属性 + fd，不是像素，这是 Binder 能承载大图的根本原因。 |\n| unflatten 后直接用 handle。必须再过 importBuffer，否则当前进程并未映射这块内存。 | unflatten 之后不能直接用：必须先 importBuffer 让 mapper 把 handle 映射进当前进程空间… | unflatten 只重建结构，importBuffer 才建立映射，两步行完才能 lock。 |\n| 忘记 freeBuffer 造成 fd 泄漏。这是车机长稳测试里最常见的隐性故障之一。 | 回传路径也要成对：消费进程用完必须 unlock + freeBuffer，否则 handle 与 fd 泄漏… | 面试里被问「Binder 怎么传大图」，标准答案是「传 handle 与 fd，不传数据」… |\n| 解析 numFds / numInts 顺序搞错。data 数组里先 fd 后 int，顺序反了会读到垃圾值。 | numFds 与 numInts 的布局是连续的：data[0] 起先是 numFds 个 int 存 fd，之后是 numInts 个 int 存元数据… | 面试里被问「Binder 怎么传大图」，标准答案是「传 handle 与 fd，不传数据」… |\n\n动手验证：在 AOSP 中找到 GraphicBuffer::flatten 的实现，列出它往 buffer 数组里依次写了哪些字段（至少五个），并说明 fds 数组里放的是什么。然后在同文件找到 unflatten，对比两侧字段顺序是否一一对应。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. 跨进程传的是属性 + fd，不是像素，这是 Binder 能承载大图的根本原因。\n\n2. unflatten 只重建结构，importBuffer 才建立映射，两步行完才能 lock。\n\n3. unlock + freeBuffer 必须成对，否则 fd 泄漏会在长时间运行后爆发。"
+        }
       ]
     },
     {
@@ -1523,6 +3085,148 @@
         "HIDL 服务的获取由 Transport 类型分派：HWBINDER 走代理，PASSTHROUGH 走 dlopen。",
         "recovery 模式强制直通，因为没有 servicemanager。",
         "allocator 绑定式（隔离特权）、mapper 直通式（零开销直连硬件），上层对此无感。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "HIDL 两种模式：allocator 绑定式、mapper 直通式",
+        "actors": [
+          "getService 入口",
+          "transport 判定",
+          "绑定式分支",
+          "直通式分支",
+          "厂商实现",
+          "回到上层"
+        ],
+        "steps": [
+          {
+            "label": "从 getService 入口进",
+            "detail": "IAllocator::getService() 或 IMapper::getService() 都进 getServiceInternal，转 getRawServiceInternal。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "先判 transport",
+            "detail": "kIsRecovery 为真直接 PASSTHROUGH；否则 sm->getTransport(descriptor, instance) 查询真实类型。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "走绑定式分支",
+            "detail": "PASSTHROUGH 不成立时，循环调用 sm->get(descriptor, instance)，拿到后 canCastInterface 校验类型，成功就返回代理。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "走直通式分支",
+            "detail": "getStub 或 vintfPassthru 为真时，用 getPassthroughServiceManager()->get()，内部 openLibs + dlsym(HIDL_FETCH_xxx) + 调用工厂。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "看厂商实现",
+            "detail": "ARM Mali 的 gralloc 里有 extern \"C\" IMapper* HIDL_FETCH_IMapper(const char*) 返回 new arm::mapper::GrallocMapper()。这就是直通式的具体落地。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "回到上层",
+            "detail": "Gralloc4Allocator/Gralloc4Mapper 的构造函数只是 getService() 拿引用，上层完全不需要知道背后是哪种模式。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：allocator 为什么是绑定式，mapper 为什么是直通式。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：分派依据是 Transport 枚举：先问 servicemanager 这个 fqName+instance 的传输类型，是 HWBINDER 就走代理，是 PASSTHROUGH 就走 dlopen。这个查询本身也是跨进程的。\n\n合上笔记自测：从 getService 入口进 之后系统里多了什么？走直通式分支 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「GraphicBuffer 跨进程共享：nativ…」，往下交「VSync 从哪来：HWC 回调…」。\n\n真实场景：同样属于 Gralloc，allocator 跑在独立进程里、能用 ps 看到；mapper 却根本找不到对应进程——它就是个 .so。同一个模块为什么有两种部署形态？这题考的是对 Android HAL 演进的理解。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "HIDL 两种模式：allocator 为什么是绑定式…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 从 getService 入口进",
+                "parent": "g0",
+                "note": "IAllocator::getServic…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 先判 transport",
+                "parent": "g0",
+                "note": "kIsRecovery 为真直接 PASS…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 走绑定式分支",
+                "parent": "g1",
+                "note": "PASSTHROUGH 不成立时…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 走直通式分支",
+                "parent": "g1",
+                "note": "getStub 或 vintfPassth…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 看厂商实现",
+                "parent": "g2",
+                "note": "ARM Mali 的 gralloc 里有…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 回到上层",
+                "parent": "g2",
+                "note": "Gralloc4Allocator/Gra…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 从 getService 入口进**\nIAllocator::getService() 或 IMapper::getService() 都进 getServiceInternal，转 getRawServiceInternal。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 2 步 · 先判 transport**\nkIsRecovery 为真直接 PASSTHROUGH；否则 sm->getTransport(descriptor, instance) 查询真实类型。\n为什么放在这个位置：这一步不产出业务结果，它只负责把场地清干净；场地带着脏前提，后面每一步都要返工。\n这一步做错的典型后果：起点条件没确认就往下做，最后排查只能从结果反推，成本翻几倍。\n\n**第 3 步 · 走绑定式分支**\nPASSTHROUGH 不成立时，循环调用 sm->get(descriptor, instance)，拿到后 canCastInterface 校验类型，成功就返回代理。\n为什么放在这个位置：连接是双向确认：发起方建好、接收方也认了，才算连上；只做一半，调用会一直挂着。\n这一步做错的典型后果：连接建立了但没注册死亡监听，对端挂掉后本地还在往一个死地址发消息。\n\n**第 4 步 · 走直通式分支**\ngetStub 或 vintfPassthru 为真时，用 getPassthroughServiceManager()->get()，内部 openLibs + dlsym(HIDL_FETCH_xxx) + 调用工厂。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 5 步 · 看厂商实现**\nARM Mali 的 gralloc 里有 extern \"C\" IMapper* HIDL_FETCH_IMapper(const char*) 返回 new arm::mapper::GrallocMapper()。这就是直通式的具体落地。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 6 步 · 回到上层**\nGralloc4Allocator/Gralloc4Mapper 的构造函数只是 getService() 拿引用，上层完全不需要知道背后是哪种模式。\n为什么放在这个位置：写之前先想清楚写到哪一层：默认值、单例、每实例、每用户，改错层级表现是「有时生效有时不生效」。\n这一步做错的典型后果：写了一半的状态被下游读到，行为介于新旧之间。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「getRawServiceInternal 的两条路径（原书 P385–P391）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nsp<IBase> getRawServiceInternal(const std::string& descriptor,\n        const std::string& instance, bool retry, bool getStub) {\n    using Transport = IServiceManager1_0::Transport;\n    sp<IServiceManager1_1> sm;\n    Transport transport = Transport::EMPTY;\n    if (kIsRecovery) {\n        transport = Transport::PASSTHROUGH;   // recovery 强制直通\n    } else {\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里能说出「mapper 是直通式所以进程里看不到它」这一点非常加分，因为它同时解释了为什么改 mapper 要换 .so、为什么 mapper 崩溃会带崩调用进程。这是 HAL 形态影响运维的直接后果。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 从 getService 入口进 | IAllocator::getService() 或 IMapper::getService() 都进 getServic… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 先判 transport | kIsRecovery 为真直接 PASSTHROUGH；否则 sm->getTransport(descriptor, … | 边界没划清，改动溢出，联调时说不清是谁的影响。 |\n| 走绑定式分支 | PASSTHROUGH 不成立时，循环调用 sm->get(descriptor, instance)… | 只创建没连接，服务在列表里能看到，调用却一直超时。 |\n| 走直通式分支 | getStub 或 vintfPassthru 为真时，用 getPassthroughServiceManager()-… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 看厂商实现 | ARM Mali 的 gralloc 里有 extern \"C\" IMapper* HIDL_FETCH_IMapper(… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 回到上层 | Gralloc4Allocator/Gralloc4Mapper 的构造函数只是 getService() 拿引用… | 写了但没生效，一切看起来正常。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 去 ps 里找 mapper 进程。直通式没有进程，它是 dlopen 进调用方的共享库。 | 直通式三步走：openLibs 找库并 dlopen → dlsym 取 HIDL_FETCH_IMapper 地址 → 调用它 new 出实现对象… | 面试里能说出「mapper 是直通式所以进程里看不到它」这一点非常加分，因为它同时解释了为什么改 mapper 要换 .so… |\n| 以为两种模式对上层有区别。上层拿到的都是 IBase，用 castFrom 转换后接口一致。 | 两者接口最终都返回同一个基类：不管哪条路径，拿到的都是 ::android::hidl::base::V1_0::IBase… | recovery 模式强制直通，因为没有 servicemanager。 |\n| 在 recovery 里指望绑定式 HAL。kIsRecovery 强制 PASSTHROUGH… | recovery 模式强制直通：kIsRecovery 为真时直接设 transport = PASSTHROUGH，连查询都省了… | recovery 模式强制直通，因为没有 servicemanager。 |\n| 移植时漏掉 HIDL_FETCH_xxx 符号导出。dlsym 失败就拿不到实现，报错往往只说找不到服务。 | 直通式三步走：openLibs 找库并 dlopen → dlsym 取 HIDL_FETCH_IMapper 地址 → 调用它 new 出实现对象… | HIDL 服务的获取由 Transport 类型分派：HWBINDER 走代理，PASSTHROUGH 走 dlopen。 |\n\n动手验证：在 AOSP 里打开 system/libhidl/transport/ServiceManagement.cpp，找到 getRawServiceInternal，标出三条分支各自的入口条件（kIsRecovery、vintfHwbinder、vintfPassthru）。然后判断 IMapper 与 IAllocator 各会命中哪一条，并说明依据。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. HIDL 服务的获取由 Transport 类型分派：HWBINDER 走代理，PASSTHROUGH 走 dlopen。\n\n2. recovery 模式强制直通，因为没有 servicemanager。\n\n3. allocator 绑定式（隔离特权）、mapper 直通式（零开销直连硬件），上层对此无感。"
+        }
       ]
     },
     {
@@ -1646,6 +3350,148 @@
         "VSync 由 HWC 硬件上报，软件侧只采样与预测。",
         "初始化由 Hotplug 事件驱动，init 只负责设置回调。",
         "initScheduler 建立 app / appSF 两个连接与 sf 回调，三路相位错开。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "VSync 从哪来：HWC 回调与 initScheduler",
+        "actors": [
+          "SF::init",
+          "setCallback 的意义",
+          "接收 Hotplug",
+          "进入 initScheduler",
+          "initScheduler 建了什么",
+          "dump 验证"
+        ],
+        "steps": [
+          {
+            "label": "从 SurfaceFlinger::init 起",
+            "detail": "init 里 mCompositionEngine->setHwComposer(...createHWComposer(mHWcServiceName))，然后 getHwComposer().setCallback(this)。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "理解 setCallback 的意义",
+            "detail": "传入的 this 就是 SurfaceFlinger，因为它实现了 HWC2::ComposerCallback。从此硬件事件回调到 SF。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "接收 Hotplug",
+            "detail": "setCallback 后 HWC 立即上报一个 Hotplug。onComposerHalHotplug 若在主线程就立即处理，否则投递。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "进入 initScheduler",
+            "detail": "processDisplayHotplugEventsLocked 里判断是内部主屏且 CONNECTED，调用 initScheduler(state)。",
+            "from": 2,
+            "to": 0
+          },
+          {
+            "label": "看 initScheduler 建了什么",
+            "detail": "RefreshRateConfigs、RefreshRateStats、VsyncConfiguration、VsyncModulator、Scheduler，然后 createConnection(\"app\")、createConnection(\"appSF\")、mEventQueue->initVsync(...)。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "dump 验证",
+            "detail": "dumpsys SurfaceFlinger 看 VSyncDispatch 段，应看到 Callbacks 下 sf / appSF / app 三个条目及其 workDuration。",
+            "from": 0,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：HWC 回调、onComposerHalHotplug 与 initScheduler。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：VSync 源头是硬件：HWC 通过 onComposerHalVsync 上报。软件侧（VSyncTracker）只做采样与预测，不产生信号。理解这点才能区分「硬件 VSync 抖动」与「软件调度延迟」。\n\n合上笔记自测：从 SurfaceFlinger:… 之后系统里多了什么？进入 initScheduler 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「HIDL 两种模式：allocator 为什么是绑…」，往下交「VSync 三件套：VSyncTracker 预测…」。\n\n真实场景：「VSync 是软件定时器产生的吗？」不是。真正的源头是显示硬件的 HWC 回调。软件侧只是「预测」下一个 VSync 何时到来。这个区别决定了你排查卡顿时应该看硬件还是看软件。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "VSync 从哪来：HWC 回调、onComposerHalHotpl…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 从 SurfaceFlinger::init 起",
+                "parent": "g0",
+                "note": "init 里 mCompositionEn…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 理解 setCallback 的意义",
+                "parent": "g0",
+                "note": "传入的 this 就是 SurfaceFl…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 接收 Hotplug",
+                "parent": "g1",
+                "note": "setCallback 后 HWC 立即上…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 进入 initScheduler",
+                "parent": "g1",
+                "note": "processDisplayHotplug…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 看 initScheduler 建了什么",
+                "parent": "g2",
+                "note": "RefreshRateConfigs…"
+              },
+              {
+                "id": "st5",
+                "label": "6. dump 验证",
+                "parent": "g2",
+                "note": "dumpsys SurfaceFlinge…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 从 SurfaceFlinger::init 起**\ninit 里 mCompositionEngine->setHwComposer(...createHWComposer(mHWcServiceName))，然后 getHwComposer().setCallback(this)。\n为什么放在这个位置：对象在这一步才存在，之后所有引用都指向它；它没建起来，后面只能空转。\n这一步做错的典型后果：创建失败被吞掉，系统带着半个世界继续启动。\n\n**第 2 步 · 理解 setCallback 的意义**\n传入的 this 就是 SurfaceFlinger，因为它实现了 HWC2::ComposerCallback。从此硬件事件回调到 SF。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 3 步 · 接收 Hotplug**\nsetCallback 后 HWC 立即上报一个 Hotplug。onComposerHalHotplug 若在主线程就立即处理，否则投递。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 4 步 · 进入 initScheduler**\nprocessDisplayHotplugEventsLocked 里判断是内部主屏且 CONNECTED，调用 initScheduler(state)。\n为什么放在这个位置：这里是分支点：走哪条路在这一步定下来，之后都只是执行，不再有第二种可能。\n这一步做错的典型后果：判据不唯一，同样输入两次跑出两种结果，问题变得不可复现。\n\n**第 5 步 · 看 initScheduler 建了什么**\nRefreshRateConfigs、RefreshRateStats、VsyncConfiguration、VsyncModulator、Scheduler，然后 createConnection(\"app\")、createConnection(\"appSF\")、mEventQueue->initVsync(...)。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 6 步 · dump 验证**\ndumpsys SurfaceFlinger 看 VSyncDispatch 段，应看到 Callbacks 下 sf / appSF / app 三个条目及其 workDuration。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「VSync 初始化五步与三路回调（原书 P392–P395）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) init 设置回调\nvoid SurfaceFlinger::init() {\n    mCompositionEngine->setHwComposer(getFactory().createHWComposer(mHWcServiceName));\n    mCompositionEngine->getHwComposer().setCallback(this);  // this 实现 ComposerCallback\n}\n\n# 2) ComposerCallback 三个事件\nstruct ComposerCallback {\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：被问「VSync 60Hz 是怎么保证的」，答「硬件产生、软件预测」比答「定时器每 16.6ms 触发」准确得多。前者能解释为什么高刷屏（90/120Hz）不需要改软件周期。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 从 SurfaceFlinger::init 起 | init 里 mCompositionEngine->setHwComposer(...createHWComposer(… | 启动顺序错位，依赖方读到的是未初始化的值。 |\n| 理解 setCallback 的意义 | 传入的 this 就是 SurfaceFlinger，因为它实现了 HWC2::ComposerCallback… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 接收 Hotplug | setCallback 后 HWC 立即上报一个 Hotplug。onComposerHalHotplug 若在主线程就立… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 进入 initScheduler | processDisplayHotplugEventsLocked 里判断是内部主屏且 CONNECTED… | 默认分支没定义，未命中任何规则时行为随机。 |\n| 看 initScheduler 建了什么 | RefreshRateConfigs、RefreshRateStats、VsyncConfiguration… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| dump 验证 | dumpsys SurfaceFlinger 看 VSyncDispatch 段… | 没有基线，改完也说不清是变好了还是感觉快了。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为 VSync 由软件定时器产生。硬件 HWC 上报，软件只预测与分发。 | VSync 源头是硬件：HWC 通过 onComposerHalVsync 上报。软件侧（VSyncTracker）只做采样与预测，不产生信号… | VSync 由 HWC 硬件上报，软件侧只采样与预测。 |\n| 以为 init 里直接调 initScheduler。实际由 Hotplug 回调驱动。 | 初始化由热插拔事件驱动，不是 init 直接调：init 只设置 ComposerCallback，HWC 立刻回调一个 Hotplug… | initScheduler 建立 app / appSF 两个连接与 sf 回调，三路相位错开。 |\n| 在非主线程处理 Hotplug。源码有主线程判定，非主线程会投递，误在主线程之外做重活会拖慢初始化。 | 主线程判定有意义：onComposerHalHotplug 里判断是否主线程，是则立即 processDisplayHotplugEventsLocked… | 初始化由 Hotplug 事件驱动，init 只负责设置回调。 |\n| 忽略 initScheduler 的一次性约束。重复调用只会 ALOGW 返回，不会重建。 | initScheduler 只允许执行一次：开头 if (mScheduler) 就 ALOGW 并返回。主屏在启动后不允许重新热插拔，这是硬约束。 | initScheduler 建立 app / appSF 两个连接与 sf 回调，三路相位错开。 |\n\n动手验证：在设备上执行 adb shell dumpsys SurfaceFlinger，搜索 VSyncDispatch 段，抄下 sf / appSF / app 三个回调的 workDuration 与 readyDuration。再用屏幕刷新率（60Hz = 16.67ms）验证这三个数值的关系是否合理。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. VSync 由 HWC 硬件上报，软件侧只采样与预测。\n\n2. 初始化由 Hotplug 事件驱动，init 只负责设置回调。\n\n3. initScheduler 建立 app / appSF 两个连接与 sf 回调，三路相位错开。"
+        }
       ]
     },
     {
@@ -1769,6 +3615,148 @@
         "三件套职责：VsyncController 听、VSyncTracker 算、VSyncDispatch 喊。",
         "分发用单定时器 + 到期遍历，减少唤醒与抖动。",
         "workDuration / readyDuration 是相位参数，决定各路唤醒时刻。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "VSync 三件套：Tracker 预测、Dispatch 分发、Controller 采样",
+        "actors": [
+          "对照表",
+          "注册入口",
+          "调度链路",
+          "到期分发",
+          "dumpsys 数值",
+          "问题归属"
+        ],
+        "steps": [
+          {
+            "label": "先记对照表",
+            "detail": "VSyncTracker→VSyncPredictor（预测）、VSyncDispatch→VsyncDispatchTimerQueue（分发）、VsyncController→VSyncReactor（采样）。三行背下来。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "看注册入口",
+            "detail": "需要 VSync 的模块调 VSyncDispatch::registerCallback 注册，拿到 Registration 对象，之后都用它 schedule。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "看调度链路",
+            "detail": "schedule → rearmTimerSkippingUpdateFor → setTimer。整条链只设一个定时器，指向最近的唤醒时刻。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "看到期分发",
+            "detail": "setTimer 到期回调 timerCallback，里面遍历所有条目逐个分发。这就是「一次硬件 VSync 唤醒多个消费者」的实现。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "读 dumpsys 数值",
+            "detail": "看 mTimerSlack（定时器容差）、mMinVsyncDistance（最小间隔）、mIntendedWakeupTime（下次唤醒）、各回调的 workDuration。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "判断问题归属",
+            "detail": "mLastTimerCallback 与 mLastTimerSchedule 差值异常 → 分发侧问题；多个回调的 mLastDispatchTime 一起偏 → 预测模型问题；某一路偏 → 该路 workDuration 配置问题。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：VSyncTracker 预测、VSyncDispatch 分发、VsyncController 采样。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：职责三分是核心：VsyncController 负责「听」（采样硬件），VSyncTracker 负责「算」（建立模型与预测），VSyncDispatch 负责「喊」（按各自 workDuration 分发）。混在一起就无法单独调优。\n\n合上笔记自测：先记对照表 之后系统里多了什么？看到期分发 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「VSync 从哪来：HWC 回调…」，往下交「EventThread 与 DisplayEven…」。\n\n真实场景：面试题：「Android 怎么知道下一次 VSync 在什么时刻？」这道题的答案是一个预测器——它不追求精确，只追求统计上准。因为显示硬件的 VSync 有抖动，软件必须猜。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "VSync 三件套：VSyncTracker 预测…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 先记对照表",
+                "parent": "g0",
+                "note": "VSyncTracker→VSyncPre…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 看注册入口",
+                "parent": "g0",
+                "note": "需要 VSync 的模块调 VSyncDi…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 看调度链路",
+                "parent": "g1",
+                "note": "schedule → rearmTimer…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 看到期分发",
+                "parent": "g1",
+                "note": "setTimer 到期回调 timerCa…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 读 dumpsys 数值",
+                "parent": "g2",
+                "note": "看 mTimerSlack（定时器容差）…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 判断问题归属",
+                "parent": "g2",
+                "note": "mLastTimerCallback 与 …"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 先记对照表**\nVSyncTracker→VSyncPredictor（预测）、VSyncDispatch→VsyncDispatchTimerQueue（分发）、VsyncController→VSyncReactor（采样）。三行背下来。\n为什么放在这个位置：先把边界划出来：哪些是这次要动的、哪些不许碰。边界不清，改动一定会溢出到别人的模块。\n这一步做错的典型后果：边界没划清，改动溢出，联调时说不清是谁的影响。\n\n**第 2 步 · 看注册入口**\n需要 VSync 的模块调 VSyncDispatch::registerCallback 注册，拿到 Registration 对象，之后都用它 schedule。\n为什么放在这个位置：连接关系要能被 dump 出来，看不到连接的链路等于没连——现场第一件事就是查这条边。\n这一步做错的典型后果：只创建没连接，服务在列表里能看到，调用却一直超时。\n\n**第 3 步 · 看调度链路**\nschedule → rearmTimerSkippingUpdateFor → setTimer。整条链只设一个定时器，指向最近的唤醒时刻。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 4 步 · 看到期分发**\nsetTimer 到期回调 timerCallback，里面遍历所有条目逐个分发。这就是「一次硬件 VSync 唤醒多个消费者」的实现。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 5 步 · 读 dumpsys 数值**\n看 mTimerSlack（定时器容差）、mMinVsyncDistance（最小间隔）、mIntendedWakeupTime（下次唤醒）、各回调的 workDuration。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 6 步 · 判断问题归属**\nmLastTimerCallback 与 mLastTimerSchedule 差值异常 → 分发侧问题；多个回调的 mLastDispatchTime 一起偏 → 预测模型问题；某一路偏 → 该路 workDuration 配置问题。\n为什么放在这个位置：这里是分支点：走哪条路在这一步定下来，之后都只是执行，不再有第二种可能。\n这一步做错的典型后果：判据不唯一，同样输入两次跑出两种结果，问题变得不可复现。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「三件套对照与分发链路（原书 P396–P399）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 接口类 -> 实现类 -> 作用\nVSyncTracker     -> VSyncPredictor           根据采样建立模型，预测未来 VSync 时刻\nVSyncDispatch    -> VsyncDispatchTimerQueue  分发 VSync 回调事件\nVsyncController  -> VSyncReactor             配合 VSyncTracker 采样硬件 VSync\n\n# 源码路径\n#   frameworks/native/services/surfaceflinger/Scheduler/VsyncDispatchTimerQueue.cpp\n#   frameworks/native/services/surfaceflinger/Scheduler/VsyncPredictor.cpp\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里能说出「单定时器 + 到期遍历分发」这个设计，说明你理解的是调度模型而非单点函数。可以顺带解释为什么不做多定时器：减少唤醒次数、降功耗、避免多个定时器相互抖动。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 先记对照表 | VSyncTracker→VSyncPredictor（预测）、VSyncDispatch→VsyncDispatchTi… | 前提缺一项，现象会在很靠后才炸，而且看起来像别的模块的问题。 |\n| 看注册入口 | 需要 VSync 的模块调 VSyncDispatch::registerCallback 注册… | 名字/地址写错，连接请求发出去没有对端应答，超时后静默重试。 |\n| 看调度链路 | schedule → rearmTimerSkippingUpdateFor → setTimer。整条链只设一个定时器… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 看到期分发 | setTimer 到期回调 timerCallback，里面遍历所有条目逐个分发… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 读 dumpsys 数值 | 看 mTimerSlack（定时器容差）、mMinVsyncDistance（最小间隔）… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 判断问题归属 | mLastTimerCallback 与 mLastTimerSchedule 差值异常 → 分发侧问题… | 默认分支没定义，未命中任何规则时行为随机。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 把 VSyncTracker 当成分发器。它只预测，不分发。 | 职责三分是核心：VsyncController 负责「听」（采样硬件），VSyncTracker 负责「算」（建立模型与预测）… | 三件套职责：VsyncController 听、VSyncTracker 算、VSyncDispatch 喊。 |\n| 以为每个回调一个定时器。实际共用单一定时器，到期统一遍历。 | schedule 会重排定时器：调用 VSyncDispatchTimerQueue::schedule 后进入 rearmTimerSkippingUp… | 面试里能说出「单定时器 + 到期遍历分发」这个设计，说明你理解的是调度模型而非单点函数… |\n| 忽略 workDuration 的相位作用。调错会让某一路提前或延后唤醒，表现为固定周期掉帧。 | workDuration 与 readyDuration 是相位参数：workDuration 是「从 VSync 到必须交付」的时长… | workDuration / readyDuration 是相位参数，决定各路唤醒时刻。 |\n| 只看 mLastDispatchTime 判断。还要配合 mIntendedWakeupTime 与 mTimer… | dumpsys 里能看到定时器内部状态：mTimerSlack、mMinVsyncDistance、mIntendedWakeupTime… | 三件套职责：VsyncController 听、VSyncTracker 算、VSyncDispatch 喊。 |\n\n动手验证：在设备上 dump 出 VSyncDispatch 段，计算 mLastTimerCallback 与 mLastTimerSchedule 的差值。若差值接近 0 说明定时器准时，分发正常；若差值明显（如几毫秒），说明 timerCallback 执行被延迟，需要查主线程负载。把结论写下来。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. 三件套职责：VsyncController 听、VSyncTracker 算、VSyncDispatch 喊。\n\n2. 分发用单定时器 + 到期遍历，减少唤醒与抖动。\n\n3. workDuration / readyDuration 是相位参数，决定各路唤醒时刻。"
+        }
       ]
     },
     {
@@ -1892,6 +3880,148 @@
         "事件通道是 BitTube + fd，不是每帧一次 Binder 回调。",
         "setVsyncRate 是采样率开关，0 需配合 requestNextVsync 才能收到事件。",
         "实测周期会略大于理论值，判断刷新率看量级不看小数点。"
+      ],
+      "diagram": {
+        "kind": "seq",
+        "title": "EventThread 与 DisplayEventReceiver：写一个 VSync 观测工具",
+        "actors": [
+          "搭客户端",
+          "拿 fd 并监听",
+          "设置采样频率",
+          "读取并处理",
+          "算周期与频率",
+          "编译部署"
+        ],
+        "steps": [
+          {
+            "label": "先搭客户端",
+            "detail": "new DisplayEventReceiver()，内部 ComposerService::getComposerService()->createDisplayEventConnection(...)，再 stealReceiveChannel 给 BitTube。",
+            "from": 0,
+            "to": 0
+          },
+          {
+            "label": "拿到 fd 并监听",
+            "detail": "getFd() 返回接收端 fd，用 Looper::addFd 或 epoll 监听可读事件。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "设置采样频率",
+            "detail": "调 setVsyncRate(count)：1 每帧、N 每 N 帧、0 仅在 requestNextVsync 后投递一次。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "读取并处理",
+            "detail": "fd 可读时 getEvents(events, count)，逐个处理 event.header.timestamp，算出与上次的差值。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "算周期与频率",
+            "detail": "period = now - last；freq = 1e9 / period。原书工具输出格式为「count=149  16.687281 ms (59.925879 Hz)」。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "编译与部署",
+            "detail": "mm 编译出 DisplayEventTracker，adb push 到 /system/bin，执行 -h 看帮助，用 -i 指定采样率，运行中输入 r 调 requestNextVsync、q 退出。",
+            "from": 4,
+            "to": 5
+          }
+        ]
+      },
+      "deep": [
+        {
+          "h": "一句话模型",
+          "p": "这一课只解决一件事：写一个 VSync 观测工具。\n\n图形缓冲这条链是「一帧数据在生产者与消费者之间来回搬」：BufferQueue 管槽位与状态，Gralloc 管内存与映射，VSync 管节奏。丢帧、卡顿、花屏都能在这三处找到对应字段。\n\n一句话记住：事件通道是 BitTube 而不是 Binder 回调：构造时 createDisplayEventConnection 拿到远端连接，再 stealReceiveChannel 把接收端 fd 交给客户端。之后全是 fd 可读事件，开销极低。\n\n合上笔记自测：先搭客户端 之后系统里多了什么？读取并处理 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+        },
+        {
+          "h": "这一课在链路里的位置",
+          "p": "往上接「VSync 三件套：VSyncTracker 预测…」，往下交这一阶段的收尾。\n\n真实场景：原书在这里给了一个完整可运行的工具：DisplayEventTracker，编译成可执行档推到 /system/bin，用 -i 参数控制采样率，实测 60Hz 屏的周期是 16.687ms。这一节是全书少有的「能自己动手验证」的内容。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "nest": {
+            "kind": "tree",
+            "title": "这一课的结构：三段 · 6 步",
+            "nodes": [
+              {
+                "id": "root",
+                "label": "EventThread 与 DisplayEventReceiver：…",
+                "note": "本课结构 · 6 步 · 三段"
+              },
+              {
+                "id": "g0",
+                "label": "起手 · 把前提与现场摆好",
+                "parent": "root"
+              },
+              {
+                "id": "g1",
+                "label": "主链 · 核心动作走一遍",
+                "parent": "root"
+              },
+              {
+                "id": "g2",
+                "label": "落地 · 验证与收口",
+                "parent": "root"
+              },
+              {
+                "id": "st0",
+                "label": "1. 先搭客户端",
+                "parent": "g0",
+                "note": "new DisplayEventRecei…"
+              },
+              {
+                "id": "st1",
+                "label": "2. 拿到 fd 并监听",
+                "parent": "g0",
+                "note": "getFd() 返回接收端 fd…"
+              },
+              {
+                "id": "st2",
+                "label": "3. 设置采样频率",
+                "parent": "g1",
+                "note": "调 setVsyncRate(count)…"
+              },
+              {
+                "id": "st3",
+                "label": "4. 读取并处理",
+                "parent": "g1",
+                "note": "fd 可读时 getEvents(even…"
+              },
+              {
+                "id": "st4",
+                "label": "5. 算周期与频率",
+                "parent": "g2",
+                "note": "period = now - last…"
+              },
+              {
+                "id": "st5",
+                "label": "6. 编译与部署",
+                "parent": "g2",
+                "note": "mm 编译出 DisplayEventTr…"
+              }
+            ]
+          }
+        },
+        {
+          "h": "按顺序拆开：每一步为什么必须在这里",
+          "p": "**第 1 步 · 先搭客户端**\nnew DisplayEventReceiver()，内部 ComposerService::getComposerService()->createDisplayEventConnection(...)，再 stealReceiveChannel 给 BitTube。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 2 步 · 拿到 fd 并监听**\ngetFd() 返回接收端 fd，用 Looper::addFd 或 epoll 监听可读事件。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 3 步 · 设置采样频率**\n调 setVsyncRate(count)：1 每帧、N 每 N 帧、0 仅在 requestNextVsync 后投递一次。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 4 步 · 读取并处理**\nfd 可读时 getEvents(events, count)，逐个处理 event.header.timestamp，算出与上次的差值。\n为什么放在这个位置：现场比记忆可靠：系统认为的状态和你以为的状态，经常不是一回事，差异就在这一步暴露。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。\n\n**第 5 步 · 算周期与频率**\nperiod = now - last；freq = 1e9 / period。原书工具输出格式为「count=149 16.687281 ms (59.925879 Hz)」。\n为什么放在这个位置：这里要的是可比较的数，不是感觉；数算错，阈值和结论会一起错。\n这一步做错的典型后果：单位 / 量纲错了，配置写进去也永远不触发。\n\n**第 6 步 · 编译与部署**\nmm 编译出 DisplayEventTracker，adb push 到 /system/bin，执行 -h 看帮助，用 -i 指定采样率，运行中输入 r 调 requestNextVsync、q 退出。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。"
+        },
+        {
+          "h": "代码怎么读",
+          "p": "这一段是「DisplayEventReceiver 接口与实测输出（原书 P407–P422）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 构造：创建远端连接并接管 BitTube\nDisplayEventReceiver::DisplayEventReceiver(\n        ISurfaceComposer::VsyncSource vsyncSource,\n        ISurfaceComposer::EventRegistrationFlags eventRegistration) {\n    sp<ISurfaceComposer> sf(ComposerService::getComposerService());\n    if (sf != nullptr) {\n        mEventConnection = sf->createDisplayEventConnection(vsyncSource, eventRegistration);\n        if (mEventConnection != nullptr) {\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这类工具在车机上很实用：把「仪表 60Hz 稳定吗」从主观描述变成可测数据。原书的价值不只是讲原理，而是给出了一条「自己做工具验证」的路径，这在量产调试里比读源码更常用。"
+        },
+        {
+          "h": "压成一张对照表",
+          "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 先搭客户端 | new DisplayEventReceiver()，内部 ComposerService::getComposerSer… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 拿到 fd 并监听 | getFd() 返回接收端 fd，用 Looper::addFd 或 epoll 监听可读事件。 | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 设置采样频率 | 调 setVsyncRate(count)：1 每帧、N 每 N 帧、0 仅在 requestNextVsync 后投递一… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 读取并处理 | fd 可读时 getEvents(events, count)，逐个处理 event.header.timestamp… | 没有基线，改完也说不清是变好了还是感觉快了。 |\n| 算周期与频率 | period = now - last；freq = 1e9 / period… | 边界条件（空、满、刚好等于阈值）没覆盖，压力一上来才暴露。 |\n| 编译与部署 | mm 编译出 DisplayEventTracker，adb push 到 /system/bin，执行 -h 看帮助… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |"
+        },
+        {
+          "h": "踩坑与验证",
+          "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 在 onVsync 回调里做重活。会阻塞 EventThread 后续分发，影响其他消费者。 | 回调在 EventThread 的线程里执行：onVsync 不能做重活，否则会阻塞该线程的后续事件分发，进而影响其他消费者（app… | setVsyncRate 是采样率开关，0 需配合 requestNextVsync 才能收到事件。 |\n| 以为 setVsyncRate 只影响自己。它是每个连接独立的，但 EventThread 分发线程共享… | 回调在 EventThread 的线程里执行：onVsync 不能做重活，否则会阻塞该线程的后续事件分发，进而影响其他消费者（app… | setVsyncRate 是采样率开关，0 需配合 requestNextVsync 才能收到事件。 |\n| 把实测 16.687ms 当成错误。60Hz 理论 16.667ms，实测有测量与时钟抖动，属正常。 | 实测周期会略大于理论值：60Hz 理论 16.667ms，实测 16.687ms（59.93Hz），差异来自时钟域与测量抖动。判断刷新率是否正常要看数量级… | 这类工具在车机上很实用：把「仪表 60Hz 稳定吗」从主观描述变成可测数据。原书的价值不只是讲原理… |\n| setVsyncRate(0) 之后干等事件。必须配合 requestNextVsync，否则永远收不到。 | setVsyncRate(0) + requestNextVsync 是「按需拉取」模式：完全不订阅周期事件，只在需要时请求一次… | setVsyncRate 是采样率开关，0 需配合 requestNextVsync 才能收到事件。 |\n\n动手验证：参照原书做法，写一个最小可用的 VSync 观测程序：new DisplayEventReceiver、setVsyncRate(1)、用 Looper 监听 getFd()、在 getEvents 里打印相邻事件的时间差。编译后推到设备运行，验证输出周期是否接近当前屏幕刷新率的倒数。"
+        },
+        {
+          "h": "一句话带走",
+          "p": "1. 事件通道是 BitTube + fd，不是每帧一次 Binder 回调。\n\n2. setVsyncRate 是采样率开关，0 需配合 requestNextVsync 才能收到事件。\n\n3. 实测周期会略大于理论值，判断刷新率看量级不看小数点。"
+        }
       ]
     }
   ]
