@@ -211,6 +211,17 @@ const CATALOG = [
   { n: 'ActivityScenario', p: 'app', r: '应用测试里启动与操纵 Activity 的 API' },
   { n: 'UiDevice', p: 'app', r: 'UIAutomator 的设备门面：点按、滑动、找控件' },
   { n: 'Espresso', p: 'app', r: 'UI 测试框架：在主线程空闲时执行断言' },
+  { n: 'ActivityThread', p: 'app', r: '应用进程的主线程入口：main() 里起 Looper，接 AMS 的生命周期调用' },
+  { n: 'TransitionController', p: 'system_server', r: '转场（应用切换动画）的编排者：收集参与窗口、算动画、交给 SurfaceFlinger' },
+  { n: 'SplashScreen', p: 'system_server', r: '冷启动占位画面：启动窗口在首页第一帧前顶上' },
+  { n: 'dumpsys', p: 'system_server', r: '命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令' },
+  { n: 'logcat', p: 'logd', r: '日志读取器：从 logd 的缓冲区把各进程日志捞出来' },
+  { n: 'adb', p: 'build_host', r: '主机侧调试桥：装包、抓日志、端口转发、执行 shell' },
+  { n: 'ShellTaskOrganizer', p: 'system_server', r: 'SystemUI 侧的任务组织者：接收任务变化，给每个 Task 建一个 TaskView' },
+  { n: 'TaskViewManager', p: 'system_server', r: 'TaskView 的登记处：TaskViewFactoryController 建出 TaskView 后挂在这里' },
+  { n: 'TaskOrganizerController', p: 'system_server', r: '任务组织者的注册与回调分发：谁想管任务变化就来登记' },
+  { n: 'LocalSocket', p: 'any', r: 'Unix domain socket 的封装：logd / property / installd 的客户端都走它' },
+  { n: 'SurfaceTexture', p: 'app', r: '把 Surface 收到的帧当成 GL 纹理来用（TextureView 的地基）' },
 
   // ── LMKD
   { n: 'lmkd', p: 'lmkd', r: '低内存查杀守护进程（进程名同为 lmkd）' },
@@ -294,7 +305,7 @@ const TITLE_BOOST = [
   { re: /测试|AVD|Instrumentation|UIAutomator|Espresso|自动化/, add: ['Instrumentation', 'ActivityScenario', 'UiDevice', 'Espresso'] },
   { re: /多线程|Threads|线程|Handler|Looper|异步/, add: ['Thread', 'Handler', 'Looper', 'MessageQueue'] },
   { re: /通知|Notification/, add: ['NotificationManagerService', 'CarNotificationManager', 'NotificationListenerService'] },
-  { re: /音频|音区|焦点|ducking|声道/, add: ['CarAudioService', 'CarAudioFocus', 'AudioFlinger', 'AudioPolicyService'] },
+  { re: /音频|音区|audioserver|ducking|声道|AudioFlinger|AudioPolicy/, add: ['CarAudioService', 'CarAudioFocus', 'AudioFlinger', 'AudioPolicyService'] },
   { re: /蓝牙|BLE|GATT|车钥匙|胎压/, add: ['AdapterService', 'BluetoothGatt', 'BluetoothLeScanner'] },
   { re: /USB|U 盘|FAT32|SCSI|外设/, add: ['UsbService', 'UsbManager', 'UsbDeviceConnection', 'UsbEndpoint'] },
   { re: /QNX|Pulse|Hypervisor|微内核/, add: ['MsgSend', 'MsgReceive', 'SIGEV_PULSE', 'qvm'] },
@@ -307,13 +318,50 @@ const TITLE_BOOST = [
   { re: /CarService|VehicleHal|车辆属性|座舱/, add: ['CarService', 'CarPropertyService', 'VehicleHal'] },
 ];
 
+/** 正文一个类都没点名时，按「这课在讲哪个话题」补；顺序＝越具体越靠前 */
+const TOPIC_RULES = [
+  { re: /Gralloc|图形内存|显存|分配器/, klass: ['GrallocAllocator', 'GrallocMapper', 'SurfaceFlinger'] },
+  { re: /SurfaceView|TextureView|SurfaceTexture|GLSurfaceView|纹理/, klass: ['SurfaceTexture', 'SurfaceControl', 'RenderThread'] },
+  { re: /协议栈|四层|L2CAP|ATT|HCI|btsnoop|snoop/, klass: ['AdapterService', 'BluetoothGatt', 'BluetoothLeScanner'] },
+  { re: /双系统|一芯|Hypervisor|虚拟化|直通|VM|两套系统/, klass: ['qvm', 'procnto', 'MsgSend'] },
+  { re: /AIDL|Stub|Proxy|服务端实现|接口定义/, klass: ['Stub', 'Proxy', 'Parcel', 'Binder'] },
+  { re: /DAC|UID|GID|沙箱|权限模型|avc|SELinux/, klass: ['PackageManagerService', 'installd', 'SELinux'] },
+  { re: /为什么学|入门|地图|全景|路线|要学什么/, klass: ['SystemServer', 'Binder', 'ActivityManagerService'] },
+  { re: /socket|Socket|日志|logd|property|属性服务|installd/, klass: ['logd', 'PropertyService', 'installd', 'LocalSocket'] },
+  { re: /编译|构建|AOSP|源码下载|repo|lunch|jack|ninja|环境|报错|m4|ncurses/, klass: ['Soong', 'Ninja', 'repo', 'SystemServer'] },
+  { re: /swap|交换空间|zram|min_free|内存|OOM|查杀|水位/, klass: ['lmkd', 'PSI', 'ProcessList', 'OomAdjuster'] },
+  { re: /模拟器|AVD|emulator|系统映像|刷机|镜像/, klass: ['adb', 'PackageManagerService', 'SystemServer'] },
+  { re: /dumpsys|排查|崩溃|ANR|trace|调试/, klass: ['dumpsys', 'ActivityManagerService', 'logcat', 'SystemServer'] },
+  { re: /投屏|scrcpy|adb forward|编码|H\.264|视频|Media|延时/, klass: ['MediaProjectionManagerService', 'VirtualDisplay', 'MediaCodec', 'adb'] },
+  { re: /Recents|最近任务|TaskView|Organizer|任务列表/, klass: ['ShellTaskOrganizer', 'TaskViewManager', 'TaskOrganizerController', 'Stage'] },
+  { re: /分屏|PIP|自由窗口|多窗|窗口容器/, klass: ['Stage', 'Task', 'WindowContainerTransaction'] },
+  { re: /触摸|注入|手势|坐标|滑动|点击|拖动/, klass: ['InputManagerService', 'InputDispatcher', 'MotionEvent', 'InputEventReceiver'] },
+  { re: /双屏|多屏|副屏|仪表/, klass: ['DisplayManagerService', 'InputDispatcher', 'ViewRootImpl'] },
+  { re: /转场|切换动画|动画|Splash|占位|过渡/, klass: ['TransitionController', 'WindowManagerService', 'SurfaceFlinger'] },
+  { re: /冻屏|闪黑|壁纸|绘制|刷新|帧率|VSync/, klass: ['WindowManagerService', 'SurfaceFlinger', 'SurfaceControl'] },
+  { re: /Activity|生命周期|resume|pause|onCreate|栈/, klass: ['ActivityTaskManagerService', 'ActivityThread', 'ActivityRecord', 'ViewRootImpl'] },
+  { re: /启动|开机|bootanim|init|引导|冷启动/, klass: ['init', 'ZygoteInit', 'SystemServer', 'BootAnimation'] },
+  { re: /通知|Notification/, klass: ['NotificationManagerService', 'CarNotificationManager', 'NotificationListenerService'] },
+  { re: /音频|音区|声道|均衡|音量/, klass: ['CarAudioService', 'CarAudioFocus', 'AudioFlinger'] },
+  { re: /蓝牙|BLE|GATT|车钥匙|胎压/, klass: ['AdapterService', 'BluetoothGatt', 'BluetoothLeScanner'] },
+  { re: /USB|U 盘|FAT32|SCSI|外设/, klass: ['UsbService', 'UsbDeviceConnection', 'UsbEndpoint'] },
+  { re: /QNX|Pulse|Hypervisor|微内核/, klass: ['MsgSend', 'MsgReceive', 'SIGEV_PULSE'] },
+  { re: /Gralloc|Buffer|合成|显存/, klass: ['BufferQueue', 'GrallocMapper', 'VSyncDispatch', 'Choreographer'] },
+  { re: /FDBus|SOA|SOME-IP|服务发现|域名?服务|RPC/, klass: ['CFdbServer', 'CFdbSession', 'vsomeip'] },
+  { re: /权限|AppOps|SELinux|签名|安全/, klass: ['AppOpsService', 'PackageManagerService', 'SELinux'] },
+  { re: /Launcher|桌面|第三方应用|内置应用|预装|APK/, klass: ['CarLauncher', 'LauncherApps', 'PackageManagerService'] },
+  { re: /Car|车载|座舱|Vehicle|属性/, klass: ['CarService', 'CarPropertyService', 'VehicleHal'] },
+];
+
 /** 少量手工指定：自动匹配容易挑错的课 */
 const OVERRIDES = {
   's6-11': { procs: ['system_server', 'app'], klass: ['WindowContainerTransaction', 'Task', 'Stage', 'ActivityTaskManagerService', 'WindowOrganizer'] },
-  's2-13': { procs: ['servicemanager', 'system_server', 'app'], klass: ['ServiceManager', 'IPCThreadState', 'Parcel', 'BpBinder'] },
+  's2-13': { procs: ['logd', 'init', 'servicemanager'], klass: ['logd', 'PropertyService', 'installd', 'LocalSocket'] },
   's6-12': { procs: ['system_server', 'app'], klass: ['Stage', 'ActivityTaskManagerService', 'TaskOrganizerController', 'WindowContainerTransaction'] },
   's8-27': { procs: ['app', 'surfaceflinger', 'hal'], klass: ['BufferQueue', 'BLASTBufferQueue', 'SurfaceControl', 'Fence'] },
   's16-05': { procs: ['qnx', 'hypervisor'], klass: ['MsgSend', 'MsgReceive', 'SIGEV_PULSE', 'ChannelCreate'] },
+  's9-34': { procs: ['app', 'mediaserver'], klass: ['CarAudioService', 'AudioFlinger', 'AudioRecord'] },
+  's11-10': { procs: ['system_server', 'app'], klass: ['ShellTaskOrganizer', 'TaskViewManager', 'TaskOrganizerController', 'Stage'] },
 };
 
 const lessonText = (l) => [
@@ -349,40 +397,52 @@ const build = (stage, lesson) => {
   const boost = new Set();
   const titleBoost = `${lesson.title} ${(lesson.terms || []).map((t) => t.k).join(' ')}`;
   TITLE_BOOST.forEach((r) => { if (r.re.test(titleBoost)) r.add.forEach((n) => boost.add(n)); });
-  const candNames = Array.from(new Set([...(STAGE_MORE[stage.no] || []), ...stageDef.klass, ...boost]));
+  const topicNames = [];
+  const applyTopic = (hay) => {
+    TOPIC_RULES.forEach((r) => {
+      if (!r.re.test(hay)) return;
+      r.klass.forEach((n) => { if (!topicNames.includes(n)) topicNames.push(n); });
+    });
+  };
+  applyTopic(lesson.title || ''); // 只看标题：正文里蹭到的词会把话题带跑
+  const candNames = Array.from(new Set([...(STAGE_MORE[stage.no] || []), ...stageDef.klass, ...boost, ...topicNames]));
   const hits = candNames
     .map((nm, i) => ({ c: byName.get(nm), i, hit: countOf(hay, nm) * (boost.has(nm) ? 3 : 1) }))
     .filter((x) => x.c && x.hit > 0)
     .sort((a, b) => (b.hit - a.hit) || (a.i - b.i));
 
   const picked = hits.slice(0, 4).map((x) => x.c);
-  // 这课正文没点名任何类（纯概念/流程课）时，用标题域里的类顶上，别拿别的话题凑数
-  if (!hits.length && boost.size) {
-    const byBoost = [...boost].map((n) => byName.get(n)).filter(Boolean);
-    picked.length = 0;
-    byBoost.slice(0, 3).forEach((c) => picked.push(c));
+  // 补位顺序：话题域（这课讲什么）→ 标题加权 → 阶段兜底
+  const fillLists = [
+    topicNames.map((n) => byName.get(n)).filter(Boolean),
+    [...boost].map((n) => byName.get(n)).filter(Boolean),
+    stageDef.klass.map((n) => byName.get(n)).filter(Boolean),
+  ];
+  for (const list of fillLists) {
+    for (const c of list) {
+      if (picked.length >= 3) break;
+      if (!picked.some((x) => x.n === c.n)) picked.push(c);
+    }
   }
-  const fill = stageDef.klass.map((n) => byName.get(n)).filter(Boolean);
-  for (const c of fill) {
-    if (picked.length >= 3) break;
-    if (!picked.some((x) => x.n === c.n)) picked.push(c);
-  }
-  while (picked.length < 2 && fill.length) {
-    for (const c of fill) if (!picked.some((x) => x.n === c.n)) picked.push(c);
-    if (picked.length >= 2) break;
-    break;
+  while (picked.length < 2) {
+    const extra = stageDef.klass.map((n) => byName.get(n)).filter(Boolean);
+    const c = extra.find((x) => !picked.some((y) => y.n === x.n));
+    if (!c) break;
+    picked.push(c);
   }
 
   const procKeys = [];
   const push = (k) => { if (k && !procKeys.includes(k) && procKeys.length < 5) procKeys.push(k); };
   picked.forEach((c) => { if (c.p !== 'any') push(c.p); });
-  stageDef.procs.forEach(push);
+  // 左列只保留「真有类落在里面」的进程，不够 2 个才用阶段兜底补 1 个
+  if (procKeys.length < 2) stageDef.procs.forEach((k) => { if (procKeys.length < 2) push(k); });
   if (!procKeys.length) push('any');
   if (picked.some((c) => c.p === 'any')) push('any');
 
   return {
     procs: procKeys.map((k) => Object.assign({ k }, PROCS[k])),
     klass: picked.slice(0, 4).map((c) => ({ n: c.n, p: c.p, r: c.r })),
+    guessed: hits.length === 0, // 正文没点名任何类，下面这些是按话题推的
   };
 };
 

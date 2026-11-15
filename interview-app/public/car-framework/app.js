@@ -1096,6 +1096,9 @@
         (tag ? '<div class="cl-tag">@ ' + esc(tag) + '</div>' : '') +
         '</div>';
     }).join('');
+    var hint = cls.guessed
+      ? '<div class="cls-hint">本课是实操/排障类，正文没有点名具体类，下面是这条链路里必然要经过的环节——按名字去源码里搜，能对上你手上的问题。</div>'
+      : '';
     return '<div class="cls-card">' +
       '<div class="cls-col cls-col-p">' +
         '<div class="cls-head">这些动作落在哪些进程</div>' +
@@ -1105,6 +1108,7 @@
         '<div class="cls-head">动手的类（按名字去源码里搜）</div>' +
         '<div class="cls-klass">' + klassHtml + '</div>' +
       '</div>' +
+      hint +
     '</div>';
   }
 
