@@ -1099,13 +1099,13 @@
       '</div>';
   }
 
-  // 其余章节的流程动画入口（lab/flow.html，从图解步骤自动生成，424 课）
-  function flowHtml(id) {
+  // 容器树 / 状态机课：逐层展开、逐状态跳转（lab/nest.html，16 课）
+  function nestHtml(id) {
     return '<div class="anim-card">' +
-      '<iframe src="lab/flow.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 流程动画"></iframe>' +
-      '<div class="anim-cap"><span>消息一颗一颗飞过去：黄点是这次调用，左侧是发起方、右侧是接收方；参数 / 类 / 方法随步骤变</span>' +
-      '<span class="anim-links"><a href="lab/flow.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a>' +
-      '<a href="lab/flow.html" target="_blank" rel="noopener">全站 424 课流程动画 →</a></span></div>' +
+      '<iframe src="lab/nest.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 结构动画"></iframe>' +
+      '<div class="anim-cap"><span>容器树课看嵌套层级与同层顺序，状态机课看一次迁移怎么把状态换掉；参数条给层级深度 / 父容器 / 当前状态</span>' +
+      '<span class="anim-links"><a href="lab/nest.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a>' +
+      '<a href="lab/nest.html" target="_blank" rel="noopener">全部 16 课结构动画 →</a></span></div>' +
       '</div>';
   }
 
@@ -1198,6 +1198,7 @@
     if (l.diagram) html += nfHtml(l);
     if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
     else if (l.diagram && l.diagram.kind === 'seq') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
+    else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
 
     if (l.deep && l.deep.length) {

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>结构与状态动画 · 谁包着谁 / 状态怎么跳</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg:#0d1017; --line:#262d3a; --ink:#e7edf7; --dim:#8d99ad; }
+  body { background: var(--bg); color: var(--ink); font-family: -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; min-height: 100vh; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: #10141c; position: sticky; top: 0; z-index: 20; }
+  .top h1 { font-size: 15px; }
+  .top .meta { font-size: 11.5px; color: var(--dim); }
+  .top .spacer { flex: 1; }
+  .sel { font-size: 12px; padding: 6px 10px; border-radius: 7px; background: #1b2230; color: #cbd5e1; border: 1px solid #2a3342; cursor: pointer; max-width: 330px; }
+
+  .layout { display: flex; min-height: calc(100vh - 52px); }
+  .list { width: 210px; flex: 0 0 auto; border-right: 1px solid var(--line); padding: 8px 6px 20px; overflow-y: auto; max-height: calc(100vh - 52px); }
+  .item { display: flex; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 11px; line-height: 1.4; color: #8e9bb0; }
+  .item:hover { background: #151b25; color: #cbd5e1; }
+  .item.on { background: rgba(59,130,246,.14); color: #bfdbfe; }
+  .item .i { font-family: ui-monospace,Menlo,monospace; font-size: 9.5px; color: #566275; flex: 0 0 32px; }
+  .item.on .i { color: #60a5fa; }
+
+  .wrap { flex: 1; padding: 14px 18px 22px; display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .canvas { position: relative; width: 520px; height: 340px; flex: 0 0 auto; background: radial-gradient(circle at 50% 46%, #131a25, #0a0e15 70%); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding: 8px; }
+  .canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* 容器树 */
+  .tree { position: absolute; inset: 8px; overflow: auto; }
+  .tbox { border: 1.3px solid; border-radius: 7px; padding: 3px 5px; margin: 3px 0; transition: box-shadow .18s, opacity .18s, background .18s; cursor: pointer; }
+  .d0 { border-color:#3b82f6; background: rgba(59,130,246,.10); }
+  .d1 { border-color:#22c55e; background: rgba(34,197,94,.09); }
+  .d2 { border-color:#f97316; background: rgba(249,115,22,.09); }
+  .d3 { border-color:#a855f7; background: rgba(168,85,247,.09); }
+  .d4 { border-color:#14b8a6; background: rgba(20,184,166,.09); }
+  .d5 { border-color:#ec4899; background: rgba(236,72,153,.09); }
+  .ttop { display: flex; align-items: center; gap: 5px; }
+  .tid { font-family: ui-monospace,Menlo,monospace; font-size: 8px; color: #64748b; background: rgba(15,20,28,.7); border: 1px solid #2a3342; border-radius: 3px; padding: 0 3px; }
+  .tlab { font-size: 10.5px; font-weight: 700; color: #e6edf8; line-height: 1.25; }
+  .tlv { margin-left: auto; font-family: ui-monospace,Menlo,monospace; font-size: 8px; color: #7dd3fc; border: 1px solid rgba(125,211,252,.3); border-radius: 3px; padding: 0 3px; }
+  .nt-note { font-size: 8.5px; color: #93a1b5; line-height: 1.35; margin-top: 1px; }
+  .tkids { margin-left: 8px; border-left: 1px dashed rgba(148,163,184,.35); padding-left: 5px; margin-top: 2px; }
+  .tbox.hl { box-shadow: 0 0 0 2px rgba(253,224,71,.85), 0 0 18px rgba(253,224,71,.25); z-index: 5; position: relative; }
+  .tbox.dim { opacity: .5; }
+
+  /* 状态机 */
+  .stbox { position: absolute; width: 148px; padding: 8px 8px; border-radius: 10px; text-align: center; transform: translate(-50%,-50%); transition: box-shadow .2s, transform .2s, opacity .2s; }
+  .stbox .sl { font-size: 11px; font-weight: 700; line-height: 1.35; }
+  .stbox .sn { font-size: 8.5px; color: rgba(226,232,240,.66); margin-top: 3px; line-height: 1.35; }
+  .s0 { background: linear-gradient(160deg,rgba(59,130,246,.3),rgba(59,130,246,.1)); border: 1.4px solid #3b82f6; }
+  .s1 { background: linear-gradient(160deg,rgba(249,115,22,.3),rgba(249,115,22,.1)); border: 1.4px solid #f97316; }
+  .s2 { background: linear-gradient(160deg,rgba(168,85,247,.3),rgba(168,85,247,.1)); border: 1.4px solid #a855f7; }
+  .s3 { background: linear-gradient(160deg,rgba(20,184,166,.3),rgba(20,184,166,.1)); border: 1.4px solid #14b8a6; }
+  .stbox.on { box-shadow: 0 0 0 2px rgba(253,224,71,.8), 0 0 22px rgba(253,224,71,.28); transform: translate(-50%,-50%) scale(1.04); z-index: 6; }
+  .stbox.dim { opacity: .55; }
+  .tok { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #fde047; box-shadow: 0 0 0 4px rgba(253,224,71,.22); transform: translate(-50%,-50%); z-index: 8; }
+
+  .info { flex: 1 1 340px; min-width: 300px; }
+  .nm { font-size: 14px; font-weight: 700; line-height: 1.4; }
+  .stepno { display: inline-block; font-family: ui-monospace,Menlo,monospace; font-size: 10px; color: #7dd3fc; border: 1px solid rgba(125,211,252,.4); border-radius: 5px; padding: 1px 7px; margin: 6px 0 4px; }
+  .lab { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+  .det { font-size: 12px; line-height: 1.7; color: #b6c2d4; margin-top: 4px; min-height: 58px; }
+  .params { display: flex; gap: 7px; flex-wrap: wrap; margin: 10px 0 8px; }
+  .p { font-family: ui-monospace,Menlo,monospace; font-size: 10.5px; color: #a7f3d0; background: rgba(20,184,166,.12); border: 1px solid rgba(20,184,166,.35); border-radius: 6px; padding: 3px 7px; }
+  .p.w { color: #fcd34d; background: rgba(253,224,71,.1); border-color: rgba(253,224,71,.3); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .chip { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; background: #1a212c; color: #94a3b8; border: 1px solid #2a3342; cursor: pointer; user-select: none; }
+  .chip.on { background: rgba(168,85,247,.18); color: #e9d5ff; border-color: rgba(168,85,247,.55); }
+  .chip.m { font-family: ui-monospace,Menlo,monospace; font-size: 10px; }
+  .hint { font-size: 11px; color: #6f7d92; }
+  .ctl { display: flex; align-items: center; gap: 9px; margin-top: 12px; flex-wrap: wrap; }
+  .btn { font-size: 11.5px; padding: 6px 11px; border-radius: 7px; background: #1a212c; color: #cbd5e1; border: 1px solid #2a3342; cursor: pointer; user-select: none; }
+  .btn:hover { background: #222a37; }
+  .btn.primary { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.55); color: #bfdbfe; }
+  .bar { flex: 1 1 140px; height: 5px; background: #1a212c; border-radius: 999px; overflow: hidden; min-width: 110px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#3b82f6,#a855f7); transition: width .25s; }
+
+  body.embed .top { display: none; }
+  body.embed .list { display: none; }
+  body.embed .layout { min-height: 0; }
+  body.embed .wrap { padding: 10px 12px; gap: 14px; flex-wrap: nowrap; align-items: flex-start; }
+  body.embed .canvas { width: 380px; height: 268px; }
+  body.embed .nt-note { display: none; }
+  body.embed .tlab { font-size: 9.5px; }
+  body.embed .stbox { width: 124px; }
+  body.embed .info { min-width: 0; flex: 1 1 210px; }
+  body.embed .nm { font-size: 12.5px; }
+  body.embed .lab { font-size: 12px; }
+  body.embed .det { font-size: 11px; min-height: 44px; }
+  body.embed .ctl { margin-top: 9px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>结构与状态动画</h1>
+  <span class="meta" id="count"></span>
+  <span class="spacer"></span>
+  <select class="sel" id="sel"></select>
+</div>
+
+<div class="layout">
+  <div class="list" id="list"></div>
+  <div class="wrap">
+    <div class="canvas" id="canvas">
+      <svg id="svg" viewBox="0 0 520 340" preserveAspectRatio="none">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#fde047" opacity=".85"></path></marker></defs>
+        <path id="arc" d="" fill="none" stroke="rgba(253,224,71,.55)" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar2)"></path>
+      </svg>
+      <div class="tree" id="tree"></div>
+    </div>
+    <div class="info">
+      <div class="nm" id="name"></div>
+      <div class="stepno" id="stepno"></div>
+      <div class="lab" id="lab"></div>
+      <div class="det" id="det"></div>
+      <div class="params" id="params"></div>
+      <div class="hint">本课涉及的类：</div>
+      <div class="chips" id="kls"></div>
+      <div class="hint">代码里出现的方法：</div>
+      <div class="chips" id="mth"></div>
+      <div class="ctl">
+        <div class="btn" id="prev">← 上一步</div>
+        <div class="btn primary" id="play">❚❚ 暂停</div>
+        <div class="btn" id="next">下一步 →</div>
+        <div class="btn" id="replay">↺ 重放</div>
+        <div class="bar"><i id="fill"></i></div>
+        <span class="hint" id="pos"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="nest-scenes.js"></script>
+<script>
+(function () {
+  var S = window.NEST_SCENES;
+  var ids = Object.keys(S);
+  var scene = S[ids[0]];
+  var step = 0, tIn = 0, playing = true, last = null;
+  var HOLD = 2.4, BEAT = 0.9;
+
+  var el = {
+    canvas: document.getElementById('canvas'),
+    tree: document.getElementById('tree'),
+    svg: document.getElementById('svg'),
+    arc: document.getElementById('arc'),
+    name: document.getElementById('name'),
+    stepno: document.getElementById('stepno'),
+    lab: document.getElementById('lab'),
+    det: document.getElementById('det'),
+    params: document.getElementById('params'),
+    kls: document.getElementById('kls'),
+    mth: document.getElementById('mth'),
+    fill: document.getElementById('fill'),
+    pos: document.getElementById('pos'),
+    list: document.getElementById('list'),
+    sel: document.getElementById('sel'),
+    count: document.getElementById('count'),
+  };
+  el.count.textContent = '容器树 14 课 + 状态机 2 课 · 逐层展开 / 逐状态跳转';
+
+  ids.forEach(function (k) {
+    var s = S[k];
+    var it = document.createElement('div');
+    it.className = 'item';
+    it.innerHTML = '<span class="i">' + k.replace(/^s/, '') + '</span><span>' + s.n + '</span>';
+    it.onclick = function () { go(k, 0); };
+    el.list.appendChild(it);
+    var op = document.createElement('option');
+    op.value = k; op.textContent = k + ' · ' + s.n;
+    el.sel.appendChild(op);
+  });
+  el.sel.onchange = function () { go(this.value, 0); };
+
+  var tok = document.createElement('div'); tok.className = 'tok'; el.canvas.appendChild(tok); el.tok = tok;
+  var nodeEls = {};   // tree: id -> el ; state: index -> el
+  var geom = [];      // state 中心坐标
+
+  /* ---------- 容器树 ---------- */
+  function buildTree() {
+    el.tree.innerHTML = '';
+    var kids = {};
+    scene.ns.forEach(function (n) { (kids[n[2] || '#'] = kids[n[2] || '#'] || []).push(n); });
+    nodeEls = {};
+    function make(n) {
+      var box = document.createElement('div');
+      box.className = 'tbox d' + (n[4] % 6);
+      box.innerHTML = '<div class="ttop"><span class="tid">' + n[0] + '</span>' +
+        '<span class="tlab">' + n[1] + '</span><span class="tlv">L' + n[4] + '</span></div>' +
+        (n[3] ? '<div class="nt-note">' + n[3] + '</div>' : '');
+      var ch = kids[n[0]] || [];
+      if (ch.length) {
+        var kd = document.createElement('div'); kd.className = 'tkids';
+        ch.forEach(function (c) { kd.appendChild(make(c)); });
+        box.appendChild(kd);
+      }
+      box.onclick = function () {
+        var i = scene.s.findIndex(function (s2) { return s2[2].indexOf(n[0]) >= 0; });
+        if (i >= 0) { step = i; tIn = 0; render(); }
+      };
+      nodeEls[n[0]] = box;
+      return box;
+    }
+    (kids['#'] || []).forEach(function (n) { el.tree.appendChild(make(n)); });
+  }
+
+  /* ---------- 状态机 ---------- */
+  function buildState() {
+    el.tree.innerHTML = '';
+    nodeEls = {};
+    var n = scene.ns.length;
+    var W = el.canvas.clientWidth, H = el.canvas.clientHeight;
+    el.svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    geom = [];
+    for (var i = 0; i < n; i++) {
+      var x, y;
+      if (n <= 3) { x = W * (i + 0.5) / n; y = H * 0.5; }
+      else { x = W * ((i % 2) + 1) / 3; y = H * (Math.floor(i / 2) + 1) / (Math.ceil(n / 2) + 1); }
+      geom.push([x, y]);
+      var b = document.createElement('div');
+      b.className = 'stbox s' + (i % 4);
+      b.style.left = x + 'px'; b.style.top = y + 'px';
+      b.innerHTML = '<div class="sl">' + scene.ns[i][1] + '</div>' + (scene.ns[i][3] ? '<div class="sn">' + scene.ns[i][3] + '</div>' : '');
+      b.onclick = function (idx) {
+        return function () {
+          var k = scene.s.findIndex(function (s2) {
+            return scene.ns[s2[2][0]] && (scene.ns[s2[2][0]][0] === scene.ns[idx][0] || scene.ns[s2[2][1] || 0][0] === scene.ns[idx][0]);
+          });
+          if (k >= 0) { step = k; tIn = 0; render(); }
+        };
+      }(i);
+      el.canvas.appendChild(b);
+      nodeEls[i] = b;
+    }
+  }
+
+  function render() {
+    var s = scene.s[step] || scene.s[0];
+    el.name.textContent = scene.i + ' · ' + scene.n;
+    el.stepno.textContent = '第 ' + (step + 1) + ' / ' + scene.s.length + ' 步 · ' + (scene.k === 'tree' ? '容器树' : '状态机');
+    el.lab.textContent = s[0];
+    el.det.textContent = s[1];
+
+    var k = Math.min(1, tIn / BEAT);
+
+    if (scene.k === 'tree') {
+      el.arc.setAttribute('d', '');
+      el.tok.style.opacity = 0;
+      Object.keys(nodeEls).forEach(function (id) {
+        nodeEls[id].classList.toggle('hl', s[2].indexOf(id) >= 0);
+        nodeEls[id].classList.toggle('dim', s[2].indexOf(id) < 0 && s[2].length > 0);
+      });
+      var cur = scene.ns.filter(function (n) { return n[0] === s[2][0]; })[0] || scene.ns[0];
+      var sibs = scene.ns.filter(function (n) { return (n[2] || '') === (cur[2] || ''); });
+      el.params.innerHTML =
+        '<span class="p w">节点 ' + cur[0] + '</span>' +
+        '<span class="p">层级深度 L' + cur[4] + '</span>' +
+        '<span class="p">父容器 ' + (cur[6] || '（根）') + '</span>' +
+        '<span class="p">同层第 ' + (cur[5] + 1) + ' / ' + sibs.length + ' 个</span>' +
+        '<span class="p">整树 ' + scene.ns.length + ' 节点</span>' +
+        '<span class="p">进度 ' + Math.round((step + 1) / scene.s.length * 100) + '%</span>';
+    } else {
+      var idx = s[2] || [];
+      var i0 = scene.ns.findIndex(function (n) { return n[0] === idx[0]; });
+      var i1 = idx[1] ? scene.ns.findIndex(function (n) { return n[0] === idx[1]; }) : -1;
+      NodeList.prototype.forEach.call(el.canvas.querySelectorAll('.stbox'), function (b2) { b2.classList.remove('on', 'dim'); });
+      Object.keys(nodeEls).forEach(function (i2) {
+        nodeEls[i2].classList.remove('on', 'dim');
+        var ii = Number(i2);
+        if (ii === i0) nodeEls[i2].classList.add('on');
+        else if (ii === i1) nodeEls[i2].classList.add('dim');
+        else nodeEls[i2].classList.add('dim');
+      });
+      var p0 = geom[i0] || [0, 0], p1 = geom[i1] || p0;
+      if (i1 >= 0) {
+        var ctrl = [(p0[0] + p1[0]) / 2 + (p1[1] - p0[1]) * 0.2, (p0[1] + p1[1]) / 2 - (p1[0] - p0[0]) * 0.2];
+        el.arc.setAttribute('d', 'M' + p0[0] + ',' + p0[1] + ' Q' + ctrl[0] + ',' + ctrl[1] + ' ' + p1[0] + ',' + p1[1]);
+        var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        el.tok.style.left = ((1 - e) * (1 - e) * p0[0] + 2 * (1 - e) * e * ctrl[0] + e * e * p1[0]) + 'px';
+        el.tok.style.top = ((1 - e) * (1 - e) * p0[1] + 2 * (1 - e) * e * ctrl[1] + e * e * p1[1]) + 'px';
+        el.tok.style.opacity = k >= 1 ? 0 : 1;
+      } else {
+        el.arc.setAttribute('d', '');
+        el.tok.style.opacity = 0;
+      }
+      el.params.innerHTML =
+        '<span class="p w">当前状态 ' + (scene.ns[i0] ? scene.ns[i0][1] : '?') + '</span>' +
+        (i1 >= 0 ? '<span class="p w">迁移到 ' + scene.ns[i1][1] + '</span>' : '<span class="p">留在本状态</span>') +
+        '<span class="p">共 ' + scene.ns.length + ' 个状态</span>' +
+        '<span class="p">第 ' + (step + 1) + ' 次迁移</span>' +
+        '<span class="p">进度 ' + Math.round((step + 1) / scene.s.length * 100) + '%</span>';
+    }
+
+    el.fill.style.width = ((step + (playing ? Math.min(1, tIn / (HOLD + BEAT)) : 0)) / scene.s.length * 100) + '%';
+    el.pos.textContent = (step + 1) + '/' + scene.s.length;
+    Array.prototype.forEach.call(el.list.children, function (c, i) { c.classList.toggle('on', ids[i] === scene.i); });
+  }
+
+  function build() {
+    // 清掉上一课的状态盒
+    Array.prototype.forEach.call(el.canvas.querySelectorAll('.stbox'), function (b) { b.remove(); });
+    el.arc.setAttribute('d', '');
+    if (scene.k === 'tree') buildTree(); else buildState();
+    el.kls.innerHTML = '';
+    (scene.kls || []).forEach(function (k) {
+      var c = document.createElement('div'); c.className = 'chip'; c.textContent = k[0]; c.title = k[1] || '';
+      c.onclick = function () { c.classList.toggle('on'); };
+      el.kls.appendChild(c);
+    });
+    el.mth.innerHTML = '';
+    (scene.m || []).forEach(function (m) {
+      var c = document.createElement('div'); c.className = 'chip m'; c.textContent = m + '()';
+      el.mth.appendChild(c);
+    });
+  }
+
+  function go(key, st) {
+    if (!S[key]) return;
+    scene = S[key]; step = st || 0; tIn = 0;
+    el.sel.value = key;
+    build();
+    render();
+  }
+
+  function loop(ts) {
+    if (last === null) last = ts;
+    var dt = Math.min(0.06, (ts - last) / 1000);
+    last = ts;
+    if (playing) {
+      tIn += dt;
+      if (tIn >= BEAT + HOLD) { tIn = 0; step = (step + 1) % scene.s.length; }
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  var q = new URLSearchParams(location.search);
+  if (q.get('embed') !== null) document.body.classList.add('embed');
+  var want = q.get('id');
+  go(S[want] ? want : ids[0], 0);
+  if (q.get('t') !== null) { playing = false; el.play.textContent = '▶ 播放'; }
+
+  document.getElementById('prev').onclick = function () { step = Math.max(0, step - 1); tIn = 0; render(); };
+  document.getElementById('next').onclick = function () { step = Math.min(scene.s.length - 1, step + 1); tIn = 0; render(); };
+  document.getElementById('play').onclick = function () {
+    playing = !playing;
+    this.textContent = playing ? '❚❚ 暂停' : '▶ 播放';
+    this.classList.toggle('primary', !playing);
+    last = null;
+  };
+  document.getElementById('replay').onclick = function () { step = 0; tIn = 0; playing = true; document.getElementById('play').textContent = '❚❚ 暂停'; };
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
