@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分屏 · PIP · 自由窗口 —— 一个 Task 换 bounds 的四个瞬间</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --line: #262b36;
+    --ink: #e6edf7;
+    --dim: #8b97ab;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --orange: #f97316;
+    --purple: #a855f7;
+  }
+  body {
+    background: radial-gradient(1200px 600px at 20% -10%, #1b2130 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    padding: 26px 28px 34px;
+  }
+  .head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .head h1 { font-size: 19px; letter-spacing: .4px; }
+  .head .sub { font-size: 12px; color: var(--dim); }
+  .main { display: flex; gap: 26px; margin-top: 18px; align-items: flex-start; flex-wrap: wrap; }
+
+  /* ── 设备 ── */
+  .device {
+    width: 268px; height: 470px; flex: 0 0 auto;
+    background: #05070b; border-radius: 20px; padding: 9px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.5), inset 0 0 0 1px #2c323d;
+    position: relative;
+  }
+  .scr { position: relative; width: 100%; height: 100%; background: #0d1219; border-radius: 13px; overflow: hidden; }
+  .sb { height: 20px; background: #0a0e14; display: flex; align-items: center; justify-content: space-between; padding: 0 9px; font-size: 9px; color: #66748a; letter-spacing: .4px; }
+  .stage-box {
+    position: absolute; left: 3px; top: 24px; right: 3px; bottom: 3px; pointer-events: none;
+    border: 1.2px dashed rgba(148,163,184,.55); border-radius: 8px;
+    font-size: 8px; color: #94a3b8; padding: 2px 5px; z-index: 1;
+    background: rgba(148,163,184,.06); transition: opacity .3s;
+  }
+  .win {
+    position: absolute; border-radius: 7px; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    will-change: left, top, width, height;
+  }
+  .win .n { font-weight: 700; font-size: 12px; }
+  .win .m { font-size: 9px; color: rgba(226,232,240,.75); margin-top: 3px; }
+  .win .bd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 8px; color: rgba(226,232,240,.5); margin-top: 4px; }
+  .A { background: linear-gradient(160deg, rgba(59,130,246,.30), rgba(59,130,246,.14)); border: 1.5px solid var(--blue); }
+  .B { background: linear-gradient(160deg, rgba(34,197,94,.30), rgba(34,197,94,.13)); border: 1.5px solid var(--green); }
+  .Bpip { background: linear-gradient(160deg, rgba(249,115,22,.35), rgba(249,115,22,.15)); border: 1.5px solid var(--orange); box-shadow: 0 8px 22px rgba(249,115,22,.3); }
+  .Bfree { background: linear-gradient(160deg, rgba(168,85,247,.32), rgba(168,85,247,.14)); border: 1.5px solid var(--purple); }
+  .handle { position: absolute; width: 8px; height: 8px; border-radius: 2px; background: var(--purple); z-index: 6; box-shadow: 0 0 0 2px rgba(168,85,247,.25); }
+  .divider { position: absolute; width: 4px; top: 0; bottom: 0; background: rgba(148,163,184,.6); border-radius: 2px; z-index: 4; display: none; }
+  .divider::after { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 16px; height: 34px; border-radius: 8px; background: #0a0e14; border: 1px solid #334155; }
+
+  /* ── 右侧信息 ── */
+  .info { flex: 1 1 420px; min-width: 380px; }
+  .phase-title { font-size: 15px; font-weight: 700; line-height: 1.5; min-height: 46px; }
+  .phase-title em { font-style: normal; color: #60a5fa; }
+  .chips { display: flex; gap: 6px; margin: 8px 0 14px; flex-wrap: wrap; }
+  .chip {
+    font-size: 11px; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+    background: #1b2029; color: #9aa7bb; border: 1px solid #2a3140; user-select: none;
+    transition: all .18s;
+  }
+  .chip:hover { border-color: #3d4757; color: #cbd5e1; }
+  .chip.on { background: rgba(59,130,246,.16); color: #93c5fd; border-color: rgba(59,130,246,.6); }
+
+  .tree { font-size: 12px; }
+  .node {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 7px;
+    background: var(--panel); border: 1px solid var(--line); margin-bottom: 6px;
+    transition: border-color .18s, box-shadow .18s, background .18s;
+  }
+  .node b { font-size: 11.5px; }
+  .node .b { margin-left: auto; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; color: #94a3b8; }
+  .node.t2 { margin-left: 18px; }
+  .node.on { border-color: rgba(59,130,246,.65); box-shadow: 0 0 0 3px rgba(59,130,246,.1); background: #1a2231; }
+  .node.empty { opacity: .45; }
+
+  .code {
+    margin-top: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.85;
+    background: #0b0f16; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; color: #cbd5e1;
+    min-height: 86px; white-space: pre-wrap;
+  }
+  .code .k { color: #7dd3fc; }
+  .code .v { color: #fdba74; }
+  .code .c { color: #64748b; }
+  .note { margin-top: 10px; font-size: 11.5px; color: var(--dim); line-height: 1.75; min-height: 40px; }
+
+  /* ── 控制条 ── */
+  .ctl { margin-top: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    font-size: 12px; padding: 7px 14px; border-radius: 8px; cursor: pointer; user-select: none;
+    background: #1b2029; color: #cbd5e1; border: 1px solid #2a3140; transition: all .18s;
+  }
+  .btn:hover { background: #222836; }
+  .btn.primary { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.55); color: #bfdbfe; }
+  .bar { flex: 1 1 220px; height: 6px; background: #1b2029; border-radius: 999px; overflow: hidden; min-width: 180px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3b82f6, #a855f7); border-radius: 999px; }
+  .tick { font-size: 10.5px; color: #66748a; font-family: ui-monospace, Menlo, monospace; }
+
+  .foot { margin-top: 22px; font-size: 12px; color: var(--dim); line-height: 1.9; border-top: 1px solid var(--line); padding-top: 14px; max-width: 980px; }
+  .foot b { color: #cbd5e1; }
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>分屏 · PIP · 自由窗口</h1>
+  <span class="sub">同一个 Task,只换 bounds + windowingMode + 在容器树里的位置</span>
+</div>
+
+<div class="main">
+  <div class="device">
+    <div class="scr" id="scr">
+      <div class="sb"><span>9:41</span><span id="sbMode">fullscreen</span></div>
+      <div class="stage-box" id="stageBox">Stage (multi-window)</div>
+      <div class="win A" id="winA"><div class="n">Task A</div><div class="m" id="mA">全屏</div><div class="bd" id="bA2">0,0,全屏</div></div>
+      <div class="win B" id="winB"><div class="n">Task B</div><div class="m" id="mB">分屏</div><div class="bd" id="bB2">—</div></div>
+      <div class="divider" id="divider"></div>
+      <div class="handle" id="h1"></div><div class="handle" id="h2"></div>
+      <div class="handle" id="h3"></div><div class="handle" id="h4"></div>
+    </div>
+  </div>
+
+  <div class="info">
+    <div class="phase-title" id="phaseTitle"></div>
+    <div class="chips" id="chips"></div>
+    <div class="tree">
+      <div class="node" id="nStage"><b>Stage</b><span style="color:#64748b;font-size:10.5px">display 之下唯一的容器</span><span class="b" id="bStage">fullscreen</span></div>
+      <div class="node t2" id="nA"><b>Task A</b><span class="b" id="bA">w 100%</span></div>
+      <div class="node t2" id="nB"><b>Task B</b><span class="b" id="bB">未创建</span></div>
+    </div>
+    <div class="code" id="code"></div>
+    <div class="note" id="note"></div>
+    <div class="ctl">
+      <div class="btn primary" id="btnPlay">▶ 播放</div>
+      <div class="btn" id="btnReplay">↺ 重播</div>
+      <div class="bar"><i id="barFill"></i></div>
+      <span class="tick" id="tick">0.0s</span>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <b>一句话：</b>用户点「分屏 / 小窗 / 自由窗口」，系统里都是 <b>WindowContainerTransaction.setBounds()</b> + 一次 <b>applyTransaction()</b>，差别只在给的 bounds 与 windowingMode。<br>
+  <b>反过来，被 ROM 挡掉的也是这里：</b>supportsFreeform 被裁或 multi-window feature 被禁，请求一样发出去，容器树却不会变。
+</div>
+
+<script>
+(function () {
+  var PHASES = [
+    { t: 0.0, dur: 1.6, key: 'full',  chip: '① 全屏' },
+    { t: 1.6, dur: 1.5, key: 'split', chip: '② 切分屏' },
+    { t: 3.1, dur: 1.4, key: 'drag',  chip: '③ 拖分界' },
+    { t: 4.5, dur: 1.6, key: 'pip',   chip: '④ 缩 PIP' },
+    { t: 6.1, dur: 1.2, key: 'move',  chip: '⑤ 拖 PIP' },
+    { t: 7.3, dur: 1.7, key: 'free',  chip: '⑥ 自由窗口' },
+    { t: 9.0, dur: 2.0, key: 'sum',   chip: '⑦ 小结' }
+  ];
+  var TOTAL = 11.0;
+  var AREA = { top: 20, bottom: 0, left: 0, right: 0 }; // 百分比死区（状态栏）
+
+  var scr = document.getElementById('scr');
+  var winA = document.getElementById('winA');
+  var winB = document.getElementById('winB');
+  var divider = document.getElementById('divider');
+  var stageBox = document.getElementById('stageBox');
+  var handles = ['h1', 'h2', 'h3', 'h4'].map(function (id) { return document.getElementById(id); });
+
+  var ui = {
+    title: document.getElementById('phaseTitle'),
+    code: document.getElementById('code'),
+    note: document.getElementById('note'),
+    sb: document.getElementById('sbMode'),
+    mA: document.getElementById('mA'),
+    mB: document.getElementById('mB'),
+    bA2: document.getElementById('bA2'),
+    bB2: document.getElementById('bB2'),
+    bStage: document.getElementById('bStage'),
+    bA: document.getElementById('bA'),
+    bB: document.getElementById('bB'),
+    nA: document.getElementById('nA'),
+    nB: document.getElementById('nB'),
+    nStage: document.getElementById('nStage'),
+    bar: document.getElementById('barFill'),
+    tick: document.getElementById('tick'),
+    chips: document.getElementById('chips')
+  };
+
+  var chips = PHASES.map(function (p, i) {
+    var el = document.createElement('div');
+    el.className = 'chip';
+    el.textContent = p.chip;
+    el.onclick = function () { seek(p.t + 0.02); };
+    ui.chips.appendChild(el);
+    return el;
+  });
+
+  function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // 状态：屏幕内坐标全部用百分比（相对 .scr 可用区）
+  function stateAt(time) {
+    var p = PHASES[0];
+    for (var i = 0; i < PHASES.length; i++) if (time >= PHASES[i].t) p = PHASES[i];
+    var local = Math.min(1, Math.max(0, (time - p.t) / p.dur));
+    var e = ease(local);
+    var s = { mode: 'fullscreen', showB: false, A: { l: 0, t: 0, w: 100, h: 100 }, B: null, cls: 'B', handles: false, divider: 0, pipMove: 0 };
+
+    if (p.key === 'full') {
+      s.mode = 'fullscreen';
+    } else if (p.key === 'split') {
+      var frac = lerp(100, 33.3, e);                       // B 从右推入，A 收窄
+      s.mode = 'split'; s.showB = true;
+      s.A = { l: 0, t: 0, w: frac, h: 100 };
+      s.B = { l: frac, t: 0, w: 100 - frac, h: 100 };
+      s.divider = frac;
+    } else if (p.key === 'drag') {
+      var frac2 = lerp(33.3, 41.7, e);
+      s.mode = 'split'; s.showB = true;
+      s.A = { l: 0, t: 0, w: frac2, h: 100 };
+      s.B = { l: frac2, t: 0, w: 100 - frac2, h: 100 };
+      s.divider = frac2;
+    } else if (p.key === 'pip') {
+      s.mode = 'pip'; s.showB = true; s.cls = 'Bpip';
+      var w = lerp(66.7, 33, e), h = lerp(100, 26, e);
+      var l = lerp(33.3, 64, e), t = lerp(0, 72, e);
+      s.A = { l: 0, t: 0, w: 100, h: 100 };
+      s.B = { l: l, t: t, w: w, h: h };
+    } else if (p.key === 'move') {
+      s.mode = 'pip'; s.showB = true; s.cls = 'Bpip';
+      s.A = { l: 0, t: 0, w: 100, h: 100 };
+      s.B = { l: lerp(64, 8, e), t: lerp(72, 8, e), w: 33, h: 26 };
+      s.pipMove = e;
+    } else if (p.key === 'free') {
+      s.mode = 'freeform'; s.showB = true; s.cls = 'Bfree'; s.handles = e > 0.55;
+      s.A = { l: 0, t: 0, w: 100, h: 100 };
+      s.B = {
+        l: lerp(8, 19, e), t: lerp(8, 21, e),
+        w: lerp(33, 62, e), h: lerp(26, 58, e)
+      };
+    } else {
+      s.mode = 'pivot'; // 小结：三种模式并排闪回
+      var cycle = Math.floor((time - p.t) / 0.5) % 3;
+      if (cycle === 0) { s.mode = 'split'; s.showB = true; s.A = { l: 0, t: 0, w: 33.3, h: 100 }; s.B = { l: 33.3, t: 0, w: 66.7, h: 100 }; s.divider = 33.3; }
+      if (cycle === 1) { s.mode = 'pip'; s.showB = true; s.cls = 'Bpip'; s.A = { l: 0, t: 0, w: 100, h: 100 }; s.B = { l: 64, t: 72, w: 33, h: 26 }; }
+      if (cycle === 2) { s.mode = 'freeform'; s.showB = true; s.cls = 'Bfree'; s.handles = true; s.A = { l: 0, t: 0, w: 100, h: 100 }; s.B = { l: 19, t: 21, w: 62, h: 58 }; }
+    }
+    s.phase = p;
+    return s;
+  }
+
+  function place(el, r) {
+    el.style.left = r.l + '%';
+    el.style.top = (AREA.top + r.t * (100 - AREA.top) / 100) + '%';
+    el.style.width = r.w + '%';
+    el.style.height = (r.h * (100 - AREA.top) / 100) + '%';
+  }
+
+  var TEXT = {
+    full: {
+      t: '① 全屏：A 的 bounds 就等于整块屏',
+      code: 'windowingMode = <span class="k">WINDOWING_MODE_FULLSCREEN</span>\n<span class="c">// 没有特殊处理：bounds 铺满 display 而已</span>',
+      note: '全屏不是「另一种窗口」，只是 bounds 占满。所以切去分屏时窗口不用重建，App 也不会重启。'
+    },
+    split: {
+      t: '② 切分屏：一次事务里把 A 收到 <em>1/3</em>，B 占 2/3',
+      code: 'wct.setBounds(taskA, <span class="v">leftBounds</span>)\nwct.setBounds(taskB, <span class="v">rightBounds</span>)\nwct.applyTransaction()   <span class="c">// 一次原子提交</span>',
+      note: '两次独立提交之间会插进别的任务调度，最后可能只有一个进了分屏——这就是「分了但没分成功」的常见原因。'
+    },
+    drag: {
+      t: '③ 拖分界线：改的只是两个 bounds 的边界值',
+      code: 'wct.setBounds(taskA, <span class="v">w = 41.7%</span>)\nwct.setBounds(taskB, <span class="v">w = 58.3%</span>)\n<span class="c">// 容器不重建，只发配置变化</span>',
+      note: '拖动手感取决于合成与重绘，不是「换窗口」；两边 App 收到的都是新的 Configuration。'
+    },
+    pip: {
+      t: '④ PIP：B 缩到小 bounds，同时<em>抬到 A 之上</em>',
+      code: 'windowingMode = <span class="v">PIP</span>\nwct.setBounds(taskB, <span class="v">小块 Rect</span>)   <span class="c">// 尺寸</span>\n<span class="c">// 在 Stage 里的顺序后移 = 压在 A 上面</span>',
+      note: 'A 既没销毁也没暂停绘制，所以 PIP 底下那层还在动——这才是「小窗里继续放视频」的底层原因。'
+    },
+    move: {
+      t: '⑤ 拖 PIP：只挪 <em>x / y</em>，宽高一个数都不改',
+      code: 'wct.setBounds(taskB, <span class="v">x−Δ, y−Δ, w, h 不变</span>)',
+      note: 'PIP 能随手拖，是因为它和普通窗口一样吃 bounds；系统只额外限制它不许被别的窗口盖住。'
+    },
+    free: {
+      t: '⑥ 自由窗口：同一块 bounds，想多大就多大',
+      code: 'windowingMode = <span class="v">FREEFORM</span>\nwct.setBounds(taskB, <span class="v">任意 Rect</span>)\n<span class="c">// 带标题栏、四角手柄、关闭键</span>',
+      note: '自由窗口等于把桌面那套搬进车机：位置、大小、层级全由用户直接定，App 只能接受。'
+    },
+    sum: {
+      t: '⑦ 收束：<em>模式 = bounds + windowingMode + 容器树里的位置</em>',
+      code: 'setBounds(Task, Rect)\n+ windowingMode\n+ 在 Stage 里的先后顺序（= Z 序）',
+      note: '所以问「这台车支不支持分屏」，本质是问这三点能不能被改；被 ROM 裁掉的，也一定是这三点里的一条。'
+    }
+  };
+
+  function render(s) {
+    var key = s.phase.key;
+    var txt = TEXT[key] || TEXT.full;
+    ui.title.innerHTML = txt.t;
+    ui.code.innerHTML = txt.code;
+    ui.note.textContent = txt.note;
+    ui.sb.textContent = s.mode;
+
+    place(winA, s.A);
+    ui.bA2.textContent = 'w ' + Math.round(s.A.w) + '%';
+    if (s.showB && s.B) {
+      winB.style.display = 'flex';
+      winB.className = 'win ' + s.cls;
+      place(winB, s.B);
+      ui.bB2.textContent = 'w ' + Math.round(s.B.w) + '%  h ' + Math.round(s.B.h) + '%';
+    } else {
+      winB.style.display = 'none';
+      ui.bB2.textContent = '—';
+    }
+
+    ui.mA.textContent = s.mode === 'split' ? '左 ' + Math.round(s.A.w) + '%' :
+      s.mode === 'pip' || s.mode === 'freeform' ? '全屏（在底下继续画）' : 'windowingMode = 1 · 全屏';
+    ui.mB.textContent = s.mode === 'split' ? '右 ' + Math.round(s.B.w) + '% · SECONDARY' :
+      s.mode === 'pip' ? 'PIP · 可拖动' : 'FREEFORM · 可缩放';
+
+    stageBox.style.opacity = (s.mode === 'fullscreen') ? '0' : '1';
+    stageBox.textContent = s.mode === 'pip' ? 'Stage（B 在 A 之上）' : 'Stage (multi-window)';
+
+    divider.style.display = s.mode === 'split' ? 'block' : 'none';
+    if (s.mode === 'split') divider.style.left = (s.divider - 0.5) + '%';
+
+    // 手柄
+    handles.forEach(function (h) { h.style.display = s.handles ? 'block' : 'none'; });
+    if (s.handles && s.B) {
+      var top = AREA.top + s.B.t * (100 - AREA.top) / 100;
+      var hh = s.B.h * (100 - AREA.top) / 100;
+      var setH = function (h, l, t) { h.style.left = l + '%'; h.style.top = t + '%'; };
+      setH(handles[0], s.B.l - 0.6, top - 0.6);
+      setH(handles[1], s.B.l + s.B.w - 0.6, top - 0.6);
+      setH(handles[2], s.B.l - 0.6, top + hh - 0.4);
+      setH(handles[3], s.B.l + s.B.w - 0.6, top + hh - 0.4);
+    }
+
+    // 容器树
+    ui.bStage.textContent = s.mode;
+    ui.bA.textContent = 'w ' + Math.round(s.A.w) + '%';
+    ui.bB.textContent = !s.showB ? '未创建' :
+      s.mode === 'split' ? 'w ' + Math.round(s.B.w) + '%  SECONDARY' :
+      s.mode === 'pip' ? 'w 33% h 26%  PIP' : 'w 62% h 58%  FREEFORM';
+    ui.nB.classList.toggle('empty', !s.showB);
+    ui.nA.classList.remove('on'); ui.nB.classList.remove('on'); ui.nStage.classList.remove('on');
+    (s.mode === 'split' ? ui.nA : s.mode === 'fullscreen' ? ui.nA : ui.nB).classList.add('on');
+    ui.nStage.classList.add('on');
+
+    // 进度
+    ui.bar.style.width = (time / TOTAL * 100) + '%';
+    ui.tick.textContent = time.toFixed(1) + 's';
+    chips.forEach(function (c, i) { c.classList.toggle('on', PHASES[i] === s.phase); });
+  }
+
+  var time = 0;
+  var playing = true;
+  var last = null;
+
+  // 支持 ?t=5.3 直接停在第 5.3 秒（方便截图与讲解）
+  var seekParam = new URLSearchParams(location.search).get('t');
+  if (seekParam !== null) {
+    time = Math.max(0, Math.min(TOTAL - 0.01, parseFloat(seekParam) || 0));
+    playing = false;
+  }
+
+  function loop(ts) {
+    if (last === null) last = ts;
+    var dt = Math.min(0.06, (ts - last) / 1000);
+    last = ts;
+    if (playing) {
+      time += dt;
+      if (time >= TOTAL) time = 0;
+    }
+    render(stateAt(time));
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  function seek(t) { time = t; render(stateAt(time)); }
+
+  document.getElementById('btnPlay').onclick = function () {
+    playing = !playing;
+    this.textContent = playing ? '❚❚ 暂停' : '▶ 播放';
+    this.classList.toggle('primary', !playing);
+  };
+  document.getElementById('btnReplay').onclick = function () {
+    time = 0; playing = true;
+    document.getElementById('btnPlay').textContent = '❚❚ 暂停';
+  };
+  document.getElementById('barFill').onclick = function () { };
+
+  if (!playing) {
+    var pb = document.getElementById('btnPlay');
+    pb.textContent = '▶ 播放';
+    pb.classList.remove('primary');
+    render(stateAt(time));
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分屏 · PIP · 自由窗口 —— 31 课动画</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1017; --panel: #161b24; --line: #262d3a; --ink: #e7edf7; --dim: #8d99ad;
+    --blue: #3b82f6; --green: #22c55e; --orange: #f97316; --purple: #a855f7;
+    --teal: #14b8a6; --pink: #ec4899; --gray: #64748b;
+  }
+  body { background: var(--bg); color: var(--ink); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; min-height: 100vh; }
+
+  .top { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: #10141c; position: sticky; top: 0; z-index: 20; }
+  .top h1 { font-size: 16px; letter-spacing: .3px; }
+  .top .meta { font-size: 11.5px; color: var(--dim); }
+  .top .spacer { flex: 1; }
+  .sel { font-size: 12px; padding: 6px 10px; border-radius: 7px; background: #1b2230; color: #cbd5e1; border: 1px solid #2a3342; cursor: pointer; }
+
+  .layout { display: flex; min-height: calc(100vh - 56px); }
+
+  /* 左侧课程列表 */
+  .list { width: 232px; flex: 0 0 auto; border-right: 1px solid var(--line); padding: 10px 8px 24px; overflow-y: auto; max-height: calc(100vh - 56px); }
+  .item { display: flex; gap: 8px; padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 11.5px; line-height: 1.45; color: #9aa7bb; user-select: none; }
+  .item:hover { background: #151b25; color: #cbd5e1; }
+  .item.on { background: rgba(59,130,246,.14); color: #bfdbfe; }
+  .item .i { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: #5b6779; flex: 0 0 34px; }
+  .item.on .i { color: #60a5fa; }
+
+  /* 主舞台 */
+  .stagewrap { flex: 1; padding: 18px 22px 28px; display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .screenbox { flex: 0 0 auto; }
+  .device { position: relative; background: #05070b; border-radius: 18px; padding: 9px; box-shadow: 0 16px 40px rgba(0,0,0,.5), inset 0 0 0 1px #2c323d; }
+  .device.phone { width: 268px; height: 468px; }
+  .device.wide { width: 560px; height: 320px; border-radius: 12px; }
+  .scr { position: relative; width: 100%; height: 100%; background: #0b1017; border-radius: 12px; overflow: hidden; }
+  .sb { height: 18px; background: #080b11; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 9px; color: #5d6b80; }
+  .canvas { position: absolute; left: 0; right: 0; top: 18px; bottom: 0; }
+  .stagebox { position: absolute; left: 3px; top: 3px; right: 3px; bottom: 3px; border: 1.1px dashed rgba(148,163,184,.4); border-radius: 8px; pointer-events: none; z-index: 1; }
+  .stagebox span { position: absolute; left: 5px; top: -2px; font-size: 8px; color: #7d899b; background: rgba(11,16,23,.9); padding: 0 4px; }
+
+  .w { position: absolute; border-radius: 6px; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; will-change: left, top, width, height; }
+  .w .n { font-weight: 700; font-size: 11.5px; }
+  .w .s { font-size: 8.5px; color: rgba(226,232,240,.72); margin-top: 2px; }
+  .w.chip .n { font-size: 10px; font-weight: 600; }
+  .c-A { background: linear-gradient(160deg, rgba(59,130,246,.32), rgba(59,130,246,.14)); border: 1.4px solid var(--blue); }
+  .c-B { background: linear-gradient(160deg, rgba(34,197,94,.32), rgba(34,197,94,.14)); border: 1.4px solid var(--green); }
+  .c-P { background: linear-gradient(160deg, rgba(249,115,22,.34), rgba(249,115,22,.15)); border: 1.4px solid var(--orange); }
+  .c-F { background: linear-gradient(160deg, rgba(168,85,247,.32), rgba(168,85,247,.15)); border: 1.4px solid var(--purple); }
+  .c-Y { background: linear-gradient(160deg, rgba(20,184,166,.30), rgba(20,184,166,.13)); border: 1.4px solid var(--teal); }
+  .c-Z { background: linear-gradient(160deg, rgba(236,72,153,.30), rgba(236,72,153,.13)); border: 1.4px solid var(--pink); }
+  .c-X { background: rgba(100,116,139,.24); border: 1.4px solid var(--gray); }
+
+  .dot { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fde047; box-shadow: 0 0 0 4px rgba(253,224,71,.25); z-index: 8; transform: translate(-50%,-50%); }
+  .dotl { position: absolute; font-size: 8px; color: #fde047; background: rgba(0,0,0,.55); border: 1px solid rgba(253,224,71,.4); border-radius: 3px; padding: 0 3px; transform: translate(-50%, 8px); z-index: 9; white-space: nowrap; }
+
+  /* 右侧信息 */
+  .info { flex: 1 1 360px; min-width: 340px; }
+  .name { font-size: 15px; font-weight: 700; }
+  .cap { font-size: 12.5px; line-height: 1.75; color: #cbd5e1; margin-top: 6px; min-height: 62px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+  .chip { font-size: 10.5px; padding: 4px 9px; border-radius: 999px; background: #1a212c; color: #94a3b8; border: 1px solid #2a3342; cursor: pointer; user-select: none; }
+  .chip.on { background: rgba(59,130,246,.16); color: #93c5fd; border-color: rgba(59,130,246,.55); }
+  .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.8; background: #0a0e15; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; color: #cbd5e1; white-space: pre-wrap; min-height: 88px; }
+  .ctl { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { font-size: 11.5px; padding: 6px 12px; border-radius: 7px; background: #1a212c; color: #cbd5e1; border: 1px solid #2a3342; cursor: pointer; user-select: none; }
+  .btn:hover { background: #222a37; }
+  .btn.primary { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.55); color: #bfdbfe; }
+  .bar { flex: 1 1 160px; height: 5px; background: #1a212c; border-radius: 999px; overflow: hidden; min-width: 140px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--purple)); }
+  .tick { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: #66748a; }
+
+  /* 嵌入模式：给课站 iframe 用，去掉侧栏与顶栏 */
+  body.embed { background: #0d1017; }
+  body.embed .top { display: none; }
+  body.embed .list { display: none; }
+  body.embed .layout { min-height: 0; }
+  body.embed .stagewrap { padding: 10px 12px; gap: 14px; flex-wrap: nowrap; align-items: flex-start; }
+  body.embed .device.phone { width: 176px; height: 312px; }
+  body.embed .device.wide { width: 400px; height: 228px; }
+  body.embed .info { min-width: 0; flex: 1 1 230px; }
+  body.embed .w .n { font-size: 10px; }
+  body.embed .w .s { font-size: 7.5px; }
+  body.embed .code { min-height: 54px; line-height: 1.65; }
+  body.embed .chips { margin: 8px 0; }
+  body.embed .ctl { margin-top: 10px; }
+  body.embed .cap { min-height: 46px; font-size: 12px; }
+  body.embed .code { min-height: 64px; font-size: 10.5px; }
+  body.embed .name { font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>分屏 · PIP · 自由窗口</h1>
+  <span class="meta">阶段 6 · 31 课动画 · 一个 Task 换 bounds 的 31 种时候</span>
+  <span class="spacer"></span>
+  <select class="sel" id="sel"></select>
+</div>
+
+<div class="layout">
+  <div class="list" id="list"></div>
+  <div class="stagewrap">
+    <div class="screenbox">
+      <div class="device phone" id="device">
+        <div class="scr" id="scr">
+          <div class="sb"><span>9:41</span><span id="sbMode">手机屏</span></div>
+          <div class="canvas" id="canvas">
+            <div class="stagebox" id="stageBox"><span>Stage</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="info">
+      <div class="name" id="name"></div>
+      <div class="cap" id="cap"></div>
+      <div class="chips" id="chips"></div>
+      <div class="code" id="code"></div>
+      <div class="ctl">
+        <div class="btn primary" id="btnPlay">❚❚ 暂停</div>
+        <div class="btn" id="btnReplay">↺ 重播</div>
+        <div class="bar"><i id="barFill"></i></div>
+        <span class="tick" id="tick">0.0s</span>
+        <div class="btn" id="btnPrev">← 上一课</div>
+        <div class="btn" id="btnNext">下一课 →</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="wm-scenes.js"></script>
+<script>
+(function () {
+  var SC = window.WM_SCENES;
+  var idx = 0, time = 0, playing = true, last = null;
+
+  var el = {
+    device: document.getElementById('device'),
+    scr: document.getElementById('canvas'),
+    stageBox: document.getElementById('stageBox'),
+    sb: document.getElementById('sbMode'),
+    name: document.getElementById('name'),
+    cap: document.getElementById('cap'),
+    chips: document.getElementById('chips'),
+    code: document.getElementById('code'),
+    bar: document.getElementById('barFill'),
+    tick: document.getElementById('tick'),
+    list: document.getElementById('list'),
+    sel: document.getElementById('sel'),
+  };
+
+  // 列表 & 下拉
+  SC.forEach(function (s, i) {
+    var it = document.createElement('div');
+    it.className = 'item';
+    it.innerHTML = '<span class="i">' + s.id.replace('s6-', '6-') + '</span><span>' + s.name + '</span>';
+    it.onclick = function () { go(i, 0); };
+    el.list.appendChild(it);
+
+    var op = document.createElement('option');
+    op.value = i; op.textContent = s.id + ' · ' + s.name;
+    el.sel.appendChild(op);
+  });
+  el.sel.onchange = function () { go(parseInt(this.value, 10), 0); };
+
+  function total(s) { return s.phases.reduce(function (a, p) { return a + p.d; }, 0); }
+  function ease(t) { return t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t); }
+
+  function curPhase(s, t) {
+    var acc = 0, i = 0;
+    for (; i < s.phases.length; i++) {
+      if (t < acc + s.phases[i].d || i === s.phases.length - 1) return i;
+      acc += s.phases[i].d;
+    }
+    return s.phases.length - 1;
+  }
+
+  // 建 actor 元素
+  var nodes = {};
+  function build(s) {
+    Object.keys(nodes).forEach(function (k) { nodes[k].el.remove(); });
+    nodes = {};
+    s.actors.forEach(function (a) {
+      var d = document.createElement('div');
+      d.className = 'w c-' + a.c + (a.chip ? ' chip' : '');
+      d.innerHTML = '<div class="n">' + a.n + '</div>' + (a.sub ? '<div class="s">' + a.sub + '</div>' : '');
+      el.scr.appendChild(d);
+      nodes[a.k] = { el: d, a: a };
+    });
+    // dots
+    if (s.dots) {
+      s.dots.forEach(function (dt) {
+        var p = document.createElement('div'); p.className = 'dot';
+        var l = document.createElement('div'); l.className = 'dotl'; l.textContent = dt[3] || '';
+        p.style.display = l.style.display = 'none';
+        el.scr.appendChild(p); el.scr.appendChild(l);
+        (s._dots = s._dots || []).push({ el: p, lab: l, t: dt[0], x: dt[1], y: dt[2], d: dt[4] || 1.2, txt: dt[3] });
+      });
+    }
+    // chips
+    el.chips.innerHTML = '';
+    s.phases.forEach(function (p, i) {
+      var c = document.createElement('div');
+      c.className = 'chip';
+      c.textContent = (i + 1) + ' · ' + (p.cap.length > 14 ? p.cap.slice(0, 14) + '…' : p.cap);
+      c.onclick = function () {
+        var acc = 0; for (var k = 0; k < i; k++) acc += s.phases[k].d;
+        time = acc + 0.02; render();
+      };
+      el.chips.appendChild(c);
+    });
+  }
+
+  function frameOf(a, t) {
+    var f = a.f, i = 0;
+    if (t <= f[0][0]) return f[0];
+    for (i = 0; i < f.length - 1; i++) {
+      if (t >= f[i][0] && t <= f[i + 1][0]) {
+        var k = (t - f[i][0]) / Math.max(0.001, f[i + 1][0] - f[i][0]);
+        k = ease(k);
+        return [
+          f[i][0],
+          f[i][1] + (f[i + 1][1] - f[i][1]) * k,
+          f[i][2] + (f[i + 1][2] - f[i][2]) * k,
+          f[i][3] + (f[i + 1][3] - f[i][3]) * k,
+          f[i][4] + (f[i + 1][4] - f[i][4]) * k,
+        ];
+      }
+    }
+    return f[f.length - 1];
+  }
+
+  function render() {
+    var s = SC[idx];
+    var T = total(s);
+    if (time > T) time = 0;
+    var ph = curPhase(s, time);
+
+    el.name.textContent = s.id + ' · ' + s.name;
+    el.cap.textContent = s.phases[ph].cap;
+    el.code.textContent = s.phases[ph].code;
+    el.sb.textContent = s.mode === 'wide' ? '车机宽屏' : '手机屏';
+
+    Object.keys(nodes).forEach(function (k) {
+      var n = nodes[k], fr = frameOf(n.a, time);
+      var w = fr[3], h = fr[4];
+      if (w <= 0.5 || h <= 0.5) { n.el.style.display = 'none'; return; }
+      // 夹住边界：动画中途飞出屏幕的帧也不让窗口跑到设备屏外
+      var x = Math.max(0, Math.min(fr[1], 100 - w));
+      var y = Math.max(0, Math.min(fr[2], 100 - h));
+      n.el.style.display = 'flex';
+      n.el.style.left = x + '%';
+      n.el.style.top = y + '%';
+      n.el.style.width = w + '%';
+      n.el.style.height = h + '%';
+    });
+
+    if (s._dots) s._dots.forEach(function (d) {
+      var on = time >= d.t && time <= d.t + d.d;
+      d.el.style.display = d.lab.style.display = on ? 'block' : 'none';
+      if (!on) return;
+      d.el.style.left = d.x + '%'; d.el.style.top = d.y + '%';
+      d.lab.style.left = d.x + '%'; d.lab.style.top = d.y + '%';
+    });
+
+    el.stageBox.style.display = (s.id === 's6-01' || s.id === 's6-02' || s.id === 's6-03') ? 'none' : 'block';
+    Array.prototype.forEach.call(el.chips.children, function (c, i) { c.classList.toggle('on', i === ph); });
+
+    el.bar.style.width = (time / T * 100) + '%';
+    el.tick.textContent = time.toFixed(1) + 's / ' + T.toFixed(1) + 's';
+    Array.prototype.forEach.call(el.list.children, function (c, i) { c.classList.toggle('on', i === idx); });
+  }
+
+  function loop(ts) {
+    if (last === null) last = ts;
+    var dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+    if (playing) {
+      time += dt;
+      if (time >= total(SC[idx])) { time = 0; }
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  function go(i, t) {
+    idx = Math.max(0, Math.min(SC.length - 1, i));
+    time = t || 0;
+    el.sel.value = idx;
+    el.device.className = 'device ' + SC[idx].mode;
+    build(SC[idx]);
+    render();
+  }
+
+  // 初始化：支持 ?id=s6-14&t=2.4
+  var q = new URLSearchParams(location.search);
+  if (q.get('embed') !== null) document.body.classList.add('embed');
+  var want = q.get('id');
+  var startIdx = 0;
+  if (want) SC.forEach(function (s, i) { if (s.id === want) startIdx = i; });
+  if (q.get('t') !== null) { time = Math.max(0, parseFloat(q.get('t')) || 0); playing = false; }
+  go(startIdx, time);
+
+  document.getElementById('btnPlay').onclick = function () {
+    playing = !playing;
+    this.textContent = playing ? '❚❚ 暂停' : '▶ 播放';
+    this.classList.toggle('primary', !playing);
+    last = null;
+  };
+  document.getElementById('btnReplay').onclick = function () { time = 0; playing = true; document.getElementById('btnPlay').textContent = '❚❚ 暂停'; };
+  document.getElementById('btnPrev').onclick = function () { go(idx - 1, 0); };
+  document.getElementById('btnNext').onclick = function () { go(idx + 1, 0); };
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

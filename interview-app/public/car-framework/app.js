@@ -1080,6 +1080,16 @@
   }
 
   /* ---------- 单课 ---------- */
+  // 阶段 6 的动画入口（lab/wm.html，每课一个场景）
+  function animHtml(id) {
+    return '<div class="anim-card">' +
+      '<iframe src="lab/wm.html?embed=1&amp;id=' + id + '&amp;t=0" loading="lazy" title="' + id + ' 动画"></iframe>' +
+      '<div class="anim-cap"><span>播放 / 暂停 / 拖进度条 / 点阶段直接跳；窗口的 bounds 在设备屏里实时变形</span>' +
+      '<span class="anim-links"><a href="lab/wm.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a>' +
+      '<a href="lab/wm.html" target="_blank" rel="noopener">阶段 6 全部 31 课 →</a></span></div>' +
+      '</div>';
+  }
+
   // 「进程 · 类」速查：这课的动作落在哪个进程、由哪个类执行
   function clsHtml(cls) {
     var procs = cls.procs || [];
@@ -1167,6 +1177,7 @@
       }).join('') + '</div>');
 
     if (l.diagram) html += nfHtml(l);
+    if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
 
     if (l.deep && l.deep.length) {
