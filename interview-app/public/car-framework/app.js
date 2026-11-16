@@ -1081,12 +1081,31 @@
 
   /* ---------- 单课 ---------- */
   // 阶段 6 的动画入口（lab/wm.html，每课一个场景）
-  function animHtml(id) {
-    return '<div class="anim-card">' +
+  function animHtml(id) {    return '<div class="anim-card">' +
       '<iframe src="lab/wm.html?embed=1&amp;id=' + id + '&amp;t=0" loading="lazy" title="' + id + ' 动画"></iframe>' +
       '<div class="anim-cap"><span>播放 / 暂停 / 拖进度条 / 点阶段直接跳；窗口的 bounds 在设备屏里实时变形</span>' +
       '<span class="anim-links"><a href="lab/wm.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a>' +
       '<a href="lab/wm.html" target="_blank" rel="noopener">阶段 6 全部 31 课 →</a></span></div>' +
+      '</div>';
+  }
+
+  // 其余章节的流程动画入口（lab/flow.html，从图解步骤自动生成，424 课）
+  function flowHtml(id) {
+    return '<div class="anim-card">' +
+      '<iframe src="lab/flow.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 流程动画"></iframe>' +
+      '<div class="anim-cap"><span>消息一颗一颗飞过去：黄点是这次调用，起点是发起方、终点是接收方；参数 / 类 / 方法随步骤变</span>' +
+      '<span class="anim-links"><a href="lab/flow.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a>' +
+      '<a href="lab/flow.html" target="_blank" rel="noopener">全站 424 课流程动画 →</a></span></div>' +
+      '</div>';
+  }
+
+  // 其余章节的流程动画入口（lab/flow.html，从图解步骤自动生成，424 课）
+  function flowHtml(id) {
+    return '<div class="anim-card">' +
+      '<iframe src="lab/flow.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 流程动画"></iframe>' +
+      '<div class="anim-cap"><span>消息一颗一颗飞过去：黄点是这次调用，左侧是发起方、右侧是接收方；参数 / 类 / 方法随步骤变</span>' +
+      '<span class="anim-links"><a href="lab/flow.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a>' +
+      '<a href="lab/flow.html" target="_blank" rel="noopener">全站 424 课流程动画 →</a></span></div>' +
       '</div>';
   }
 
@@ -1178,6 +1197,7 @@
 
     if (l.diagram) html += nfHtml(l);
     if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
+    else if (l.diagram && l.diagram.kind === 'seq') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
 
     if (l.deep && l.deep.length) {
