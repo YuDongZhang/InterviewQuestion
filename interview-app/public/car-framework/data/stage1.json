@@ -266,6 +266,35 @@
           "from": 0,
           "to": 3
         }
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base",
+          "frameworks/native",
+          "frameworks/av",
+          "frameworks/base/core/java/android/app/",
+          "frameworks/base/services/core/java/com/android/server/am/"
+        ],
+        "keys": [
+          "CarService",
+          "Binder",
+          "SystemServer",
+          "SurfaceFlinger"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | head -30",
+          "adb shell dumpsys -l",
+          "adb shell getprop ro.build.version.release"
+        ],
+        "expect": [
+          "AOSP",
+          "Framework"
+        ],
+        "goal": "能画出 Android 从「手指按下」到「屏幕变化」经过的 5 层结构，并说清每层由谁负责；能说出这 4 个专题（环境、Binder、启动链、Input）各自解决什么问题、为什么必"
       }
     },
     {
@@ -459,6 +488,31 @@
             "to": 6
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/services",
+          "system/framework/framework.jar",
+          "system/app/",
+          "system/bin/"
+        ],
+        "keys": [
+          "repo",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb sync && adb shell stop && adb shell start   # 推系统镜像并重启框架"
+        ],
+        "expect": [
+          "repo",
+          "lunch"
+        ],
+        "goal": "能独立从零拉下一套可编译的 AOSP，编出能在模拟器启动的镜像；知道自己机器该开多少并发、该留多少磁盘；遇到 sync 中断、lunch 失败、内存 OOM 时能按顺序自己定位，而"
       }
     },
     {
@@ -640,6 +694,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Soong",
+          "Ninja",
+          "repo"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -830,6 +894,34 @@
           "from": 0,
           "to": 2
         }
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/res",
+          "frameworks/base/services",
+          "system/framework/framework-res.apk",
+          "system/framework/services.jar",
+          "system/framework/"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.debuggable     # 必须是 1（userdebug/eng）",
+          "adb shell getprop ro.build.type",
+          "adb root"
+        ],
+        "expect": [
+          "system.img",
+          "vendor.img"
+        ],
+        "goal": "改一处 Framework 代码后，能自己判断该编哪个模块、产物是什么、推到哪个分区、要不要重启框架；能分清「重启框架（stop/start）」和「重启设备」的差别；遇到 push"
       }
     },
     {
@@ -1012,6 +1104,34 @@
             "to": 4
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base",
+          "packages/services/Car",
+          "frameworks/base/core/java/android/os",
+          "frameworks/base/services",
+          "frameworks/base/"
+        ],
+        "keys": [
+          "SystemServer",
+          "Binder",
+          "SurfaceFlinger"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"class ActivityStarter\" frameworks/base",
+          "rg -n \"VEHICLE_PROPERTY_PERF_VEHICLE_SPEED\" packages/services/Car hardwarerg 2>/dev/null",
+          "rg -n --type java \"onTransact\\(\" frameworks/base/core/java/android/os"
+        ],
+        "expect": [
+          "idegen",
+          "aidegen"
+        ],
+        "goal": "能用 idegen 或 aidegen 在本地生成可跳转的源码工程，并知道各自适用场景；能把索引范围从「整树」收窄到「几个模块」，让 Android Studio 不再卡死；不开 "
       }
     },
     {
@@ -1194,6 +1314,31 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/services/Car/",
+          "frameworks/base/services/core/java/com/android/server/"
+        ],
+        "keys": [
+          "ActivityManagerService",
+          "WindowManagerService",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service | grep -iE \"speed|gear|PROPERTY\" | head -20",
+          "adb shell dumpsys car_service | grep -iA5 \"UxRestriction\"",
+          "adb shell cmd car_service get-property-value 0x00000400   # PERF_VEHICLE_SPEED 的 id 因版本而异"
+        ],
+        "expect": [
+          "VehicleProperty",
+          "CarUxRestriction"
+        ],
+        "goal": "拿到一句模糊需求，能拆成「数据源 → 拦截点 → 改动清单 → 验证方案」四段；能判断该改 CarService、Framework 还是 App；能在动手前说清影响面与回归范围，"
       }
     },
     {
@@ -1387,6 +1532,29 @@
             "to": 6
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "dumpsys",
+          "logcat",
+          "Binder",
+          "SurfaceFlinger"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -E \"mResumedActivity|mFocusedActivity\"",
+          "adb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\"",
+          "adb shell dumpsys car_service | grep -iE \"speed|gear|UxRestriction\" | head"
+        ],
+        "expect": [
+          "dumpsys",
+          "atrace"
+        ],
+        "goal": "能按现象选对工具：状态不对用 dumpsys，事件异常用 logcat，耗时长用 atrace/perfetto；能读懂 atrace 里 sched / binder_drive"
       }
     },
     {
@@ -1594,6 +1762,34 @@
           "from": 0,
           "to": 4
         }
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/services/core/java/com/android/server/wm/ActivityTaskManagerService.java",
+          "frameworks/base/services/core/java/com/android/server/wm/ActivityStarter.java",
+          "frameworks/base/core/java/android/app/ActivityThread.java",
+          "frameworks/base/core/java/android/app/ApplicationThread.java"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "Binder",
+          "ActivityThread",
+          "ActivityTaskManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell am start -W -n com.example.map/.MainActivity",
+          "adb logcat -b events -c",
+          "adb logcat -b events | grep -E \"am_activity_launch_time|am_proc_start|am_activity_fully_drawn\""
+        ],
+        "expect": [
+          "ATMS",
+          "ActivityStarter"
+        ],
+        "goal": "能把一次 Activity 冷启动拆成「发起 → 决策 → 拉进程 → 建实例 → 可见」五段，并说出每段由谁负责；能用 am start -W 与 trace 把耗时归到具体某一"
       }
     },
     {
@@ -1777,6 +1973,30 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/priv-app/Map/Map.apk"
+        ],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cmd package resolve-activity --brief com.example.map",
+          "adb shell dumpsys package com.example.map | grep -A3 \"android.intent.action.MAIN\"",
+          "adb logcat -b events -c"
+        ],
+        "expect": [
+          "launcher activity",
+          "resolveActivity"
+        ],
+        "goal": "能判断一个「去广告」需求应该走系统侧还是应用侧；能用命令确认目标 App 的启动 Activity 与广告 Activity 是谁；能设计一个带开关、可回退、不影响其他 App 的"
       }
     },
     {
@@ -1960,6 +2180,30 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/framework/"
+        ],
+        "keys": [
+          "adb",
+          "PackageManagerService",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root",
+          "adb remount",
+          "adb push system\\framework\\framework-res.apk /system/framework/"
+        ],
+        "expect": [
+          "AVD",
+          "qemu"
+        ],
+        "goal": "能在 Windows 上用 WSL 或 Linux 机器编出 x86_64 镜像，并用 emulator -sysdir 指向自编产物启动；能开启 -writable-system"
       }
     },
     {
@@ -2202,6 +2446,34 @@
             "se"
           ]
         }
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/apps/CarSeatMemory/privapp-permissions-carseat.xml",
+          "system/priv-app",
+          "system/privileged",
+          "packages/apps/",
+          "system/priv-app/"
+        ],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell pm path com.example.carseat                     # 是否在 /system/priv-app",
+          "adb shell dumpsys package com.example.carseat | grep -A20 \"grantedPermissions\"",
+          "adb shell cmd package list permissions | grep CAR_POWERTRAIN"
+        ],
+        "expect": [
+          "priv-app",
+          "platform 签名"
+        ],
+        "goal": "能把一个应用编成系统内置应用（priv-app）并让它真正拿到系统权限；知道 Android 10 之后 sharedUserId 的变化与 privileged 权限白名单怎么配"
       }
     }
   ]

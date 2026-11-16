@@ -238,11 +238,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：模型、模板与主机三角。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：职责三分是硬约束：应用只产出模型，主机负责渲染与交互。这条边界决定了应用代码里没有 View、没有自定义布局、没有动画。\n\n合上笔记自测：先记住没有 View 之后系统里多了什么？看主机替你做了什么 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：模型、模板与主机三角。\n\n一句话记住：职责三分是硬约束：应用只产出模型，主机负责渲染与交互。这条边界决定了应用代码里没有 View、没有自定义布局、没有动画。\n\n合上笔记自测：先记住没有 View 之后系统里多了什么？看主机替你做了什么 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「五个关键角色：CarAppService…」。\n\n真实场景：做过手机开发的人第一次写车机应用会本能地去找 setContentView——没有。车载应用库根本不给你画笔。这不是限制得太死，而是整套设计的地基：界面由主机（Host）来画，你只能提供数据模型。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「五个关键角色：CarAppService…」。\n\n真实场景：做过手机开发的人第一次写车机应用会本能地去找 setContentView——没有。车载应用库根本不给你画笔。这不是限制得太死，而是整套设计的地基：界面由主机（Host）来画，你只能提供数据模型。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -312,7 +312,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「模型、模板、主机的关系（原书 P469）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n[应用进程]                          [主机 Host]\n  模型 Model                       发现应用\n   ├ 文字 / 图片 / 颜色            管理生命周期\n   └ 点击回调                       把模型转成视图\n      |                            处理防分心约束\n      v                            适配屏幕与输入\n  模板 Template  ---------------->  渲染为车载界面\n   ├ PaneTemplate                     |\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里被问「车机应用和手机应用最大区别」，从「谁画界面」切入最有力：手机应用自己画，车机应用只给数据模型，渲染权在主机。这一句能自然引出后面所有限制的合理性。"
+          "p": "这一段是「模型、模板、主机的关系（原书 P469）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n[应用进程]                          [主机 Host]\n  模型 Model                       发现应用\n   ├ 文字 / 图片 / 颜色            管理生命周期\n   └ 点击回调                       把模型转成视图\n      |                            处理防分心约束\n      v                            适配屏幕与输入\n  模板 Template  ---------------->  渲染为车载界面\n   ├ PaneTemplate                     |\n```\n\n原书对这一段的提醒：面试里被问「车机应用和手机应用最大区别」，从「谁画界面」切入最有力：手机应用自己画，车机应用只给数据模型，渲染权在主机。这一句能自然引出后面所有限制的合理性。"
         },
         {
           "h": "压成一张对照表",
@@ -326,7 +326,17 @@
           "h": "一句话带走",
           "p": "1. 车载应用只产出模型，渲染权在主机，这是整套架构的地基。\n\n2. 主机同时承担防分心约束、屏幕适配、输入翻译三类工作。\n\n3. 所有后续限制都源于驾驶安全，理解三角关系才能理解限制。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "CarService",
+          "CarPropertyService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-02",
@@ -503,11 +513,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：CarAppService、Session、Screen、CarContext 与模板。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：四层各管一段：CarAppService 管被发现与连接，Session 管一次连接的上下文，Screen 管一个界面的内容，Template 管这一刻的显示。层次不能合并，因为生命周期长度不同。\n\n合上笔记自测：先建 Service 之后系统里多了什么？从 CarContext 取服务 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：CarAppService、Session、Screen、CarContext 与模板。\n\n一句话记住：四层各管一段：CarAppService 管被发现与连接，Session 管一次连接的上下文，Screen 管一个界面的内容，Template 管这一刻的显示。层次不能合并，因为生命周期长度不同。\n\n合上笔记自测：先建 Service 之后系统里多了什么？从 CarContext 取服务 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「为什么车载应用不能自己画界面：模型、模板与主机三角」，往下交「清单声明、应用类别与 minCarApiLevel」。\n\n真实场景：第一次看车载应用示例代码会懵：为什么要有 Service、Session、Screen 三层？直接一个 Activity 不够吗？原因是车载应用的「进程常驻」与「界面随时可能消失」这两个特性，Activity 模型表达不了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「为什么车载应用不能自己画界面：模型、模板与主机三角」，往下交「清单声明、应用类别与 minCarApiLevel」。\n\n真实场景：第一次看车载应用示例代码会懵：为什么要有 Service、Session、Screen 三层？直接一个 Activity 不够吗？原因是车载应用的「进程常驻」与「界面随时可能消失」这两个特性，Activity 模型表达不了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -577,7 +587,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四层骨架与生命周期（原书 P469–P478）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) Service：被发现\nclass HelloWorldService : CarAppService() {\n    override fun onCreateSession(): Session = HelloWorldSession()\n}\n\n// 2) Session：一次连接\nclass HelloWorldSession : Session() {\n    override fun onCreateScreen(intent: Intent): Screen = HelloWorldScreen(carContext)\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里被问「车载应用为什么不用 Activity」，答「Activity 的生命周期绑在窗口上，而车载应用需要在界面消失后仍保持 Session 存活以接收深链与语音唤起」就到位了。"
+          "p": "这一段是「四层骨架与生命周期（原书 P469–P478）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) Service：被发现\nclass HelloWorldService : CarAppService() {\n    override fun onCreateSession(): Session = HelloWorldSession()\n}\n\n// 2) Session：一次连接\nclass HelloWorldSession : Session() {\n    override fun onCreateScreen(intent: Intent): Screen = HelloWorldScreen(carContext)\n```\n\n原书对这一段的提醒：面试里被问「车载应用为什么不用 Activity」，答「Activity 的生命周期绑在窗口上，而车载应用需要在界面消失后仍保持 Session 存活以接收深链与语音唤起」就到位了。"
         },
         {
           "h": "压成一张对照表",
@@ -591,7 +601,17 @@
           "h": "一句话带走",
           "p": "1. 四层各管一段：被发现（Service）、一次连接（Session）、一个界面（Screen）、一刻显示（Template）。\n\n2. Session 比 Screen 长命，这是「切走不被杀 + 深链可唤起」的实现基础。\n\n3. Screen.invalidate 是唯一刷新入口，状态要放 Session 不放 Screen。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "ScreenManager",
+          "CarService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-03",
@@ -768,11 +788,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：清单声明、应用类别与 minCarApiLevel。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：发现机制靠 intent-filter 而非包名：主机扫的是 action=androidx.car.app.CarAppService 且带 category 的服务。少任何一个都不进目录。\n\n合上笔记自测：写 service 三要素 之后系统里多了什么？写 API 级别 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：清单声明、应用类别与 minCarApiLevel。\n\n一句话记住：发现机制靠 intent-filter 而非包名：主机扫的是 action=androidx.car.app.CarAppService 且带 category 的服务。少任何一个都不进目录。\n\n合上笔记自测：写 service 三要素 之后系统里多了什么？写 API 级别 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「五个关键角色：CarAppService…」，往下交「模板配额：5 个模板与三类特殊情形」。\n\n真实场景：应用写完了，装到车机上却根本不出现在启动器里。九成原因是清单少写了两行：action 与 category。主机靠 intent-filter 发现应用，不是靠包名扫。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「五个关键角色：CarAppService…」，往下交「模板配额：5 个模板与三类特殊情形」。\n\n真实场景：应用写完了，装到车机上却根本不出现在启动器里。九成原因是清单少写了两行：action 与 category。主机靠 intent-filter 发现应用，不是靠包名扫。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -842,7 +862,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「清单声明与类别（原书 P470–P471）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<application>\n    ...\n    <service\n        android:name=\".MyCarAppService\"\n        android:exported=\"true\"\n        android:label=\"@string/my_app_name\"\n        android:icon=\"@drawable/my_app_icon\">\n        <intent-filter>\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：这一节看似只是配置，实际是最容易出错的一环。面试里问「为什么我的车载应用不显示」，能立刻答出「查 action、category、exported 三项」的人，通常真的做过车机应用。"
+          "p": "这一段是「清单声明与类别（原书 P470–P471）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<application>\n    ...\n    <service\n        android:name=\".MyCarAppService\"\n        android:exported=\"true\"\n        android:label=\"@string/my_app_name\"\n        android:icon=\"@drawable/my_app_icon\">\n        <intent-filter>\n```\n\n原书对这一段的提醒：这一节看似只是配置，实际是最容易出错的一环。面试里问「为什么我的车载应用不显示」，能立刻答出「查 action、category、exported 三项」的人，通常真的做过车机应用。"
         },
         {
           "h": "压成一张对照表",
@@ -856,7 +876,17 @@
           "h": "一句话带走",
           "p": "1. 主机靠 intent-filter（action + category）发现应用，不靠包名扫描。\n\n2. 类别决定能力：NAVIGATION 用导航模板，POI 用地图注点模板，1.3 起废弃 PARKING/CHARGING。\n\n3. minCarApiLevel 是可见性硬门槛，与库版本是两个维度。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "CarService",
+          "CarPropertyService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-04",
@@ -1033,11 +1063,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：5 个模板与三类特殊情形。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：计量单位是模板而不是 Screen：一个 Screen 发两个模板就占两个配额。所以「把内容拆细」会更快用完配额，把相关内容合并反而安全。\n\n合上笔记自测：先数模板不数屏幕 之后系统里多了什么？找可合并的刷新 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：5 个模板与三类特殊情形。\n\n一句话记住：计量单位是模板而不是 Screen：一个 Screen 发两个模板就占两个配额。所以「把内容拆细」会更快用完配额，把相关内容合并反而安全。\n\n合上笔记自测：先数模板不数屏幕 之后系统里多了什么？找可合并的刷新 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「清单声明、应用类别与 minCarApiLevel」，往下交「屏幕栈：ScreenManager…」。\n\n真实场景：应用点了几下就被系统关掉，日志里什么都没有。原因很可能是模板配额用完了：主机只允许一个任务最多 5 个模板，超了先弹错误提示再关应用。这是车载开发最容易踩的硬墙。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「清单声明、应用类别与 minCarApiLevel」，往下交「屏幕栈：ScreenManager…」。\n\n真实场景：应用点了几下就被系统关掉，日志里什么都没有。原因很可能是模板配额用完了：主机只允许一个任务最多 5 个模板，超了先弹错误提示再关应用。这是车载开发最容易踩的硬墙。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1107,7 +1137,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「配额规则与三类特殊情形（原书 P475–P476）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 规则 1：一个任务最多 5 个模板\n# 规则 2：第 5 个模板必须是以下之一\n#   NavigationTemplate / PaneTemplate / MessageTemplate\n\n# 算例（原文）\n# 屏幕 A 发 2 个模板 -> 已用 2\n# push 屏幕 B -> 还能发 3\n# 若每个 Screen 只发 1 个模板 -> 可 push 5 个 Screen\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这一节的数字必须记牢：5 个模板、末位三种。面试里被问「车载应用为什么会被系统杀掉」，答「模板配额超限」并给出 5 这个数字，比含糊说「资源限制」强太多。"
+          "p": "这一段是「配额规则与三类特殊情形（原书 P475–P476）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 规则 1：一个任务最多 5 个模板\n# 规则 2：第 5 个模板必须是以下之一\n#   NavigationTemplate / PaneTemplate / MessageTemplate\n\n# 算例（原文）\n# 屏幕 A 发 2 个模板 -> 已用 2\n# push 屏幕 B -> 还能发 3\n# 若每个 Screen 只发 1 个模板 -> 可 push 5 个 Screen\n```\n\n原书对这一段的提醒：这一节的数字必须记牢：5 个模板、末位三种。面试里被问「车载应用为什么会被系统杀掉」，答「模板配额超限」并给出 5 这个数字，比含糊说「资源限制」强太多。"
         },
         {
           "h": "压成一张对照表",
@@ -1121,7 +1151,17 @@
           "h": "一句话带走",
           "p": "1. 配额单位是模板不是 Screen，上限 5 个，末位必须是指定三种之一。\n\n2. 刷新同类型同结构不计配额；pop 会按上次水平恢复；任务终点模板重置。\n\n3. 超配额不是降级而是被关闭应用，必须提前用调试叠加界面数清楚。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ScreenManager",
+          "CarAppService",
+          "CarPackageManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-05",
@@ -1298,11 +1338,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：ScreenManager、Action.BACK 与深链 onNewIntent。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：push 与 pop 是成对的栈操作：push 增加深度，pop 减少。返回键默认触发 pop，栈空时才退出应用。深度上限 5 意味着不能无限嵌套。\n\n合上笔记自测：先看栈顶 之后系统里多了什么？处理首次深链 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：ScreenManager、Action.BACK 与深链 onNewIntent。\n\n一句话记住：push 与 pop 是成对的栈操作：push 增加深度，pop 减少。返回键默认触发 pop，栈空时才退出应用。深度上限 5 意味着不能无限嵌套。\n\n合上笔记自测：先看栈顶 之后系统里多了什么？处理首次深链 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「模板配额：5 个模板与三类特殊情形」，往下交「媒体应用三件套：MediaBrowserServi…」。\n\n真实场景：用户从通知点进来直接落在「停车预订详情页」，按返回键应该回到哪？如果只实现了 onCreateScreen，按返回会直接退出应用——因为栈里只有一页。这就是深链场景必须预置返回栈的原因。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「模板配额：5 个模板与三类特殊情形」，往下交「媒体应用三件套：MediaBrowserServi…」。\n\n真实场景：用户从通知点进来直接落在「停车预订详情页」，按返回键应该回到哪？如果只实现了 onCreateScreen，按返回会直接退出应用——因为栈里只有一页。这就是深链场景必须预置返回栈的原因。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1372,7 +1412,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「屏幕栈与深链处理（原书 P472–P475）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 返回动作 + push 新屏幕\nval template = MessageTemplate.Builder(\"Hello world!\")\n    .setHeaderAction(Action.BACK)\n    .addAction(\n        Action.Builder()\n            .setTitle(\"Next screen\")\n            .setOnClickListener { screenManager.push(NextScreen(carContext)) }\n            .build())\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：深链的坑几乎每个车载应用都会踩一次：漏了 onNewIntent，或漏了 top 判断。前者导致通知点了没反应，后者导致连点通知堆出三层相同页面。"
+          "p": "这一段是「屏幕栈与深链处理（原书 P472–P475）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 返回动作 + push 新屏幕\nval template = MessageTemplate.Builder(\"Hello world!\")\n    .setHeaderAction(Action.BACK)\n    .addAction(\n        Action.Builder()\n            .setTitle(\"Next screen\")\n            .setOnClickListener { screenManager.push(NextScreen(carContext)) }\n            .build())\n```\n\n原书对这一段的提醒：深链的坑几乎每个车载应用都会踩一次：漏了 onNewIntent，或漏了 top 判断。前者导致通知点了没反应，后者导致连点通知堆出三层相同页面。"
         },
         {
           "h": "压成一张对照表",
@@ -1386,7 +1426,17 @@
           "h": "一句话带走",
           "p": "1. ScreenManager 是栈，push 增深、pop 减深，深度上限 5。\n\n2. 深链必须预置返回栈，否则返回即退出；onNewIntent 要先判 top 再 push。\n\n3. 栈深与模板配额是两条独立限制，设计时分开验算。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ScreenManager",
+          "ActivityTaskManagerService",
+          "ActivityThread"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-06",
@@ -1563,11 +1613,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：MediaBrowserService、onGetRoot 与 onLoadChildren。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：调用时序固定四步：onCreate 建并注册 MediaSessionCompat → onGetRoot 拿根 → onLoadChildren 拉根的子项 → 用户选可播放项时走会话回调。少任一步主机就拿不到内容或控制不了播放。\n\n合上笔记自测：先注册服务 之后系统里多了什么？onGetRoot 快速返回 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：MediaBrowserService、onGetRoot 与 onLoadChildren。\n\n一句话记住：调用时序固定四步：onCreate 建并注册 MediaSessionCompat → onGetRoot 拿根 → onLoadChildren 拉根的子项 → 用户选可播放项时走会话回调。少任一步主机就拿不到内容或控制不了播放。\n\n合上笔记自测：先注册服务 之后系统里多了什么？onGetRoot 快速返回 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「屏幕栈：ScreenManager…」，往下交「浏览树约束：4 个根标签、内容样式与元数据指示符」。\n\n真实场景：媒体应用接入车机的方式和模板应用完全不同：它不提供界面，只提供一棵内容树。主机自己来画界面。所以媒体应用的核心不是 Screen，而是 onGetRoot 与 onLoadChildren 这两个方法。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「屏幕栈：ScreenManager…」，往下交「浏览树约束：4 个根标签、内容样式与元数据指示符」。\n\n真实场景：媒体应用接入车机的方式和模板应用完全不同：它不提供界面，只提供一棵内容树。主机自己来画界面。所以媒体应用的核心不是 Screen，而是 onGetRoot 与 onLoadChildren 这两个方法。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1637,7 +1687,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「媒体浏览服务与包校验（原书 P427–P430）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 清单声明\n<service android:name=\".MyMediaBrowserService\" android:exported=\"true\">\n    <intent-filter>\n        <action android:name=\"android.media.browse.MediaBrowserService\"/>\n    </intent-filter>\n</service>\n\n# 2) onGetRoot：校验 + 快速返回\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：媒体应用与模板应用是两条完全不同的接入路径，面试里经常被混为一谈。能说清「媒体应用只提供内容树，主机自己画界面」这一点，就说明真做过车机媒体接入。"
+          "p": "这一段是「媒体浏览服务与包校验（原书 P427–P430）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 清单声明\n<service android:name=\".MyMediaBrowserService\" android:exported=\"true\">\n    <intent-filter>\n        <action android:name=\"android.media.browse.MediaBrowserService\"/>\n    </intent-filter>\n</service>\n\n# 2) onGetRoot：校验 + 快速返回\n```\n\n原书对这一段的提醒：媒体应用与模板应用是两条完全不同的接入路径，面试里经常被混为一谈。能说清「媒体应用只提供内容树，主机自己画界面」这一点，就说明真做过车机媒体接入。"
         },
         {
           "h": "压成一张对照表",
@@ -1651,7 +1701,17 @@
           "h": "一句话带走",
           "p": "1. 媒体应用只提供内容树，界面由主机绘制，接入点是 onGetRoot 与 onLoadChildren。\n\n2. onGetRoot 必须放行所有系统应用，且不能做慢操作。\n\n3. 播放控制通过 MediaSessionCompat 令牌走会话回调完成。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "ScreenManager",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-07",
@@ -1828,11 +1888,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：4 个根标签、内容样式与元数据指示符。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：rootHints 是「主机告诉你能不能」的唯一渠道：不读它就等于盲写。默认值必须自己兜底为 4 与 FLAG_BROWSABLE，因为不是所有 AAOS 版本都发送提示。\n\n合上笔记自测：先读提示 之后系统里多了什么？选内容样式 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：4 个根标签、内容样式与元数据指示符。\n\n一句话记住：rootHints 是「主机告诉你能不能」的唯一渠道：不读它就等于盲写。默认值必须自己兜底为 4 与 FLAG_BROWSABLE，因为不是所有 AAOS 版本都发送提示。\n\n合上笔记自测：先读提示 之后系统里多了什么？选内容样式 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「媒体应用三件套：MediaBrowserServi…」，往下交「进度条自动更新的三个条件与搜索结果」。\n\n真实场景：同样的内容树，在手机上显示正常，在车机上却被砍掉了两个标签页。原因是主机通过 rootHints 告诉你「最多 4 个、只要可浏览项」，你没读这个提示。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「媒体应用三件套：MediaBrowserServi…」，往下交「进度条自动更新的三个条件与搜索结果」。\n\n真实场景：同样的内容树，在手机上显示正常，在车机上却被砍掉了两个标签页。原因是主机通过 rootHints 告诉你「最多 4 个、只要可浏览项」，你没读这个提示。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1902,7 +1962,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「rootHints 与内容指示符（原书 P431–P440）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 读取根提示\noverride fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle): BrowserRoot {\n    val maximumRootChildLimit = rootHints.getInt(\n        MediaConstants.BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_LIMIT, 4)\n    val supportedRootChildFlags = rootHints.getInt(\n        MediaConstants.BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_SUPPORTED_FLAGS,\n        MediaItem.FLAG_BROWSABLE)\n    // 按这两个值分枝\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：rootHints 这一节最能体现「车机开发要看文档」：提示是主机主动给的，不读就白丢内容。面试里问「车机根菜单最多几个标签」，答 4 并说出 rootHints 的两个键名会很加分。"
+          "p": "这一段是「rootHints 与内容指示符（原书 P431–P440）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 读取根提示\noverride fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle): BrowserRoot {\n    val maximumRootChildLimit = rootHints.getInt(\n        MediaConstants.BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_LIMIT, 4)\n    val supportedRootChildFlags = rootHints.getInt(\n        MediaConstants.BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_SUPPORTED_FLAGS,\n        MediaItem.FLAG_BROWSABLE)\n    // 按这两个值分枝\n```\n\n原书对这一段的提醒：rootHints 这一节最能体现「车机开发要看文档」：提示是主机主动给的，不读就白丢内容。面试里问「车机根菜单最多几个标签」，答 4 并说出 rootHints 的两个键名会很加分。"
         },
         {
           "h": "压成一张对照表",
@@ -1916,7 +1976,17 @@
           "h": "一句话带走",
           "p": "1. rootHints 告诉根菜单的上限（4）与支持标志（FLAG_BROWSABLE），必须读且要兜底默认值。\n\n2. 只有可浏览项能做标签页，可播放项要下沉一层。\n\n3. 指示符靠 extras 常量传，浏览视图与播放视图支持的种类不同。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "ScreenManager",
+          "CarPackageManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-08",
@@ -2093,11 +2163,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：进度条自动更新的三个条件与搜索结果。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：三个条件必须同时满足：MediaItem 的 extras 有完成度、MediaMetadata 的 mediaId 与之一致、PlaybackState 的 extras 里也有同一个 mediaId。缺一条进度条就不动。\n\n合上笔记自测：先给项加完成度 之后系统里多了什么？验证自动更新 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：进度条自动更新的三个条件与搜索结果。\n\n一句话记住：三个条件必须同时满足：MediaItem 的 extras 有完成度、MediaMetadata 的 mediaId 与之一致、PlaybackState 的 extras 里也有同一个 mediaId。缺一条进度条就不动。\n\n合上笔记自测：先给项加完成度 之后系统里多了什么？验证自动更新 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「浏览树约束：4 个根标签、内容样式与元数据指示符」，往下交「导航应用的三个模板与 Surface 绘制地图」。\n\n真实场景：浏览列表里显示「播放到 25%」的进度条，用户从车机继续播放后进度条却一直停在 25%。原因不是你少写了一个接口，而是三处 ID 没对齐——三个条件缺一不可。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「浏览树约束：4 个根标签、内容样式与元数据指示符」，往下交「导航应用的三个模板与 Surface 绘制地图」。\n\n真实场景：浏览列表里显示「播放到 25%」的进度条，用户从车机继续播放后进度条却一直停在 25%。原因不是你少写了一个接口，而是三处 ID 没对齐——三个条件缺一不可。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2167,7 +2237,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「自动更新进度条的三处关联（原书 P439–P442）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 条件 1：MediaItem 的 extras 有完成度\nval mediaItemExtras = Bundle()\nmediaItemExtras.putDouble(\n    MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE, 0.25)\nval description = MediaDescriptionCompat.Builder()\n    .setMediaId(\"my-media-id\")\n    .setExtras(mediaItemExtras)\n    .build()\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这一节是全章最「工程细节」的一段：三个 ID 对齐才能自动更新。面试里问「车机浏览页进度条不动怎么查」，能立刻答出「查三个 mediaId 是否一致」是硬功夫。"
+          "p": "这一段是「自动更新进度条的三处关联（原书 P439–P442）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 条件 1：MediaItem 的 extras 有完成度\nval mediaItemExtras = Bundle()\nmediaItemExtras.putDouble(\n    MediaConstants.DESCRIPTION_EXTRAS_KEY_COMPLETION_PERCENTAGE, 0.25)\nval description = MediaDescriptionCompat.Builder()\n    .setMediaId(\"my-media-id\")\n    .setExtras(mediaItemExtras)\n    .build()\n```\n\n原书对这一段的提醒：这一节是全章最「工程细节」的一段：三个 ID 对齐才能自动更新。面试里问「车机浏览页进度条不动怎么查」，能立刻答出「查三个 mediaId 是否一致」是硬功夫。"
         },
         {
           "h": "压成一张对照表",
@@ -2181,7 +2251,17 @@
           "h": "一句话带走",
           "p": "1. 进度条自动更新靠三处 ID 对齐，缺一条就静止。\n\n2. 0.0 与 1.0 也生效，且完成度只属于浏览视图。\n\n3. 搜索要在根 extras 里声明 SEARCH_SUPPORTED，结果建议做成可浏览子树。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "ScreenManager",
+          "CarPackageManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-09",
@@ -2358,11 +2438,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：导航应用的三个模板与 Surface 绘制地图。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：三个模板对应导航的三个阶段：选路线（RoutePreview）→ 选目的地或沿途点（PlaceList）→ 正式导航（Navigation）。用错阶段会让用户困惑。\n\n合上笔记自测：声明两个权限 之后系统里多了什么？处理深色模式 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：导航应用的三个模板与 Surface 绘制地图。\n\n一句话记住：三个模板对应导航的三个阶段：选路线（RoutePreview）→ 选目的地或沿途点（PlaceList）→ 正式导航（Navigation）。用错阶段会让用户困惑。\n\n合上笔记自测：声明两个权限 之后系统里多了什么？处理深色模式 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「进度条自动更新的三个条件与搜索结果」，往下交「SurfaceCallback：可见区域…」。\n\n真实场景：导航应用是唯一能在车机上「自己画一块区域」的类别。它拿到一个 Surface，自己往上画地图。这也意味着导航应用承担了所有其他类别不用承担的渲染责任与深色模式义务。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「进度条自动更新的三个条件与搜索结果」，往下交「SurfaceCallback：可见区域…」。\n\n真实场景：导航应用是唯一能在车机上「自己画一块区域」的类别。它拿到一个 Surface，自己往上画地图。这也意味着导航应用承担了所有其他类别不用承担的渲染责任与深色模式义务。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2432,7 +2512,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「导航模板、权限与 Surface（原书 P482–P484）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 权限\n<uses-permission android:name=\"androidx.car.app.NAVIGATION_TEMPLATES\"/>\n<uses-permission android:name=\"androidx.car.app.ACCESS_SURFACE\"/>\n\n# 2) 三个导航模板\n# NavigationTemplate          有效导航期间显示地图 + 可选消息/路线方向/出行估计\n# PlaceListNavigationTemplate 显示地点列表，可在地图上绘制标记\n# RoutePreviewNavigationTemplate 显示路线列表，选中后在地图上突出显示\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：导航是车载应用里技术门槛最高的类别：既要会用模板，又要自己渲染地图，还要承担深色模式与安全合规。面试里问「导航应用和普通模板应用最大区别」，答「它是唯一能自己画 Surface 的类别」最准确。"
+          "p": "这一段是「导航模板、权限与 Surface（原书 P482–P484）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 权限\n<uses-permission android:name=\"androidx.car.app.NAVIGATION_TEMPLATES\"/>\n<uses-permission android:name=\"androidx.car.app.ACCESS_SURFACE\"/>\n\n# 2) 三个导航模板\n# NavigationTemplate          有效导航期间显示地图 + 可选消息/路线方向/出行估计\n# PlaceListNavigationTemplate 显示地点列表，可在地图上绘制标记\n# RoutePreviewNavigationTemplate 显示路线列表，选中后在地图上突出显示\n```\n\n原书对这一段的提醒：导航是车载应用里技术门槛最高的类别：既要会用模板，又要自己渲染地图，还要承担深色模式与安全合规。面试里问「导航应用和普通模板应用最大区别」，答「它是唯一能自己画 Surface 的类别」最准确。"
         },
         {
           "h": "压成一张对照表",
@@ -2446,7 +2526,17 @@
           "h": "一句话带走",
           "p": "1. 三个导航模板对应选路线、选地点、正式导航三个阶段。\n\n2. NAVIGATION_TEMPLATES 与 ACCESS_SURFACE 两个权限缺一不可。\n\n3. 导航应用必须支持深色模式，变化通过 onCarConfigurationChanged 通知。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SystemServer",
+          "Binder",
+          "ActivityManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-10",
@@ -2623,11 +2713,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：可见区域、稳定区域与地图交互三回调。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：两个区域的语义必须分清：稳定区域是「始终不被遮挡的最小矩形」，可见区域是「此刻实际可见」。关键信息放前者，扩展绘制可用后者。\n\n合上笔记自测：先接两个区域回调 之后系统里多了什么？接三个交互回调 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：可见区域、稳定区域与地图交互三回调。\n\n一句话记住：两个区域的语义必须分清：稳定区域是「始终不被遮挡的最小矩形」，可见区域是「此刻实际可见」。关键信息放前者，扩展绘制可用后者。\n\n合上笔记自测：先接两个区域回调 之后系统里多了什么？接三个交互回调 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「导航应用的三个模板与 Surface 绘制地图」，往下交「导航元数据与精细导航（TBT）通知：喂饱仪表盘与侧…」。\n\n真实场景：地图上画了限速标志，结果被顶部操作栏挡住了。这不是布局没调好，而是你算错了「哪块区域保证可见」。主机提供了两个矩形告诉你答案：可见区域与稳定区域。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「导航应用的三个模板与 Surface 绘制地图」，往下交「导航元数据与精细导航（TBT）通知：喂饱仪表盘与侧…」。\n\n真实场景：地图上画了限速标志，结果被顶部操作栏挡住了。这不是布局没调好，而是你算错了「哪块区域保证可见」。主机提供了两个矩形告诉你答案：可见区域与稳定区域。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2697,7 +2787,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「区域回调与交互映射（原书 P483、P486–P487）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 两个区域回调\n# onVisibleAreaChanged  ：当前保证完全可见的区域（操作栏隐藏时变大）\n# onStableAreaChanged   ：根据当前模板始终可见的最小矩形\n\n# 2) 交互回调与手势对应（原文表格）\n# 双指张合（缩放）        -> onScale\n# 单点触控拖动            -> onScroll\n# 单点触控快速滑动        -> onFling\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这一节的价值是「知道哪块地是你的」：主机不会告诉你像素级布局，只给两个矩形。会用这两个矩形，才能做出不被遮挡的导航界面。"
+          "p": "这一段是「区域回调与交互映射（原书 P483、P486–P487）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 两个区域回调\n# onVisibleAreaChanged  ：当前保证完全可见的区域（操作栏隐藏时变大）\n# onStableAreaChanged   ：根据当前模板始终可见的最小矩形\n\n# 2) 交互回调与手势对应（原文表格）\n# 双指张合（缩放）        -> onScale\n# 单点触控拖动            -> onScroll\n# 单点触控快速滑动        -> onFling\n```\n\n原书对这一段的提醒：这一节的价值是「知道哪块地是你的」：主机不会告诉你像素级布局，只给两个矩形。会用这两个矩形，才能做出不被遮挡的导航界面。"
         },
         {
           "h": "压成一张对照表",
@@ -2711,7 +2801,17 @@
           "h": "一句话带走",
           "p": "1. 稳定区域放必须常驻的信息，可见区域会随操作栏显隐变化。\n\n2. Action.PAN 是接收地图交互的必要条件，旋钮车机还要配合平移模式。\n\n3. 五种手势映射到三个回调：onScale、onScroll、onFling。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SystemServer",
+          "Binder",
+          "ActivityManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-11",
@@ -2889,11 +2989,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：喂饱仪表盘与侧边栏。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：开始与结束必须显式上报：navigationStarted 在开始导航时调，navigationEnded 只在用户真正完成导航时调。路线重算不是结束，应该用 Trip.Builder.setLoading(true)。\n\n合上笔记自测：先拿管理器 之后系统里多了什么？发 TBT 通知 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：喂饱仪表盘与侧边栏。\n\n一句话记住：开始与结束必须显式上报：navigationStarted 在开始导航时调，navigationEnded 只在用户真正完成导航时调。路线重算不是结束，应该用 Trip.Builder.setLoading(true)。\n\n合上笔记自测：先拿管理器 之后系统里多了什么？发 TBT 通知 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SurfaceCallback：可见区域…」，往下交「登录流程与文本变体：SignInTemplate …」。\n\n真实场景：导航应用在车机上不只是画地图：它还要把「下一个路口在哪、还有多远」告诉整车。这些数据会显示在仪表盘、HUD 和侧边栏微件上。不提供这些，导航在车上就等于残废。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SurfaceCallback：可见区域…」，往下交「登录流程与文本变体：SignInTemplate …」。\n\n真实场景：导航应用在车机上不只是画地图：它还要把「下一个路口在哪、还有多远」告诉整车。这些数据会显示在仪表盘、HUD 和侧边栏微件上。不提供这些，导航在车上就等于残废。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2963,7 +3063,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「导航元数据、TBT 通知与语音焦点（原书 P484–P486）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 导航元数据\nval navigationManager = carContext.getCarService(NavigationManager::class.java)\nnavigationManager.navigationStarted()          // 开始导航\nnavigationManager.updateTrip(trip)             // 行程更新 -> 仪表盘 / HUD\nnavigationManager.navigationEnded()            // 仅用户完成导航时\n# 路线重算用 Trip.Builder.setLoading(true)，不要调 navigationEnded\n\n# 2) 主机叫停\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：面试里问「车机导航为什么仪表盘不显示」，答「没调 navigationStarted 或没 updateTrip」最直接。再补一句「路线重算不能用 navigationEnded，要用 setLoading(true)」，说明你真处理过这类状态机。"
+          "p": "这一段是「导航元数据、TBT 通知与语音焦点（原书 P484–P486）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 导航元数据\nval navigationManager = carContext.getCarService(NavigationManager::class.java)\nnavigationManager.navigationStarted()          // 开始导航\nnavigationManager.updateTrip(trip)             // 行程更新 -> 仪表盘 / HUD\nnavigationManager.navigationEnded()            // 仅用户完成导航时\n# 路线重算用 Trip.Builder.setLoading(true)，不要调 navigationEnded\n\n# 2) 主机叫停\n```\n\n原书对这一段的提醒：面试里问「车机导航为什么仪表盘不显示」，答「没调 navigationStarted 或没 updateTrip」最直接。再补一句「路线重算不能用 navigationEnded，要用 setLoading(true)」，说明你真处理过这类状态机。"
         },
         {
           "h": "压成一张对照表",
@@ -2977,7 +3077,27 @@
           "h": "一句话带走",
           "p": "1. navigationStarted / updateTrip / navigationEnded 是三个不同语义的时机，重算路线只能用 setLoading。\n\n2. TBT 通知要同时满足 ongoing、CATEGORY_NAVIGATION、CarAppExtender 三个条件。\n\n3. 语音播报用 MAY_DUCK 焦点，onAutoDriveEnabled 是上架审核必做项。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "DisplayManagerService",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity service <CAR_APP_SERVICE_NAME> AUTO_DRIVE"
+        ],
+        "expect": [
+          "NavigationManager",
+          "NavigationManagerListener"
+        ],
+        "goal": "能说清 navigationStarted / navigationEnded / updateTrip 三个调用的时机与语义；能列出 TBT 通知的三个必要条件；能说出导航语音的"
+      }
     },
     {
       "id": "s23-12",
@@ -3154,11 +3274,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SignInTemplate 与 CarText。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：三种方式按输入量排序：ProviderSignInMethod 最少（点一下）、PinSignInMethod 次之（四个数字）、InputSignInMethod 最多（打字）。车上应优先选前面的。\n\n合上笔记自测：先定登录方式 之后系统里多了什么？包进模板 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SignInTemplate 与 CarText。\n\n一句话记住：三种方式按输入量排序：ProviderSignInMethod 最少（点一下）、PinSignInMethod 次之（四个数字）、InputSignInMethod 最多（打字）。车上应优先选前面的。\n\n合上笔记自测：先定登录方式 之后系统里多了什么？包进模板 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「导航元数据与精细导航（TBT）通知：喂饱仪表盘与侧…」，往下交「即时通信应用：ACTION_REPLY…」。\n\n真实场景：在车上输入用户名密码是一场灾难：屏幕远、键盘小、车还在晃。所以车载登录不是把手机登录页搬过来，而是提供三种被批准的登录方式，其中 PIN 登录甚至让你在手机上完成关联。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「导航元数据与精细导航（TBT）通知：喂饱仪表盘与侧…」，往下交「即时通信应用：ACTION_REPLY…」。\n\n真实场景：在车上输入用户名密码是一场灾难：屏幕远、键盘小、车还在晃。所以车载登录不是把手机登录页搬过来，而是提供三种被批准的登录方式，其中 PIN 登录甚至让你在手机上完成关联。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3228,7 +3348,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「登录模板与文本变体（原书 P476–P477）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 输入回调\nval callback = object : InputCallback {\n    override fun onInputSubmitted(text: String) {\n        // 用户按下回车时收到\n    }\n    override fun onInputTextChanged(text: String) {\n        // 输入过程中收到，频率由主机决定\n    }\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：登录与文本变体这两节看起来零散，其实主题一致：都是「为不确定的屏幕与输入设备做准备」。车载开发的一条基本心法是永远不要假设屏幕宽、输入快。"
+          "p": "这一段是「登录模板与文本变体（原书 P476–P477）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 输入回调\nval callback = object : InputCallback {\n    override fun onInputSubmitted(text: String) {\n        // 用户按下回车时收到\n    }\n    override fun onInputTextChanged(text: String) {\n        // 输入过程中收到，频率由主机决定\n    }\n```\n\n原书对这一段的提醒：登录与文本变体这两节看起来零散，其实主题一致：都是「为不确定的屏幕与输入设备做准备」。车载开发的一条基本心法是永远不要假设屏幕宽、输入快。"
         },
         {
           "h": "压成一张对照表",
@@ -3242,7 +3362,17 @@
           "h": "一句话带走",
           "p": "1. 三种登录方式按输入量排序，车上应优先 PIN 或第三方登录。\n\n2. PIN 登录靠跨设备完成关联，规避车机输入不便。\n\n3. 文本变体按长到短添加，让主机按可用空间挑选完整句子。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarService",
+          "CarPropertyService",
+          "VehicleHal"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-13",
@@ -3419,11 +3549,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：ACTION_REPLY、RemoteInput 与 MessagingStyle。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：四条兼容性要求是硬门槛：CATEGORY_MESSAGE、MessagingStyle、只含未读消息、带符合要求的标记已读 Action。少一条就不被识别为车载兼容消息通知。\n\n合上笔记自测：先设类别与样式 之后系统里多了什么？构造回复动作 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：ACTION_REPLY、RemoteInput 与 MessagingStyle。\n\n一句话记住：四条兼容性要求是硬门槛：CATEGORY_MESSAGE、MessagingStyle、只含未读消息、带符合要求的标记已读 Action。少一条就不被识别为车载兼容消息通知。\n\n合上笔记自测：先设类别与样式 之后系统里多了什么？构造回复动作 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「登录流程与文本变体：SignInTemplate …」，往下交「与 Google 助理集成：App Actions…」。\n\n真实场景：车载即时通信的核心约束只有一句：驾驶员不能用键盘回消息。所有回复都靠语音（助理代转）。所以回复动作里根本不该出现文本输入框，只有一个 RemoteInput。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「登录流程与文本变体：SignInTemplate …」，往下交「与 Google 助理集成：App Actions…」。\n\n真实场景：车载即时通信的核心约束只有一句：驾驶员不能用键盘回消息。所有回复都靠语音（助理代转）。所以回复动作里根本不该出现文本输入框，只有一个 RemoteInput。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3493,7 +3623,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「车载消息通知的兼容性要求（原书 P459–P466、P522）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 车载兼容的消息通知四条要求\n# 1) 属于 CATEGORY_MESSAGE\n# 2) 使用 Notification.MessagingStyle\n# 3) 只包含未读消息\n# 4) 有「标记为已读」Action：\n#      semantic = Action.SEMANTIC_ACTION_MARK_AS_READ\n#      触发时不显示任何界面\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：车载消息应用的关键认知是「不写聊天界面」。面试里被问「车机微信类应用怎么做」，答「本质是构造符合 MessagingStyle 的通知 + 两个无界面 Action + RemoteInput」就抓住了要点。"
+          "p": "这一段是「车载消息通知的兼容性要求（原书 P459–P466、P522）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 车载兼容的消息通知四条要求\n# 1) 属于 CATEGORY_MESSAGE\n# 2) 使用 Notification.MessagingStyle\n# 3) 只包含未读消息\n# 4) 有「标记为已读」Action：\n#      semantic = Action.SEMANTIC_ACTION_MARK_AS_READ\n#      触发时不显示任何界面\n\n```\n\n原书对这一段的提醒：车载消息应用的关键认知是「不写聊天界面」。面试里被问「车机微信类应用怎么做」，答「本质是构造符合 MessagingStyle 的通知 + 两个无界面 Action + RemoteInput」就抓住了要点。"
         },
         {
           "h": "压成一张对照表",
@@ -3507,7 +3637,17 @@
           "h": "一句话带走",
           "p": "1. 车载消息兼容性有四条硬要求，缺一条就不被识别。\n\n2. 所有 Action 都必须「触发时不显示界面」，回复靠单个 RemoteInput。\n\n3. 播放与静音按钮由 AAOS 自动添加，静音只影响本行程 HUN。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputDispatcher",
+          "InputReader",
+          "InputEventReceiver"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-14",
@@ -3685,11 +3825,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：App Actions 与停车/充电 BII。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：三步缺一不可：application 下加 android.app.shortcuts 的 meta-data、activity 加 VIEW 的 intent-filter、res/xml 下建 shortcuts.xml。少一步助理就找不到能力。\n\n合上笔记自测：声明 shortcuts 资源 之后系统里多了什么？解析深链参数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：App Actions 与停车/充电 BII。\n\n一句话记住：三步缺一不可：application 下加 android.app.shortcuts 的 meta-data、activity 加 VIEW 的 intent-filter、res/xml 下建 shortcuts.xml。少一步助理就找不到能力。\n\n合上笔记自测：声明 shortcuts 资源 之后系统里多了什么？解析深链参数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「即时通信应用：ACTION_REPLY…」，往下交「DHU 桌面车机：5277 端口、输入模式与命令注入」。\n\n真实场景：用户说「OK Google，在 ExampleApp 上找街道停车位」，应用就该直接打开对应屏幕。这条链路不靠语音识别应用名，靠的是你在 shortcuts.xml 里声明的 capability。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「即时通信应用：ACTION_REPLY…」，往下交「DHU 桌面车机：5277 端口、输入模式与命令注入」。\n\n真实场景：用户说「OK Google，在 ExampleApp 上找街道停车位」，应用就该直接打开对应屏幕。这条链路不靠语音识别应用名，靠的是你在 shortcuts.xml 里声明的 capability。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3759,7 +3899,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「App Actions 三步与停车 BII（原书 P479–P482）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第 1 步：application 下声明 shortcuts 资源\n<meta-data android:name=\"android.app.shortcuts\"\n           android:resource=\"@xml/shortcuts\" />\n\n# 第 2 步：activity 加 VIEW intent-filter（AAOS 由 CarAppService 会话触发）\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\">\n    <intent-filter>\n        <action android:name=\"android.intent.action.VIEW\" />\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：App Actions 在车机项目里常被当作「可选优化」，实际是语音入口的唯一路径：没有 capability 就没有「OK Google 用某应用找停车位」这条链路。做产品规划时要提前把它算进工作量。"
+          "p": "这一段是「App Actions 三步与停车 BII（原书 P479–P482）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第 1 步：application 下声明 shortcuts 资源\n<meta-data android:name=\"android.app.shortcuts\"\n           android:resource=\"@xml/shortcuts\" />\n\n# 第 2 步：activity 加 VIEW intent-filter（AAOS 由 CarAppService 会话触发）\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\">\n    <intent-filter>\n        <action android:name=\"android.intent.action.VIEW\" />\n```\n\n原书对这一段的提醒：App Actions 在车机项目里常被当作「可选优化」，实际是语音入口的唯一路径：没有 capability 就没有「OK Google 用某应用找停车位」这条链路。做产品规划时要提前把它算进工作量。"
         },
         {
           "h": "压成一张对照表",
@@ -3773,7 +3913,17 @@
           "h": "一句话带走",
           "p": "1. App Actions 三步：meta-data、activity intent-filter、shortcuts.xml capability。\n\n2. BII 名称固定：停车 GET_PARKING_FACILITY、充电 GET_CHARGING_STATION，执行只能是深链。\n\n3. 两个 intent 入口都要处理，无位置参数时返回最近设施。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAppService",
+          "ScreenManager",
+          "CarPackageManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s23-15",
@@ -3962,11 +4112,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：5277 端口、输入模式与命令注入。\n\nAndroid for Cars 应用库把「界面」收走了：应用只给模型与模板，主机负责画。理解这条边界，就理解模板配额、屏幕栈，以及为什么导航必须自己画 Surface。\n\n一句话记住：连接原理是端口转发而非直连：手机端启动车机服务器监听 5277，PC 用 adb forward 把本地 5277 转到手机 5277，DHU 再连本地端口。理解这条链才能排查连不上。\n\n合上笔记自测：装好 DHU 之后系统里多了什么？启动 DHU 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：5277 端口、输入模式与命令注入。\n\n一句话记住：连接原理是端口转发而非直连：手机端启动车机服务器监听 5277，PC 用 adb forward 把本地 5277 转到手机 5277，DHU 再连本地端口。理解这条链才能排查连不上。\n\n合上笔记自测：装好 DHU 之后系统里多了什么？启动 DHU 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「与 Google 助理集成：App Actions…」，往下交这一阶段的收尾。\n\n真实场景：没有真车怎么开发车载应用？答案是 DHU（Desktop Head Unit）：把车机界面搬到 PC 上，通过 5277 端口连到手机里的 Android Auto 车机服务器。这一节是整套开发流程的闭环。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「与 Google 助理集成：App Actions…」，往下交这一阶段的收尾。\n\n真实场景：没有真车怎么开发车载应用？答案是 DHU（Desktop Head Unit）：把车机界面搬到 PC 上，通过 5277 端口连到手机里的 Android Auto 车机服务器。这一节是整套开发流程的闭环。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -4042,7 +4192,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「DHU 启动链路、选项与命令（原书 P495–P510）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 端口转发与启动\nadb forward tcp:5277 tcp:5277\ncd SDK_LOCATION/extras/google/auto\ndesktop-head-unit.exe    # Windows\n./desktop-head-unit      # macOS / Linux\n\n# 2) 命令行选项（2.0）\n#   -c, --config=FILE     使用 .ini 配置\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：DHU 是车载应用开发的必备工具，但它的价值不止「看图」：restrict、sensor、mic 注入让你能在不冒风险的情况下验证驾驶状态行为。不会用 DHU 就等于无法验证车载特有约束。"
+          "p": "这一段是「DHU 启动链路、选项与命令（原书 P495–P510）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 端口转发与启动\nadb forward tcp:5277 tcp:5277\ncd SDK_LOCATION/extras/google/auto\ndesktop-head-unit.exe    # Windows\n./desktop-head-unit      # macOS / Linux\n\n# 2) 命令行选项（2.0）\n#   -c, --config=FILE     使用 .ini 配置\n```\n\n原书对这一段的提醒：DHU 是车载应用开发的必备工具，但它的价值不止「看图」：restrict、sensor、mic 注入让你能在不冒风险的情况下验证驾驶状态行为。不会用 DHU 就等于无法验证车载特有约束。"
         },
         {
           "h": "压成一张对照表",
@@ -4056,7 +4206,27 @@
           "h": "一句话带走",
           "p": "1. DHU 靠 adb forward 把 PC 的 5277 转到手机的车机服务器端口。\n\n2. restrict、sensor、mic 注入让你在不冒风险的情况下验证驾驶状态行为。\n\n3. rotary 模式忽略鼠标，必须用键盘模拟；DHU 不能替代目标车型真机验证。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputManagerService",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb forward tcp:5277 tcp:5277"
+        ],
+        "expect": [
+          "DHU",
+          "5277 端口"
+        ],
+        "goal": "能说出 DHU 的连接原理（adb forward 到 5277 端口）与启动命令；能区分 touch / rotary / hybrid 三种输入模式并知道何时用 rotary；"
+      }
     }
   ]
 }

@@ -260,11 +260,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：汽车电子为什么收敛成几个域。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：域控制器的根本驱动力是「线束失控」。每个 ECU 都要供电线 + 信号线 + 接地，上百个 ECU 就意味着几公里的线束、几十公斤重量。集中成域之后，ECU 之间的通信变成域控制器内部的总线，线束大幅缩短。所以这不是「为了先进而先进」…\n\n合上笔记自测：先看整车电子架构图 之后系统里多了什么？判断跨不跨域 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：汽车电子为什么收敛成几个域。\n\n一句话记住：域控制器的根本驱动力是「线束失控」。每个 ECU 都要供电线 + 信号线 + 接地，上百个 ECU 就意味着几公里的线束、几十公斤重量。集中成域之后，ECU 之间的通信变成域控制器内部的总线，线束大幅缩短。所以这不是「为了先进而先进」…\n\n合上笔记自测：先看整车电子架构图 之后系统里多了什么？判断跨不跨域 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「智能座舱与底层三大 OS：QNX / Linux …」。\n\n真实场景：一辆车上原来有上百个 ECU，各自一根线；现在它们被收进五个「域控制器」——这不是技术进步的自然结果，而是线束重量与成本逼出来的架构收敛。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「智能座舱与底层三大 OS：QNX / Linux …」。\n\n真实场景：一辆车上原来有上百个 ECU，各自一根线；现在它们被收进五个「域控制器」——这不是技术进步的自然结果，而是线束重量与成本逼出来的架构收敛。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -328,7 +328,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「整车域划分与通信通道速查」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n┌───────────────────────── 整车电子架构 ─────────────────────────┐\n│                                                              │\n│  动力域          底盘域          车身域                        │\n│  (发动机/变速箱)  (制动/转向)     (车窗/灯/门锁)                 │\n│  ASIL-D          ASIL-D         ASIL-A/B                     │\n│      │              │               │                        │\n│      └──── CAN FD ──┴─── CAN FD ────┘                        │\n│                     │                                        │\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这张图不用背，但必须能自己画出来。因为面试时经常被问「你说说座舱域和自动驾驶域之间怎么通信」，能画出网关 + 车载以太网 + host-server 这条链的人，和只会说「用 Socket」的人，层次立刻分开。建议把这个图照着画三遍，直到能凭记忆画出域、SoC、OS、通信方式四层。"
+          "p": "这一段是「整车域划分与通信通道速查」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n┌───────────────────────── 整车电子架构 ─────────────────────────┐\n│                                                              │\n│  动力域          底盘域          车身域                        │\n│  (发动机/变速箱)  (制动/转向)     (车窗/灯/门锁)                 │\n│  ASIL-D          ASIL-D         ASIL-A/B                     │\n│      │              │               │                        │\n│      └──── CAN FD ──┴─── CAN FD ────┘                        │\n│                     │                                        │\n```\n\n原书对这一段的提醒：这张图不用背，但必须能自己画出来。因为面试时经常被问「你说说座舱域和自动驾驶域之间怎么通信」，能画出网关 + 车载以太网 + host-server 这条链的人，和只会说「用 Socket」的人，层次立刻分开。建议把这个图照着画三遍，直到能凭记忆画出域、SoC、OS、通信方式四层。"
         },
         {
           "h": "压成一张对照表",
@@ -342,7 +342,17 @@
           "h": "一句话带走",
           "p": "1. 域控制器的根本驱动力是线束与成本，不是算力；功能相近 + 安全等级相近才划进同一个域。\n\n2. 座舱域 = QNX 仪表 + Android IVI 同 SoC 双系统；自动驾驶域多为 QNX/Linux，两者跨 SoC 走车载以太网。\n\n3. 域划分决定了「跨不跨系统、跨不跨域」，这是后面所有通信方案选型的前提。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CFdbSession",
+          "CFdbServer",
+          "vsomeip"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s13-02",
@@ -508,11 +518,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：QNX / Linux / Android。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：「仪表必须 RTOS」的根源是功能安全，不是性能。ISO 26262 要求仪表上的关键信息（车速、挡位、故障灯）必须在确定时间内更新，而 Android 的 GC 停顿、后台任务抢占都可能造成几十甚至几百毫秒的抖动。对娱乐系统这只是「卡一下」…\n\n合上笔记自测：先分清「系统」与「UI」 之后系统里多了什么？确认隔离方式 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：QNX / Linux / Android。\n\n一句话记住：「仪表必须 RTOS」的根源是功能安全，不是性能。ISO 26262 要求仪表上的关键信息（车速、挡位、故障灯）必须在确定时间内更新，而 Android 的 GC 停顿、后台任务抢占都可能造成几十甚至几百毫秒的抖动。对娱乐系统这只是「卡一下」…\n\n合上笔记自测：先分清「系统」与「UI」 之后系统里多了什么？确认隔离方式 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「域控制器：汽车电子为什么收敛成几个域」，往下交「域内通信：Android 与 QNX 之间怎么说话」。\n\n真实场景：为什么几乎所有车厂的座舱都是「QNX + Android」而不是「纯 Android」？因为仪表盘死一次是安全事故，中控屏卡一下只是体验问题。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「域控制器：汽车电子为什么收敛成几个域」，往下交「域内通信：Android 与 QNX 之间怎么说话」。\n\n真实场景：为什么几乎所有车厂的座舱都是「QNX + Android」而不是「纯 Android」？因为仪表盘死一次是安全事故，中控屏卡一下只是体验问题。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -576,7 +586,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「主流车企座舱底层 OS 速查（资料整理）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 传统车企 ══\n  奥迪 MMI          QNX + Android\n  奔驰 MB           Linux\n  宝马 iDrive       QNX + Android\n  沃尔沃 VolvoCars  QNX + Android\n  丰田 G-BOOK       Linux\n  大众 VM           QNX + Android\n  福特 SYNC         QNX + Android\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这张表最大的价值不是背，而是让你形成「先问底层是什么」的直觉。面试被问「你怎么看某车企的座舱方案」，能说出「它的仪表大概率在 QNX 上、中控在 Android 上、两者靠 Hypervisor 隔离 + 某种 IPC 打通」，比泛泛评价「UI 好看」专业得多。"
+          "p": "这一段是「主流车企座舱底层 OS 速查（资料整理）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 传统车企 ══\n  奥迪 MMI          QNX + Android\n  奔驰 MB           Linux\n  宝马 iDrive       QNX + Android\n  沃尔沃 VolvoCars  QNX + Android\n  丰田 G-BOOK       Linux\n  大众 VM           QNX + Android\n  福特 SYNC         QNX + Android\n```\n\n原书对这一段的提醒：这张表最大的价值不是背，而是让你形成「先问底层是什么」的直觉。面试被问「你怎么看某车企的座舱方案」，能说出「它的仪表大概率在 QNX 上、中控在 Android 上、两者靠 Hypervisor 隔离 + 某种 IPC 打通」，比泛泛评价「UI 好看」专业得多。"
         },
         {
           "h": "压成一张对照表",
@@ -590,7 +600,17 @@
           "h": "一句话带走",
           "p": "1. 仪表用 QNX 是功能安全要求（确定性 + 微内核隔离），Android 用于 IVI 是生态与开发效率要求，两者靠 Hypervisor 隔离。\n\n2. 车厂宣传的「XX OS」多为上层品牌与生态整合，内核仍是 QNX/Linux/Android；主流组合是 QNX + Android。\n\n3. 选型分布决定你的技术栈准备方向：Android 路线重点在 Framework + IPC，Linux 路线重点在 Qt/Wayland + 驱动。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MsgSend",
+          "MsgReceive",
+          "SIGEV_PULSE"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s13-03",
@@ -756,11 +776,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Android 与 QNX 之间怎么说话。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：跨系统的第一原则：数据不能共享，只能请求。因为两个 OS 的文件系统、内存空间完全隔离。所以「读 QNX 的配置文件」这种需求，在架构上必须改写成「QNX 提供一个服务，Android 调它」。这一句话能帮你判断很多需求是否可行。\n\n合上笔记自测：先确认是不是真的跨系统 之后系统里多了什么？选定中间件 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Android 与 QNX 之间怎么说话。\n\n一句话记住：跨系统的第一原则：数据不能共享，只能请求。因为两个 OS 的文件系统、内存空间完全隔离。所以「读 QNX 的配置文件」这种需求，在架构上必须改写成「QNX 提供一个服务，Android 调它」。这一句话能帮你判断很多需求是否可行。\n\n合上笔记自测：先确认是不是真的跨系统 之后系统里多了什么？选定中间件 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「智能座舱与底层三大 OS：QNX / Linux …」，往下交「FDBus 是什么：域名寻址的快速分布式总线」。\n\n真实场景：两个系统被 Hypervisor 隔开，彼此的进程、文件、内存都看不见——唯一的通道是「网络」，哪怕是同一颗芯片内部，也要走 TCP/IP 或 Unix Domain Socket。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「智能座舱与底层三大 OS：QNX / Linux …」，往下交「FDBus 是什么：域名寻址的快速分布式总线」。\n\n真实场景：两个系统被 Hypervisor 隔开，彼此的进程、文件、内存都看不见——唯一的通道是「网络」，哪怕是同一颗芯片内部，也要走 TCP/IP 或 Unix Domain Socket。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -824,7 +844,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三种通信方式的选择与最小验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 选择依据 ══\n┌──────────────┬──────────────────┬──────────────┬────────────────────┐\n│ 场景         │ 通道             │ 寻址方式     │ 典型 API           │\n├──────────────┼──────────────────┼──────────────┼────────────────────┤\n│ 同 OS 同进程 │ 直接函数调用     │ 无           │ 普通方法           │\n│ 同 OS 跨进程 │ Binder / UDS     │ Service/路径 │ AIDL / LocalSocket │\n│ 跨 OS 同芯片 │ FDBus over TCP   │ 服务名       │ FdbusClient        │\n│ 跨芯片跨域   │ FDBus + host-srv │ 全局服务名   │ 同上               │\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：第二步的裸 Socket 验证非常有价值，但不要用在生产。它的作用是「把问题分层」：如果裸 Socket 能通，说明网络与端口没问题，问题在 FDBus 配置；如果裸 Socket 都不通，先解决网络（Hypervisor vdev 配置、防火墙、IP 是否同网段），不要去看 FDBus 代码。这个分层排查法能省下大量时间。"
+          "p": "这一段是「三种通信方式的选择与最小验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 选择依据 ══\n┌──────────────┬──────────────────┬──────────────┬────────────────────┐\n│ 场景         │ 通道             │ 寻址方式     │ 典型 API           │\n├──────────────┼──────────────────┼──────────────┼────────────────────┤\n│ 同 OS 同进程 │ 直接函数调用     │ 无           │ 普通方法           │\n│ 同 OS 跨进程 │ Binder / UDS     │ Service/路径 │ AIDL / LocalSocket │\n│ 跨 OS 同芯片 │ FDBus over TCP   │ 服务名       │ FdbusClient        │\n│ 跨芯片跨域   │ FDBus + host-srv │ 全局服务名   │ 同上               │\n```\n\n原书对这一段的提醒：第二步的裸 Socket 验证非常有价值，但不要用在生产。它的作用是「把问题分层」：如果裸 Socket 能通，说明网络与端口没问题，问题在 FDBus 配置；如果裸 Socket 都不通，先解决网络（Hypervisor vdev 配置、防火墙、IP 是否同网段），不要去看 FDBus 代码。这个分层排查法能省下大量时间。"
         },
         {
           "h": "压成一张对照表",
@@ -838,7 +858,28 @@
           "h": "一句话带走",
           "p": "1. 跨系统第一原则：数据不能共享只能请求；Hypervisor 隔离让两个 OS 之间必须走网络（TCP），即便它们在同一颗芯片上。\n\n2. UDS 用于同 OS 进程间，TCP 用于跨 OS/跨机器；FDBus 同时支持，所以本机与跨系统代码可以一致。\n\n3. 生产不用裸 Socket 是因为缺寻址、序列化、调用语义与事件订阅；排查时先用 ping/端口探测把问题分层。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DDS",
+          "MsgSend",
+          "MsgReceive"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ping -c 3 <QNX_IP>",
+          "adb shell toybox nc -z <QNX_IP> 6000   # 端口可达性探测"
+        ],
+        "expect": [
+          "UDS",
+          "TCP"
+        ],
+        "goal": "能说清为什么跨系统只能走 Socket；能区分 UDS（Unix Domain Socket，本机 IPC）与 TCP（跨系统/跨机器）；能解释 FDBus 为什么在 Socket"
+      }
     },
     {
       "id": "s13-04",
@@ -1015,11 +1056,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：域名寻址的快速分布式总线。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：FDBus 的价值分三层，理解分层才能理解它为什么这么设计。最底层是 Socket 传输（UDS 或 TCP），负责搬字节；中间层是名字寻址（name-server / host-server），负责「svc://xxx 对应哪个地址」…\n\n合上笔记自测：理解三层再动手 之后系统里多了什么？服务端 bind 一个名字 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：域名寻址的快速分布式总线。\n\n一句话记住：FDBus 的价值分三层，理解分层才能理解它为什么这么设计。最底层是 Socket 传输（UDS 或 TCP），负责搬字节；中间层是名字寻址（name-server / host-server），负责「svc://xxx 对应哪个地址」…\n\n合上笔记自测：理解三层再动手 之后系统里多了什么？服务端 bind 一个名字 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「域内通信：Android 与 QNX 之间怎么说话」，往下交「name-server 与 init.rc：让注册…」。\n\n真实场景：FDBus 把「连 IP 和端口」换成了「连一个名字」——客户端只写 svc://enjoy，至于服务在哪个进程、哪个 IP、哪个端口，全交给 name-server 去解析。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「域内通信：Android 与 QNX 之间怎么说话」，往下交「name-server 与 init.rc：让注册…」。\n\n真实场景：FDBus 把「连 IP 和端口」换成了「连一个名字」——客户端只写 svc://enjoy，至于服务在哪个进程、哪个 IP、哪个端口，全交给 name-server 去解析。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1089,7 +1130,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「FDBus 的三个产物与最小使用」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、FDBus 编译出的三个产物 ══\n  libfdbus.so      核心 C++ 库 → 放 /system/lib（或 lib64）\n  libfdbus-jni.so  Java 层桥接 → 供 Framework/App 调用\n  name-server      名字服务器可执行文件 → 放 /system/bin\n\n══ 二、三层结构 ══\n┌─────────────────────────────────────────┐\n│ 调用层  invokeSync / invokeAsync / send │\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：注意 onInvoke 里的调用是「同步回复」——服务端在回调线程里 reply，客户端 invokeSync 才返回。这意味着如果你的业务逻辑耗时（比如读文件），必须丢到工作线程再 reply，否则会阻塞 FDBus 的接收线程，表现为「所有客户端一起卡住」。这个坑在压测时才会暴露，但根因是设计时没分层。"
+          "p": "这一段是「FDBus 的三个产物与最小使用」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、FDBus 编译出的三个产物 ══\n  libfdbus.so      核心 C++ 库 → 放 /system/lib（或 lib64）\n  libfdbus-jni.so  Java 层桥接 → 供 Framework/App 调用\n  name-server      名字服务器可执行文件 → 放 /system/bin\n\n══ 二、三层结构 ══\n┌─────────────────────────────────────────┐\n│ 调用层  invokeSync / invokeAsync / send │\n```\n\n原书对这一段的提醒：注意 onInvoke 里的调用是「同步回复」——服务端在回调线程里 reply，客户端 invokeSync 才返回。这意味着如果你的业务逻辑耗时（比如读文件），必须丢到工作线程再 reply，否则会阻塞 FDBus 的接收线程，表现为「所有客户端一起卡住」。这个坑在压测时才会暴露，但根因是设计时没分层。"
         },
         {
           "h": "压成一张对照表",
@@ -1103,7 +1144,20 @@
           "h": "一句话带走",
           "p": "1. FDBus 分三层：Socket 传输（UDS/TCP）、名字寻址（name-server/host-server）、调用语义（invoke/subscribe）。\n\n2. 「Fast」来自 UDS 同机低延迟 + 轻量消息设计；代价是不是 AUTOSAR 标准，跨供应链协作不如 SOME/IP 通用。\n\n3. 服务端 bind 名字、客户端 connect 名字；connect 是异步的，业务必须放在 onOnline 之后；排查先看 lssvc。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/lib",
+          "system/bin"
+        ],
+        "keys": [
+          "DDS",
+          "CFdbServer",
+          "CFdbSession"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s13-05",
@@ -1281,11 +1335,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：让注册中心随系统启动（两讲合并）。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：name-server 与 ServiceManager 是「同一个角色、两套体系」。ServiceManager 管 Binder 服务（Android 内部），name-server 管 FDBus 服务（跨系统/跨进程）…\n\n合上笔记自测：先准备 UDS 目录 之后系统里多了什么？配 SEAndroid 权限 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：让注册中心随系统启动（两讲合并）。\n\n一句话记住：name-server 与 ServiceManager 是「同一个角色、两套体系」。ServiceManager 管 Binder 服务（Android 内部），name-server 管 FDBus 服务（跨系统/跨进程）…\n\n合上笔记自测：先准备 UDS 目录 之后系统里多了什么？配 SEAndroid 权限 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「FDBus 是什么：域名寻址的快速分布式总线」，往下交「把 FDBus 放进 AOSP：Android.b…」。\n\n真实场景：name-server 就是车机里的 ServiceManager——所有服务向它登记，所有客户端向它查询；它必须比任何业务进程都更早启动，因为没它谁都找不到谁。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「FDBus 是什么：域名寻址的快速分布式总线」，往下交「把 FDBus 放进 AOSP：Android.b…」。\n\n真实场景：name-server 就是车机里的 ServiceManager——所有服务向它登记，所有客户端向它查询；它必须比任何业务进程都更早启动，因为没它谁都找不到谁。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1355,7 +1409,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「init.rc 配置与验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、init.rc 增量配置（/system/core/rootdir/init.rc 末尾）══\n# 1、在挂载 /data 后创建 /data/misc/fdbus 并设权限\non post-fs-data\n    mkdir /data/misc/fdbus 0755 system system\n\n# 2、启动 name-server\nservice name-server /system/bin/name-server -u tcp://139.224.136.101:60000 -n android\n    class core\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「group inet」这一行是 DAC 层的授权，SEAndroid 层还要再授权一次——两道关都要过。所以如果你只在 init.rc 里写了 group inet，但 .te 文件里没有 allow tcp_socket，进程依然建不了 socket，报错还是 avc denied。很多人在这一步反复改 init.rc 却没用，原因就是不知道有两道关。"
+          "p": "这一段是「init.rc 配置与验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、init.rc 增量配置（/system/core/rootdir/init.rc 末尾）══\n# 1、在挂载 /data 后创建 /data/misc/fdbus 并设权限\non post-fs-data\n    mkdir /data/misc/fdbus 0755 system system\n\n# 2、启动 name-server\nservice name-server /system/bin/name-server -u tcp://139.224.136.101:60000 -n android\n    class core\n```\n\n原书对这一段的提醒：「group inet」这一行是 DAC 层的授权，SEAndroid 层还要再授权一次——两道关都要过。所以如果你只在 init.rc 里写了 group inet，但 .te 文件里没有 allow tcp_socket，进程依然建不了 socket，报错还是 avc denied。很多人在这一步反复改 init.rc 却没用，原因就是不知道有两道关。"
         },
         {
           "h": "压成一张对照表",
@@ -1369,7 +1423,35 @@
           "h": "一句话带走",
           "p": "1. name-server 是 FDBus 的 ServiceManager：管「服务名 → 地址」，必须在 init.rc 里随系统早期启动。\n\n2. UDS 路径 /data/misc/fdbus 要在 on post-fs-data 阶段创建并设权；class core 决定启动时机，group inet 给网络权限。\n\n3. -u 指定 host-server（跨系统开关），-n 是别名身份；排查用 ps + lssvc + dmesg 三板斧。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/core/rootdir/init.rc",
+          "system/bin/name-server",
+          "system/bin",
+          "vendor/bin",
+          "system/bi"
+        ],
+        "keys": [
+          "init",
+          "ZygoteInit",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep name-server",
+          "adb shell lssvc",
+          "adb shell dmesg | grep avc"
+        ],
+        "expect": [
+          "name-server",
+          "ServiceManager"
+        ],
+        "goal": "能说清 name-server 与 Android ServiceManager 的异同；能解释为什么它必须在 init.rc 里随系统第一时间启动；知道它用 UDS 做本机地址、"
+      }
     },
     {
       "id": "s13-06",
@@ -1557,11 +1639,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Android.bp 编出三个模块（两讲合并）。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：三个模块的分工是「核心库 + Java 桥 + 服务进程」，缺一个链路就不完整。libfdbus 是 C++ 核心（所有逻辑在这），libfdbus-jni 是给 Java 层用的桥（Android App 通过它调用）…\n\n合上笔记自测：选一个源码目录放进去 之后系统里多了什么？逐个模块 mm 验证 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Android.bp 编出三个模块（两讲合并）。\n\n一句话记住：三个模块的分工是「核心库 + Java 桥 + 服务进程」，缺一个链路就不完整。libfdbus 是 C++ 核心（所有逻辑在这），libfdbus-jni 是给 Java 层用的桥（Android App 通过它调用）…\n\n合上笔记自测：选一个源码目录放进去 之后系统里多了什么？逐个模块 mm 验证 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「name-server 与 init.rc：让注册…」，往下交「DAC：UID 与 GID 如何把每个 App 关…」。\n\n真实场景：把第三方 C++ 库塞进 AOSP 不是「拷进去就能编」——你要让它同时满足 Soong 的依赖规则、Android 的 bionic 兼容性、以及 vendor/system 分区的要求。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「name-server 与 init.rc：让注册…」，往下交「DAC：UID 与 GID 如何把每个 App 关…」。\n\n真实场景：把第三方 C++ 库塞进 AOSP 不是「拷进去就能编」——你要让它同时满足 Soong 的依赖规则、Android 的 bionic 兼容性、以及 vendor/system 分区的要求。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -1637,7 +1719,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「FDBus 的 Android.bp 三个模块（关键行加注释）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══════════════════════════════════════════════\n// 1、核心库 libfdbus.so\n// ══════════════════════════════════════════════\ncc_library_shared {\n    name: \"libfdbus\",\n    vendor_available: true,          // 允许 vendor 分区链接（车机必需）\n\n    cppflags: [\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：注意 Android.bp 里的转义：-DFDB_CFG_SOCKET_PATH 的值本身是一个 C 字符串，所以要写成 \\\"/data/misc/fdbus\\\"（外层引号给 bp 语法，内层转义引号给 C 编译器）。这一处写错的表现是「socket 路径变成一个奇怪字符串」，然后 name-server 起来但客户端连不上，且日志里看不出问题——因为路径错误只是导致 socket 创建在别处。"
+          "p": "这一段是「FDBus 的 Android.bp 三个模块（关键行加注释）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══════════════════════════════════════════════\n// 1、核心库 libfdbus.so\n// ══════════════════════════════════════════════\ncc_library_shared {\n    name: \"libfdbus\",\n    vendor_available: true,          // 允许 vendor 分区链接（车机必需）\n\n    cppflags: [\n```\n\n原书对这一段的提醒：注意 Android.bp 里的转义：-DFDB_CFG_SOCKET_PATH 的值本身是一个 C 字符串，所以要写成 \\\"/data/misc/fdbus\\\"（外层引号给 bp 语法，内层转义引号给 C 编译器）。这一处写错的表现是「socket 路径变成一个奇怪字符串」，然后 name-server 起来但客户端连不上，且日志里看不出问题——因为路径错误只是导致 socket 创建在别处。"
         },
         {
           "h": "压成一张对照表",
@@ -1651,7 +1733,34 @@
           "h": "一句话带走",
           "p": "1. FDBus 分三个模块：libfdbus（核心）、libfdbus-jni（Java 桥）、name-server（服务进程），依赖顺序不可乱。\n\n2. AOSP 默认关 RTTI/异常，必须显式加 -frtti / -fexceptions；-DFDB_CFG_SOCKET_PATH 必须与 init.rc 的 mkdir 路径一致。\n\n3. mm 编过 ≠ 进 ROM：必须把三个模块加进 base.mk 的 PRODUCT_PACKAGES；vendor 侧使用还需 vendor_available: true。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/jni",
+          "frameworks/base/core/jni/include",
+          "frameworks/native/services/fdbus",
+          "system/lib64/libfdbus",
+          "system/bin/name-server"
+        ],
+        "keys": [
+          "Soong",
+          "Ninja",
+          "repo"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -l /system/lib64/libfdbus*",
+          "adb shell ls -l /system/bin/name-server"
+        ],
+        "expect": [
+          "cc_library_shared",
+          "cc_binary"
+        ],
+        "goal": "能读懂 FDBus 的 Android.bp 里三个模块各自的职责与关键编译参数；能解释为什么要开 -frtti / -fexceptions（AOSP 默认关闭）；知道 -DFD"
+      }
     },
     {
       "id": "s13-07",
@@ -1828,11 +1937,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：UID 与 GID 如何把每个 App 关进沙箱。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：沙箱的本质就是 UID 隔离，没有更神秘的东西。每个 APK 装到系统时由 PMS 分配一个从 10000 起的唯一 UID，进程就以这个 UID 运行。访问任何文件时，内核拿这个 UID 与文件的 owner/group/other 权限位比对…\n\n合上笔记自测：先算清楚谁会以什么 UID 运行 之后系统里多了什么？查权限到组的映射 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：UID 与 GID 如何把每个 App 关进沙箱。\n\n一句话记住：沙箱的本质就是 UID 隔离，没有更神秘的东西。每个 APK 装到系统时由 PMS 分配一个从 10000 起的唯一 UID，进程就以这个 UID 运行。访问任何文件时，内核拿这个 UID 与文件的 owner/group/other 权限位比对…\n\n合上笔记自测：先算清楚谁会以什么 UID 运行 之后系统里多了什么？查权限到组的映射 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「把 FDBus 放进 AOSP：Android.b…」，往下交「只改 chmod 777 还不够：MAC 与 SE…」。\n\n真实场景：Android 给每个 APK 分配一个独立的 Linux UID——这一个数字，就是「沙箱」的全部秘密：你的进程和别人的进程，在内核眼里是两个不同用户。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「把 FDBus 放进 AOSP：Android.b…」，往下交「只改 chmod 777 还不够：MAC 与 SE…」。\n\n真实场景：Android 给每个 APK 分配一个独立的 Linux UID——这一个数字，就是「沙箱」的全部秘密：你的进程和别人的进程，在内核眼里是两个不同用户。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1916,7 +2025,34 @@
           "h": "一句话带走",
           "p": "1. DAC = Linux UID/GID + 权限位；每个 APK 由 PMS 分配唯一 UID（10000~19999），沙箱本质就是这个隔离。\n\n2. API 权限最终落地为「加入某个 Linux 用户组」：INTERNET → inet(3003)，蓝牙 → 3001/3002。\n\n3. 查证用 packages.list（静态分配）+ /proc/pid/status 的 Groups（运行时）；DAC 对 root/system 几乎不设防，所以必须有 MAC。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/core/include/private/android_filesystem_config.h",
+          "system/packages.list",
+          "system/manifest.xml",
+          "system/bin/name-server"
+        ],
+        "keys": [
+          "PackageManagerService",
+          "SELinux",
+          "installd"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /data/system/packages.list | grep com.baidu.homework",
+          "adb shell ps -A | grep com.baidu.homework",
+          "adb shell cat /proc/2516/status"
+        ],
+        "expect": [
+          "DAC",
+          "UID 分配范围"
+        ],
+        "goal": "能说清 DAC 的判断依据（UID/GID + 权限位）；能解释「每个 APK 一个 UID」是怎么分配的（PMS 在安装时分配，10000~19999）；能通过 packages"
+      }
     },
     {
       "id": "s13-08",
@@ -2093,11 +2229,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：MAC 与 SEAndroid 登场。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：两道锁是串联不是并联：内核先做 DAC 检查，通过后才进入 MAC 检查，任一道不通过就拒绝。所以「chmod 777 之后 canRead 变 true」说明 DAC 通了；「canWrite 仍 false」说明 MAC 拦下了…\n\n合上笔记自测：先做一次 chmod 777 实验 之后系统里多了什么？定位策略文件位置 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：MAC 与 SEAndroid 登场。\n\n一句话记住：两道锁是串联不是并联：内核先做 DAC 检查，通过后才进入 MAC 检查，任一道不通过就拒绝。所以「chmod 777 之后 canRead 变 true」说明 DAC 通了；「canWrite 仍 false」说明 MAC 拦下了…\n\n合上笔记自测：先做一次 chmod 777 实验 之后系统里多了什么？定位策略文件位置 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「DAC：UID 与 GID 如何把每个 App 关…」，往下交「安全上下文：user:role:type:sens…」。\n\n真实场景：把系统文件权限改成 777，App 依然写不进去——因为第二道锁根本不看你有没有权限位，它看的是「你是什么类型、它是什么类型、策略允不允许」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「DAC：UID 与 GID 如何把每个 App 关…」，往下交「安全上下文：user:role:type:sens…」。\n\n真实场景：把系统文件权限改成 777，App 依然写不进去——因为第二道锁根本不看你有没有权限位，它看的是「你是什么类型、它是什么类型、策略允不允许」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2167,7 +2303,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「实测 DAC 与 MAC 的两道锁」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 实验：把权限改成 777，看 MAC 怎么拦 ══\n\n# ① 挂载 /system 为可写（需要 root + 关 verity）\nadb root\nadb disable-verity\nadb reboot\nadb root\nadb remount\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这个实验的价值在于「用一个现象把两个概念分开」。很多人学了半年 SELinux 还是分不清 DAC 和 MAC，就是因为没做过「chmod 777 之后还能不能写」这个实验。一旦亲眼看到 canRead 变 true 而 canWrite 仍 false，你脑子里就永久有了这条分界线——之后看任何 avc denied 都知道该去改 .te 而不是改权限位。"
+          "p": "这一段是「实测 DAC 与 MAC 的两道锁」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 实验：把权限改成 777，看 MAC 怎么拦 ══\n\n# ① 挂载 /system 为可写（需要 root + 关 verity）\nadb root\nadb disable-verity\nadb reboot\nadb root\nadb remount\n```\n\n原书对这一段的提醒：这个实验的价值在于「用一个现象把两个概念分开」。很多人学了半年 SELinux 还是分不清 DAC 和 MAC，就是因为没做过「chmod 777 之后还能不能写」这个实验。一旦亲眼看到 canRead 变 true 而 canWrite 仍 false，你脑子里就永久有了这条分界线——之后看任何 avc denied 都知道该去改 .te 而不是改权限位。"
         },
         {
           "h": "压成一张对照表",
@@ -2181,7 +2317,32 @@
           "h": "一句话带走",
           "p": "1. DAC 与 MAC 串联：先 DAC（UID/GID + 权限位）后 MAC（类型 + 策略），任一不通过就拒绝。\n\n2. MAC 能约束 root，因为权限由集中策略决定；chmod 777 只解开 DAC 那道锁。\n\n3. 策略编译进系统，改 .te 必须重编 + 重启；permissive 只用于调试，量产必须 enforcing。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/manifest.xml",
+          "system/sepolicy/"
+        ],
+        "keys": [
+          "CFdbSession",
+          "CFdbServer",
+          "vsomeip"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root",
+          "adb disable-verity",
+          "adb reboot"
+        ],
+        "expect": [
+          "MAC",
+          "SELinux"
+        ],
+        "goal": "能说清 DAC 与 MAC 的判断顺序（先 DAC 后 MAC，任一不通过就拒绝）；能解释 MAC 为什么能防住「root 也能被限制」；知道 SELinux 与 SEAndroi"
+      }
     },
     {
       "id": "s13-09",
@@ -2362,11 +2523,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：user:role:type:sensitivity 里只有 type 重要。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：四段里只有 type 参与判定，这不是简化，而是 SEAndroid 的设计选择。因为 SEAndroid 只定义了一个 SELinux 用户 u 与一个角色 r，所以这两段没有任何区分度；安全级别 s0 也基本固定。剩下真正有信息量的就是 type…\n\n合上笔记自测：先看进程的上下文 之后系统里多了什么？理解域转换 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：user:role:type:sensitivity 里只有 type 重要。\n\n一句话记住：四段里只有 type 参与判定，这不是简化，而是 SEAndroid 的设计选择。因为 SEAndroid 只定义了一个 SELinux 用户 u 与一个角色 r，所以这两段没有任何区分度；安全级别 s0 也基本固定。剩下真正有信息量的就是 type…\n\n合上笔记自测：先看进程的上下文 之后系统里多了什么？理解域转换 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「只改 chmod 777 还不够：MAC 与 SE…」，往下交「file_contexts 与 name-serv…」。\n\n真实场景：每个进程、每个文件身上都有一个四段式标签，但真正参与权限判断的只有第三段——type。所以 SEAndroid 又叫「基于类型强制的安全机制」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「只改 chmod 777 还不够：MAC 与 SE…」，往下交「file_contexts 与 name-serv…」。\n\n真实场景：每个进程、每个文件身上都有一个四段式标签，但真正参与权限判断的只有第三段——type。所以 SEAndroid 又叫「基于类型强制的安全机制」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2436,7 +2597,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「安全上下文的四段、属性与域转换」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、四段结构 ══\n  u : r : name-server : s0\n  │   │       │          └─ sensitivity 安全级别（基本固定 s0）\n  │   │       └──────────── type 类型（★ 唯一参与策略判断）\n  │   └──────────────────── role 角色（SEAndroid 只有 r）\n  └──────────────────────── user（SEAndroid 只有 u）\n\n  进程上下文：u:r:<domain>:s0          例 u:r:name-server:s0\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：type 声明里少写 domain 属性是最隐蔽的错误：policy 编译不报错、进程也能起，但所有针对它的 allow 规则都不生效（因为它不是一个合法的进程类型），表现为「规则我明明写了，为什么还是 denied」。所以写新服务时，第一件事是确认 type 声明带 domain，file_type 声明带 file_type。"
+          "p": "这一段是「安全上下文的四段、属性与域转换」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、四段结构 ══\n  u : r : name-server : s0\n  │   │       │          └─ sensitivity 安全级别（基本固定 s0）\n  │   │       └──────────── type 类型（★ 唯一参与策略判断）\n  │   └──────────────────── role 角色（SEAndroid 只有 r）\n  └──────────────────────── user（SEAndroid 只有 u）\n\n  进程上下文：u:r:<domain>:s0          例 u:r:name-server:s0\n```\n\n原书对这一段的提醒：type 声明里少写 domain 属性是最隐蔽的错误：policy 编译不报错、进程也能起，但所有针对它的 allow 规则都不生效（因为它不是一个合法的进程类型），表现为「规则我明明写了，为什么还是 denied」。所以写新服务时，第一件事是确认 type 声明带 domain，file_type 声明带 file_type。"
         },
         {
           "h": "压成一张对照表",
@@ -2450,7 +2611,35 @@
           "h": "一句话带走",
           "p": "1. 上下文四段 user:role:type:sensitivity，只有 type 参与策略；进程是 u:r:<domain>:s0，文件是 u:object_r:<file_type>:s0。\n\n2. type 靠属性区分类别：带 domain 是进程类型，带 file_type 是文件类型；漏写属性会导致规则静默失效。\n\n3. 进程 type 由域转换（type_transition / init_daemon_domain）从可执行文件的 type 得来，两者不是同一个东西。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/sepolicy/private/users",
+          "system/sepolicy/public/roles",
+          "system/sepolicy/public/zygote.te",
+          "system/bin/name-server",
+          "system/bin/name-se"
+        ],
+        "keys": [
+          "SELinux",
+          "AppOpsService",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -Z | grep name-server",
+          "adb shell ls -Z /system/bin/name-server",
+          "adb shell ls -Z /data/misc/fdbus"
+        ],
+        "expect": [
+          "安全上下文",
+          "SELinux 用户（u）"
+        ],
+        "goal": "能拆解安全上下文的四段并说出各自作用；能区分「进程的上下文」与「文件的上下文」（r 与 object_r）；能解释为什么只有 type 参与策略判断；能说清 type 与属性（do"
+      }
     },
     {
       "id": "s13-10",
@@ -2637,11 +2826,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：给进程开 socket 的权限。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：file_contexts 与 .te 是「贴标签 + 定规则」两件事，缺一不可。file_contexts 决定 /system/bin/name-server 这个文件被打上什么 type（name-server_exec）…\n\n合上笔记自测：先给文件贴标签 之后系统里多了什么？写 netd 相关 allow 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：给进程开 socket 的权限。\n\n一句话记住：file_contexts 与 .te 是「贴标签 + 定规则」两件事，缺一不可。file_contexts 决定 /system/bin/name-server 这个文件被打上什么 type（name-server_exec）…\n\n合上笔记自测：先给文件贴标签 之后系统里多了什么？写 netd 相关 allow 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「安全上下文：user:role:type:sens…」，往下交「avc denied 四要素：照着日志写 allo…」。\n\n真实场景：让一个自研服务正常跑起来，你要做两件事：给它的可执行文件贴标签（file_contexts），再给它写一份「能做什么」的清单（.te）。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「安全上下文：user:role:type:sens…」，往下交「avc denied 四要素：照着日志写 allo…」。\n\n真实场景：让一个自研服务正常跑起来，你要做两件事：给它的可执行文件贴标签（file_contexts），再给它写一份「能做什么」的清单（.te）。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -2717,7 +2906,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「file_contexts 与 name-server.te 完整写法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、/system/sepolicy/private/file_contexts 末尾追加 ══\n/system/bin/name-server     u:object_r:name-server_exec:s0\n# 左边是路径（正则），右边是上下文\n# type 名必须与 .te 里声明的 name-server_exec 完全一致\n\n══ 二、/system/sepolicy/private/name-server.te ══\n# ─── 类型声明 ───\n# 进程类型：必须带 domain；mlstrustedsubject 让它能 connectto 带 MLS 标签的 socket\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：注意 file_contexts 里的 type 名（name-server_exec）与 .te 里的声明名必须完全一致，连字符都要一致（SELinux 里习惯用连字符而不是下划线）。改过名字但漏改一处，表现是「文件标签变成默认的 system_file」或「进程上下文还是 init」，然后所有 allow 都不生效。这类错误不会报编译错，只能靠 ls -Z / ps -Z 验证。"
+          "p": "这一段是「file_contexts 与 name-server.te 完整写法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、/system/sepolicy/private/file_contexts 末尾追加 ══\n/system/bin/name-server     u:object_r:name-server_exec:s0\n# 左边是路径（正则），右边是上下文\n# type 名必须与 .te 里声明的 name-server_exec 完全一致\n\n══ 二、/system/sepolicy/private/name-server.te ══\n# ─── 类型声明 ───\n# 进程类型：必须带 domain；mlstrustedsubject 让它能 connectto 带 MLS 标签的 socket\n```\n\n原书对这一段的提醒：注意 file_contexts 里的 type 名（name-server_exec）与 .te 里的声明名必须完全一致，连字符都要一致（SELinux 里习惯用连字符而不是下划线）。改过名字但漏改一处，表现是「文件标签变成默认的 system_file」或「进程上下文还是 init」，然后所有 allow 都不生效。这类错误不会报编译错，只能靠 ls -Z / ps -Z 验证。"
         },
         {
           "h": "压成一张对照表",
@@ -2731,7 +2920,35 @@
           "h": "一句话带走",
           "p": "1. 两件事：file_contexts 给文件贴 type（name-server_exec），.te 声明进程 type 并写 allow 规则。\n\n2. allow 四要素与 avc denied 日志一一对应，照日志抄即可；name-server 要领 tcp_socket、port、netd、fwmarkd 等多组权限。\n\n3. init_daemon_domain 负责域转换不能漏；mlstrustedsubject 属性决定能否 connectto netd。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/sepolicy/private/file_contexts",
+          "system/bin/name-server",
+          "system/sepolicy/private/name-server.te",
+          "system/sepolicy/private/untrusted_app.te",
+          "system/bin/nam"
+        ],
+        "keys": [
+          "SELinux",
+          "logd",
+          "PropertyService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -Z /system/bin/name-server",
+          "adb shell ps -Z | grep name-server",
+          "adb root && adb shell dmesg | grep avc"
+        ],
+        "expect": [
+          "file_contexts",
+          ".te 文件"
+        ],
+        "goal": "能在 file_contexts 里为一个新二进制指定 type；能写出一份完整的 name-server.te（type 声明 + allow 规则 + init_daemon_"
+      }
     },
     {
       "id": "s13-11",
@@ -2920,11 +3137,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：照着日志写 allow 语句（两讲合并）。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：翻译规则极其机械：allow + scontext第三段 + tcontext第三段 + \":\" + tclass + \" {\" + 权限列表 + \"};。唯一需要判断的是「scontext 与 tcontext 是否同类型」——相同就写 self…\n\n合上笔记自测：先复现并抓日志 之后系统里多了什么？补上下游规则 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：照着日志写 allow 语句（两讲合并）。\n\n一句话记住：翻译规则极其机械：allow + scontext第三段 + tcontext第三段 + \":\" + tclass + \" {\" + 权限列表 + \"};。唯一需要判断的是「scontext 与 tcontext 是否同类型」——相同就写 self…\n\n合上笔记自测：先复现并抓日志 之后系统里多了什么？补上下游规则 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「file_contexts 与 name-serv…」，往下交「FDBus Java API：把 jni 与 ja…」。\n\n真实场景：SELinux 权限不需要「理解」，只需要「会抄」——日志里已经把「谁、对谁、什么类型、缺什么权限」四个值写好了，你把它们填进 allow 就行。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「file_contexts 与 name-serv…」，往下交「FDBus Java API：把 jni 与 ja…」。\n\n真实场景：SELinux 权限不需要「理解」，只需要「会抄」——日志里已经把「谁、对谁、什么类型、缺什么权限」四个值写好了，你把它们填进 allow 就行。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3000,7 +3217,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四要素翻译实战：从日志到 allow」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 日志 1：自己开 socket ══\navc: denied { bind } for pid=417 comm=\"name-server\"\n     scontext=u:r:name-server:s0\n     tcontext=u:r:name-server:s0\n     tclass=tcp_socket permissive=0\n\n翻译：\n  主体 = name-server（scontext 第三段）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：翻译时最容易搞错的是「客体写谁的 type」。判断方法很简单：看 tcontext 的第三段是什么，就写什么；只有当它与 scontext 完全相同才写 self。千万不要因为「这是我自己的 socket 所以写 self」——如果日志里 tcontext 是 netd，那就必须写 netd。以日志为准，不要凭直觉。"
+          "p": "这一段是「四要素翻译实战：从日志到 allow」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 日志 1：自己开 socket ══\navc: denied { bind } for pid=417 comm=\"name-server\"\n     scontext=u:r:name-server:s0\n     tcontext=u:r:name-server:s0\n     tclass=tcp_socket permissive=0\n\n翻译：\n  主体 = name-server（scontext 第三段）\n```\n\n原书对这一段的提醒：翻译时最容易搞错的是「客体写谁的 type」。判断方法很简单：看 tcontext 的第三段是什么，就写什么；只有当它与 scontext 完全相同才写 self。千万不要因为「这是我自己的 socket 所以写 self」——如果日志里 tcontext 是 netd，那就必须写 netd。以日志为准，不要凭直觉。"
         },
         {
           "h": "压成一张对照表",
@@ -3014,7 +3231,31 @@
           "h": "一句话带走",
           "p": "1. avc denied 四要素与 allow 语句一一对应：scontext→主体、tcontext→客体（同则 self）、tclass→类别、{ }→权限。\n\n2. 权限补齐是循环过程：补一条 → 重编重启 → 再抓日志；边界场景（断网、重启、并发）常触发新权限。\n\n3. 上游下游都要授权（netd.te / untrusted_app.te）；规则写了仍 denied 时要查 MLS 约束（mlstrustedsubject）。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/sepolicy/private/netd.te"
+        ],
+        "keys": [
+          "SELinux",
+          "PackageManagerService",
+          "installd"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root",
+          "adb shell dmesg | grep avc          # 抓拒绝",
+          "adb shell getenforce                # 确认 Enforcing"
+        ],
+        "expect": [
+          "scontext",
+          "tcontext"
+        ],
+        "goal": "能把一条 avc denied 日志准确翻译成 allow 语句；能处理「主体与客体同类型」（写 self）、「多个权限一次缺」（用花括号并列）、「客体是 port / fd / "
+      }
     },
     {
       "id": "s13-12",
@@ -3192,11 +3433,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把 jni 与 java 层集成进 Framework。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：集成有四步，顺序是「放类 → 加白名单 → 编 framework → （可选）进 SDK」。放类是基础（把 jni/src/java 拷到 framework/base/core/java 下）…\n\n合上笔记自测：拷 Java 源码进 framew… 之后系统里多了什么？（可选）加进 SDK 文档列表 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把 jni 与 java 层集成进 Framework。\n\n一句话记住：集成有四步，顺序是「放类 → 加白名单 → 编 framework → （可选）进 SDK」。放类是基础（把 jni/src/java 拷到 framework/base/core/java 下）…\n\n合上笔记自测：拷 Java 源码进 framew… 之后系统里多了什么？（可选）加进 SDK 文档列表 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「avc denied 四要素：照着日志写 allo…」，往下交「系统内 IPC 实战：Server 与 Clien…」。\n\n真实场景：libfdbus-jni.so 只是「桥」，要让 App 能用 Java 写 FDBus 代码，还得把 Java 类放进 Framework、把包名加进 boot jar 白名单、再打进 SDK。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「avc denied 四要素：照着日志写 allo…」，往下交「系统内 IPC 实战：Server 与 Clien…」。\n\n真实场景：libfdbus-jni.so 只是「桥」，要让 App 能用 Java 写 FDBus 代码，还得把 Java 类放进 Framework、把包名加进 boot jar 白名单、再打进 SDK。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3266,7 +3507,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Java 层集成的四处改动」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、放 Java 源码 ══\n# FDBus 源码里：\nfdbus/jni/src/java/          ← 这是 Java 层 API\n#   com/.../FdbusClient.java\n#   com/.../FdbusServer.java\n#   com/.../FdbusMessage.java\n#   com/.../SubscribeItem.java\n#   ...\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：注意「包名」与「目录」是两件事：package_whitelist 里写的是 Java 包名（如 com.jeremy.fdbus），不是文件系统路径。写错成路径会一直报错但看不出原因。另外拷类的时候要保留完整的包目录结构（com/jeremy/fdbus/），否则 javac 会因包声明与路径不匹配而报错。"
+          "p": "这一段是「Java 层集成的四处改动」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、放 Java 源码 ══\n# FDBus 源码里：\nfdbus/jni/src/java/          ← 这是 Java 层 API\n#   com/.../FdbusClient.java\n#   com/.../FdbusServer.java\n#   com/.../FdbusMessage.java\n#   com/.../SubscribeItem.java\n#   ...\n```\n\n原书对这一段的提醒：注意「包名」与「目录」是两件事：package_whitelist 里写的是 Java 包名（如 com.jeremy.fdbus），不是文件系统路径。写错成路径会一直报错但看不出原因。另外拷类的时候要保留完整的包目录结构（com/jeremy/fdbus/），否则 javac 会因包声明与路径不匹配而报错。"
         },
         {
           "h": "压成一张对照表",
@@ -3280,7 +3521,34 @@
           "h": "一句话带走",
           "p": "1. 四步集成：Java 类拷进 framework/base/core/java、加 package_whitelist、编 framework、（可选）加 packages_to_document 进 SDK。\n\n2. NoClassDefFoundError = Java 类没进 framework；UnsatisfiedLinkError = so 缺失或架构不匹配；连不上 = name-server 或 bind 问题。\n\n3. App 调用 system API 需要 platform 签名；车厂通常再包一层 Manager 而不直接暴露 FDBus。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/",
+          "frameworks/base/Android.mk",
+          "system/lib64/libfdbus.so",
+          "system/lib64/libfdbus-jni.so",
+          "system/lib"
+        ],
+        "keys": [
+          "CFdbServer",
+          "CFdbSession",
+          "vsomeip"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -l /system/lib64/libfdbus.so",
+          "adb shell ls -l /system/lib64/libfdbus-jni.so"
+        ],
+        "expect": [
+          "libfdbus-jni.so",
+          "jni/src/java"
+        ],
+        "goal": "能说出 FDBus Java 层集成到 AOSP 需要改的四五个位置（java 源码目录、package_whitelist、Android.mk 的 packages_to_do"
+      }
     },
     {
       "id": "s13-13",
@@ -3471,11 +3739,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Server 与 Client 的四个回调。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：四个回调的职责边界要清楚：onOnline/onOffline 管连接生命周期（可以在 onOnline 里做初始化、订阅事件），onInvoke 管请求处理（业务逻辑入口），onSubscribe 管订阅登记…\n\n合上笔记自测：先定 code 契约 之后系统里多了什么？在 onOnline 里做首调 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Server 与 Client 的四个回调。\n\n一句话记住：四个回调的职责边界要清楚：onOnline/onOffline 管连接生命周期（可以在 onOnline 里做初始化、订阅事件），onInvoke 管请求处理（业务逻辑入口），onSubscribe 管订阅登记…\n\n合上笔记自测：先定 code 契约 之后系统里多了什么？在 onOnline 里做首调 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「FDBus Java API：把 jni 与 ja…」，往下交「跨系统通信：host-server 打通 Andr…」。\n\n真实场景：FDBus 的 Java API 只有四个回调要你实现：上线、下线、收到请求、收到事件——把这四个写对，一个完整的服务就成立了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「FDBus Java API：把 jni 与 ja…」，往下交「跨系统通信：host-server 打通 Andr…」。\n\n真实场景：FDBus 的 Java API 只有四个回调要你实现：上线、下线、收到请求、收到事件——把这四个写对，一个完整的服务就成立了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3551,7 +3819,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「服务端与客户端的完整实现」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、服务端 ══\npublic class IPCServer implements FdbusServerListener {\n    private static final String TAG = \"IPCServer\";\n    private FdbusServer server;\n    private final ExecutorService workers = Executors.newSingleThreadExecutor();\n\n    public IPCServer() {\n        server = new FdbusServer();\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：FdbusMessage 的生命周期要小心。广播消息（onBroadcast）用完必须 destroy()，否则会泄漏 native 内存——因为它是跨 JNI 传过来的对象。而 invokeSync 的返回值与 reply 参数一般由框架管理，不需要手动 destroy。这个差异很容易混，记法：只要回调参数是「推给你」的消息（广播/事件），就用完销毁。"
+          "p": "这一段是「服务端与客户端的完整实现」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、服务端 ══\npublic class IPCServer implements FdbusServerListener {\n    private static final String TAG = \"IPCServer\";\n    private FdbusServer server;\n    private final ExecutorService workers = Executors.newSingleThreadExecutor();\n\n    public IPCServer() {\n        server = new FdbusServer();\n```\n\n原书对这一段的提醒：FdbusMessage 的生命周期要小心。广播消息（onBroadcast）用完必须 destroy()，否则会泄漏 native 内存——因为它是跨 JNI 传过来的对象。而 invokeSync 的返回值与 reply 参数一般由框架管理，不需要手动 destroy。这个差异很容易混，记法：只要回调参数是「推给你」的消息（广播/事件），就用完销毁。"
         },
         {
           "h": "压成一张对照表",
@@ -3565,7 +3833,17 @@
           "h": "一句话带走",
           "p": "1. 服务端四个回调：onOnline / onOffline / onInvoke / onSubscribe；客户端：onOnline / onOffline / onReply / onBroadcast。\n\n2. onInvoke 在接收线程上，耗时逻辑必须丢线程池，处理完再 reply；否则所有客户端一起卡。\n\n3. invokeSync 阻塞等回复、invokeAsync 回调、send 单向、broadcast 推送；客户端必须等 onOnline 才能发消息。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CFdbSession",
+          "CFdbServer",
+          "vsomeip"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s13-14",
@@ -3752,11 +4030,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：host-server 打通 Android 与 QNX（两讲合并）。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：层级关系是「多个 name-server 上挂一个 host-server」。每个系统（Android、QNX）各跑一个 name-server，它们通过 -u 参数把自己的服务列表上报给 host-server…\n\n合上笔记自测：先在云端起 host_server 之后系统里多了什么？放行云端端口 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：host-server 打通 Android 与 QNX（两讲合并）。\n\n一句话记住：层级关系是「多个 name-server 上挂一个 host-server」。每个系统（Android、QNX）各跑一个 name-server，它们通过 -u 参数把自己的服务列表上报给 host-server…\n\n合上笔记自测：先在云端起 host_server 之后系统里多了什么？放行云端端口 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「系统内 IPC 实战：Server 与 Clien…」，往下交「SOA 架构：Server、Client 与服务中心」。\n\n真实场景：每个系统的 name-server 只管自己家的人，要让 Android 看见 QNX 的服务，必须请一个「共同上级」——host-server，把两边的名单互相同步。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「系统内 IPC 实战：Server 与 Clien…」，往下交「SOA 架构：Server、Client 与服务中心」。\n\n真实场景：每个系统的 name-server 只管自己家的人，要让 Android 看见 QNX 的服务，必须请一个「共同上级」——host-server，把两边的名单互相同步。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3832,7 +4110,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「host-server 部署全流程（Android + 云端）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、架构 ── 两级名字服务器 ══\n┌──────────────┐        ┌──────────────┐\n│ Android      │        │ QNX          │\n│  name-server │        │  name-server │\n│  -n android  │        │  -n qnx      │\n└──────┬───────┘        └──────┬───────┘\n       │  -u tcp://...:60000   │\n       └───────────┬───────────┘\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：host-server 的默认端口是 60000，改端口要同时改 host_server 启动参数与所有 name-server 的 -u 参数。生产环境建议改成非默认端口并限定来源 IP——因为这是一个「服务发现入口」，暴露在公网等于把车内服务列表挂在网上。车厂通常会要求走 VPN 或专线，不允许直接暴露。"
+          "p": "这一段是「host-server 部署全流程（Android + 云端）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、架构 ── 两级名字服务器 ══\n┌──────────────┐        ┌──────────────┐\n│ Android      │        │ QNX          │\n│  name-server │        │  name-server │\n│  -n android  │        │  -n qnx      │\n└──────┬───────┘        └──────┬───────┘\n       │  -u tcp://...:60000   │\n       └───────────┬───────────┘\n```\n\n原书对这一段的提醒：host-server 的默认端口是 60000，改端口要同时改 host_server 启动参数与所有 name-server 的 -u 参数。生产环境建议改成非默认端口并限定来源 IP——因为这是一个「服务发现入口」，暴露在公网等于把车内服务列表挂在网上。车厂通常会要求走 VPN 或专线，不允许直接暴露。"
         },
         {
           "h": "压成一张对照表",
@@ -3846,7 +4124,31 @@
           "h": "一句话带走",
           "p": "1. host-server 是上级名字服务器，name-server 通过 -u 上报/拉取列表，靠 -n 区分身份；host 挂了跨系统断、域内仍可用。\n\n2. 部署顺序：云端起 host_server → name_server → 放行 60000 端口 → Android 侧配 -u/-n；端口放行是最常漏的一步。\n\n3. 排查必须分层：网络可达 → 端口可达 → 本地 name-server → 远端列表 → 端到端调用，任一层失败原因不同。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/bin/name-server"
+        ],
+        "keys": [
+          "MsgSend",
+          "MsgReceive",
+          "SIGEV_PULSE"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ping -c 3 139.224.136.101",
+          "adb shell toybox nc -z 139.224.136.101 60000",
+          "adb shell lssvc"
+        ],
+        "expect": [
+          "host-server",
+          "host_server / name_server"
+        ],
+        "goal": "能说清 name-server 与 host-server 的层级关系（本地 vs 上级）；能完成 Android 侧与 host 侧的部署（-u / -n 参数）；能在云端（如阿"
+      }
     },
     {
       "id": "s13-15",
@@ -4023,11 +4325,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Server、Client 与服务中心。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：SOA 的三要素必须能对上具体组件，否则就是背概念。在 FDBus 体系里：Server = 调 bind 的进程，Client = 调 connect 的进程，注册中心 = name-server / host-server…\n\n合上笔记自测：先划分服务边界 之后系统里多了什么？客户端按名查找并调用 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Server、Client 与服务中心。\n\n一句话记住：SOA 的三要素必须能对上具体组件，否则就是背概念。在 FDBus 体系里：Server = 调 bind 的进程，Client = 调 connect 的进程，注册中心 = name-server / host-server…\n\n合上笔记自测：先划分服务边界 之后系统里多了什么？客户端按名查找并调用 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「跨系统通信：host-server 打通 Andr…」，往下交「SOA 组网与云车一体：把服务发现铺到整车与云端（…」。\n\n真实场景：SOA 不是某种技术，而是一种「把功能拆成服务、用服务中心解耦」的设计思想——它和 MVP/MVVM 属于同一层：架构模式，不是框架。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「跨系统通信：host-server 打通 Andr…」，往下交「SOA 组网与云车一体：把服务发现铺到整车与云端（…」。\n\n真实场景：SOA 不是某种技术，而是一种「把功能拆成服务、用服务中心解耦」的设计思想——它和 MVP/MVVM 属于同一层：架构模式，不是框架。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4097,7 +4399,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「SOA 三要素在 FDBus 里的具体落点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、SOA 三要素 → FDBus 组件映射 ══\n┌───────────────────┬───────────────────────────────────────┐\n│ SOA 概念          │ FDBus 里的具体东西                    │\n├───────────────────┼───────────────────────────────────────┤\n│ 服务提供者 Server │ 调 server.bind(\"svc://xxx\") 的进程    │\n│ 服务消费者 Client │ 调 client.connect(\"svc://xxx\") 的进程 │\n│ 服务注册中心      │ name-server（域内）                   │\n│                   │ host-server（跨域/跨系统）            │\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：服务划分是最考验功力的地方，也是评审最容易被打回的地方。常见的错误划分是「一个进程一个服务」——这等于把进程边界当服务边界，结果服务之间大量互调、契约频繁变更。正确做法是按「业务能力」划：车速、空调、音频、摄像头，每个都是一个完整能力，谁需要就调用谁，而不是「Android 服务」「QNX 服务」这种按系统划的伪服务。"
+          "p": "这一段是「SOA 三要素在 FDBus 里的具体落点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、SOA 三要素 → FDBus 组件映射 ══\n┌───────────────────┬───────────────────────────────────────┐\n│ SOA 概念          │ FDBus 里的具体东西                    │\n├───────────────────┼───────────────────────────────────────┤\n│ 服务提供者 Server │ 调 server.bind(\"svc://xxx\") 的进程    │\n│ 服务消费者 Client │ 调 client.connect(\"svc://xxx\") 的进程 │\n│ 服务注册中心      │ name-server（域内）                   │\n│                   │ host-server（跨域/跨系统）            │\n```\n\n原书对这一段的提醒：服务划分是最考验功力的地方，也是评审最容易被打回的地方。常见的错误划分是「一个进程一个服务」——这等于把进程边界当服务边界，结果服务之间大量互调、契约频繁变更。正确做法是按「业务能力」划：车速、空调、音频、摄像头，每个都是一个完整能力，谁需要就调用谁，而不是「Android 服务」「QNX 服务」这种按系统划的伪服务。"
         },
         {
           "h": "压成一张对照表",
@@ -4111,7 +4413,17 @@
           "h": "一句话带走",
           "p": "1. SOA 是架构思想不是框架：服务提供者 / 消费者 / 注册中心三要素，在 FDBus 里对应 bind / connect / name-server。\n\n2. 核心价值是松耦合与软硬解耦（换供应商不改上层），代价是多一个高可用组件、多一层传输、多一套契约管理。\n\n3. 服务按业务能力划分而不是按进程；自检三问：注册了吗、有硬编码地址吗、换实现要改客户端吗。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CFdbServer",
+          "CFdbSession",
+          "vsomeip"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s13-16",
@@ -4298,11 +4610,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把服务发现铺到整车与云端（两讲合并）。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：三层结构的分层依据是「故障影响范围」，不是技术炫技。domain host 挂了只影响跨系统（同域内 name-server 还在，各自系统内部还能用）；vehicle host 挂了影响跨域（但各域内部正常）…\n\n合上笔记自测：先画清域的边界 之后系统里多了什么？云端配 cloud host 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把服务发现铺到整车与云端（两讲合并）。\n\n一句话记住：三层结构的分层依据是「故障影响范围」，不是技术炫技。domain host 挂了只影响跨系统（同域内 name-server 还在，各自系统内部还能用）；vehicle host 挂了影响跨域（但各域内部正常）…\n\n合上笔记自测：先画清域的边界 之后系统里多了什么？云端配 cloud host 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SOA 架构：Server、Client 与服务中心」，往下交「动态调试：单编 name-server 与 rem…」。\n\n真实场景：一台车有座舱域、自动驾驶域，每一层都需要「上一级 host-server」来汇总——服务发现最后长成一棵树：域内 → 整车 → 云端。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SOA 架构：Server、Client 与服务中心」，往下交「动态调试：单编 name-server 与 rem…」。\n\n真实场景：一台车有座舱域、自动驾驶域，每一层都需要「上一级 host-server」来汇总——服务发现最后长成一棵树：域内 → 整车 → 云端。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -4378,7 +4690,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三层组网结构与传播路径」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、组网拓扑 ══\n                        ┌──────────────────────┐\n                        │   cloud host server  │  云端（可选）\n                        │   + name server      │\n                        └──────────┬───────────┘\n                                   │ -u tcp://cloud:60000\n                        ┌──────────┴───────────┐\n                        │ vehicle host server  │  整车（各域可访问节点）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第五点「云端是增强项」是车厂评审的硬性原则，也是很多从互联网转过来的工程师最容易踩的坑。在互联网思维里「上云」是默认选项；在车上，「依赖云」意味着「进隧道就不可用」。所以任何方案里出现「云端下发关键指令」，都会被功能安全团队打回。记住这条，评审时你能提前避开最大的坑。"
+          "p": "这一段是「三层组网结构与传播路径」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、组网拓扑 ══\n                        ┌──────────────────────┐\n                        │   cloud host server  │  云端（可选）\n                        │   + name server      │\n                        └──────────┬───────────┘\n                                   │ -u tcp://cloud:60000\n                        ┌──────────┴───────────┐\n                        │ vehicle host server  │  整车（各域可访问节点）\n```\n\n原书对这一段的提醒：第五点「云端是增强项」是车厂评审的硬性原则，也是很多从互联网转过来的工程师最容易踩的坑。在互联网思维里「上云」是默认选项；在车上，「依赖云」意味着「进隧道就不可用」。所以任何方案里出现「云端下发关键指令」，都会被功能安全团队打回。记住这条，评审时你能提前避开最大的坑。"
         },
         {
           "h": "压成一张对照表",
@@ -4392,7 +4704,19 @@
           "h": "一句话带走",
           "p": "1. 三层组网：domain host（域内）→ vehicle host（整车）→ cloud host（云端），分层依据是故障影响范围而非技术难度。\n\n2. 列表传播是「注册 → 逐级上报 → 逐级下发」，排查「服务看不到」就沿这条链倒查断点。\n\n3. 云车一体的本质是把云端当成一个域；云端只能是增强项，关键功能必须本地闭环，且要处理 NAT 与地址可达性。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/bin/name-server"
+        ],
+        "keys": [
+          "CFdbServer",
+          "CFdbSession",
+          "vsomeip"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s13-17",
@@ -4579,11 +4903,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：单编 name-server 与 remount 换文件。\n\n跨系统与 SOA 要解决「不同 OS、不同域之间怎么互相发现与调用」：服务注册、地址解析、序列化、权限，四件缺一不可。它和 Binder 的区别是跨机器，所以多了网络与容错。\n\n一句话记住：这个循环的价值是「把反馈周期从小时级压到分钟级」。车机开发最痛苦的就是编译慢：全量编译在笔记本上要几小时。所以老工程师一定会建立「单编 + push」的快速通道，只在最后验证时走全量。你能不能用好这条通道，直接决定你的调试效率。\n\n合上笔记自测：先烧一个「干净」的 ROM 之后系统里多了什么？手动 remount（如果 adb… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：单编 name-server 与 remount 换文件。\n\n一句话记住：这个循环的价值是「把反馈周期从小时级压到分钟级」。车机开发最痛苦的就是编译慢：全量编译在笔记本上要几小时。所以老工程师一定会建立「单编 + push」的快速通道，只在最后验证时走全量。你能不能用好这条通道，直接决定你的调试效率。\n\n合上笔记自测：先烧一个「干净」的 ROM 之后系统里多了什么？手动 remount（如果 adb… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SOA 组网与云车一体：把服务发现铺到整车与云端（…」，往下交这一阶段的收尾。\n\n真实场景：给 name-server 加一行日志就要重编整个 ROM 烧一次机？不用——单编模块、push 到设备、remount 替换，五分钟一轮。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SOA 组网与云车一体：把服务发现铺到整车与云端（…」，往下交这一阶段的收尾。\n\n真实场景：给 name-server 加一行日志就要重编整个 ROM 烧一次机？不用——单编模块、push 到设备、remount 替换，五分钟一轮。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -4659,7 +4983,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「五分钟一轮的调试循环」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、首次准备：烧一个可调试基线 ══\n# 建议第一次先不配 init.rc 自启动，手动起来调试\n# 好处：改坏了不会导致开不了机\n\n══ 二、每轮的四个动作 ══\n# ① 单编（在你改代码的模块目录）\ncd frameworks/native/services/fdbus\nmm\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「手动 remount」这一步在资料里写得很细（要先 mount | grep system 找到 dm-0 这类设备名再 remount），原因是很多车机设备 adb remount 会失败而不报错。这种「文档不写、但实机必须」的细节，正是这类课程最有价值的部分——它不能从原理推导，只能从踩坑里得到。建议你把自己的设备上这条命令记下来，形成设备专属的备忘。"
+          "p": "这一段是「五分钟一轮的调试循环」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n══ 一、首次准备：烧一个可调试基线 ══\n# 建议第一次先不配 init.rc 自启动，手动起来调试\n# 好处：改坏了不会导致开不了机\n\n══ 二、每轮的四个动作 ══\n# ① 单编（在你改代码的模块目录）\ncd frameworks/native/services/fdbus\nmm\n```\n\n原书对这一段的提醒：「手动 remount」这一步在资料里写得很细（要先 mount | grep system 找到 dm-0 这类设备名再 remount），原因是很多车机设备 adb remount 会失败而不报错。这种「文档不写、但实机必须」的细节，正是这类课程最有价值的部分——它不能从原理推导，只能从踩坑里得到。建议你把自己的设备上这条命令记下来，形成设备专属的备忘。"
         },
         {
           "h": "压成一张对照表",
@@ -4673,7 +4997,35 @@
           "h": "一句话带走",
           "p": "1. 快速循环：mm 单编 → adb root + disable-verity + reboot + remount（必要时手动 remount）→ push（chmod 755）→ 重启 → 看日志。\n\n2. 改 sepolicy / init.rc / base.mk / framework java 必须全量编译，因为它们参与开机时的一次性加载或镜像打包。\n\n3. 先烧一个「不自启动」的安全基线做退路；验证替换是否生效用时间戳与 md5，别靠感觉。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/fdbus",
+          "system/bin/name-server",
+          "system/lib64/libfdbus.so",
+          "system/bin/",
+          "system/lib64/"
+        ],
+        "keys": [
+          "logcat",
+          "dumpsys",
+          "ActivityManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root",
+          "adb disable-verity          # 关 dm-verity（★ 必须）",
+          "adb reboot                  # ★ 必须重启才生效"
+        ],
+        "expect": [
+          "mm",
+          "disable-verity"
+        ],
+        "goal": "能独立完成「改代码 → mm 单编 → push 到设备 → remount 可写 → 替换文件 → 重启服务」的完整循环；能解释 adb root / disable-verit"
+      }
     }
   ]
 }

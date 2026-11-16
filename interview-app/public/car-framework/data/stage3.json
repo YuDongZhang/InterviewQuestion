@@ -300,11 +300,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从「会用」到「能改」。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：能力差距一是定位：写 App 时你只在自己代码里找问题；改系统时问题常常在别人写的服务里。定位靠三样工具——日志（logcat/events）、状态快照（dumpsys）、时间轴（trace）。会这三样，陌生代码也能查。\n\n合上笔记自测：把现象翻译成一句话 之后系统里多了什么？找证据 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从「会用」到「能改」。\n\n一句话记住：能力差距一是定位：写 App 时你只在自己代码里找问题；改系统时问题常常在别人写的服务里。定位靠三样工具——日志（logcat/events）、状态快照（dumpsys）、时间轴（trace）。会这三样，陌生代码也能查。\n\n合上笔记自测：把现象翻译成一句话 之后系统里多了什么？找证据 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「课程简介与学习思路」。\n\n真实场景：会用 Android 是知道 API 怎么调；能改 Framework 是知道那行 API 底下走了哪条路、卡住时该动哪一段。差别就一个词：可控。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「课程简介与学习思路」。\n\n真实场景：会用 Android 是知道 API 怎么调；能改 Framework 是知道那行 API 底下走了哪条路、卡住时该动哪一段。差别就一个词：可控。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -368,7 +368,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把「开机慢」拆成可测量的几段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 关键时间点：从事件日志里拿（不同版本字段略有差异）\nadb logcat -b events | grep -E \"boot_progress|am_proc_start|am_activity_launch_time\"\n# 关注 boot_progress_start / preload_start / system_server / enable_screen / pms_ready / ams_ready\n\n# 2. 各阶段的属性标记\nadb shell getprop | grep -E \"init.svc.(zygote|surfaceflinger|servicemanager|bootanim)\"\nadb shell getprop ro.boottime.init\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：先量化再动手：把总时长拆成 init、zygote、systemserver、launcher 四段，你会发现优化目标往往和你最初以为的不一样。"
+          "p": "这一段是「把「开机慢」拆成可测量的几段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 关键时间点：从事件日志里拿（不同版本字段略有差异）\nadb logcat -b events | grep -E \"boot_progress|am_proc_start|am_activity_launch_time\"\n# 关注 boot_progress_start / preload_start / system_server / enable_screen / pms_ready / ams_ready\n\n# 2. 各阶段的属性标记\nadb shell getprop | grep -E \"init.svc.(zygote|surfaceflinger|servicemanager|bootanim)\"\nadb shell getprop ro.boottime.init\n\n```\n\n原书对这一段的提醒：先量化再动手：把总时长拆成 init、zygote、systemserver、launcher 四段，你会发现优化目标往往和你最初以为的不一样。"
         },
         {
           "h": "压成一张对照表",
@@ -382,7 +382,29 @@
           "h": "一句话带走",
           "p": "1. 会用与能改的差别在四项能力：定位、改动、验证、回退。\n\n2. 定位先分段再动手，靠日志/快照/trace 三样工具，不靠猜。\n\n3. 系统改动必须自带证据与开关，否则等于给自己埋雷。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "init",
+          "SystemServer",
+          "Binder"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -b events | grep -E \"boot_progress|am_proc_start|am_activity_launch_time\"",
+          "adb shell getprop | grep -E \"init.svc.(zygote|surfaceflinger|servicemanager|bootanim)\"",
+          "adb shell getprop ro.boottime.init"
+        ],
+        "expect": [
+          "定位",
+          "验证"
+        ],
+        "goal": "能说清「会写 App」与「能改系统」之间差的四项能力（定位、改动、验证、回退）；能判断一个需求该动 App 层还是系统层；遇到陌生问题时有一套固定的排查顺序，而不是碰运气。"
+      }
     },
     {
       "id": "s3-02",
@@ -568,11 +590,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：课程简介与学习思路。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：四条主线的顺序不是课程编排，而是依赖关系：环境是工具（不能编译就改不了）、Binder 是所有跨进程的地基、启动链解释服务怎么起来、Input 解释用户操作怎么进来。跳着学，遇到依赖就得回头补。\n\n合上笔记自测：选一条主线 之后系统里多了什么？跟住主调用链 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：课程简介与学习思路。\n\n一句话记住：四条主线的顺序不是课程编排，而是依赖关系：环境是工具（不能编译就改不了）、Binder 是所有跨进程的地基、启动链解释服务怎么起来、Input 解释用户操作怎么进来。跳着学，遇到依赖就得回头补。\n\n合上笔记自测：选一条主线 之后系统里多了什么？跟住主调用链 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「为什么学 Framework：从「会用」到「能改」」，往下交「开机动画专题全景」。\n\n真实场景：读 Framework 源码最怕「从头读到尾」。正确姿势是：先抓一条主线（开机→服务→界面），再顺着这条线把路过的东西读懂。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「为什么学 Framework：从「会用」到「能改」」，往下交「开机动画专题全景」。\n\n真实场景：读 Framework 源码最怕「从头读到尾」。正确姿势是：先抓一条主线（开机→服务→界面），再顺着这条线把路过的东西读懂。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -636,7 +658,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「用命令辅助「顺主线读」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 主线第一站：init 里定义的所有服务与触发条件\nrg -n \"^service |^on boot|^on init\" system/core/rootdir/init.rc | head -40\n\n# 2. 看某个进程的入口在哪个文件\nrg -n \"int main\\(\" frameworks/base/cmds/bootanimation/ frameworks/native/cmds/servicemanager/\nrg -n \"public static void main\" frameworks/base/core/java/com/android/internal/os/ZygoteInit.java\n\n# 3. 追调用链：谁调用了这个函数\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：rg 搜调用点时，搜函数名比搜文件名有用得多；配合 -A3 看上下文，能快速判断这条调用是不是主线上的。"
+          "p": "这一段是「用命令辅助「顺主线读」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 主线第一站：init 里定义的所有服务与触发条件\nrg -n \"^service |^on boot|^on init\" system/core/rootdir/init.rc | head -40\n\n# 2. 看某个进程的入口在哪个文件\nrg -n \"int main\\(\" frameworks/base/cmds/bootanimation/ frameworks/native/cmds/servicemanager/\nrg -n \"public static void main\" frameworks/base/core/java/com/android/internal/os/ZygoteInit.java\n\n# 3. 追调用链：谁调用了这个函数\n```\n\n原书对这一段的提醒：rg 搜调用点时，搜函数名比搜文件名有用得多；配合 -A3 看上下文，能快速判断这条调用是不是主线上的。"
         },
         {
           "h": "压成一张对照表",
@@ -650,7 +672,35 @@
           "h": "一句话带走",
           "p": "1. 四条主线有依赖顺序：环境 → Binder → 启动链 → Input，跳着学会反复回头补。\n\n2. 读源码只看三样：入口、时序、关键数据结构，其余分支先记名字。\n\n3. 学会的标准是能回答现象题，而不是记住多少类名。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/core/rootdir/init.rc",
+          "frameworks/base/cmds/bootanimation/",
+          "frameworks/native/cmds/servicemanager/",
+          "frameworks/base/core/java/com/android/internal/os/ZygoteInit.java",
+          "frameworks/base/core/java/com/android/internal/os/"
+        ],
+        "keys": [
+          "init",
+          "SystemServer",
+          "ZygoteInit"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"^service |^on boot|^on init\" system/core/rootdir/init.rc | head -40",
+          "rg -n \"int main\\(\" frameworks/base/cmds/bootanimation/ frameworks/native/cmds/servicemanager/",
+          "rg -n \"public static void main\" frameworks/base/core/java/com/android/internal/os/ZygoteInit.java"
+        ],
+        "expect": [
+          "主线",
+          "入口点"
+        ],
+        "goal": "能说出这套课程的四条主线（环境、IPC、启动链、Input）为什么按这个顺序；能自己定一条「主线」去读陌生代码；知道读源码时该看什么（入口、时序、数据结构），不必纠结每一行。"
+      }
     },
     {
       "id": "s3-03",
@@ -817,11 +867,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：开机动画专题全景。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：位置：init 在启动早期拉起 SurfaceFlinger 与 bootanim，两者都跑起来后才有画面。此时 zygote 与 system_server 还在后面排队，所以动画是「在不显示桌面的时候先给用户一点反馈」。\n\n合上笔记自测：init 拉起显示基础 之后系统里多了什么？按 desc.txt 播放 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：开机动画专题全景。\n\n一句话记住：位置：init 在启动早期拉起 SurfaceFlinger 与 bootanim，两者都跑起来后才有画面。此时 zygote 与 system_server 还在后面排队，所以动画是「在不显示桌面的时候先给用户一点反馈」。\n\n合上笔记自测：init 拉起显示基础 之后系统里多了什么？按 desc.txt 播放 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「课程简介与学习思路」，往下交「BootAnimation 启动源码」。\n\n真实场景：开机动画不是「一张图循环播放」那么简单：它是一个独立的 native 进程，跑在 SurfaceFlinger 之上，还要精确地在对的时间退出。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「课程简介与学习思路」，往下交「BootAnimation 启动源码」。\n\n真实场景：开机动画不是「一张图循环播放」那么简单：它是一个独立的 native 进程，跑在 SurfaceFlinger 之上，还要精确地在对的时间退出。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -891,7 +941,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「现场勘察：动画在不在、资源包对不对」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 动画进程与它的启动状态\nadb shell ps -A | grep bootanim\nadb shell getprop init.svc.bootanim          # running / stopped\n\n# 2. 资源包在哪、多大\nadb shell ls -l /system/media/bootanimation.zip\nadb shell ls -l /product/media/bootanimation.zip 2>/dev/null\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：desc.txt 第一行的帧率写错（比如 30 写成 3）会让动画看起来像卡住，其实只是极慢——先看这个文件再怀疑代码。"
+          "p": "这一段是「现场勘察：动画在不在、资源包对不对」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 动画进程与它的启动状态\nadb shell ps -A | grep bootanim\nadb shell getprop init.svc.bootanim          # running / stopped\n\n# 2. 资源包在哪、多大\nadb shell ls -l /system/media/bootanimation.zip\nadb shell ls -l /product/media/bootanimation.zip 2>/dev/null\n\n```\n\n原书对这一段的提醒：desc.txt 第一行的帧率写错（比如 30 写成 3）会让动画看起来像卡住，其实只是极慢——先看这个文件再怀疑代码。"
         },
         {
           "h": "压成一张对照表",
@@ -905,7 +955,33 @@
           "h": "一句话带走",
           "p": "1. 开机动画是 init 拉起的 native 进程，跑在 SurfaceFlinger 之上，与 zygote/system_server 并行启动。\n\n2. 资源包结构是 desc.txt + 若干 part 帧目录，分辨率与帧率写在第一行。\n\n3. 退出由 service.bootanim.exit 控制，退出与桌面首帧的衔接决定用户是否看到黑屏。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/media/bootanimation.zip",
+          "system/core/rootdir/init.rc"
+        ],
+        "keys": [
+          "init",
+          "SurfaceFlinger",
+          "BootAnimation",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep bootanim",
+          "adb shell getprop init.svc.bootanim          # running / stopped",
+          "adb shell ls -l /system/media/bootanimation.zip"
+        ],
+        "expect": [
+          "bootanim",
+          "bootanimation.zip"
+        ],
+        "goal": "能画出开机动画在启动链中的位置（init → SurfaceFlinger → bootanim → zygote → system_server → Launcher）；能说清 "
+      }
     },
     {
       "id": "s3-04",
@@ -1062,11 +1138,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：BootAnimation 启动源码。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：入口在 frameworks/base/cmds/bootanimation/BootAnimation.cpp 的 main()：创建 BootAnimation 对象并 run()。它继承 android::Thread…\n\n合上笔记自测：init 启动进程 之后系统里多了什么？readyToRun 准备资源 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：BootAnimation 启动源码。\n\n一句话记住：入口在 frameworks/base/cmds/bootanimation/BootAnimation.cpp 的 main()：创建 BootAnimation 对象并 run()。它继承 android::Thread…\n\n合上笔记自测：init 启动进程 之后系统里多了什么？readyToRun 准备资源 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「开机动画专题全景」，往下交「BootAnimation 结束流程」。\n\n真实场景：BootAnimation 的启动只有三步：init 拉起进程 → main 里创建对象 → 线程 readyToRun 里决定「有没有动画可播」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「开机动画专题全景」，往下交「BootAnimation 结束流程」。\n\n真实场景：BootAnimation 的启动只有三步：init 拉起进程 → main 里创建对象 → 线程 readyToRun 里决定「有没有动画可播」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1130,7 +1206,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从源码到现场：五处关键位置」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 进程入口\nrg -n \"int main\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"class BootAnimation\" frameworks/base/cmds/bootanimation/BootAnimation.h\n\n# 2. 启动与准备\nrg -n \"readyToRun|threadLoop|movie\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head\n\n# 3. zip 路径与回退判断\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：看源码前先确认三件事：包在哪、desc 能不能解析、日志里有没有回退提示。三件事都对，再去读代码。"
+          "p": "这一段是「从源码到现场：五处关键位置」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 进程入口\nrg -n \"int main\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"class BootAnimation\" frameworks/base/cmds/bootanimation/BootAnimation.h\n\n# 2. 启动与准备\nrg -n \"readyToRun|threadLoop|movie\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head\n\n# 3. zip 路径与回退判断\n```\n\n原书对这一段的提醒：看源码前先确认三件事：包在哪、desc 能不能解析、日志里有没有回退提示。三件事都对，再去读代码。"
         },
         {
           "h": "压成一张对照表",
@@ -1144,7 +1220,36 @@
           "h": "一句话带走",
           "p": "1. 启动三步：init 拉起 → main 创建对象 → readyToRun 准备资源 → movie 循环播放。\n\n2. 读不到 zip 或 desc 解析失败会静默回退到内置动画，这是「没生效」的最常见原因。\n\n3. 路径优先级与权限都要确认，不同车型可能读 /oem/media 而不是 /system/media。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "frameworks/base/cmds/bootanimation/BootAnimation.h",
+          "system/core/rootdir/init.rc",
+          "system/media/bootanimation.zip",
+          "system/media"
+        ],
+        "keys": [
+          "BootAnimation",
+          "init",
+          "Thread",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"int main\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "rg -n \"class BootAnimation\" frameworks/base/cmds/bootanimation/BootAnimation.h",
+          "rg -n \"readyToRun|threadLoop|movie\\(\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head"
+        ],
+        "expect": [
+          "readyToRun",
+          "movie()"
+        ],
+        "goal": "能说出 BootAnimation 从 main 到 readyToRun 到 movie 的启动路径；能解释 zip 读取失败时为什么会回退到默认动画；能定位「我的动画没生效」时"
+      }
     },
     {
       "id": "s3-05",
@@ -1301,11 +1406,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：BootAnimation 结束流程。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：退出由属性驱动：BootAnimation 每帧（或每隔若干帧）读 service.bootanim.exit，发现是 1 就结束循环、释放 surface、退出进程。所以「动画停了」永远是有人置了这个属性，而不是它自己播完了。\n\n合上笔记自测：每帧检查退出属性 之后系统里多了什么？进程退出 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：BootAnimation 结束流程。\n\n一句话记住：退出由属性驱动：BootAnimation 每帧（或每隔若干帧）读 service.bootanim.exit，发现是 1 就结束循环、释放 surface、退出进程。所以「动画停了」永远是有人置了这个属性，而不是它自己播完了。\n\n合上笔记自测：每帧检查退出属性 之后系统里多了什么？进程退出 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BootAnimation 启动源码」，往下交「BootAnimation 的 OpenGL 绘制…」。\n\n真实场景：开机动画的结束不是「播完了」，而是「系统说可以停了」——一条属性就是那个开关。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BootAnimation 启动源码」，往下交「BootAnimation 的 OpenGL 绘制…」。\n\n真实场景：开机动画的结束不是「播完了」，而是「系统说可以停了」——一条属性就是那个开关。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1369,7 +1474,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「定位退出时机的三条证据」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 退出属性当前值\nadb shell getprop service.bootanim.exit\n# 手动改它可以让动画立刻结束（调试用）\nadb shell setprop service.bootanim.exit 1\n\n# 2. 进程状态：running → stopped 的时间点\nalways_on=$(adb shell getprop init.svc.bootanim); echo $always_on\nadb shell ps -A | grep bootanim\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：别用「动画播完了」来判断结束——它几乎总是被系统提前叫停的，播完只是兜底。"
+          "p": "这一段是「定位退出时机的三条证据」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 退出属性当前值\nadb shell getprop service.bootanim.exit\n# 手动改它可以让动画立刻结束（调试用）\nadb shell setprop service.bootanim.exit 1\n\n# 2. 进程状态：running → stopped 的时间点\nalways_on=$(adb shell getprop init.svc.bootanim); echo $always_on\nadb shell ps -A | grep bootanim\n```\n\n原书对这一段的提醒：别用「动画播完了」来判断结束——它几乎总是被系统提前叫停的，播完只是兜底。"
         },
         {
           "h": "压成一张对照表",
@@ -1383,7 +1488,33 @@
           "h": "一句话带走",
           "p": "1. 动画退出由 service.bootanim.exit 驱动，不是靠播完；系统在窗口就绪时置它。\n\n2. 退出太早 → 黑屏空档；退出太晚 → 动画盖住桌面闪一下。\n\n3. 多屏与车机场景要用「状态就绪」控制退出，而不是固定时长。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp"
+        ],
+        "keys": [
+          "BootAnimation",
+          "SurfaceFlinger",
+          "init",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop service.bootanim.exit",
+          "adb shell setprop service.bootanim.exit 1",
+          "adb shell ps -A | grep bootanim"
+        ],
+        "expect": [
+          "service.bootanim.exit",
+          "checkExit"
+        ],
+        "goal": "能说清 BootAnimation 是如何判断该退出的（service.bootanim.exit）；能解释「谁置这个属性、什么时候置」；能分析「动画结束后黑屏」与「动画挡住桌面」"
+      }
     },
     {
       "id": "s3-06",
@@ -1550,11 +1681,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：BootAnimation 的 OpenGL 绘制源码。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：EGL 初始化在准备阶段完成：拿到 display、选择 config、创建 context 与 window surface（对应 BootAnimation 自己的 Surface）。这一步失败就会回退或黑屏，日志里通常有 EGL 相关错误。\n\n合上笔记自测：建立 EGL 环境 之后系统里多了什么？上传并绘制 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：BootAnimation 的 OpenGL 绘制源码。\n\n一句话记住：EGL 初始化在准备阶段完成：拿到 display、选择 config、创建 context 与 window surface（对应 BootAnimation 自己的 Surface）。这一步失败就会回退或黑屏，日志里通常有 EGL 相关错误。\n\n合上笔记自测：建立 EGL 环境 之后系统里多了什么？上传并绘制 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BootAnimation 结束流程」，往下交「实战：用 OpenGL 绘制时间」。\n\n真实场景：开机动画的每一帧其实就是一张纹理贴到一个矩形上；理解这四步（建 EGL、传纹理、画矩形、swap），你就能算清它为什么会在某些屏上卡。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BootAnimation 结束流程」，往下交「实战：用 OpenGL 绘制时间」。\n\n真实场景：开机动画的每一帧其实就是一张纹理贴到一个矩形上；理解这四步（建 EGL、传纹理、画矩形、swap），你就能算清它为什么会在某些屏上卡。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1624,7 +1755,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「读源码 + 自己算一遍带宽」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 源码关键位置（frameworks/base/cmds/bootanimation/）\nrg -n \"eglGetDisplay|eglCreateWindowSurface|eglSwapBuffers\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"glGenTextures|glTexImage2D|glDrawArrays\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"sleep|nsecs_t|fps\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head\n\n# 2. 算一帧的纹理内存（RGBA 4 字节/像素）\n# 1920x1080 → 1920*1080*4 ≈ 8.29 MB\n# 3840x2160 → 3840*2160*4 ≈ 33.2 MB\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：先算数再看代码：4K 30fps 全帧上传接近 1GB/s，这个量级不用查代码也知道该降分辨率或改预上传。"
+          "p": "这一段是「读源码 + 自己算一遍带宽」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 源码关键位置（frameworks/base/cmds/bootanimation/）\nrg -n \"eglGetDisplay|eglCreateWindowSurface|eglSwapBuffers\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"glGenTextures|glTexImage2D|glDrawArrays\" frameworks/base/cmds/bootanimation/BootAnimation.cpp\nrg -n \"sleep|nsecs_t|fps\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head\n\n# 2. 算一帧的纹理内存（RGBA 4 字节/像素）\n# 1920x1080 → 1920*1080*4 ≈ 8.29 MB\n# 3840x2160 → 3840*2160*4 ≈ 33.2 MB\n```\n\n原书对这一段的提醒：先算数再看代码：4K 30fps 全帧上传接近 1GB/s，这个量级不用查代码也知道该降分辨率或改预上传。"
         },
         {
           "h": "压成一张对照表",
@@ -1638,7 +1769,33 @@
           "h": "一句话带走",
           "p": "1. 一帧绘制四步：解码 → 上传纹理 → 画矩形 → swap，最贵的是上传。\n\n2. 4K 单帧约 33MB，30fps 全帧上传接近 1GB/s，卡顿往往是带宽问题而非 CPU。\n\n3. 帧率按绝对时间对齐才稳定；退出时要销毁纹理与 context。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/cmds/bootanimation/",
+          "frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "system/media/bootanimation.zip"
+        ],
+        "keys": [
+          "BootAnimation",
+          "init",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"eglGetDisplay|eglCreateWindowSurface|eglSwapBuffers\" frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "rg -n \"glGenTextures|glTexImage2D|glDrawArrays\" frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "rg -n \"sleep|nsecs_t|fps\" frameworks/base/cmds/bootanimation/BootAnimation.cpp | head"
+        ],
+        "expect": [
+          "EGL",
+          "纹理（texture）"
+        ],
+        "goal": "能说出 BootAnimation 绘制一帧的完整步骤（EGL 初始化、纹理上传、绘制、swap）；能算出一帧的纹理内存与带宽，从而判断高分辨率动画为什么会卡；知道动画卡顿时该先优"
+      }
     },
     {
       "id": "s3-07",
@@ -1831,11 +1988,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：用 OpenGL 绘制时间。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：坐标换算是第一个坑：GL 用 NDC（-1 到 1），而你的设计稿是像素。公式是 x_ndc = 2*x_px/width - 1，y_ndc = 1 - 2*y_px/height（注意 y 反向）。算错就表现为「画到屏幕外」或「上下颠倒」。\n\n合上笔记自测：确认绘制时机 之后系统里多了什么？算四个顶点坐标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：用 OpenGL 绘制时间。\n\n一句话记住：坐标换算是第一个坑：GL 用 NDC（-1 到 1），而你的设计稿是像素。公式是 x_ndc = 2*x_px/width - 1，y_ndc = 1 - 2*y_px/height（注意 y 反向）。算错就表现为「画到屏幕外」或「上下颠倒」。\n\n合上笔记自测：确认绘制时机 之后系统里多了什么？算四个顶点坐标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BootAnimation 的 OpenGL 绘制…」，往下交「bootanimation.zip 运行原理」。\n\n真实场景：想在开机动画上叠一行字或一个进度圈，本质是：在原来的绘制循环里，多画一个矩形/三角形，把坐标算对、纹理准备好。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BootAnimation 的 OpenGL 绘制…」，往下交「bootanimation.zip 运行原理」。\n\n真实场景：想在开机动画上叠一行字或一个进度圈，本质是：在原来的绘制循环里，多画一个矩形/三角形，把坐标算对、纹理准备好。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1899,7 +2056,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「插入一层自定义绘制（结构示意，可照着改）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 像素坐标 → NDC（w/h 用 bootanim 自己的 surface 尺寸）\nstatic void rectToNdc(int px, int py, int pw, int ph, int w, int h, float out[8]) {\n    float l = 2.0f * px / w - 1.0f;\n    float r = 2.0f * (px + pw) / w - 1.0f;\n    float t = 1.0f - 2.0f * py / h;          // y 反向\n    float b = 1.0f - 2.0f * (py + ph) / h;\n    // 左下、右下、左上、右上\n    out[0]=l; out[1]=b;  out[2]=r; out[3]=b;\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：如果画出来是全黑或看不见，先用 glClearColor 改成亮色 + 画一个大三角形确认 GL 链路通，再换回纹理——分层验证能省掉大量猜测。"
+          "p": "这一段是「插入一层自定义绘制（结构示意，可照着改）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 像素坐标 → NDC（w/h 用 bootanim 自己的 surface 尺寸）\nstatic void rectToNdc(int px, int py, int pw, int ph, int w, int h, float out[8]) {\n    float l = 2.0f * px / w - 1.0f;\n    float r = 2.0f * (px + pw) / w - 1.0f;\n    float t = 1.0f - 2.0f * py / h;          // y 反向\n    float b = 1.0f - 2.0f * (py + ph) / h;\n    // 左下、右下、左上、右上\n    out[0]=l; out[1]=b;  out[2]=r; out[3]=b;\n```\n\n原书对这一段的提醒：如果画出来是全黑或看不见，先用 glClearColor 改成亮色 + 画一个大三角形确认 GL 链路通，再换回纹理——分层验证能省掉大量猜测。"
         },
         {
           "h": "压成一张对照表",
@@ -1913,7 +2070,27 @@
           "h": "一句话带走",
           "p": "1. GL 用 NDC 坐标（-1~1），y 轴与像素坐标相反，换算错就看不见。\n\n2. 纹理要处理 Y 翻转；文字先用 Canvas 渲染成 Bitmap 再上传最省事。\n\n3. 绘制必须插在 swap 之前，每帧都画；调试先用纯色三角形验证链路。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BootAnimation",
+          "init",
+          "SystemServer"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat | grep -iE \"bootanim|GL_\""
+        ],
+        "expect": [
+          "NDC",
+          "纹理坐标"
+        ],
+        "goal": "能在 BootAnimation 的绘制循环里插入自己的绘制代码并跑通；能正确把像素坐标换算成 NDC 坐标；能判断自己加的一层是「没画出来」「画错位置」还是「被上层盖住」。"
+      }
     },
     {
       "id": "s3-08",
@@ -2118,11 +2295,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：bootanimation.zip 运行原理。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：desc.txt 第一行三个数字：宽、高、帧率。宽高必须与帧图片尺寸一致，否则画面拉伸或被裁；帧率决定播放速度，写错就是「卡住」或「飞过」。\n\n合上笔记自测：确定分辨率与帧率 之后系统里多了什么？补零命名帧 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：bootanimation.zip 运行原理。\n\n一句话记住：desc.txt 第一行三个数字：宽、高、帧率。宽高必须与帧图片尺寸一致，否则画面拉伸或被裁；帧率决定播放速度，写错就是「卡住」或「飞过」。\n\n合上笔记自测：确定分辨率与帧率 之后系统里多了什么？补零命名帧 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：用 OpenGL 绘制时间」，往下交「实战：制作不一样的 zip 包动画」。\n\n真实场景：bootanimation.zip 只有两个要求：desc.txt 格式对、帧图片按名字排序能读。可偏偏「打包方式不对」这一条，能让它静默回退到默认动画。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：用 OpenGL 绘制时间」，往下交「实战：制作不一样的 zip 包动画」。\n\n真实场景：bootanimation.zip 只有两个要求：desc.txt 格式对、帧图片按名字排序能读。可偏偏「打包方式不对」这一条，能让它静默回退到默认动画。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2192,7 +2369,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一份可直接用的 desc.txt 与打包脚本」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# desc.txt 示例（1920x1080 @30fps）\n1920 1080 30\np 1 0 part0     # 开场：播 1 次，不停留\np 0 0 part1     # 循环：无限循环（0 = 无限）\np 1 10 part2    # 收尾：播 1 次，最后停 10 帧（约 0.33s）\n\n# 目录结构\n# bootanimation/\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：zip 里多一层 bootanimation/ 目录是最常见的失败原因：它会在根目录找不到 desc.txt，直接回退默认动画。"
+          "p": "这一段是「一份可直接用的 desc.txt 与打包脚本」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# desc.txt 示例（1920x1080 @30fps）\n1920 1080 30\np 1 0 part0     # 开场：播 1 次，不停留\np 0 0 part1     # 循环：无限循环（0 = 无限）\np 1 10 part2    # 收尾：播 1 次，最后停 10 帧（约 0.33s）\n\n# 目录结构\n# bootanimation/\n```\n\n原书对这一段的提醒：zip 里多一层 bootanimation/ 目录是最常见的失败原因：它会在根目录找不到 desc.txt，直接回退默认动画。"
         },
         {
           "h": "压成一张对照表",
@@ -2206,7 +2383,31 @@
           "h": "一句话带走",
           "p": "1. desc.txt = 分辨率与帧率 + 每段的「次数 暂停帧数 目录」，次数 0 是无限循环。\n\n2. 帧名必须补零，宽高必须与帧尺寸一致，否则顺序乱或被拉伸。\n\n3. 必须用 zip -0 打包且不能带外层目录，否则静默回退默认动画。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/media/bootanimation.zip"
+        ],
+        "keys": [
+          "BootAnimation",
+          "init",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root && adb remount",
+          "adb push bootanimation.zip /system/media/bootanimation.zip",
+          "adb shell chmod 644 /system/media/bootanimation.zip"
+        ],
+        "expect": [
+          "desc.txt",
+          "part 行"
+        ],
+        "goal": "能独立写出一份正确的 desc.txt 并按规范打包成 zip；能算出一段动画的时长；能判断「包没问题但没生效」是打包方式、路径还是帧命名的问题。"
+      }
     },
     {
       "id": "s3-09",
@@ -2374,11 +2575,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：制作不一样的 zip 包动画。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：第一步是算账而不是画图：目标时长 6 秒、帧率 30 → 180 帧。若每帧 1080p PNG 约 300KB，总包就 54MB，显然不可接受。降到 720p 并改用 jpg（或减到 24fps），体积能压到 5MB 以内。\n\n合上笔记自测：确定三个约束 之后系统里多了什么？切段组织 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：制作不一样的 zip 包动画。\n\n一句话记住：第一步是算账而不是画图：目标时长 6 秒、帧率 30 → 180 帧。若每帧 1080p PNG 约 300KB，总包就 54MB，显然不可接受。降到 720p 并改用 jpg（或减到 24fps），体积能压到 5MB 以内。\n\n合上笔记自测：确定三个约束 之后系统里多了什么？切段组织 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「bootanimation.zip 运行原理」，往下交「Native 层多线程：POSIX 方案」。\n\n真实场景：做动画包真正的难点不是画图，而是「在有限的分辨率、帧数、时长里，让人看出这是你们品牌」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「bootanimation.zip 运行原理」，往下交「Native 层多线程：POSIX 方案」。\n\n真实场景：做动画包真正的难点不是画图，而是「在有限的分辨率、帧数、时长里，让人看出这是你们品牌」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2448,7 +2649,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从视频到可用动画包的全过程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抽帧（720p / 24fps，输出补零到 4 位）\nffmpeg -i brand.mp4 -vf \"fps=24,scale=1280:720\" -q:v 3 part0/%04d.jpg\n\n# 2. 算体积与帧数\npython3 - <<'PY'\nimport os\nframes = len(os.listdir('part0'))\nsize = sum(os.path.getsize('part0/'+f) for f in os.listdir('part0'))\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：jpg 质量别设太高（-q:v 3 已足够），否则体积接近 png；也不要低于 6，暗部渐变会出现明显色块。"
+          "p": "这一段是「从视频到可用动画包的全过程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抽帧（720p / 24fps，输出补零到 4 位）\nffmpeg -i brand.mp4 -vf \"fps=24,scale=1280:720\" -q:v 3 part0/%04d.jpg\n\n# 2. 算体积与帧数\npython3 - <<'PY'\nimport os\nframes = len(os.listdir('part0'))\nsize = sum(os.path.getsize('part0/'+f) for f in os.listdir('part0'))\n```\n\n原书对这一段的提醒：jpg 质量别设太高（-q:v 3 已足够），否则体积接近 png；也不要低于 6，暗部渐变会出现明显色块。"
         },
         {
           "h": "压成一张对照表",
@@ -2462,7 +2663,32 @@
           "h": "一句话带走",
           "p": "1. 先算账再动手：帧数 = 时长×帧率，体积 ≈ 帧数×单帧大小，超预算就降规格。\n\n2. 三段式结构最稳：开场一次、循环无限、收尾定格。\n\n3. 体积三板斧是降分辨率、改 jpg、降帧率；验收要看时长、流畅度、退出衔接。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/media/bootanimation.zip",
+          "system/media"
+        ],
+        "keys": [
+          "init",
+          "SystemServer",
+          "BootAnimation"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root && adb remount",
+          "adb push bootanimation.zip /system/media/bootanimation.zip",
+          "adb shell chmod 644 /system/media/bootanimation.zip"
+        ],
+        "expect": [
+          "抽帧",
+          "体积控制"
+        ],
+        "goal": "能从一段视频/设计稿做出可用的 bootanimation.zip；能根据帧率、分辨率、时长算出帧数与包体积并做取舍；能让动画在低端平台上不卡且时长符合要求。"
+      }
     },
     {
       "id": "s3-10",
@@ -2619,11 +2845,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：POSIX 方案。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：创建线程用 pthread_create，第三个参数是入口函数（void* 返回 void*）。默认线程栈只有几 MB，递归深或大局部数组容易栈溢出——这类崩溃现场通常是 SIGSEGV 且栈回溯正好在函数第一行。\n\n合上笔记自测：定义线程入口 之后系统里多了什么？共享数据加锁 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：POSIX 方案。\n\n一句话记住：创建线程用 pthread_create，第三个参数是入口函数（void* 返回 void*）。默认线程栈只有几 MB，递归深或大局部数组容易栈溢出——这类崩溃现场通常是 SIGSEGV 且栈回溯正好在函数第一行。\n\n合上笔记自测：定义线程入口 之后系统里多了什么？共享数据加锁 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：制作不一样的 zip 包动画」，往下交「Android 自带多线程类 Threads（两讲…」。\n\n真实场景：native 层的线程就是 pthread：创建、加锁、等待，三件事全用标准 API。系统服务里那一堆线程池，本质都是它的封装。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：制作不一样的 zip 包动画」，往下交「Android 自带多线程类 Threads（两讲…」。\n\n真实场景：native 层的线程就是 pthread：创建、加锁、等待，三件事全用标准 API。系统服务里那一堆线程池，本质都是它的封装。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2687,7 +2913,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一个规范的生产者-消费者骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#include <pthread.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nstruct ctx { pthread_mutex_t mu; pthread_cond_t cv; int stop; int count; };\n\nstatic void* worker(void* arg) {\n    struct ctx* c = (struct ctx*)arg;\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：Android 的 bionic 里 pthread 与 Linux 基本一致，但没有 pthread_cancel 的完整支持；别指望用它优雅终止线程。"
+          "p": "这一段是「一个规范的生产者-消费者骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#include <pthread.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nstruct ctx { pthread_mutex_t mu; pthread_cond_t cv; int stop; int count; };\n\nstatic void* worker(void* arg) {\n    struct ctx* c = (struct ctx*)arg;\n```\n\n原书对这一段的提醒：Android 的 bionic 里 pthread 与 Linux 基本一致，但没有 pthread_cancel 的完整支持；别指望用它优雅终止线程。"
         },
         {
           "h": "压成一张对照表",
@@ -2701,7 +2927,27 @@
           "h": "一句话带走",
           "p": "1. native 线程就是 pthread：create 创建、mutex 保护共享数据、cond 等待、join 回收。\n\n2. 锁必须成对、别持锁做耗时操作；条件变量要用 while 防虚假唤醒。\n\n3. 不要用 pthread_cancel 杀持锁线程；忘 join/detach 会耗尽资源。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "init",
+          "SystemServer",
+          "Thread"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -T -p $(adb shell pidof your_service) | head"
+        ],
+        "expect": [
+          "pthread_create",
+          "pthread_mutex"
+        ],
+        "goal": "能用 pthread 写一个规范的多线程 native 程序（创建、加锁、条件变量、退出、join）；能说出 native 多线程最容易出的三类问题（忘记解锁、忘记 join、栈太"
+      }
     },
     {
       "id": "s3-11",
@@ -2858,11 +3104,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Android 自带多线程类 Threads（两讲合并）。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：四个函数的分工：run() 启动（内部创建 pthread 并回调你）、readyToRun() 做初始化并决定要不要跑、threadLoop() 是循环体、requestExit() 只置退出标志并不会立即停。理解这层关系，退出逻辑才不会写错。\n\n合上笔记自测：继承并重写 之后系统里多了什么？循环体 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Android 自带多线程类 Threads（两讲合并）。\n\n一句话记住：四个函数的分工：run() 启动（内部创建 pthread 并回调你）、readyToRun() 做初始化并决定要不要跑、threadLoop() 是循环体、requestExit() 只置退出标志并不会立即停。理解这层关系，退出逻辑才不会写错。\n\n合上笔记自测：继承并重写 之后系统里多了什么？循环体 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Native 层多线程：POSIX 方案」，往下交「Native 层堆栈辅助调试打印」。\n\n真实场景：AOSP 里很少直接写 pthread，而是用 android::Thread：它把「线程生命周期 + 循环 + 优雅退出」打包成一个类，BootAnimation 自己就是这么写的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Native 层多线程：POSIX 方案」，往下交「Native 层堆栈辅助调试打印」。\n\n真实场景：AOSP 里很少直接写 pthread，而是用 android::Thread：它把「线程生命周期 + 循环 + 优雅退出」打包成一个类，BootAnimation 自己就是这么写的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2926,7 +3172,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「照着 BootAnimation 的结构写一个常驻线程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#include <utils/Thread.h>\n#include <utils/Log.h>\n#include <utils/Mutex.h>\n#include <utils/Condition.h>\n\nusing namespace android;\n\nclass MyService : public Thread {\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：threadLoop 里不要长时间阻塞而不检查 exitPending，否则 stop 会卡住；用条件变量带超时等待是常见做法。"
+          "p": "这一段是「照着 BootAnimation 的结构写一个常驻线程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#include <utils/Thread.h>\n#include <utils/Log.h>\n#include <utils/Mutex.h>\n#include <utils/Condition.h>\n\nusing namespace android;\n\nclass MyService : public Thread {\n```\n\n原书对这一段的提醒：threadLoop 里不要长时间阻塞而不检查 exitPending，否则 stop 会卡住；用条件变量带超时等待是常见做法。"
         },
         {
           "h": "压成一张对照表",
@@ -2940,7 +3186,32 @@
           "h": "一句话带走",
           "p": "1. android::Thread 四件套：run 启动、readyToRun 初始化、threadLoop 循环、requestExit 退出。\n\n2. 退出是协作式的：threadLoop 必须有机会返回 false，否则 stop 会等不到。\n\n3. 用 requestExitAndWait 并配合 sp<> 持有，避免线程访问已销毁对象。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/cmds/bootanimation/BootAnimation.h",
+          "frameworks/base/cmds/bootanimation/BootAnimation.cpp"
+        ],
+        "keys": [
+          "Thread",
+          "BootAnimation",
+          "init",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"class BootAnimation|readyToRun|threadLoop\" frameworks/base/cmds/bootanimation/BootAnimation.h frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "adb shell ps -T -p $(adb shell pidof your_service) | grep -i myservice"
+        ],
+        "expect": [
+          "android::Thread",
+          "readyToRun"
+        ],
+        "goal": "能用 android::Thread 写一个带主循环的 native 组件；能说清 readyToRun / threadLoop / requestExit / join 四者的"
+      }
     },
     {
       "id": "s3-12",
@@ -3097,11 +3368,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Native 层堆栈辅助调试打印。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：主动打印用 CallStack：在可疑路径（比如「服务突然断开」「状态异常」）插一段 CallStack stack(\"tag\"); stack.update(); stack.log(\"TAG\"); 就能在 logcat 里看到完整调用链，不用等崩溃。\n\n合上笔记自测：在可疑路径插 CallStack 之后系统里多了什么？看信号与地址 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Native 层堆栈辅助调试打印。\n\n一句话记住：主动打印用 CallStack：在可疑路径（比如「服务突然断开」「状态异常」）插一段 CallStack stack(\"tag\"); stack.update(); stack.log(\"TAG\"); 就能在 logcat 里看到完整调用链，不用等崩溃。\n\n合上笔记自测：在可疑路径插 CallStack 之后系统里多了什么？看信号与地址 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Android 自带多线程类 Threads（两讲…」，往下交「Zygote 启动源码（两讲合并）」。\n\n真实场景：native 崩溃最难的不是修，是「不知道谁调的」。CallStack 能在崩溃前先把调用链打出来，比事后猜 tombstone 高效得多。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Android 自带多线程类 Threads（两讲…」，往下交「Zygote 启动源码（两讲合并）」。\n\n真实场景：native 崩溃最难的不是修，是「不知道谁调的」。CallStack 能在崩溃前先把调用链打出来，比事后猜 tombstone 高效得多。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3165,7 +3436,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三步取证：主动栈、tombstone、符号还原」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 主动打印调用栈（libutils）\n#include <utils/CallStack.h>\nvoid suspiciousPath() {\n    android::CallStack stack(\"suspect\");   // 参数是打印的标签\n    stack.update();\n    stack.log(\"MyService\");                // 输出到 logcat，TAG=MyService\n}\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：CallStack 的符号解析依赖 unstripped 的库；在 user 版本上你可能只能看到地址，所以调试阶段要用 userdebug + 带符号产物。"
+          "p": "这一段是「三步取证：主动栈、tombstone、符号还原」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 主动打印调用栈（libutils）\n#include <utils/CallStack.h>\nvoid suspiciousPath() {\n    android::CallStack stack(\"suspect\");   // 参数是打印的标签\n    stack.update();\n    stack.log(\"MyService\");                // 输出到 logcat，TAG=MyService\n}\n\n```\n\n原书对这一段的提醒：CallStack 的符号解析依赖 unstripped 的库；在 user 版本上你可能只能看到地址，所以调试阶段要用 userdebug + 带符号产物。"
         },
         {
           "h": "压成一张对照表",
@@ -3179,7 +3450,31 @@
           "h": "一句话带走",
           "p": "1. callstack 主动埋点能在异常发生时直接给出调用链，比事后猜 tombstone 高效。\n\n2. tombstone 先看信号与 fault addr，再看 backtrace，最后看其他线程是否死锁。\n\n3. 地址还原必须用同版本的带符号产物；发布版被 strip 就对不上。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/lib64/libfoo.so"
+        ],
+        "keys": [
+          "logcat",
+          "init",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell debuggerd -b <pid>            # 只抓 backtrace，不生成 tombstone",
+          "adb logcat -b crash",
+          "adb logcat | grep -iE \"DEBUG|tombstone|SIGSEGV\""
+        ],
+        "expect": [
+          "CallStack",
+          "tombstone"
+        ],
+        "goal": "能在 native 代码里主动打印调用栈；能读懂 tombstone 里的关键信息（信号、fault addr、backtrace）；能用 ndk-stack 或 addr2lin"
+      }
     },
     {
       "id": "s3-13",
@@ -3371,11 +3666,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Zygote 启动源码（两讲合并）。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：启动链的第一段在 init：init 解析 init.zygote64_32.rc，看到 service zygote /system/bin/app_process64 -Xzygote /system/bin --zygote --start-syste…\n\n合上笔记自测：init 读 rc 文件 之后系统里多了什么？registerZygoteSoc… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Zygote 启动源码（两讲合并）。\n\n一句话记住：启动链的第一段在 init：init 解析 init.zygote64_32.rc，看到 service zygote /system/bin/app_process64 -Xzygote /system/bin --zygote --start-syste…\n\n合上笔记自测：init 读 rc 文件 之后系统里多了什么？registerZygoteSoc… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Native 层堆栈辅助调试打印」，往下交「Zygote fork 新进程源码与实战」。\n\n真实场景：Android 里几乎所有 Java 进程都是 Zygote 的「克隆体」。Zygote 开机只干两件事：把 framework 的类和资源预先塞进内存，然后躺在那儿等你来复制它。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Native 层堆栈辅助调试打印」，往下交「Zygote fork 新进程源码与实战」。\n\n真实场景：Android 里几乎所有 Java 进程都是 Zygote 的「克隆体」。Zygote 开机只干两件事：把 framework 的类和资源预先塞进内存，然后躺在那儿等你来复制它。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -3457,7 +3752,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认 zygote 活着、看预加载耗时、验 socket」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) zygote 进程与服务状态（应看到 zygote 与 zygote64 两个 PID）\nadb shell ps -A | grep -E \"zygote|zygote64\"\nadb shell getprop init.svc.zygote\n\n# 2) 预加载耗时（这一段直接决定开机时间）\nadb logcat -b all | grep -iE \"Zygote.*preload|Preload\" | head -20\n\n# 3) 确认走的是 socket 不是 binder\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：preload 时间主要来自 dex 解析与资源解码。userdebug 版本上可以用 atrace 抓 zygote 段的耗时，比只看总开机时间准得多。"
+          "p": "这一段是「确认 zygote 活着、看预加载耗时、验 socket」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) zygote 进程与服务状态（应看到 zygote 与 zygote64 两个 PID）\nadb shell ps -A | grep -E \"zygote|zygote64\"\nadb shell getprop init.svc.zygote\n\n# 2) 预加载耗时（这一段直接决定开机时间）\nadb logcat -b all | grep -iE \"Zygote.*preload|Preload\" | head -20\n\n# 3) 确认走的是 socket 不是 binder\n```\n\n原书对这一段的提醒：preload 时间主要来自 dex 解析与资源解码。userdebug 版本上可以用 atrace 抓 zygote 段的耗时，比只看总开机时间准得多。"
         },
         {
           "h": "压成一张对照表",
@@ -3471,7 +3766,35 @@
           "h": "一句话带走",
           "p": "1. 启动链：init 读 rc → app_process 壳 → app_main 解析参数 → ZygoteInit.main → 建 socket → 预加载 → fork system_server → runSelectLoop。\n\n2. 用 LocalSocket 不用 Binder，是因为 fork 只复制调用线程，多线程会把锁状态复制成死的。\n\n3. 预加载靠 COW 让子进程共享内存，母版越厚应用越快但开机越慢，裁剪必须两头都测。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/etc/preloaded-classes",
+          "system/bin/app_process64",
+          "system/bin",
+          "system/bin/app_p"
+        ],
+        "keys": [
+          "init",
+          "ZygoteInit",
+          "HandlerThread",
+          "SystemServer"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -E \"zygote|zygote64\"",
+          "adb shell getprop init.svc.zygote",
+          "adb logcat -b all | grep -iE \"Zygote.*preload|Preload\" | head -20"
+        ],
+        "expect": [
+          "app_process",
+          "ZygoteInit"
+        ],
+        "goal": "能按顺序说出从 init 到 runSelectLoop 的完整启动链；能解释 Zygote 为什么用 LocalSocket 而不是 Binder；能在开机日志里定位时间到底花在"
+      }
     },
     {
       "id": "s3-14",
@@ -3672,11 +3995,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Zygote fork 新进程源码与实战。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：请求从 AMS 发出：ActivityManagerService.startProcessLocked 决定要起进程后，通过 ZygoteProcess 连上 zygote 的 socket，把参数按约定格式写过去…\n\n合上笔记自测：AMS 发 fork 请求 之后系统里多了什么？子进程切身份 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Zygote fork 新进程源码与实战。\n\n一句话记住：请求从 AMS 发出：ActivityManagerService.startProcessLocked 决定要起进程后，通过 ZygoteProcess 连上 zygote 的 socket，把参数按约定格式写过去…\n\n合上笔记自测：AMS 发 fork 请求 之后系统里多了什么？子进程切身份 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Zygote 启动源码（两讲合并）」，往下交「SystemServer 启动源码（五讲合并精讲）」。\n\n真实场景：点一下应用图标到界面出现，中间最重要的一件事是「复制一个进程」——AMS 隔着 socket 说一句「给我 fork 一个 uid=10123 的进程」，Zygote 就 fork 出了你的应用。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Zygote 启动源码（两讲合并）」，往下交「SystemServer 启动源码（五讲合并精讲）」。\n\n真实场景：点一下应用图标到界面出现，中间最重要的一件事是「复制一个进程」——AMS 隔着 socket 说一句「给我 fork 一个 uid=10123 的进程」，Zygote 就 fork 出了你的应用。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 9 步",
@@ -3764,7 +4087,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「验证「父进程是 zygote」并把启动拆成几段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 看某应用的父进程是不是 zygote（PPID 应等于 zygote 的 PID）\nadb shell ps -A -o PID,PPID,NAME | grep -E \"zygote|com.example\"\n\n# 2) AMS 记录的进程信息（含启动方式、adj、启动时间）\nadb shell dumpsys activity processes | grep -A8 \"com.example\"\n\n# 3) 进程启动事件（最准的「进程起来」时间点）\nadb logcat -b events | grep -iE \"am_proc_start|am_proc_bound\" | tail -10\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：atrace 的 zygote tag 只覆盖 zygote 自身逻辑；应用侧的耗时要用 atrace 的 am/wm 或应用内埋点，两者不要混着看，否则会把「等待 AMS」算成「zygote 慢」。"
+          "p": "这一段是「验证「父进程是 zygote」并把启动拆成几段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 看某应用的父进程是不是 zygote（PPID 应等于 zygote 的 PID）\nadb shell ps -A -o PID,PPID,NAME | grep -E \"zygote|com.example\"\n\n# 2) AMS 记录的进程信息（含启动方式、adj、启动时间）\nadb shell dumpsys activity processes | grep -A8 \"com.example\"\n\n# 3) 进程启动事件（最准的「进程起来」时间点）\nadb logcat -b events | grep -iE \"am_proc_start|am_proc_bound\" | tail -10\n```\n\n原书对这一段的提醒：atrace 的 zygote tag 只覆盖 zygote 自身逻辑；应用侧的耗时要用 atrace 的 am/wm 或应用内埋点，两者不要混着看，否则会把「等待 AMS」算成「zygote 慢」。"
         },
         {
           "h": "压成一张对照表",
@@ -3778,7 +4101,30 @@
           "h": "一句话带走",
           "p": "1. 链路：AMS → socket → processOneCommand → forkAndSpecialize → 切身份 → handleChildProc → invokeStaticMain → ActivityThread.main → attach → loop。\n\n2. fork 只复制调用线程，所以 Zygote 必须单线程；子进程要切 uid/SELinux 才能获得自己的权限边界。\n\n3. 进程起来 ≠ 应用可交互，中间还有 bindApplication、onCreate 与首帧，排查启动慢必须分段计时。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Looper",
+          "SystemServer",
+          "ActivityManagerService",
+          "init"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A -o PID,PPID,NAME | grep -E \"zygote|com.example\"",
+          "adb shell dumpsys activity processes | grep -A8 \"com.example\"",
+          "adb logcat -b events | grep -iE \"am_proc_start|am_proc_bound\" | tail -10"
+        ],
+        "expect": [
+          "ZygoteServer",
+          "processOneCommand"
+        ],
+        "goal": "能说清 AMS → socket → processOneCommand → forkAndSpecialize → handleChildProc → ActivityThrea"
+      }
     },
     {
       "id": "s3-15",
@@ -3993,11 +4339,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SystemServer 启动源码（五讲合并精讲）。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：入口极简，顺序却极严：SystemServer.main 里只有一句 new SystemServer().run()，run() 里的动作是固定的——Looper.prepareMainLooper → System.loadLibrary(\"androi…\n\n合上笔记自测：Zygote fork 出 sys… 之后系统里多了什么？startBootstrapSer… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SystemServer 启动源码（五讲合并精讲）。\n\n一句话记住：入口极简，顺序却极严：SystemServer.main 里只有一句 new SystemServer().run()，run() 里的动作是固定的——Looper.prepareMainLooper → System.loadLibrary(\"androi…\n\n合上笔记自测：Zygote fork 出 sys… 之后系统里多了什么？startBootstrapSer… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Zygote fork 新进程源码与实战」，往下交「HomeActivity 进程启动源码（三讲合并）」。\n\n真实场景：system_server 是 Android 的「中央厨房」：AMS、PMS、WMS、输入、电源、车控全在这里起锅。它起不来，整机就停在开机动画；它中途倒下，整机就重启。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Zygote fork 新进程源码与实战」，往下交「HomeActivity 进程启动源码（三讲合并）」。\n\n真实场景：system_server 是 Android 的「中央厨房」：AMS、PMS、WMS、输入、电源、车控全在这里起锅。它起不来，整机就停在开机动画；它中途倒下，整机就重启。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 10 步",
@@ -4091,7 +4437,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看清四段启动、判断卡在哪一段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n/* frameworks/base/services/java/com/android/server/SystemServer.java（结构示意） */\npublic static void main(String[] args) {\n    new SystemServer().run();\n}\n\nprivate void run() {\n    Looper.prepareMainLooper();\n    System.loadLibrary(\"android_servers\");\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「Starting service」这类日志在 -b system 里最全；如果只抓 -b main，经常漏掉真正报错的那一条。判断卡点优先看最后一条成功的 Starting 日志，它后面那个服务就是嫌疑对象。"
+          "p": "这一段是「看清四段启动、判断卡在哪一段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n/* frameworks/base/services/java/com/android/server/SystemServer.java（结构示意） */\npublic static void main(String[] args) {\n    new SystemServer().run();\n}\n\nprivate void run() {\n    Looper.prepareMainLooper();\n    System.loadLibrary(\"android_servers\");\n```\n\n原书对这一段的提醒：「Starting service」这类日志在 -b system 里最全；如果只抓 -b main，经常漏掉真正报错的那一条。判断卡点优先看最后一条成功的 Starting 日志，它后面那个服务就是嫌疑对象。"
         },
         {
           "h": "压成一张对照表",
@@ -4105,7 +4451,32 @@
           "h": "一句话带走",
           "p": "1. run() 的顺序：prepareMainLooper → loadLibrary → createSystemContext → Bootstrap → Core → Other → loop，顺序由依赖关系决定。\n\n2. Bootstrap 是水电煤（AMS/PMS/Power），Core 是通用能力，Other 是业务（WMS/IMS/车控），同段内串行。\n\n3. systemReady 后才启动 Home；system_server 崩溃会被 zygote 重启，但每次都有 tombstone。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/services/java/com/android/server/SystemServer.java"
+        ],
+        "keys": [
+          "SystemServer",
+          "Looper",
+          "PackageManagerService",
+          "Handler"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep system_server",
+          "adb logcat -b system -d | grep -iE \"SystemServer|Starting service|StartServices\" | head -40",
+          "adb logcat -b all -d | grep -iE \"SystemServerTiming|startBootstrap|startCore|startOther\""
+        ],
+        "expect": [
+          "SystemServer",
+          "startBootstrapServices"
+        ],
+        "goal": "能背出 SystemServer.run 的固定顺序；能把一个具体服务准确归到 Bootstrap / Core / Other 三段里；能通过日志判断开机卡在哪一段；理解 sys"
+      }
     },
     {
       "id": "s3-16",
@@ -4297,11 +4668,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：HomeActivity 进程启动源码（三讲合并）。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：谁拉起 Home：不是 init，也不是 Zygote 主动，而是 AMS。SystemServer 跑完所有服务的 systemReady 之后，AMS 的 systemReady 里才会去解析 CATEGORY_HOME 这个 intent…\n\n合上笔记自测：SystemServer syst… 之后系统里多了什么？FallbackHome 收广播并… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：HomeActivity 进程启动源码（三讲合并）。\n\n一句话记住：谁拉起 Home：不是 init，也不是 Zygote 主动，而是 AMS。SystemServer 跑完所有服务的 systemReady 之后，AMS 的 systemReady 里才会去解析 CATEGORY_HOME 这个 intent…\n\n合上笔记自测：SystemServer syst… 之后系统里多了什么？FallbackHome 收广播并… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SystemServer 启动源码（五讲合并精讲）」，往下交「AMS 与 Zygote 通信…」。\n\n真实场景：桌面不是开机流程的「最后一步」，而是 AMS 在系统就绪后主动去「点」出来的一个普通应用——它和微信、高德走的是同一套启动机制，只是它的 intent 叫 CATEGORY_HOME。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SystemServer 启动源码（五讲合并精讲）」，往下交「AMS 与 Zygote 通信…」。\n\n真实场景：桌面不是开机流程的「最后一步」，而是 AMS 在系统就绪后主动去「点」出来的一个普通应用——它和微信、高德走的是同一套启动机制，只是它的 intent 叫 CATEGORY_HOME。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -4383,7 +4754,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「查默认 Home、查当前前台是谁」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 谁是默认 Home（没有输出 = 没配 Launcher，必然黑屏）\nadb shell cmd package resolve-activity --brief -c android.intent.category.HOME\n\n# 2) 列出所有声明了 HOME 的应用（看有没有多个、优先级如何）\nadb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME\n\n# 3) 当前前台是不是 FallbackHome（关键看 mResumedActivity）\nadb shell dumpsys activity activities | grep -iE \"mResumedActivity|FallbackHome|Launcher\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：车机黑屏第一件事跑第 1 条。系统没配 Home 时不会有任何报错，只会安静地永远停在 FallbackHome——这是最容易被误判成「显示问题」的坑。"
+          "p": "这一段是「查默认 Home、查当前前台是谁」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 谁是默认 Home（没有输出 = 没配 Launcher，必然黑屏）\nadb shell cmd package resolve-activity --brief -c android.intent.category.HOME\n\n# 2) 列出所有声明了 HOME 的应用（看有没有多个、优先级如何）\nadb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME\n\n# 3) 当前前台是不是 FallbackHome（关键看 mResumedActivity）\nadb shell dumpsys activity activities | grep -iE \"mResumedActivity|FallbackHome|Launcher\"\n```\n\n原书对这一段的提醒：车机黑屏第一件事跑第 1 条。系统没配 Home 时不会有任何报错，只会安静地永远停在 FallbackHome——这是最容易被误判成「显示问题」的坑。"
         },
         {
           "h": "压成一张对照表",
@@ -4397,7 +4768,29 @@
           "h": "一句话带走",
           "p": "1. Home 是 AMS 在 systemReady 之后按 CATEGORY_HOME 解析并启动的普通应用，init 与 Zygote 都不参与决策。\n\n2. FallbackHome 是解锁前顶画面的 directBootAware 空壳，解锁后自己 finish 让位，删了反而黑屏。\n\n3. 黑屏三步定位：查默认 Home → 查 mResumedActivity → 查 Launcher 的 directBootAware 与解锁广播。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "init",
+          "SystemServer",
+          "SurfaceFlinger"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cmd package resolve-activity --brief -c android.intent.category.HOME",
+          "adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME",
+          "adb shell dumpsys activity activities | grep -iE \"mResumedActivity|FallbackHome|Launcher\""
+        ],
+        "expect": [
+          "CATEGORY_HOME",
+          "FallbackHome"
+        ],
+        "goal": "能说清 Home 是被谁、在什么时机拉起的；能解释 FallbackHome 为什么存在、什么时候该退出；遇到「黑屏但按键有反馈」能三步定位到 Home 链路。"
+      }
     },
     {
       "id": "s3-17",
@@ -4578,11 +4971,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：AMS 与 Zygote 通信、启动 FallbackHome（两讲合并）。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：Direct Boot 的存储分区是这一切的根因：Android 7 起把存储分成 DE（Device Encrypted，开机即可读）与 CE（Credential Encrypted，解锁后才可读）。用户没解锁时，应用的数据目录还是锁着的…\n\n合上笔记自测：AMS.systemReady 发… 之后系统里多了什么？Zygote fork 并回写 p… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：AMS 与 Zygote 通信、启动 FallbackHome（两讲合并）。\n\n一句话记住：Direct Boot 的存储分区是这一切的根因：Android 7 起把存储分成 DE（Device Encrypted，开机即可读）与 CE（Credential Encrypted，解锁后才可读）。用户没解锁时，应用的数据目录还是锁着的…\n\n合上笔记自测：AMS.systemReady 发… 之后系统里多了什么？Zygote fork 并回写 p… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HomeActivity 进程启动源码（三讲合并）」，往下交「FallbackHome 结束到 Launcher…」。\n\n真实场景：AMS 从不自己 fork 进程——它只是把「uid、gid、要跑哪个类」写成一串文本，发到 Zygote 的 socket 上，然后等一个 pid 回来。整个 Android 的进程创建，就是这条文本协议的反复执行。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HomeActivity 进程启动源码（三讲合并）」，往下交「FallbackHome 结束到 Launcher…」。\n\n真实场景：AMS 从不自己 fork 进程——它只是把「uid、gid、要跑哪个类」写成一串文本，发到 Zygote 的 socket 上，然后等一个 pid 回来。整个 Android 的进程创建，就是这条文本协议的反复执行。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -4658,7 +5051,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看清 Direct Boot 状态与 AMS→Zygote 的参数」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 当前是否还在 Direct Boot 阶段（1 = 未解锁）\nadb shell dumpsys user | grep -iE \"Unlocked|State|RUNNING\"\nadb shell cmd lock_settings get-disabled    # 顺带看锁屏设置\n\n# 2) FallbackHome 的清单声明（在 ROM 源码里看，抓 category 与 directBootAware）\n# frameworks/base/packages/FallbackHome/AndroidManifest.xml\n#   <activity android:name=\".FallbackHome\"\n#             android:directBootAware=\"true\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步的日志开关只在 userdebug/eng 上有效。看「Start proc」这类日志时，重点不是 pid，而是后面那串参数里目标类名与 uid——它直接对应 zygote 收到的文本协议。"
+          "p": "这一段是「看清 Direct Boot 状态与 AMS→Zygote 的参数」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 当前是否还在 Direct Boot 阶段（1 = 未解锁）\nadb shell dumpsys user | grep -iE \"Unlocked|State|RUNNING\"\nadb shell cmd lock_settings get-disabled    # 顺带看锁屏设置\n\n# 2) FallbackHome 的清单声明（在 ROM 源码里看，抓 category 与 directBootAware）\n# frameworks/base/packages/FallbackHome/AndroidManifest.xml\n#   <activity android:name=\".FallbackHome\"\n#             android:directBootAware=\"true\"\n```\n\n原书对这一段的提醒：第 3 步的日志开关只在 userdebug/eng 上有效。看「Start proc」这类日志时，重点不是 pid，而是后面那串参数里目标类名与 uid——它直接对应 zygote 收到的文本协议。"
         },
         {
           "h": "压成一张对照表",
@@ -4672,7 +5065,32 @@
           "h": "一句话带走",
           "p": "1. Direct Boot 阶段只有 DE 存储可用，所以只有 directBootAware 的组件能跑，FallbackHome 就是这个阶段唯一合法的 Home。\n\n2. AMS 通过 LocalSocket 把参数文本发给 Zygote，Zygote fork 后回写 pid，AMS 再用 pid 建 ProcessRecord 接管调度。\n\n3. 职责边界：Zygote 负责生，AMS 负责养与杀；不用 Binder 是 fork 安全性的硬要求。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/packages/FallbackHome/AndroidManifest.xml",
+          "frameworks/base/packages/FallbackHome"
+        ],
+        "keys": [
+          "init",
+          "SystemServer",
+          "ZygoteInit"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys user | grep -iE \"Unlocked|State|RUNNING\"",
+          "adb shell cmd lock_settings get-disabled    # 顺带看锁屏设置",
+          "adb shell setprop log.tag.ActivityManagerService VERBOSE"
+        ],
+        "expect": [
+          "Direct Boot",
+          "CE / DE 存储"
+        ],
+        "goal": "能解释 Direct Boot 为什么需要 FallbackHome、它凭什么能运行；能说清 AMS → Zygote 的参数协议与 pid 回写流程；能区分「AMS 管状态」和「"
+      }
     },
     {
       "id": "s3-18",
@@ -4863,11 +5281,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：FallbackHome 结束到 Launcher 启动。\n\n启动链是一条严格的先后依赖：init 起属性与 rc、Zygote 起 Java 世界、SystemServer 起服务、Launcher 出画面。任何一环缺前置，后面不是报错而是「静默卡住」——这就是启动类问题必须按阶段定位的原因。\n\n一句话记住：解锁是这条链的发令枪：SystemServer 里的 UserController 完成 userUnlocked 流程后，发出 ACTION_USER_UNLOCKED 等广播。FallbackHome 的广播接收器收到后调用 finish()…\n\n合上笔记自测：用户解锁或系统判定可解锁 之后系统里多了什么？ActivityStarter 启… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：FallbackHome 结束到 Launcher 启动。\n\n一句话记住：解锁是这条链的发令枪：SystemServer 里的 UserController 完成 userUnlocked 流程后，发出 ACTION_USER_UNLOCKED 等广播。FallbackHome 的广播接收器收到后调用 finish()…\n\n合上笔记自测：用户解锁或系统判定可解锁 之后系统里多了什么？ActivityStarter 启… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AMS 与 Zygote 通信…」，往下交这一阶段的收尾。\n\n真实场景：开机时间线上有两个极易混淆的时刻：屏幕亮起，和桌面能用。它们之间隔着一次 Home 切换——FallbackHome 退场、真实 Launcher 上台，这一小段常常是车机 KPI 里最说不清的部分。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AMS 与 Zygote 通信…」，往下交这一阶段的收尾。\n\n真实场景：开机时间线上有两个极易混淆的时刻：屏幕亮起，和桌面能用。它们之间隔着一次 Home 切换——FallbackHome 退场、真实 Launcher 上台，这一小段常常是车机 KPI 里最说不清的部分。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -4949,7 +5367,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把开机时间线按事件名对齐」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 抓全部开机里程碑事件（这是量开机时间的标准做法）\nadb logcat -b events -d | grep -E \"boot_progress\" \n# 典型顺序：start → system_run → preload_start → preload_end\n#   → enable_screen → activity_manager_ready → ams_ready\n#   → home_ready / (各版本略有差异)\n\n# 2) Home 切换那一刻（最关键的一小段）\nadb logcat -b events -d | grep -iE \"am_finish_activity.*FallbackHome|am_create_activity.*HOME|am_resume_activity\" | tail -20\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：不同 Android 版本的 boot_progress 事件集不完全一样，先 grep 一遍看你的设备实际输出了哪些，再按实际名字对齐时间线，不要照抄别人的列表。"
+          "p": "这一段是「把开机时间线按事件名对齐」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 抓全部开机里程碑事件（这是量开机时间的标准做法）\nadb logcat -b events -d | grep -E \"boot_progress\" \n# 典型顺序：start → system_run → preload_start → preload_end\n#   → enable_screen → activity_manager_ready → ams_ready\n#   → home_ready / (各版本略有差异)\n\n# 2) Home 切换那一刻（最关键的一小段）\nadb logcat -b events -d | grep -iE \"am_finish_activity.*FallbackHome|am_create_activity.*HOME|am_resume_activity\" | tail -20\n```\n\n原书对这一段的提醒：不同 Android 版本的 boot_progress 事件集不完全一样，先 grep 一遍看你的设备实际输出了哪些，再按实际名字对齐时间线，不要照抄别人的列表。"
         },
         {
           "h": "压成一张对照表",
@@ -4963,7 +5381,29 @@
           "h": "一句话带走",
           "p": "1. 解锁 → UserController 发广播 → FallbackHome finish → 系统重新解析 HOME → ActivityStarter 拉起 Launcher → 首帧才算接管。\n\n2. Launcher 不是被 FallbackHome 交班的，而是系统重新算了一遍「谁该当 Home」，这是理解黑屏问题的关键。\n\n3. 可见画面（enable_screen）与桌面可用（Launcher 首帧）是两个 KPI，责任方不同，必须分开量。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SystemServer",
+          "SurfaceFlinger",
+          "init"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -b events -d | grep -E \"boot_progress\"",
+          "adb logcat -b events -d | grep -iE \"am_finish_activity.*FallbackHome|am_create_activity.*HOME|am_resume_activity\" | tail -20",
+          "adb logcat -b all -d | grep -iE \"bootanim|bootFinished|SurfaceFlinger.*boot\" | tail -10"
+        ],
+        "expect": [
+          "UserController",
+          "ACTION_USER_UNLOCKED"
+        ],
+        "goal": "能按顺序说出「解锁 → 广播 → finish → 重新解析 HOME → Launcher 首帧 → 动画退出 → boot_completed」这条链；能用 boot_prog"
+      }
     }
   ]
 }

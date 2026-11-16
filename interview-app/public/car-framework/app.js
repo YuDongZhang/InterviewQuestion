@@ -21,6 +21,8 @@
         code: l.code || null, car: l.car, pitfalls: l.pitfalls, quiz: l.quiz, task: l.task,
         diagram: l.diagram || null,
         cls: l.cls || null,
+        source: l.source || null,
+        practice: l.practice || null,
         recap: l.recap || [], deep: l.deep || [],
         stage: s, stageIndex: si, lessonIndex: li, globalIndex: flat.length
       });
@@ -1109,9 +1111,29 @@
       '</div>';
   }
 
+  // 源码坐标：AOSP 版本口径 + 真源文件路径 + 类名（不编行号）
+  function srcHtml(s) {
+    return '<div class="src-card">' +
+      '<div class="src-ver">' + esc(s.ver) + '</div>' +
+      (s.files && s.files.length
+        ? '<div class="src-files">' + s.files.map(function (f) { return '<code>' + esc(f) + '</code>'; }).join('') + '</div>'
+        : '') +
+      '<div class="src-keys">' + (s.keys || []).map(function (k) { return '<span>' + esc(k) + '</span>'; }).join('') + '</div>' +
+      '<div class="src-hint">' + esc(s.hint) + '</div>' +
+      '</div>';
+  }
+
+  // 跟做任务：本课代码里抽出来的可执行命令 + 预期关键词
+  function pracHtml(p) {
+    return '<div class="pr-card"><ol>' + (p.cmds || []).map(function (c, i) {
+      return '<li><code>' + esc(c) + '</code>' +
+        (p.expect && p.expect[i] ? '<span class="pr-exp">预期看到：' + esc(p.expect[i]) + '</span>' : '') + '</li>';
+    }).join('') + '</ol>' +
+      (p.goal ? '<div class="pr-goal">做完要能回答：' + esc(p.goal) + '</div>' : '') + '</div>';
+  }
+
   // 「进程 · 类」速查：这课的动作落在哪个进程、由哪个类执行
-  function clsHtml(cls) {
-    var procs = cls.procs || [];
+  function clsHtml(cls) {    var procs = cls.procs || [];
     var labelOf = {};
     procs.forEach(function (p) { labelOf[p.k] = p.n; });
     var procHtml = procs.map(function (p) {
@@ -1200,6 +1222,8 @@
     else if (l.diagram && l.diagram.kind === 'seq') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
     else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
+    if (l.source) html += block('源码坐标 · 去哪个文件看', srcHtml(l.source));
+    if (l.practice) html += block('跟做任务 · 跑一遍才算学会', pracHtml(l.practice));
 
     if (l.deep && l.deep.length) {
       html += block('详细讲解 · 把机制讲透',

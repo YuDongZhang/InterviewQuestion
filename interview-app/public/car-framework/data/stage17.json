@@ -259,6 +259,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "vsomeip",
+          "DDS",
+          "RoutingManager"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -452,6 +462,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DDS",
+          "AdapterService",
+          "BluetoothGatt"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -645,6 +665,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AppOpsService",
+          "PackageManagerService",
+          "SELinux"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -830,6 +860,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MsgSend",
+          "MsgReceive",
+          "SIGEV_PULSE"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -1023,6 +1063,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DDS",
+          "CarService",
+          "vsomeip"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -1216,6 +1266,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "vsomeip",
+          "DDS",
+          "RoutingManager"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -1409,6 +1469,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SystemServer",
+          "Binder",
+          "ActivityManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -1598,6 +1668,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarService",
+          "CarPropertyService",
+          "VehicleHal"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -1787,6 +1867,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DisplayManagerService",
+          "InputDispatcher",
+          "ViewRootImpl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -1972,6 +2062,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "qvm",
+          "procnto",
+          "MsgSend"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -2157,6 +2257,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "vsomeip",
+          "DDS",
+          "RoutingManager"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -2346,6 +2456,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarService",
+          "CarPropertyService",
+          "VehicleHal"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -2531,6 +2651,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarService",
+          "CarPropertyService",
+          "VehicleHal"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -2720,6 +2850,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "vsomeip",
+          "DDS",
+          "RoutingManager"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     },
     {
@@ -2909,6 +3049,16 @@
             "to": 5
           }
         ]
+      },
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputManagerService",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
       }
     }
   ]

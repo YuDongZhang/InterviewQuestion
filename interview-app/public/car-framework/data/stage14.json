@@ -280,11 +280,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：经典蓝牙、低功耗蓝牙与车上的三种用法。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：两套协议不通用。BLE 的设备不能被经典蓝牙的方式连接，反之亦然。有些芯片支持「双模」，但也有大量芯片只支持其中一种。选型第一步不是选 API，是确认对面芯片支持哪套。\n\n合上笔记自测：确认对面是 BLE 还是经典蓝牙 之后系统里多了什么？确认谁演 Central 谁演 P… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：经典蓝牙、低功耗蓝牙与车上的三种用法。\n\n一句话记住：两套协议不通用。BLE 的设备不能被经典蓝牙的方式连接，反之亦然。有些芯片支持「双模」，但也有大量芯片只支持其中一种。选型第一步不是选 API，是确认对面芯片支持哪套。\n\n合上笔记自测：确认对面是 BLE 还是经典蓝牙 之后系统里多了什么？确认谁演 Central 谁演 P… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「广播包逐字节：31 字节里到底装了什么」。\n\n真实场景：同一个「蓝牙」名字下面，其实是两套几乎不兼容的协议。你手机连耳机用的是经典蓝牙（BR/EDR），连手环用的是低功耗蓝牙（BLE）。车主钥匙、胎压计、HUD 用的是 BLE，车载免提用的是经典蓝牙——搞混了，方案从一开始就是错的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「广播包逐字节：31 字节里到底装了什么」。\n\n真实场景：同一个「蓝牙」名字下面，其实是两套几乎不兼容的协议。你手机连耳机用的是经典蓝牙（BR/EDR），连手环用的是低功耗蓝牙（BLE）。车主钥匙、胎压计、HUD 用的是 BLE，车载免提用的是经典蓝牙——搞混了，方案从一开始就是错的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -348,7 +348,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两套蓝牙的选型对照表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n┌─────────────┬─────────────────────────┬──────────────────────┐\n│             │ 经典蓝牙 BR/EDR         │ BLE 低功耗蓝牙       │\n├─────────────┼─────────────────────────┼──────────────────────┤\n│ 设计目标    │ 连续音频流              │ 小数据 + 长待机      │\n│ 发现方式    │ inquiry  Inquiry        │ 广播包 ADV_IND       │\n│ 连接        │ 必须先配对 + 连接       │ 可只扫广播，不连接   │\n│ 数据模型    │ Profile（HFP/A2DP/SPP） │ GATT（Service/Char） │\n│ Android API │ BluetoothSocket         │ BluetoothGatt        │\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这张表看着简单，但它是排错的第一道分水岭。现场最常见的错误是「拿经典蓝牙的 SPP 思路去做 BLE」，写出 createRfcommSocketToServiceRecord 去连一个 BLE 外设，永远连不上还找不到原因。反过来也有：想用 BLE 传音频流，带宽根本不够。记住这条：经典蓝牙传流，BLE 传值。"
+          "p": "这一段是「两套蓝牙的选型对照表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n┌─────────────┬─────────────────────────┬──────────────────────┐\n│             │ 经典蓝牙 BR/EDR         │ BLE 低功耗蓝牙       │\n├─────────────┼─────────────────────────┼──────────────────────┤\n│ 设计目标    │ 连续音频流              │ 小数据 + 长待机      │\n│ 发现方式    │ inquiry  Inquiry        │ 广播包 ADV_IND       │\n│ 连接        │ 必须先配对 + 连接       │ 可只扫广播，不连接   │\n│ 数据模型    │ Profile（HFP/A2DP/SPP） │ GATT（Service/Char） │\n│ Android API │ BluetoothSocket         │ BluetoothGatt        │\n```\n\n原书对这一段的提醒：这张表看着简单，但它是排错的第一道分水岭。现场最常见的错误是「拿经典蓝牙的 SPP 思路去做 BLE」，写出 createRfcommSocketToServiceRecord 去连一个 BLE 外设，永远连不上还找不到原因。反过来也有：想用 BLE 传音频流，带宽根本不够。记住这条：经典蓝牙传流，BLE 传值。"
         },
         {
           "h": "压成一张对照表",
@@ -362,7 +362,17 @@
           "h": "一句话带走",
           "p": "1. 经典蓝牙为连续音频流设计，BLE 为小数据 + 长待机设计，两套协议不通用，选型第一步是分流。\n\n2. BLE 的关键能力是「不连接也能通信」——广播包 31 字节，Observer 扫到即读，数字钥匙就靠这个。\n\n3. BLE 里 GAP 管「发现与连接」，GATT 管「连上之后怎么读写」，Central/Peripheral 与 Client/Server 是两个不同维度的角色。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "BluetoothLeScanner",
+          "BluetoothAdapter"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-02",
@@ -533,11 +543,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：31 字节里到底装了什么。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：广播不是「一个整块」，而是一串 AD Structure 首尾相接。解析必须循环：读第 1 字节长度 L，跳过 L 字节，再读下一个长度，直到把缓冲区走完。任何「按固定偏移取字段」的写法都必然出错。\n\n合上笔记自测：先认出 PDU 类型 之后系统里多了什么？循环切分 AD Structure 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：31 字节里到底装了什么。\n\n一句话记住：广播不是「一个整块」，而是一串 AD Structure 首尾相接。解析必须循环：读第 1 字节长度 L，跳过 L 字节，再读下一个长度，直到把缓冲区走完。任何「按固定偏移取字段」的写法都必然出错。\n\n合上笔记自测：先认出 PDU 类型 之后系统里多了什么？循环切分 AD Structure 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BLE 全景：经典蓝牙、低功耗蓝牙与车上的三种用法」，往下交「扫描机制：interval 与 window 决定…」。\n\n真实场景：BLE 广播包总共 31 字节的负载，要装下设备名、发射功率、服务 UUID、厂商自定义数据——装不下怎么办？装「精简版」，剩下的等你连上来再问。理解这个 31 字节的分配逻辑，你才能看懂任何一包真实广播。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BLE 全景：经典蓝牙、低功耗蓝牙与车上的三种用法」，往下交「扫描机制：interval 与 window 决定…」。\n\n真实场景：BLE 广播包总共 31 字节的负载，要装下设备名、发射功率、服务 UUID、厂商自定义数据——装不下怎么办？装「精简版」，剩下的等你连上来再问。理解这个 31 字节的分配逻辑，你才能看懂任何一包真实广播。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -601,7 +611,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一包真实广播的逐字节拆解（来自本课抓包）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n原始 AdvData（17 字节，十六进制）：\n  02 01 1a | 02 0a 0c | 0a ff 4c 00 10 05 06 1c 5e c8 b0\n\n第 1 条 02 01 1a\n  02  = 长度，含类型字节共 2 字节\n  01  = AD Type = Flags\n  1a  = 0b00011010 -> LE General Discoverable(bit1)\n                      + BR/EDR Not Supported(bit2)\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段报文是真实抓到的 Apple 设备广播，RSSI 为 -88 dBm，地址 4E:F7:24:B3:0A:57（随机地址）。注意第三段只有 7 字节自定义数据，不是完整 iBeacon——iBeacon 需要 0x4C 00 02 15 + 16 字节 UUID + 4 字节 Major/Minor + 1 字节 RSSI 校准，共 25 字节。看到 0x004C 就认定是 iBeacon 是常见的误判。"
+          "p": "这一段是「一包真实广播的逐字节拆解（来自本课抓包）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n原始 AdvData（17 字节，十六进制）：\n  02 01 1a | 02 0a 0c | 0a ff 4c 00 10 05 06 1c 5e c8 b0\n\n第 1 条 02 01 1a\n  02  = 长度，含类型字节共 2 字节\n  01  = AD Type = Flags\n  1a  = 0b00011010 -> LE General Discoverable(bit1)\n                      + BR/EDR Not Supported(bit2)\n```\n\n原书对这一段的提醒：这段报文是真实抓到的 Apple 设备广播，RSSI 为 -88 dBm，地址 4E:F7:24:B3:0A:57（随机地址）。注意第三段只有 7 字节自定义数据，不是完整 iBeacon——iBeacon 需要 0x4C 00 02 15 + 16 字节 UUID + 4 字节 Major/Minor + 1 字节 RSSI 校准，共 25 字节。看到 0x004C 就认定是 iBeacon 是常见的误判。"
         },
         {
           "h": "压成一张对照表",
@@ -615,7 +625,17 @@
           "h": "一句话带走",
           "p": "1. 广播数据是一串 AD Structure（长度+类型+值）首尾相接，必须循环切分，步进是 L+1。\n\n2. 多字节字段全小端；iBeacon 必须看到 4C 00 02 15 才是，光看到 0x004C 不能下结论。\n\n3. 31 字节装不下就靠扫描响应再补 31 字节，所以「扫不到名字」通常是被动扫描的问题，不是设备的问题。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothManagerService",
+          "AdapterService",
+          "BluetoothGatt"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-03",
@@ -790,11 +810,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：interval 与 window 决定了你能不能扫到。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：命中率是可以算出来的。外设每 T_adv 发一包（广播间隔），扫描每 T_int 开一个 T_win 的窗。一次窗口能覆盖住的概率约为 min(1, (T_win + T_pkt) / T_adv)，前提是 T_int 与 T_adv 不同步…\n\n合上笔记自测：先确认设备到底在发什么 之后系统里多了什么？加 ScanFilter 缩小范围 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：interval 与 window 决定了你能不能扫到。\n\n一句话记住：命中率是可以算出来的。外设每 T_adv 发一包（广播间隔），扫描每 T_int 开一个 T_win 的窗。一次窗口能覆盖住的概率约为 min(1, (T_win + T_pkt) / T_adv)，前提是 T_int 与 T_adv 不同步…\n\n合上笔记自测：先确认设备到底在发什么 之后系统里多了什么？加 ScanFilter 缩小范围 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「广播包逐字节：31 字节里到底装了什么」，往下交「扫描 API 实战：DeviceScanActiv…」。\n\n真实场景：扫描不是「打开就一直收」。蓝牙芯片是按时隙开窗的：每 100ms 里只睁眼 10ms，剩下 90ms 在睡觉。如果对方的广播正好落在你闭眼的那 90ms 里，这一包就丢了。所以「扫不到」很多时候不是信号弱，是节奏没对上。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「广播包逐字节：31 字节里到底装了什么」，往下交「扫描 API 实战：DeviceScanActiv…」。\n\n真实场景：扫描不是「打开就一直收」。蓝牙芯片是按时隙开窗的：每 100ms 里只睁眼 10ms，剩下 90ms 在睡觉。如果对方的广播正好落在你闭眼的那 90ms 里，这一包就丢了。所以「扫不到」很多时候不是信号弱，是节奏没对上。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -858,7 +878,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Android 两代扫描 API 对照 + 带参数的正确写法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 老 API（Android 4.3，已废弃，仅用于读老代码）\nmBluetoothAdapter.startLeScan(mLeScanCallback);\nmBluetoothAdapter.stopLeScan(mLeScanCallback);\n// 缺点：不能设置扫描参数，不能过滤，耗电不可控\n\n// 新 API（Android 5.0+）\nBluetoothLeScanner scanner = mBluetoothAdapter.getBluetoothLeScanner();\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：Android 官方 BluetoothLeGatt 示例（本课资料里的 android-BluetoothLeGatt-master）用的还是老 API startLeScan + stopLeScan，且用 mHandler.postDelayed(..., SCAN_PERIOD=10000) 做 10 秒超时。这段代码现在还能跑，但拿不到扫描参数，也加不了过滤——实际项目里必须换成 BluetoothLeScanner。另外注意 onScanFailed 一定要处理，扫描次数超限、权限缺失、蓝牙关闭都从这里报出来，吞掉它就会变成「界面一直转圈但没数据」。"
+          "p": "这一段是「Android 两代扫描 API 对照 + 带参数的正确写法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 老 API（Android 4.3，已废弃，仅用于读老代码）\nmBluetoothAdapter.startLeScan(mLeScanCallback);\nmBluetoothAdapter.stopLeScan(mLeScanCallback);\n// 缺点：不能设置扫描参数，不能过滤，耗电不可控\n\n// 新 API（Android 5.0+）\nBluetoothLeScanner scanner = mBluetoothAdapter.getBluetoothLeScanner();\n\n```\n\n原书对这一段的提醒：Android 官方 BluetoothLeGatt 示例（本课资料里的 android-BluetoothLeGatt-master）用的还是老 API startLeScan + stopLeScan，且用 mHandler.postDelayed(..., SCAN_PERIOD=10000) 做 10 秒超时。这段代码现在还能跑，但拿不到扫描参数，也加不了过滤——实际项目里必须换成 BluetoothLeScanner。另外注意 onScanFailed 一定要处理，扫描次数超限、权限缺失、蓝牙关闭都从这里报出来，吞掉它就会变成「界面一直转圈但没数据」。"
         },
         {
           "h": "压成一张对照表",
@@ -872,7 +892,17 @@
           "h": "一句话带走",
           "p": "1. 扫描是「周期性开窗」，window ≤ interval；占空比决定命中率与功耗，贴得近扫不到往往是节奏没对上。\n\n2. 主动扫描能拿到扫描响应里的第二份 31 字节（完整名字等），被动扫描拿不到。\n\n3. Android 有两代 API，实际项目要用 BluetoothLeScanner + ScanSettings + ScanFilter，并且必须处理 onScanFailed 与扫描次数限制。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothLeScanner",
+          "BluetoothDevice",
+          "BluetoothManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-04",
@@ -1043,11 +1073,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：DeviceScanActivity 逐行读。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：生命周期必须与扫描强绑定。onResume 开扫、onPause 停扫清列表，这是示例代码最值得抄的一条。车载场景更严格：车机切到后台还一直扫，会持续耗电并可能与其它蓝牙功能抢控制器资源。\n\n合上笔记自测：启动时做三道门禁检查 之后系统里多了什么？实现扫描超时 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：DeviceScanActivity 逐行读。\n\n一句话记住：生命周期必须与扫描强绑定。onResume 开扫、onPause 停扫清列表，这是示例代码最值得抄的一条。车载场景更严格：车机切到后台还一直扫，会持续耗电并可能与其它蓝牙功能抢控制器资源。\n\n合上笔记自测：启动时做三道门禁检查 之后系统里多了什么？实现扫描超时 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「扫描机制：interval 与 window 决定…」，往下交「建立连接：connectGatt 与 5.0 带来…」。\n\n真实场景：官方那 200 行 DeviceScanActivity，几乎每一行都对应一个现场事故：不检查 BLE 支持、不检查蓝牙开关、不在 onPause 停扫、不去重、扫到不停止……读懂它，等于把别人踩过的坑一次性看完。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「扫描机制：interval 与 window 决定…」，往下交「建立连接：connectGatt 与 5.0 带来…」。\n\n真实场景：官方那 200 行 DeviceScanActivity，几乎每一行都对应一个现场事故：不检查 BLE 支持、不检查蓝牙开关、不在 onPause 停扫、不去重、扫到不停止……读懂它，等于把别人踩过的坑一次性看完。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1111,7 +1141,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「可直接用于车机项目的扫描骨架（对齐官方示例结构）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\npublic class ScanActivity extends AppCompatActivity {\n    private static final long SCAN_PERIOD = 10_000L;\n    private BluetoothAdapter adapter;\n    private BluetoothLeScanner scanner;\n    private final Handler handler = new Handler(Looper.getMainLooper());\n    private final Map<String, ScanResult> found = new LinkedHashMap<>();\n    private boolean scanning;\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：对照官方 DeviceScanActivity，这一段保留了它最好的三个设计（三道门禁、10 秒超时、onPause 停扫清理），并把三处硬伤换掉了：老 startLeScan → BluetoothLeScanner、ListActivity → AppCompatActivity、adapter 字段与局部变量重名（示例里 mLeDeviceListAdapter 与成员 mBluetoothAdapter 命名相近，很容易改错）。特别注意 startScan 里的 if (scanning) return —— 防重复开扫这一行，能救掉「反复切前后台导致扫描次数超限」这类问题。"
+          "p": "这一段是「可直接用于车机项目的扫描骨架（对齐官方示例结构）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\npublic class ScanActivity extends AppCompatActivity {\n    private static final long SCAN_PERIOD = 10_000L;\n    private BluetoothAdapter adapter;\n    private BluetoothLeScanner scanner;\n    private final Handler handler = new Handler(Looper.getMainLooper());\n    private final Map<String, ScanResult> found = new LinkedHashMap<>();\n    private boolean scanning;\n\n```\n\n原书对这一段的提醒：对照官方 DeviceScanActivity，这一段保留了它最好的三个设计（三道门禁、10 秒超时、onPause 停扫清理），并把三处硬伤换掉了：老 startLeScan → BluetoothLeScanner、ListActivity → AppCompatActivity、adapter 字段与局部变量重名（示例里 mLeDeviceListAdapter 与成员 mBluetoothAdapter 命名相近，很容易改错）。特别注意 startScan 里的 if (scanning) return —— 防重复开扫这一行，能救掉「反复切前后台导致扫描次数超限」这类问题。"
         },
         {
           "h": "压成一张对照表",
@@ -1125,7 +1155,17 @@
           "h": "一句话带走",
           "p": "1. 官方示例最值钱的是三个门禁检查 + 10 秒超时 + 生命周期绑定，这三条照抄不亏。\n\n2. 它的三处硬伤是老 startLeScan、缺运行时权限、ListActivity 过时，新项目必须替换。\n\n3. 扫到目标先停扫再跳转；去重按 MAC；onPause 一定停扫清列表，否则耗电且抢射频。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothLeScanner",
+          "BluetoothAdapter",
+          "BluetoothDevice"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-05",
@@ -1300,11 +1340,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：connectGatt 与 5.0 带来的新参数。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：连接是四段式，不是一步。① connectGatt 发起 → ② onConnectionStateChange(CONNECTED) → ③ discoverServices() → ④ onServicesDiscovered(SUCCESS)…\n\n合上笔记自测：先判断该用 autoConnect… 之后系统里多了什么？连上后立刻 discoverSer… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：connectGatt 与 5.0 带来的新参数。\n\n一句话记住：连接是四段式，不是一步。① connectGatt 发起 → ② onConnectionStateChange(CONNECTED) → ③ discoverServices() → ④ onServicesDiscovered(SUCCESS)…\n\n合上笔记自测：先判断该用 autoConnect… 之后系统里多了什么？连上后立刻 discoverSer… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「扫描 API 实战：DeviceScanActiv…」，往下交「自动回连：白名单、定向广播与重连策略」。\n\n真实场景：connectGatt 这个调用只花 1 毫秒就返回 true，但连接成功要 100~2000 毫秒后才通过回调告诉你。把「发起」当成「成功」，是 BLE 开发最常见的第一个致命误解。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「扫描 API 实战：DeviceScanActiv…」，往下交「自动回连：白名单、定向广播与重连策略」。\n\n真实场景：connectGatt 这个调用只花 1 毫秒就返回 true，但连接成功要 100~2000 毫秒后才通过回调告诉你。把「发起」当成「成功」，是 BLE 开发最常见的第一个致命误解。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1368,7 +1408,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四段式连接的标准写法（含 status 优先判断）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 第 1 步：发起（异步！返回 true 只代表请求已下发）\nBluetoothGatt gatt = device.connectGatt(context, false, callback);\n\nprivate final BluetoothGattCallback callback = new BluetoothGattCallback() {\n\n    // 第 2 步：连接状态变化\n    @Override public void onConnectionStateChange(\n            BluetoothGatt gatt, int status, int newState) {\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段代码里最容易漏的是 gatt.close()。BLE 的 GATT 客户端资源很有限（不同厂商 4~32 个不等），断开后不 close，缓存不释放，多来几次就出现「connectGatt 一直返回 false 或永远连不上」。官方 BluetoothLeService 的注释里专门写了这一条：After using a given device, you should make sure that BluetoothGatt.close() is called。它在 onUnbind 里调 close()，而不是在断开回调里——因为要允许 UI 重连。理解这个取舍：断开时 disconnect()，确定不再用了才 close()。"
+          "p": "这一段是「四段式连接的标准写法（含 status 优先判断）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 第 1 步：发起（异步！返回 true 只代表请求已下发）\nBluetoothGatt gatt = device.connectGatt(context, false, callback);\n\nprivate final BluetoothGattCallback callback = new BluetoothGattCallback() {\n\n    // 第 2 步：连接状态变化\n    @Override public void onConnectionStateChange(\n            BluetoothGatt gatt, int status, int newState) {\n```\n\n原书对这一段的提醒：这段代码里最容易漏的是 gatt.close()。BLE 的 GATT 客户端资源很有限（不同厂商 4~32 个不等），断开后不 close，缓存不释放，多来几次就出现「connectGatt 一直返回 false 或永远连不上」。官方 BluetoothLeService 的注释里专门写了这一条：After using a given device, you should make sure that BluetoothGatt.close() is called。它在 onUnbind 里调 close()，而不是在断开回调里——因为要允许 UI 重连。理解这个取舍：断开时 disconnect()，确定不再用了才 close()。"
         },
         {
           "h": "压成一张对照表",
@@ -1382,7 +1422,17 @@
           "h": "一句话带走",
           "p": "1. 连接是四段式：发起 → onConnectionStateChange → discoverServices → onServicesDiscovered，四步齐了才能读写。\n\n2. 判断连接成功必须先看 status == GATT_SUCCESS 再看 newState；断开后要 close() 释放资源。\n\n3. autoConnect 是「快但超时即弃」与「慢但一直等」的取舍；5.0 的 2M PHY / 扩展广播 / LE Audio 都需双方支持。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "BluetoothManagerService",
+          "AdapterService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-06",
@@ -1553,11 +1603,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：白名单、定向广播与重连策略。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：autoConnect=true 的本质是「把地址写进控制器白名单，然后一直等」。它由控制器（芯片）负责监听，应用进程被杀了也可能继续生效（取决于系统实现）。所以它最省电、最可靠，但「立即连」做不到——设备不出现就一直等。\n\n合上笔记自测：为每个设备维护一个显式状态机 之后系统里多了什么？区分主动断开与被动断开 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：白名单、定向广播与重连策略。\n\n一句话记住：autoConnect=true 的本质是「把地址写进控制器白名单，然后一直等」。它由控制器（芯片）负责监听，应用进程被杀了也可能继续生效（取决于系统实现）。所以它最省电、最可靠，但「立即连」做不到——设备不出现就一直等。\n\n合上笔记自测：为每个设备维护一个显式状态机 之后系统里多了什么？区分主动断开与被动断开 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「建立连接：connectGatt 与 5.0 带来…」，往下交「BluetoothGatt 全貌：五个回调撑起整个…」。\n\n真实场景：实测里最常见的一句抱怨是「第一次能连上，第二次就连不上了」。这不是协议问题，是重连策略写错了：要么没清旧连接，要么用了 autoConnect=false 还指望它自己回来，要么重连频率太高被系统限流。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「建立连接：connectGatt 与 5.0 带来…」，往下交「BluetoothGatt 全貌：五个回调撑起整个…」。\n\n真实场景：实测里最常见的一句抱怨是「第一次能连上，第二次就连不上了」。这不是协议问题，是重连策略写错了：要么没清旧连接，要么用了 autoConnect=false 还指望它自己回来，要么重连频率太高被系统限流。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1621,7 +1671,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「不会打爆资源的指数退避重连器」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate static final long BACKOFF_MIN = 1_000L;\nprivate static final long BACKOFF_MAX = 30_000L;\nprivate long backoff = BACKOFF_MIN;\nprivate boolean userRequestedDisconnect = false;\n\nprivate void connect() {\n    userRequestedDisconnect = false;\n    state = State.CONNECTING;\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：三个细节决定这个重连器是否可靠。① scheduleReconnect 里再次检查 state：退避期间可能已经手动连上了，不检查就会重复连接；② onConnected 里把 backoff 重置为最小值，否则跑一天之后每次断开都要等 30 秒；③ userRequestedDisconnect 是内存标记，进程被杀就没了——如果要做「重启后不再自动连」，必须落盘到 SharedPreferences。这三条都是实战里被打回来的写法。"
+          "p": "这一段是「不会打爆资源的指数退避重连器」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate static final long BACKOFF_MIN = 1_000L;\nprivate static final long BACKOFF_MAX = 30_000L;\nprivate long backoff = BACKOFF_MIN;\nprivate boolean userRequestedDisconnect = false;\n\nprivate void connect() {\n    userRequestedDisconnect = false;\n    state = State.CONNECTING;\n```\n\n原书对这一段的提醒：三个细节决定这个重连器是否可靠。① scheduleReconnect 里再次检查 state：退避期间可能已经手动连上了，不检查就会重复连接；② onConnected 里把 backoff 重置为最小值，否则跑一天之后每次断开都要等 30 秒；③ userRequestedDisconnect 是内存标记，进程被杀就没了——如果要做「重启后不再自动连」，必须落盘到 SharedPreferences。这三条都是实战里被打回来的写法。"
         },
         {
           "h": "压成一张对照表",
@@ -1635,7 +1685,17 @@
           "h": "一句话带走",
           "p": "1. autoConnect=true 是控制器白名单等待（省电、必回、时延不可控），false 是一次性直连（快、超时即弃），用它做回连是逻辑错误。\n\n2. 重连三步不能少：先 close() 回收 → 指数退避 → 再试；缺一步就演变成「越用越连不上」。\n\n3. 必须区分用户主动断开与意外断开；退避要在连上后重置；整车还要用电源状态叫停重连队列。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "AdapterService",
+          "BluetoothLeScanner"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-07",
@@ -1806,11 +1866,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：五个回调撑起整个连接期。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：所有 GATT 操作都是「异步 + 停等」。发一个请求，必须等到对应回调才能发下一个。连发两个 writeCharacteristic，第二个会返回 false（或静默丢弃），这是「为什么我的第二条指令设备没收到」的根因。正确做法是维护一个操作队列。\n\n合上笔记自测：先把五个回调全部实现并打日志 之后系统里多了什么？把读与通知分开处理 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：五个回调撑起整个连接期。\n\n一句话记住：所有 GATT 操作都是「异步 + 停等」。发一个请求，必须等到对应回调才能发下一个。连发两个 writeCharacteristic，第二个会返回 false（或静默丢弃），这是「为什么我的第二条指令设备没收到」的根因。正确做法是维护一个操作队列。\n\n合上笔记自测：先把五个回调全部实现并打日志 之后系统里多了什么？把读与通知分开处理 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「自动回连：白名单、定向广播与重连策略」，往下交「服务·特征·描述符·权限：GATT 四层数据模型（…」。\n\n真实场景：连上之后的 BLE 世界只有五个回调，所有功能都是这五个回调的组合：连接变了、服务发现了、数据读回来了、数据变了、写完成了。听起来简单，但每个回调都有一个「不处理就出事故」的隐含义务。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「自动回连：白名单、定向广播与重连策略」，往下交「服务·特征·描述符·权限：GATT 四层数据模型（…」。\n\n真实场景：连上之后的 BLE 世界只有五个回调，所有功能都是这五个回调的组合：连接变了、服务发现了、数据读回来了、数据变了、写完成了。听起来简单，但每个回调都有一个「不处理就出事故」的隐含义务。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1874,7 +1934,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「BluetoothGatt 五个回调的完整骨架（含队列）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate final ArrayDeque<Runnable> opQueue = new ArrayDeque<>();\nprivate boolean opBusy = false;\n\n// -------- 1. 连接状态 --------\n@Override public void onConnectionStateChange(BluetoothGatt g, int status, int st) {\n    if (status != GATT_SUCCESS) { g.close(); return; }\n    if (st == STATE_CONNECTED) {\n        g.discoverServices();                 // 义务\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这个队列看着朴素，但它解决的是 BLE 开发里最本质的矛盾：ATT 是停等协议，而 App 逻辑是并发的。没有队列，UI 上一个「刷新全部」按钮并发发出五个读请求，只有第一个会成功。加了队列之后，「数据一条不少」这件事才成立。官方示例代码没有队列，因为它只有一个「读心率」的简单场景；一旦你要读三个特征，就必须自己补上。"
+          "p": "这一段是「BluetoothGatt 五个回调的完整骨架（含队列）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate final ArrayDeque<Runnable> opQueue = new ArrayDeque<>();\nprivate boolean opBusy = false;\n\n// -------- 1. 连接状态 --------\n@Override public void onConnectionStateChange(BluetoothGatt g, int status, int st) {\n    if (status != GATT_SUCCESS) { g.close(); return; }\n    if (st == STATE_CONNECTED) {\n        g.discoverServices();                 // 义务\n```\n\n原书对这一段的提醒：这个队列看着朴素，但它解决的是 BLE 开发里最本质的矛盾：ATT 是停等协议，而 App 逻辑是并发的。没有队列，UI 上一个「刷新全部」按钮并发发出五个读请求，只有第一个会成功。加了队列之后，「数据一条不少」这件事才成立。官方示例代码没有队列，因为它只有一个「读心率」的简单场景；一旦你要读三个特征，就必须自己补上。"
         },
         {
           "h": "压成一张对照表",
@@ -1888,7 +1948,17 @@
           "h": "一句话带走",
           "p": "1. 连接期只有五个核心回调，每个都有隐含义务；读写全是异步，数据只在回调里。\n\n2. ATT 是停等协议，必须用操作队列串行化，否则第二次写静默失败。\n\n3. 官方 Service 的「Binder 下行 + 广播上行」适合多界面共享连接，车机项目应演进成全局单例 BleHub。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "AdapterService",
+          "BluetoothLeScanner"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-08",
@@ -2062,11 +2132,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：GATT 四层数据模型（四讲合并）。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：三层关系是「服务包含特征，特征包含描述符」，而特征本身是「两条属性」：一条声明（0x2803）、一条值。所以一个「可读的特征」在服务表里占两个句柄——声明在前，值在后，值句柄就写在声明里。理解这一点才能解释「为什么句柄是跳着来的」。\n\n合上笔记自测：先用 nRF Connect 把服… 之后系统里多了什么？把所有 UUID 提成常量并加注释 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：GATT 四层数据模型（四讲合并）。\n\n一句话记住：三层关系是「服务包含特征，特征包含描述符」，而特征本身是「两条属性」：一条声明（0x2803）、一条值。所以一个「可读的特征」在服务表里占两个句柄——声明在前，值在后，值句柄就写在声明里。理解这一点才能解释「为什么句柄是跳着来的」。\n\n合上笔记自测：先用 nRF Connect 把服… 之后系统里多了什么？把所有 UUID 提成常量并加注释 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BluetoothGatt 全貌：五个回调撑起整个…」，往下交「服务发现的内幕：discoverServices …」。\n\n真实场景：GATT 把一台设备的数据组织成「服务 → 特征 → 描述符」三层，每个节点都有一个 16 位句柄。你在代码里看到的是 UUID，但真正在报文里传的是句柄——理解这个映射，你才能看懂任何一包 ATT 数据。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BluetoothGatt 全貌：五个回调撑起整个…」，往下交「服务发现的内幕：discoverServices …」。\n\n真实场景：GATT 把一台设备的数据组织成「服务 → 特征 → 描述符」三层，每个节点都有一个 16 位句柄。你在代码里看到的是 UUID，但真正在报文里传的是句柄——理解这个映射，你才能看懂任何一包 ATT 数据。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2130,7 +2200,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从真实抓包还原出来的 GATT 服务表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n源码对照：frameworks/base/core/java/android/bluetooth/BluetoothGattService.java\n  getCharacteristics() 返回 List<BluetoothGattCharacteristic>，其中 getProperties() 就是下面这些位。\n\n本课抓包（btsnoop_hci.log）中被发现的服务与特征：\n\nService 0x0001 - 0x0003   UUID 0x1801  Generic Attribute\n  Char 0x0002  props 0x20 (Indicate)  UUID 0x2A05 Service Changed\n    value 0x0003\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：注意 0x0029 与 0x0015 都叫「Device Name（0x2A00）」，但 properties 不同：前者可读可写，后者只读。这说明厂商在自定义服务 0xFE35 里放了一个「可改名的设备名」。还要注意 0x002B 的 0x30 = WriteNoRsp + Notify，这种「既能写又能主动上报」的特征，在车机里就是典型的「控制通道」——下发指令用写，状态回传用通知。能一眼看出这个设计意图，就说明你真读懂了服务表。"
+          "p": "这一段是「从真实抓包还原出来的 GATT 服务表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n源码对照：frameworks/base/core/java/android/bluetooth/BluetoothGattService.java\n  getCharacteristics() 返回 List<BluetoothGattCharacteristic>，其中 getProperties() 就是下面这些位。\n\n本课抓包（btsnoop_hci.log）中被发现的服务与特征：\n\nService 0x0001 - 0x0003   UUID 0x1801  Generic Attribute\n  Char 0x0002  props 0x20 (Indicate)  UUID 0x2A05 Service Changed\n    value 0x0003\n```\n\n原书对这一段的提醒：注意 0x0029 与 0x0015 都叫「Device Name（0x2A00）」，但 properties 不同：前者可读可写，后者只读。这说明厂商在自定义服务 0xFE35 里放了一个「可改名的设备名」。还要注意 0x002B 的 0x30 = WriteNoRsp + Notify，这种「既能写又能主动上报」的特征，在车机里就是典型的「控制通道」——下发指令用写，状态回传用通知。能一眼看出这个设计意图，就说明你真读懂了服务表。"
         },
         {
           "h": "压成一张对照表",
@@ -2144,7 +2214,19 @@
           "h": "一句话带走",
           "p": "1. 服务包含特征，特征是「声明 + 值」两条属性；报文里只有句柄，UUID 只在发现阶段出现。\n\n2. properties 位掩码决定你能读、能写还是能订阅；订阅必须写 CCCD（0x2902）。\n\n3. 16 位短 UUID 是标准，128 位是自定义；厂商常用一个私有短 UUID 承载多种消息，靠首字节区分。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/android/bluetooth/BluetoothGattService.java"
+        ],
+        "keys": [
+          "BluetoothGatt",
+          "AdapterService",
+          "BluetoothLeScanner"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s14-09",
@@ -2315,11 +2397,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：discoverServices 背后跑了哪些 ATT 请求。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：服务发现是「先服务、后特征、再包含」三段式。① 从 0x0001 开始用 0x2800 枚举主服务，直到 0xFFFF；② 对每个服务区间用 0x2803 枚举特征；③ 对每个服务区间用 0x2802 枚举包含声明。三段跑完，服务表才完整。\n\n合上笔记自测：先抓一次包，数清请求条数 之后系统里多了什么？在发现前把连接间隔调小 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：discoverServices 背后跑了哪些 ATT 请求。\n\n一句话记住：服务发现是「先服务、后特征、再包含」三段式。① 从 0x0001 开始用 0x2800 枚举主服务，直到 0xFFFF；② 对每个服务区间用 0x2803 枚举特征；③ 对每个服务区间用 0x2802 枚举包含声明。三段跑完，服务表才完整。\n\n合上笔记自测：先抓一次包，数清请求条数 之后系统里多了什么？在发现前把连接间隔调小 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「服务·特征·描述符·权限：GATT 四层数据模型（…」，往下交「传统配对：Just Works…」。\n\n真实场景：一行 discoverServices()，底层是十几条 ATT 请求的往返：先按范围问「有哪些主服务」，再逐个服务问「有哪些特征」，还要问「有哪些包含关系」。理解这串请求，你才知道为什么服务发现要几百毫秒，以及为什么有些设备发现服务特别慢。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「服务·特征·描述符·权限：GATT 四层数据模型（…」，往下交「传统配对：Just Works…」。\n\n真实场景：一行 discoverServices()，底层是十几条 ATT 请求的往返：先按范围问「有哪些主服务」，再逐个服务问「有哪些特征」，还要问「有哪些包含关系」。理解这串请求，你才知道为什么服务发现要几百毫秒，以及为什么有些设备发现服务特别慢。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2383,7 +2465,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「真实抓包里的服务发现全过程（逐条对应）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n源码对照：frameworks/base/core/java/android/bluetooth/BluetoothGatt.java\n  discoverServices() -> mService.discoverServices(mClientIf, mDevice.getAddress(), mAttributionSource)\n  最终落到 ATT 的 Read By Group Type / Read By Type 两类请求，报文如下。\n\n时间 +11727ms  手机 -> 设备  READ_BY_GROUP_REQ\n  10 01 00 ff ff 00 28\n  ^  ^^^^^ ^^^^^ ^^^^^\n  0x10  起始0x0001  结束0xFFFF  分组类型0x2800(主服务)\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：对着这段报文，能读出三个关键信息。① 服务不是「一次问完」，而是每次应答报几条、然后从下一条句柄继续问，所以请求数是「服务数量 / 每次能报条数」向上取整。② ERROR_RSP 0x0A 大量出现是正常的，它就是「这个范围里没有这类属性」。③ 每次往返约 80~90ms（+11900 → +11990），说明当时连接间隔在 45ms 左右，两次往返就是一次请求+应答。这也解释了为什么「发现服务要将近 1 秒」——20 多次往返 × 45ms 就是这个数。"
+          "p": "这一段是「真实抓包里的服务发现全过程（逐条对应）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n源码对照：frameworks/base/core/java/android/bluetooth/BluetoothGatt.java\n  discoverServices() -> mService.discoverServices(mClientIf, mDevice.getAddress(), mAttributionSource)\n  最终落到 ATT 的 Read By Group Type / Read By Type 两类请求，报文如下。\n\n时间 +11727ms  手机 -> 设备  READ_BY_GROUP_REQ\n  10 01 00 ff ff 00 28\n  ^  ^^^^^ ^^^^^ ^^^^^\n  0x10  起始0x0001  结束0xFFFF  分组类型0x2800(主服务)\n```\n\n原书对这一段的提醒：对着这段报文，能读出三个关键信息。① 服务不是「一次问完」，而是每次应答报几条、然后从下一条句柄继续问，所以请求数是「服务数量 / 每次能报条数」向上取整。② ERROR_RSP 0x0A 大量出现是正常的，它就是「这个范围里没有这类属性」。③ 每次往返约 80~90ms（+11900 → +11990），说明当时连接间隔在 45ms 左右，两次往返就是一次请求+应答。这也解释了为什么「发现服务要将近 1 秒」——20 多次往返 × 45ms 就是这个数。"
         },
         {
           "h": "压成一张对照表",
@@ -2397,7 +2479,19 @@
           "h": "一句话带走",
           "p": "1. 服务发现是「0x2800 枚举服务 → 0x2803 枚举特征 → 0x2802 枚举包含」三段式，Android 只有全量发现。\n\n2. 报文里只有句柄，UUID 出现在发现阶段的应答里；ERROR_RSP 0x0A 是正常流量。\n\n3. 发现耗时 ≈ 请求条数 × 连接间隔，所以「发现前调小间隔」是最有效的优化。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/android/bluetooth/BluetoothGatt.java"
+        ],
+        "keys": [
+          "BluetoothGatt",
+          "AdapterService",
+          "BluetoothLeScanner"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s14-10",
@@ -2572,11 +2666,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Just Works、Passkey 与 MITM 的真实含义。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：「加密」与「认证」是两件独立的事。加密保证别人听不懂；认证保证对方真的是那个人。Just Works 只给你加密，不给你认证。很多团队把「有加密」当成「安全」，这是评审被拒的头号原因。\n\n合上笔记自测：先确认双方支持的能力矩阵 之后系统里多了什么？在 Android 侧显式设置 M… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Just Works、Passkey 与 MITM 的真实含义。\n\n一句话记住：「加密」与「认证」是两件独立的事。加密保证别人听不懂；认证保证对方真的是那个人。Just Works 只给你加密，不给你认证。很多团队把「有加密」当成「安全」，这是评审被拒的头号原因。\n\n合上笔记自测：先确认双方支持的能力矩阵 之后系统里多了什么？在 Android 侧显式设置 M… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「服务发现的内幕：discoverServices …」，往下交「加密与绑定：LTK 从哪来、存在哪…」。\n\n真实场景：很多团队以为「BLE 连接是加密的」，实际上默认连接完全明文。加不加密取决于「有没有配对」，而配对方式分四种，其中最常见的那种（Just Works）根本不防中间人——你以为的安全，其实只是「别人懒得听」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「服务发现的内幕：discoverServices …」，往下交「加密与绑定：LTK 从哪来、存在哪…」。\n\n真实场景：很多团队以为「BLE 连接是加密的」，实际上默认连接完全明文。加不加密取决于「有没有配对」，而配对方式分四种，其中最常见的那种（Just Works）根本不防中间人——你以为的安全，其实只是「别人懒得听」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2640,7 +2734,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四种关联模型对比：防不防中间人一目了然」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n┌────────────────┬───────────────┬────────┬────────┬─────────────┐\n│ 关联模型       │ TK 来源       │ 防窃听 │ 防MITM │ 典型场景    │\n├────────────────┼───────────────┼────────┼────────┼─────────────┤\n│ Just Works     │ 固定 0        │ 是     │ 否     │ 手环/传感器 │\n│ Passkey Entry  │ 6位数字       │ 是     │ 是     │ 键盘设备    │\n│ Num Comparison │ ECDH+用户确认 │ 是     │ 是     │ 手机/车机   │\n│ OOB            │ 带外通道      │ 是     │ 是     │ NFC 钥匙    │\n└────────────────┴───────────────┴────────┴────────┴─────────────┘\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：表里最值得记的是「Just Works 防窃听但不防 MITM」。这句话推翻了很多人「加密 = 安全」的直觉。实际攻击场景是这样的：攻击者用两个蓝牙适配器，一边冒充车、一边冒充手机，分别与两端做 Just Works 配对（两端看到的 TK 都是 0），然后把所有数据转发。两端都觉得自己「连的是对方、而且加密了」，实际上中间人拿到了全部明文。要防住它，就必须让「密钥协商过程依赖一个攻击者不知道的信息」——6 位数字、带外通道，或者 ECDH（LE SC 下即使 Just Works 也防不住 MITM，但至少密钥无法离线复算）。"
+          "p": "这一段是「四种关联模型对比：防不防中间人一目了然」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n┌────────────────┬───────────────┬────────┬────────┬─────────────┐\n│ 关联模型       │ TK 来源       │ 防窃听 │ 防MITM │ 典型场景    │\n├────────────────┼───────────────┼────────┼────────┼─────────────┤\n│ Just Works     │ 固定 0        │ 是     │ 否     │ 手环/传感器 │\n│ Passkey Entry  │ 6位数字       │ 是     │ 是     │ 键盘设备    │\n│ Num Comparison │ ECDH+用户确认 │ 是     │ 是     │ 手机/车机   │\n│ OOB            │ 带外通道      │ 是     │ 是     │ NFC 钥匙    │\n└────────────────┴───────────────┴────────┴────────┴─────────────┘\n```\n\n原书对这一段的提醒：表里最值得记的是「Just Works 防窃听但不防 MITM」。这句话推翻了很多人「加密 = 安全」的直觉。实际攻击场景是这样的：攻击者用两个蓝牙适配器，一边冒充车、一边冒充手机，分别与两端做 Just Works 配对（两端看到的 TK 都是 0），然后把所有数据转发。两端都觉得自己「连的是对方、而且加密了」，实际上中间人拿到了全部明文。要防住它，就必须让「密钥协商过程依赖一个攻击者不知道的信息」——6 位数字、带外通道，或者 ECDH（LE SC 下即使 Just Works 也防不住 MITM，但至少密钥无法离线复算）。"
         },
         {
           "h": "压成一张对照表",
@@ -2654,7 +2748,17 @@
           "h": "一句话带走",
           "p": "1. 加密与认证是两件事；Just Works 只加密不认证，防窃听不防 MITM。\n\n2. 关联模型由双方 IO 能力 + MITM 标志 + LE SC 支持共同决定，不能单方面选。\n\n3. 传统配对抓包可离线破解，LE Secure Connections（4.2+）才是安全基线；数字钥匙还需 UWB 防中继。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothDevice",
+          "BluetoothManagerService",
+          "AdapterService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-11",
@@ -2826,11 +2930,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：LTK 从哪来、存在哪、怎么用（两讲合并）。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：加密的触发者是「主机（Host）」，不是控制器自动做的。流程是：主机发 LE Enable Encryption（带 EDIV+LTK）→ 控制器若没有 LTK 则上报 LTK Request → 主机回 LTK Request Reply → 控制器执行加…\n\n合上笔记自测：配对后确认 bondState 变… 之后系统里多了什么？抓包确认 Encryption C… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：LTK 从哪来、存在哪、怎么用（两讲合并）。\n\n一句话记住：加密的触发者是「主机（Host）」，不是控制器自动做的。流程是：主机发 LE Enable Encryption（带 EDIV+LTK）→ 控制器若没有 LTK 则上报 LTK Request → 主机回 LTK Request Reply → 控制器执行加…\n\n合上笔记自测：配对后确认 bondState 变… 之后系统里多了什么？抓包确认 Encryption C… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「传统配对：Just Works…」，往下交「MTU 协商：为什么默认只能传 20 字节」。\n\n真实场景：配对只是「商量出密钥」，加密是「用这个密钥把链路锁上」。绑定是「把密钥存起来下次直接用」。这三步经常被混成一句「配对加密」，然后现场就出现「明明配过对，为什么重连还是明文」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「传统配对：Just Works…」，往下交「MTU 协商：为什么默认只能传 20 字节」。\n\n真实场景：配对只是「商量出密钥」，加密是「用这个密钥把链路锁上」。绑定是「把密钥存起来下次直接用」。这三步经常被混成一句「配对加密」，然后现场就出现「明明配过对，为什么重连还是明文」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2908,7 +3012,17 @@
           "h": "一句话带走",
           "p": "1. 配对是商量密钥、绑定是存密钥、加密是用密钥锁链路，三件事必须分开看。\n\n2. 加密由主机发 LE Enable Encryption 触发，Encryption Change(0x08) enabled=1 才是真加密的证据。\n\n3. LTK 管加密、IRK 管地址解析、CSRK 管签名写；密钥存在系统里，App 拿不到。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "BluetoothDevice",
+          "BluetoothManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-12",
@@ -3083,11 +3197,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么默认只能传 20 字节。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：默认 23 不是「随便定的」，是「一个连接事件里能塞进一个最小包」的历史原因。它在低功耗场景下最优（包短、出错重传代价小），但在大数据量场景就是瓶颈。\n\n合上笔记自测：连上并发现服务后，第一件事就是协商… 之后系统里多了什么？按吞吐需求反推连接参数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么默认只能传 20 字节。\n\n一句话记住：默认 23 不是「随便定的」，是「一个连接事件里能塞进一个最小包」的历史原因。它在低功耗场景下最优（包短、出错重传代价小），但在大数据量场景就是瓶颈。\n\n合上笔记自测：连上并发现服务后，第一件事就是协商… 之后系统里多了什么？按吞吐需求反推连接参数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「加密与绑定：LTK 从哪来、存在哪…」，往下交「连接参数：interval / latency /…」。\n\n真实场景：BLE 默认一次只能带 20 字节有效数据，原因是「ATT 包默认 23 字节，减去 3 字节头部」。你要传一个 200 字节的固件包，就得拆成 10 次——除非你先协商 MTU。协商到 203，一次就能发 200 字节，效率差 10 倍。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「加密与绑定：LTK 从哪来、存在哪…」，往下交「连接参数：interval / latency /…」。\n\n真实场景：BLE 默认一次只能带 20 字节有效数据，原因是「ATT 包默认 23 字节，减去 3 字节头部」。你要传一个 200 字节的固件包，就得拆成 10 次——除非你先协商 MTU。协商到 203，一次就能发 200 字节，效率差 10 倍。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3151,7 +3265,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「真实抓包：MTU 协商到 203，一次写满 200 字节」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n--- MTU 协商 ---\n时间 +17705ms  手机 -> 设备   ATT_EXCHANGE_MTU_REQ\n  02 cb 00\n  ^  ^^^^^\n  0x02  客户端 MTU = 0x00CB = 203\n\n时间 +17840ms  设备 -> 手机   ATT_EXCHANGE_MTU_RSP\n  03 cb 00\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段抓包最值得看的是「203 = MTU = 1 + 2 + 200」这个等式。很多人写分片时用 mtu 当每片大小，结果总包比 MTU 多 3 字节，被协议栈直接拒绝或截断。记住：ATT 头占 3 字节（1 操作码 + 2 句柄），所以有效载荷永远是 mtu - 3。另外注意这个设备返回的 MTU 也是 203，说明固件把它配成了 203 而不是 517——这是很多低功耗芯片的默认上限，协商不上去不是 bug。"
+          "p": "这一段是「真实抓包：MTU 协商到 203，一次写满 200 字节」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n--- MTU 协商 ---\n时间 +17705ms  手机 -> 设备   ATT_EXCHANGE_MTU_REQ\n  02 cb 00\n  ^  ^^^^^\n  0x02  客户端 MTU = 0x00CB = 203\n\n时间 +17840ms  设备 -> 手机   ATT_EXCHANGE_MTU_RSP\n  03 cb 00\n```\n\n原书对这一段的提醒：这段抓包最值得看的是「203 = MTU = 1 + 2 + 200」这个等式。很多人写分片时用 mtu 当每片大小，结果总包比 MTU 多 3 字节，被协议栈直接拒绝或截断。记住：ATT 头占 3 字节（1 操作码 + 2 句柄），所以有效载荷永远是 mtu - 3。另外注意这个设备返回的 MTU 也是 203，说明固件把它配成了 203 而不是 517——这是很多低功耗芯片的默认上限，协商不上去不是 bug。"
         },
         {
           "h": "压成一张对照表",
@@ -3165,7 +3279,17 @@
           "h": "一句话带走",
           "p": "1. 默认 MTU 23、有效载荷 20，是 ATT 头 3 字节造成的；协商结果两边取小。\n\n2. 吞吐 ≈ 有效载荷 / 连接间隔，MTU 与间隔要一起调，只调一个收益有限。\n\n3. 真实抓包里 203 = 1 + 2 + 200 正好塞满 MTU，分片必须用 mtu - 3。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "BluetoothManagerService",
+          "AdapterService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-13",
@@ -3337,11 +3461,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：interval / latency / timeout 三个数决定体验（两讲合并）。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：三个参数不是独立的，必须满足 timeout > (1 + latency) × interval × 2。这个公式的物理含义是「至少要给两次有效交互的机会才判死」。不满足的请求会被协议栈直接拒绝…\n\n合上笔记自测：先量出当前的真实延迟 之后系统里多了什么？校验约束条件再下发 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：interval / latency / timeout 三个数决定体验（两讲合并）。\n\n一句话记住：三个参数不是独立的，必须满足 timeout > (1 + latency) × interval × 2。这个公式的物理含义是「至少要给两次有效交互的机会才判死」。不满足的请求会被协议栈直接拒绝…\n\n合上笔记自测：先量出当前的真实延迟 之后系统里多了什么？校验约束条件再下发 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「MTU 协商：为什么默认只能传 20 字节」，往下交「MTU 与连接参数的 API 落地：从请求到生效」。\n\n真实场景：BLE 连接的三个参数里，最反直觉的是 latency：它允许从设备「连续 N 个连接事件都不理你」。N=0 是随叫随到，N=499 是几乎躺平。同一个连接，改这一个数，功耗能差十倍，响应能慢到没法用。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「MTU 协商：为什么默认只能传 20 字节」，往下交「MTU 与连接参数的 API 落地：从请求到生效」。\n\n真实场景：BLE 连接的三个参数里，最反直觉的是 latency：它允许从设备「连续 N 个连接事件都不理你」。N=0 是随叫随到，N=499 是几乎躺平。同一个连接，改这一个数，功耗能差十倍，响应能慢到没法用。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3405,7 +3529,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「真实抓包：一个连接上的三次参数协商」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n--- 连接建立时（LE Meta / Enhanced Connection Complete, subevent 0x0A）---\n00 0200 00 01 34bbb93e9462 000000000000 000000000000 2400 0000 f401 00\n│  │    │  │  │            │            │            │    │    │    └ 时钟精度\n│  │    │  │  │            │            │            │    │    └ 超时 0x01F4=500 -> 5000ms\n│  │    │  │  │            │            │            │    └ latency = 0\n│  │    │  │  │            │            │            └ interval 0x0024=36 -> 45ms\n│  │    │  │  │            │            └ peer RPA\n│  │    │  │  │            └ local RPA\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段抓包最值得记的是「同一条连接参数会变很多次」。很多人以为连接参数是连上就定死的，所以看到吞吐忽快忽慢就怀疑射频。实际上设备与 App 一直在协商：设备想省电（拉大 interval、加 latency），App 想快（压小 interval）。你可以在日志里看到这个拉锯过程。理解这一点，才能解释「为什么刚连上很快，过一会儿变慢」——那是外设在往回抢参数。用 requestConnectionPriority 定期重申你的需求，是工程上的常见对策。"
+          "p": "这一段是「真实抓包：一个连接上的三次参数协商」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n--- 连接建立时（LE Meta / Enhanced Connection Complete, subevent 0x0A）---\n00 0200 00 01 34bbb93e9462 000000000000 000000000000 2400 0000 f401 00\n│  │    │  │  │            │            │            │    │    │    └ 时钟精度\n│  │    │  │  │            │            │            │    │    └ 超时 0x01F4=500 -> 5000ms\n│  │    │  │  │            │            │            │    └ latency = 0\n│  │    │  │  │            │            │            └ interval 0x0024=36 -> 45ms\n│  │    │  │  │            │            └ peer RPA\n│  │    │  │  │            └ local RPA\n```\n\n原书对这一段的提醒：这段抓包最值得记的是「同一条连接参数会变很多次」。很多人以为连接参数是连上就定死的，所以看到吞吐忽快忽慢就怀疑射频。实际上设备与 App 一直在协商：设备想省电（拉大 interval、加 latency），App 想快（压小 interval）。你可以在日志里看到这个拉锯过程。理解这一点，才能解释「为什么刚连上很快，过一会儿变慢」——那是外设在往回抢参数。用 requestConnectionPriority 定期重申你的需求，是工程上的常见对策。"
         },
         {
           "h": "压成一张对照表",
@@ -3419,7 +3543,17 @@
           "h": "一句话带走",
           "p": "1. 三个参数有强约束 timeout > (1+latency)×interval×2，不满足会被静默拒绝。\n\n2. 从设备功耗看有效间隔 (latency+1)×interval，主机功耗看 interval；真实抓包里参数会被反复协商。\n\n3. 车机必须按电源状态切档，一直挂 HIGH 会造成静态电流超标。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "BluetoothManagerService",
+          "AdapterService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-14",
@@ -3586,11 +3720,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从请求到生效。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：这三个请求都是「异步提交 + 异步回执」，且只有 MTU 与 PHY 有明确回调。connectionPriority 没有回调，这是 Android API 设计的历史遗留——它只能靠「观察后续的 Connection Update」来验证…\n\n合上笔记自测：把三个请求都包进操作队列 之后系统里多了什么？记录请求值与生效值两个字段 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从请求到生效。\n\n一句话记住：这三个请求都是「异步提交 + 异步回执」，且只有 MTU 与 PHY 有明确回调。connectionPriority 没有回调，这是 Android API 设计的历史遗留——它只能靠「观察后续的 Connection Update」来验证…\n\n合上笔记自测：把三个请求都包进操作队列 之后系统里多了什么？记录请求值与生效值两个字段 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「连接参数：interval / latency /…」，往下交「从机角色实战：把车机做成一个 GATT Server」。\n\n真实场景：requestMtu 返回 true 不代表 MTU 变了，requestConnectionPriority 返回 true 不代表参数生效了。这两个 API 都只是「提交申请」，真实结果要么在回调里，要么根本收不到回调。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「连接参数：interval / latency /…」，往下交「从机角色实战：把车机做成一个 GATT Server」。\n\n真实场景：requestMtu 返回 true 不代表 MTU 变了，requestConnectionPriority 返回 true 不代表参数生效了。这两个 API 都只是「提交申请」，真实结果要么在回调里，要么根本收不到回调。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3654,7 +3788,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「正确的协商时序（含超时兜底）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate int mtu = 23;          // 默认值兜底\nprivate int payload = 20;\n\n// 第 1 步：服务发现成功后开始协商\n@Override public void onServicesDiscovered(BluetoothGatt g, int status) {\n    if (status != GATT_SUCCESS) { abort(); return; }\n    cacheServices(g);\n    requestMtuWithTimeout(g, 517);      // 异步 + 超时\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段代码有三处是「必须这么写」而不是「可以这么写」。① payload = mtu - 3 而不是 mtu；② requestMtu 加 2 秒超时兜底（低端固件真的会不回调）；③ 三个请求按序发而不是并发发。官方 BluetoothLeService 完全没有这些，因为它只做「读心率」这一个简单场景。凡是要传数据的项目，这三条都得补上。"
+          "p": "这一段是「正确的协商时序（含超时兜底）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate int mtu = 23;          // 默认值兜底\nprivate int payload = 20;\n\n// 第 1 步：服务发现成功后开始协商\n@Override public void onServicesDiscovered(BluetoothGatt g, int status) {\n    if (status != GATT_SUCCESS) { abort(); return; }\n    cacheServices(g);\n    requestMtuWithTimeout(g, 517);      // 异步 + 超时\n```\n\n原书对这一段的提醒：这段代码有三处是「必须这么写」而不是「可以这么写」。① payload = mtu - 3 而不是 mtu；② requestMtu 加 2 秒超时兜底（低端固件真的会不回调）；③ 三个请求按序发而不是并发发。官方 BluetoothLeService 完全没有这些，因为它只做「读心率」这一个简单场景。凡是要传数据的项目，这三条都得补上。"
         },
         {
           "h": "压成一张对照表",
@@ -3668,7 +3802,17 @@
           "h": "一句话带走",
           "p": "1. 三个 API 都是异步提交，只有 MTU 与 PHY 有回调；优先级只能靠后续 Connection Update 验证。\n\n2. 正确时序是「服务发现完成 → MTU → 优先级 → PHY → 传输」，且都要进操作队列防 GATT_BUSY。\n\n3. 永远用回调返回的 mtu 算分片（payload = mtu - 3），并给 MTU 请求加超时兜底。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "AdapterService",
+          "BluetoothLeScanner"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-15",
@@ -3843,11 +3987,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把车机做成一个 GATT Server。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：Server 侧的第一条铁律：每个请求都必须显式应答。onCharacteristicReadRequest / WriteRequest / DescriptorWriteRequest 里都要调 sendResponse(device, requestI…\n\n合上笔记自测：打开 GattServer 并注册… 之后系统里多了什么？配好广播并启动 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把车机做成一个 GATT Server。\n\n一句话记住：Server 侧的第一条铁律：每个请求都必须显式应答。onCharacteristicReadRequest / WriteRequest / DescriptorWriteRequest 里都要调 sendResponse(device, requestI…\n\n合上笔记自测：打开 GattServer 并注册… 之后系统里多了什么？配好广播并启动 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「MTU 与连接参数的 API 落地：从请求到生效」，往下交「主机角色实战：从扫描到控制的完整链路」。\n\n真实场景：大部分教程只教「手机连外设」，但车上有一半场景反过来：车机要当外设，让手机来连它。这时你要自己搭 GATT Server：建服务、建特征、开广播、处理读写请求——API 完全是另一套。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「MTU 与连接参数的 API 落地：从请求到生效」，往下交「主机角色实战：从扫描到控制的完整链路」。\n\n真实场景：大部分教程只教「手机连外设」，但车上有一半场景反过来：车机要当外设，让手机来连它。这时你要自己搭 GATT Server：建服务、建特征、开广播、处理读写请求——API 完全是另一套。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3911,7 +4055,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一个最小可用的车机 GATT Server（含应答与推送）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate BluetoothGattServer server;\nprivate final Set<BluetoothDevice> subscribers = new HashSet<>();\nstatic final UUID SVC = UUID.fromString(\n        \"0000fe35-0000-1000-8000-00805f9b34fb\");\nstatic final UUID CH_CTRL = UUID.fromString(\n        \"0000fe36-0000-1000-8000-00805f9b34fb\");\nstatic final UUID CCCD = UUID.fromString(\n        \"00002902-0000-1000-8000-00805f9b34fb\");\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段代码里有两个「不加就完全不能用」的点，教程里经常漏。① 通知特征必须先 addDescriptor(CCCD)，否则客户端 subscribe 会失败，你也就永远收不到订阅、推不出数据；② 每个请求都要 sendResponse，尤其 responseNeeded=true 时。忘掉应答的典型症状是：手机端 writeCharacteristic 返回 true，但十秒钟后报错，你以为是链路问题，其实是自己没应答。"
+          "p": "这一段是「一个最小可用的车机 GATT Server（含应答与推送）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate BluetoothGattServer server;\nprivate final Set<BluetoothDevice> subscribers = new HashSet<>();\nstatic final UUID SVC = UUID.fromString(\n        \"0000fe35-0000-1000-8000-00805f9b34fb\");\nstatic final UUID CH_CTRL = UUID.fromString(\n        \"0000fe36-0000-1000-8000-00805f9b34fb\");\nstatic final UUID CCCD = UUID.fromString(\n        \"00002902-0000-1000-8000-00805f9b34fb\");\n```\n\n原书对这一段的提醒：这段代码里有两个「不加就完全不能用」的点，教程里经常漏。① 通知特征必须先 addDescriptor(CCCD)，否则客户端 subscribe 会失败，你也就永远收不到订阅、推不出数据；② 每个请求都要 sendResponse，尤其 responseNeeded=true 时。忘掉应答的典型症状是：手机端 writeCharacteristic 返回 true，但十秒钟后报错，你以为是链路问题，其实是自己没应答。"
         },
         {
           "h": "压成一张对照表",
@@ -3925,7 +4069,17 @@
           "h": "一句话带走",
           "p": "1. Server 侧是手动应答模型，每个请求都要 sendResponse；通知特征必须先加 CCCD。\n\n2. addService（连上看到什么）与 startAdvertising（没连上看到什么）是两套独立配置，都要做。\n\n3. permissions 是服务端强制的安全边界，配合加密才能实现「未配对不可写」。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothGatt",
+          "BluetoothDevice",
+          "BluetoothGattServer"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-16",
@@ -4103,11 +4257,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从扫描到控制的完整链路。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：七个阶段必须串行，且每阶段有明确超时。BLE 的失败大多是「卡住」而不是「报错」：服务发现没有回调、订阅没有回执、写没有响应。没有超时机制，UI 就永远转圈。给每阶段 2~10 秒不等的超时，是工程化的底线。\n\n合上笔记自测：立状态机骨架，只允许一个阶段在跑 之后系统里多了什么？发现与协商阶段：串行做，每步等回调 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从扫描到控制的完整链路。\n\n一句话记住：七个阶段必须串行，且每阶段有明确超时。BLE 的失败大多是「卡住」而不是「报错」：服务发现没有回调、订阅没有回执、写没有响应。没有超时机制，UI 就永远转圈。给每阶段 2~10 秒不等的超时，是工程化的底线。\n\n合上笔记自测：立状态机骨架，只允许一个阶段在跑 之后系统里多了什么？发现与协商阶段：串行做，每步等回调 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「从机角色实战：把车机做成一个 GATT Server」，往下交「协议栈四层：HCI、L2CAP、ATT…」。\n\n真实场景：把前面所有课拼起来，一个完整的 BLE 主机应用有七个阶段：开权限、扫设备、连设备、发现服务、协商参数、订阅通知、下发指令。任何一个阶段漏了，表现都是「功能时好时坏」，而不是干脆报错。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「从机角色实战：把车机做成一个 GATT Server」，往下交「协议栈四层：HCI、L2CAP、ATT…」。\n\n真实场景：把前面所有课拼起来，一个完整的 BLE 主机应用有七个阶段：开权限、扫设备、连设备、发现服务、协商参数、订阅通知、下发指令。任何一个阶段漏了，表现都是「功能时好时坏」，而不是干脆报错。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4177,7 +4331,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「七阶段状态机的骨架与阶段日志」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nenum Stage { IDLE, SCAN, CONNECT, DISCOVER, NEGOTIATE, SECURE, SUBSCRIBE, READY, FAILED }\n\nprivate Stage stage = Stage.IDLE;\nprivate long stageStart;\n\nprivate static final Map<Stage, Long> TIMEOUT = Map.of(\n        Stage.SCAN,       15_000L,\n        Stage.CONNECT,    10_000L,\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这份骨架的价值不在代码量，而在「所有阶段切换只有一个入口」。没有这个约束，半年后代码里会到处是「在回调里直接调下一阶段」的散乱逻辑，出问题无从下手。另外注意 fail(\"timeout@阶段名\") 这个设计：把阶段名带进错误上报，你就能在线上统计「用户失败最多卡在哪一步」——真实数据往往显示是 DISCOVER（服务发现慢）而不是 CONNECT，这会直接改变你的优化方向。"
+          "p": "这一段是「七阶段状态机的骨架与阶段日志」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nenum Stage { IDLE, SCAN, CONNECT, DISCOVER, NEGOTIATE, SECURE, SUBSCRIBE, READY, FAILED }\n\nprivate Stage stage = Stage.IDLE;\nprivate long stageStart;\n\nprivate static final Map<Stage, Long> TIMEOUT = Map.of(\n        Stage.SCAN,       15_000L,\n        Stage.CONNECT,    10_000L,\n```\n\n原书对这一段的提醒：这份骨架的价值不在代码量，而在「所有阶段切换只有一个入口」。没有这个约束，半年后代码里会到处是「在回调里直接调下一阶段」的散乱逻辑，出问题无从下手。另外注意 fail(\"timeout@阶段名\") 这个设计：把阶段名带进错误上报，你就能在线上统计「用户失败最多卡在哪一步」——真实数据往往显示是 DISCOVER（服务发现慢）而不是 CONNECT，这会直接改变你的优化方向。"
         },
         {
           "h": "压成一张对照表",
@@ -4191,7 +4345,17 @@
           "h": "一句话带走",
           "p": "1. 主机侧应拆成 SCAN→CONNECT→DISCOVER→NEGOTIATE→SECURE→SUBSCRIBE→READY 七阶段，串行且有超时。\n\n2. 真正的就绪信号是收到第一条 notify，不是任何 API 返回值。\n\n3. 指令必须带序号 + 回执，因为 BLE 的写只保证送达 ATT 层，不保证业务执行。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BluetoothDevice",
+          "BluetoothManagerService",
+          "AdapterService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-17",
@@ -4369,11 +4533,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：HCI、L2CAP、ATT、GATT 各管什么（四讲合并）。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：封装是「从内到外」的：GATT 语义 → ATT 报文（操作码+句柄+值）→ L2CAP（长度+CID）→ HCI ACL（句柄+长度）→ 射频。所以拆包必须从外到内，一层层剥。任何「跳过某一层直接看载荷」的读法都会错位。\n\n合上笔记自测：先认 H4 类型字节 之后系统里多了什么？读 L2CAP 4 字节头 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：HCI、L2CAP、ATT、GATT 各管什么（四讲合并）。\n\n一句话记住：封装是「从内到外」的：GATT 语义 → ATT 报文（操作码+句柄+值）→ L2CAP（长度+CID）→ HCI ACL（句柄+长度）→ 射频。所以拆包必须从外到内，一层层剥。任何「跳过某一层直接看载荷」的读法都会错位。\n\n合上笔记自测：先认 H4 类型字节 之后系统里多了什么？读 L2CAP 4 字节头 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「主机角色实战：从扫描到控制的完整链路」，往下交「btsnoop 日志实战：1070 条记录里读出一…」。\n\n真实场景：你在 App 里写的一行 readCharacteristic，往下会穿过四层：GATT 决定「读哪个特征」，ATT 把它变成「0x0A + 句柄」，L2CAP 给它加上「长度 + 通道号」，HCI 再把它交给控制器。看懂这四层，你才能看懂抓包里的每一个字节。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「主机角色实战：从扫描到控制的完整链路」，往下交「btsnoop 日志实战：1070 条记录里读出一…」。\n\n真实场景：你在 App 里写的一行 readCharacteristic，往下会穿过四层：GATT 决定「读哪个特征」，ATT 把它变成「0x0A + 句柄」，L2CAP 给它加上「长度 + 通道号」，HCI 再把它交给控制器。看懂这四层，你才能看懂抓包里的每一个字节。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -4437,7 +4601,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一行真实报文的分层拆解」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n原始（来自本课 btsnoop 抓包，服务发现阶段的典型请求）：\n  02 0200 0b00 0700 0400 10 0100 ffff 0028\n\n=== 逐层剥开 ===\n\n[1] HCI H4 类型\n  02                      = ACL 数据包\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：把这段拆解当成一个模板记住。以后看到任何 ACL 包，就按「5 字节 HCI + 4 字节 L2CAP + ATT」的顺序剥，再用两个长度等式验算。养成这个习惯之后，看抓包就像看源码一样清楚。特别注意「长度对账」这一步——它能立刻抓出「你把事件包当成了 ACL 包」这类低级但极常见的错误。"
+          "p": "这一段是「一行真实报文的分层拆解」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n原始（来自本课 btsnoop 抓包，服务发现阶段的典型请求）：\n  02 0200 0b00 0700 0400 10 0100 ffff 0028\n\n=== 逐层剥开 ===\n\n[1] HCI H4 类型\n  02                      = ACL 数据包\n\n```\n\n原书对这一段的提醒：把这段拆解当成一个模板记住。以后看到任何 ACL 包，就按「5 字节 HCI + 4 字节 L2CAP + ATT」的顺序剥，再用两个长度等式验算。养成这个习惯之后，看抓包就像看源码一样清楚。特别注意「长度对账」这一步——它能立刻抓出「你把事件包当成了 ACL 包」这类低级但极常见的错误。"
         },
         {
           "h": "压成一张对照表",
@@ -4451,7 +4615,17 @@
           "h": "一句话带走",
           "p": "1. 四层封装从内到外：GATT 语义 → ATT（操作码+句柄+值）→ L2CAP（长度+CID）→ HCI ACL（句柄+长度）。\n\n2. 拆包从外到内，并用「ACL 长度 = 4 + ATT 长度」「L2CAP 长度 = ATT 长度」两个等式验算。\n\n3. CID 0x0004=ATT、0x0005=LE 信令、0x0006=SMP；GATT 是语义规范，报文体始终是 ATT。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AdapterService",
+          "BluetoothGatt",
+          "BluetoothLeScanner"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s14-18",
@@ -4622,11 +4796,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：1070 条记录里读出一次完整会话。\n\n蓝牙在车上不是「连个耳机」：HFP/A2DP/AVRCP 三条通道各有连接状态机与优先级，还要与音频焦点、音区联动。现场永远先看 profile 状态，再看音频路由。\n\n一句话记住：这份日志的基本盘：1070 条记录，其中 HCI 命令 435 条、HCI 事件 496 条、ACL 数据 139 条。datalink=1002（H4），所以每条数据首字节是类型。第一步永远是把这三类分开统计，而不是从头逐条读。\n\n合上笔记自测：先解析文件头确认格式 之后系统里多了什么？拉时间线，标出关键事件 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：1070 条记录里读出一次完整会话。\n\n一句话记住：这份日志的基本盘：1070 条记录，其中 HCI 命令 435 条、HCI 事件 496 条、ACL 数据 139 条。datalink=1002（H4），所以每条数据首字节是类型。第一步永远是把这三类分开统计，而不是从头逐条读。\n\n合上笔记自测：先解析文件头确认格式 之后系统里多了什么？拉时间线，标出关键事件 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「协议栈四层：HCI、L2CAP、ATT…」，往下交这一阶段的收尾。\n\n真实场景：这份资料里的 btsnoop_hci.log 有 1070 条记录、覆盖大约 90 秒。里面有开机的初始化、26 个广播报告、一次连接、三次参数协商、一次 MTU 交换、一次 GATT 全表发现、4 次 200 字节写、3 条通知、以及一次断开——一整次会话的全部证据。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「协议栈四层：HCI、L2CAP、ATT…」，往下交这一阶段的收尾。\n\n真实场景：这份资料里的 btsnoop_hci.log 有 1070 条记录、覆盖大约 90 秒。里面有开机的初始化、26 个广播报告、一次连接、三次参数协商、一次 MTU 交换、一次 GATT 全表发现、4 次 200 字节写、3 条通知、以及一次断开——一整次会话的全部证据。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -4690,7 +4864,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「btsnoop 解析脚本与这份日志的完整时间线」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ---- 解析骨架（Node.js）----\nconst b = fs.readFileSync(\"btsnoop_hci.log\");\n// 文件头 16 字节\nconst magic   = b.toString(\"ascii\", 0, 8);   // \"btsnoop\\0\"\nconst version = b.readUInt32BE(8);           // 1\nconst datalink= b.readUInt32BE(12);          // 1002 = H4\n\nlet off = 16, recs = [];\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：把这份时间线当成「BLE 会话的标准剧本」。正常会话就该长这样：初始化 → 扫描 → 连接 → 参数协商 → MTU → 服务发现 → 数据传输 → 断开。任何一次异常会话，都是在这个剧本上「某一段缺失或顺序错乱」：缺 Connection Update 说明参数没协商（吞吐上不去）；缺 MTU 交换说明还在用 20 字节；缺 Encryption Change 说明明文传输；reason 是 0x08 说明链路超时（查距离/干扰/参数）。用剧本对比法，看日志的效率会高一个数量级。"
+          "p": "这一段是「btsnoop 解析脚本与这份日志的完整时间线」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ---- 解析骨架（Node.js）----\nconst b = fs.readFileSync(\"btsnoop_hci.log\");\n// 文件头 16 字节\nconst magic   = b.toString(\"ascii\", 0, 8);   // \"btsnoop\\0\"\nconst version = b.readUInt32BE(8);           // 1\nconst datalink= b.readUInt32BE(12);          // 1002 = H4\n\nlet off = 16, recs = [];\n```\n\n原书对这一段的提醒：把这份时间线当成「BLE 会话的标准剧本」。正常会话就该长这样：初始化 → 扫描 → 连接 → 参数协商 → MTU → 服务发现 → 数据传输 → 断开。任何一次异常会话，都是在这个剧本上「某一段缺失或顺序错乱」：缺 Connection Update 说明参数没协商（吞吐上不去）；缺 MTU 交换说明还在用 20 字节；缺 Encryption Change 说明明文传输；reason 是 0x08 说明链路超时（查距离/干扰/参数）。用剧本对比法，看日志的效率会高一个数量级。"
         },
         {
           "h": "压成一张对照表",
@@ -4704,7 +4878,17 @@
           "h": "一句话带走",
           "p": "1. btsnoop 是「16 字节文件头 + 24 字节记录头 + 数据」的格式，datalink=1002 表示每条数据带 H4 类型字节。\n\n2. 这份 1070 条日志完整记录了一次会话：初始化 → 扩展广播 → 连接(45ms) → 三次参数协商 → MTU 203 → GATT 全表发现 → 4 次 200 字节写 → 3 条通知 → 主动断开(0x16)。\n\n3. 分析方法是「文件头 → 包分类 → 时间线 → 按问题筛选」，并用「标准剧本对比法」快速发现缺失或错乱的阶段。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AdapterService",
+          "BluetoothGatt",
+          "BluetoothLeScanner"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     }
   ]
 }

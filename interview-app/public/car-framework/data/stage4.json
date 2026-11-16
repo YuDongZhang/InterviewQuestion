@@ -333,11 +333,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一次触摸要走过哪些层。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：完整五层，从上往下：内核 /dev/input/eventX 上报 input_event → EventHub 读取并做设备发现（热插拔也归它管）→ InputReader 把原始事件映射成 KeyEvent/MotionEvent（涉及坐标变换、多指…\n\n合上笔记自测：内核驱动上报 input_event 之后系统里多了什么？InputDispatcher 选… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一次触摸要走过哪些层。\n\n一句话记住：完整五层，从上往下：内核 /dev/input/eventX 上报 input_event → EventHub 读取并做设备发现（热插拔也归它管）→ InputReader 把原始事件映射成 KeyEvent/MotionEvent（涉及坐标变换、多指…\n\n合上笔记自测：内核驱动上报 input_event 之后系统里多了什么？InputDispatcher 选… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「课表与学习路径」。\n\n真实场景：你手指按下的那一瞬间，发生的物理事实只有一个：屏幕某处的电容变了。但你看到的却是「按钮被点击了」——中间隔着五道转译，每一道都可能出问题。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「课表与学习路径」。\n\n真实场景：你手指按下的那一瞬间，发生的物理事实只有一个：屏幕某处的电容变了。但你看到的却是「按钮被点击了」——中间隔着五道转译，每一道都可能出问题。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -407,7 +407,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「五层链路，每层一条验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第 1 层：内核有没有上报（最底层，先看这个）\nadb shell getevent -lt\nadb shell cat /proc/bus/input/devices          # 认清哪个 eventX 对应哪个物理设备\n\n# 第 2 层：EventHub 读到的设备表与能力\nadb shell dumpsys input | head -40            # Device 段：轴、范围、分辨率\n\n# 第 3 层：InputReader 加工后的结果（坐标是否合理、多指是否正确）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这五条不要一起跑，按顺序一条条排除。能定位到「哪一层开始断了」，就已经解决了一半问题——剩下的一半是读那一层的代码。"
+          "p": "这一段是「五层链路，每层一条验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第 1 层：内核有没有上报（最底层，先看这个）\nadb shell getevent -lt\nadb shell cat /proc/bus/input/devices          # 认清哪个 eventX 对应哪个物理设备\n\n# 第 2 层：EventHub 读到的设备表与能力\nadb shell dumpsys input | head -40            # Device 段：轴、范围、分辨率\n\n# 第 3 层：InputReader 加工后的结果（坐标是否合理、多指是否正确）\n```\n\n原书对这一段的提醒：这五条不要一起跑，按顺序一条条排除。能定位到「哪一层开始断了」，就已经解决了一半问题——剩下的一半是读那一层的代码。"
         },
         {
           "h": "压成一张对照表",
@@ -421,7 +421,30 @@
           "h": "一句话带走",
           "p": "1. 五层链路：input_event → EventHub → InputReader → InputDispatcher → InputChannel → ViewRootImpl → View 树。\n\n2. Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦，都在 system_server 的 native 层。\n\n3. 排查顺序永远是自底向上：getevent → dumpsys input → App 埋点，先把层次定位出来再读代码。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputReader",
+          "InputDispatcher",
+          "EventHub",
+          "InputChannel"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lt",
+          "adb shell cat /proc/bus/input/devices          # 认清哪个 eventX 对应哪个物理设备",
+          "adb shell dumpsys input | head -40            # Device 段：轴、范围、分辨率"
+        ],
+        "expect": [
+          "input_event",
+          "EventHub"
+        ],
+        "goal": "能画出 Input 的五层链路图，并说出每一层的输入与输出分别是什么；能用一条命令验证每一层是否正常工作；遇到「点了没反应」知道该从哪一端开始查。"
+      }
     },
     {
       "id": "s4-02",
@@ -607,11 +630,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：课表与学习路径。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：第一组「工具与环境」（s4-03 ~ s4-05）：源码环境怎么调试、getevent 与 input_event 结构、环境准备。这一组不教你改代码，只教你看。听起来最不「高级」，但后面每一课都要用它取数，跳过它等于蒙着眼走路。\n\n合上笔记自测：工具层：先学会观察 之后系统里多了什么？分发层：搞清事件给了谁 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：课表与学习路径。\n\n一句话记住：第一组「工具与环境」（s4-03 ~ s4-05）：源码环境怎么调试、getevent 与 input_event 结构、环境准备。这一组不教你改代码，只教你看。听起来最不「高级」，但后面每一课都要用它取数，跳过它等于蒙着眼走路。\n\n合上笔记自测：工具层：先学会观察 之后系统里多了什么？分发层：搞清事件给了谁 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「课程背景：一次触摸要走过哪些层」，往下交「源码环境下调试 Input」。\n\n真实场景：Input 这一块的内容看起来零碎，其实是四层结构：工具、读取、分发、实战。只要你知道自己在哪一层，就不会学着学着迷路。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「课程背景：一次触摸要走过哪些层」，往下交「源码环境下调试 Input」。\n\n真实场景：Input 这一块的内容看起来零碎，其实是四层结构：工具、读取、分发、实战。只要你知道自己在哪一层，就不会学着学着迷路。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -675,7 +698,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四组课表 + 每组一条验收命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 第一组　工具与环境（3 课）：先把观察手段准备好\n#   s4-03 源码环境下调试 Input      s4-04 Input 课程环境准备\n#   s4-05 getevent 与 input_event 结构\nadb shell getevent -il                 # 这一组的验收：能列出设备与能力\nadb shell dumpsys input > input.txt    # 能导出一份完整快照\n\n# ── 第二组　读取与加工（6 课）：事件怎么被造出来\n#   s4-06 多指协议   s4-07 InputManager 启动   s4-08 InputReader\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：四组共 24 课。如果时间有限，最小可用路径是 s4-05（getevent）→ s4-08（InputReader）→ s4-12（分发）→ s4-16（ANR），四课就能覆盖 80% 的日常排查。"
+          "p": "这一段是「四组课表 + 每组一条验收命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 第一组　工具与环境（3 课）：先把观察手段准备好\n#   s4-03 源码环境下调试 Input      s4-04 Input 课程环境准备\n#   s4-05 getevent 与 input_event 结构\nadb shell getevent -il                 # 这一组的验收：能列出设备与能力\nadb shell dumpsys input > input.txt    # 能导出一份完整快照\n\n# ── 第二组　读取与加工（6 课）：事件怎么被造出来\n#   s4-06 多指协议   s4-07 InputManager 启动   s4-08 InputReader\n```\n\n原书对这一段的提醒：四组共 24 课。如果时间有限，最小可用路径是 s4-05（getevent）→ s4-08（InputReader）→ s4-12（分发）→ s4-16（ANR），四课就能覆盖 80% 的日常排查。"
         },
         {
           "h": "压成一张对照表",
@@ -689,7 +712,33 @@
           "h": "一句话带走",
           "p": "1. 24 课分四组：工具与环境、读取与加工、分发与策略、异常与实战，各自回答一个明确的问题。\n\n2. 顺序不能颠倒：先会观察，再懂机制，最后才动手改，否则实战只是抄代码。\n\n3. 最小可用路径：getevent → InputReader → 事件分发 → ANR，四课覆盖大部分日常排查。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/inputflinger/reader",
+          "frameworks/base/core/java/android/view/ViewGroup.java"
+        ],
+        "keys": [
+          "InputReader",
+          "InputDispatcher",
+          "EventHub",
+          "InputChannel"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -il                 # 这一组的验收：能列出设备与能力",
+          "adb shell dumpsys input > input.txt    # 能导出一份完整快照",
+          "adb shell getevent -lp /dev/input/event2 | grep ABS_MT_SLOT   # 确认 Type A/B"
+        ],
+        "expect": [
+          "工具层",
+          "读取层"
+        ],
+        "goal": "知道 24 课分成哪四组、每组解决什么问题；能根据自己的短板选一条最短学习路径；能说清「工具 → 读取 → 分发 → 实战」这个顺序为什么不能颠倒。"
+      }
     },
     {
       "id": "s4-03",
@@ -880,11 +929,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：源码环境下调试 Input。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：先把代码位置找对，否则一切都是空谈：Android 10 起 inputflinger 被拆分，frameworks/native/services/inputflinger/ 下有 reader/（InputReader 与各类 InputMapper）…\n\n合上笔记自测：先在 dumpsys input … 之后系统里多了什么？单编 inputflinger 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：源码环境下调试 Input。\n\n一句话记住：先把代码位置找对，否则一切都是空谈：Android 10 起 inputflinger 被拆分，frameworks/native/services/inputflinger/ 下有 reader/（InputReader 与各类 InputMapper）…\n\n合上笔记自测：先在 dumpsys input … 之后系统里多了什么？单编 inputflinger 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「课表与学习路径」，往下交「Input 课程环境准备」。\n\n真实场景：调试 Input 的核心不是「会加日志」，而是「知道该把摄像头装在哪一段」。装错位置，你看到的永远是别人的结论。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「课表与学习路径」，往下交「Input 课程环境准备」。\n\n真实场景：调试 Input 的核心不是「会加日志」，而是「知道该把摄像头装在哪一段」。装错位置，你看到的永远是别人的结论。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -966,7 +1015,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四个观测点的具体命令与单编流程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 原始事件：设备节点直接读（最底层，能看到有没有上报）\nadb shell getevent -lt\nadb shell getevent -lp /dev/input/event2        # 看这个设备的轴与范围\n\n# 2) 设备表：内核视角的输入设备\nadb shell cat /proc/bus/input/devices\n\n# 3) 系统快照：Device 段 + Dispatcher 段（焦点、待处理队列）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：关键判据：getevent 有事件、而 dumpsys input 的 Dispatcher 段看不到待处理事件时，问题基本就在 Reader 到 Dispatcher 之间，不用再往下查。这一条能省掉大量无效排查。"
+          "p": "这一段是「四个观测点的具体命令与单编流程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 原始事件：设备节点直接读（最底层，能看到有没有上报）\nadb shell getevent -lt\nadb shell getevent -lp /dev/input/event2        # 看这个设备的轴与范围\n\n# 2) 设备表：内核视角的输入设备\nadb shell cat /proc/bus/input/devices\n\n# 3) 系统快照：Device 段 + Dispatcher 段（焦点、待处理队列）\n```\n\n原书对这一段的提醒：关键判据：getevent 有事件、而 dumpsys input 的 Dispatcher 段看不到待处理事件时，问题基本就在 Reader 到 Dispatcher 之间，不用再往下查。这一条能省掉大量无效排查。"
         },
         {
           "h": "压成一张对照表",
@@ -980,7 +1029,36 @@
           "h": "一句话带走",
           "p": "1. 代码位置要按版本找：inputflinger 已拆成 reader/ 与 dispatcher/，别照旧路径硬找。\n\n2. 四个观测点分别对应原始事件、Reader 产出、Dispatcher 投递、App 收到，差异本身就是线索。\n\n3. ALOGD 在 release 会被裁掉，调试用 ALOGW/ALOGE；单编 inputflinger 后 push 并重启 system_server。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/inputflinger",
+          "frameworks/native/services/inputflinger/reader",
+          "frameworks/native/services/inputflinger/dispatcher",
+          "frameworks/native/services/inputflinger/",
+          "system/lib64/libinputflinger.so"
+        ],
+        "keys": [
+          "InputReader",
+          "dumpsys",
+          "InputDispatcher",
+          "EventHub"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lt",
+          "adb shell getevent -lp /dev/input/event2        # 看这个设备的轴与范围",
+          "adb shell cat /proc/bus/input/devices"
+        ],
+        "expect": [
+          "inputflinger",
+          "EventHub"
+        ],
+        "goal": "知道 Input 的四个可观测点分别能看到什么；能在源码环境里加日志、单编 inputflinger、推上去生效；能用 getevent 与 dumpsys input 对照，形成"
+      }
     },
     {
       "id": "s4-04",
@@ -1150,11 +1228,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Input 课程环境准备。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：getevent 的四个组合用法要分清：-i 打设备信息与能力，-l 把 code 翻译成名字，-p 打设备的轴范围与能力位图，-t 加时间戳。-lt 是最常用的组合——带时间戳的可读事件流，判断「有没有上报」「上报间隔是否正常」全靠它…\n\n合上笔记自测：adb root（视设备而定） 之后系统里多了什么？dumpsys input 存快照 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Input 课程环境准备。\n\n一句话记住：getevent 的四个组合用法要分清：-i 打设备信息与能力，-l 把 code 翻译成名字，-p 打设备的轴范围与能力位图，-t 加时间戳。-lt 是最常用的组合——带时间戳的可读事件流，判断「有没有上报」「上报间隔是否正常」全靠它…\n\n合上笔记自测：adb root（视设备而定） 之后系统里多了什么？dumpsys input 存快照 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「源码环境下调试 Input」，往下交「getevent 与 input_event 结构」。\n\n真实场景：调试 Input 只需要四件工具：看原始事件、看系统状态、造事件、造按键。工具不齐，你就只能靠别人的结论干活。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「源码环境下调试 Input」，往下交「getevent 与 input_event 结构」。\n\n真实场景：调试 Input 只需要四件工具：看原始事件、看系统状态、造事件、造按键。工具不齐，你就只能靠别人的结论干活。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1224,7 +1302,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四件套速查（含权限说明）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 工具 1：getevent（看原始事件，最常用）\nadb shell getevent -il                    # 设备列表 + 能力\nadb shell getevent -lp /dev/input/event2  # 指定设备的轴范围与能力位图\nadb shell getevent -lt /dev/input/event2  # 带时间戳的可读事件流（最常用）\n\n# ── 工具 2：dumpsys input（看系统状态）\nadb shell dumpsys input > input.txt\nadb shell dumpsys input | grep -A10 \"FocusedWindow\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：eventX 编号与设备对应关系会变，先 getevent -i 确认再过滤。sendevent 的参数是十进制，而 getevent 显示的是十六进制——这是最容易算错的地方。"
+          "p": "这一段是「四件套速查（含权限说明）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 工具 1：getevent（看原始事件，最常用）\nadb shell getevent -il                    # 设备列表 + 能力\nadb shell getevent -lp /dev/input/event2  # 指定设备的轴范围与能力位图\nadb shell getevent -lt /dev/input/event2  # 带时间戳的可读事件流（最常用）\n\n# ── 工具 2：dumpsys input（看系统状态）\nadb shell dumpsys input > input.txt\nadb shell dumpsys input | grep -A10 \"FocusedWindow\"\n```\n\n原书对这一段的提醒：eventX 编号与设备对应关系会变，先 getevent -i 确认再过滤。sendevent 的参数是十进制，而 getevent 显示的是十六进制——这是最容易算错的地方。"
         },
         {
           "h": "压成一张对照表",
@@ -1238,7 +1316,29 @@
           "h": "一句话带走",
           "p": "1. 四件套：getevent 看原始事件、dumpsys input 看系统状态、input 造标准事件、sendevent 直写设备节点。\n\n2. eventX 编号会变，先 getevent -i 认设备；sendevent 参数是十进制而 getevent 显示十六进制。\n\n3. 注入成功不代表真实触摸正常：注入绕过了驱动与映射，两者排查的层次不同。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputReader",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -il                    # 设备列表 + 能力",
+          "adb shell getevent -lp /dev/input/event2  # 指定设备的轴范围与能力位图",
+          "adb shell getevent -lt /dev/input/event2  # 带时间戳的可读事件流（最常用）"
+        ],
+        "expect": [
+          "getevent -i",
+          "getevent -l"
+        ],
+        "goal": "能用 getevent 列出并识别设备能力；能保存并读懂 dumpsys input 快照；能用 input 命令造出可复现的触摸与按键；知道 sendevent 为什么在量产机上"
+      }
     },
     {
       "id": "s4-05",
@@ -1398,11 +1498,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：getevent 与 input_event 结构。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：结构体只有四个字段，值得背：struct input_event { struct timeval time; __u16 type; __u16 code; __s32 value; }。getevent 的输出就是它的符号化版本：第一列 type…\n\n合上笔记自测：打开 /dev/input/eve… 之后系统里多了什么？按 type 分类解读 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：getevent 与 input_event 结构。\n\n一句话记住：结构体只有四个字段，值得背：struct input_event { struct timeval time; __u16 type; __u16 code; __s32 value; }。getevent 的输出就是它的符号化版本：第一列 type…\n\n合上笔记自测：打开 /dev/input/eve… 之后系统里多了什么？按 type 分类解读 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Input 课程环境准备」，往下交「多指触控协议深入分析」。\n\n真实场景：内核其实只会说三个词：什么类型（type）、哪个轴或键（code）、值是多少（value）。所有的手势——点击、滑动、双指缩放——都只是这三个词的序列。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Input 课程环境准备」，往下交「多指触控协议深入分析」。\n\n真实场景：内核其实只会说三个词：什么类型（type）、哪个轴或键（code）、值是多少（value）。所有的手势——点击、滑动、双指缩放——都只是这三个词的序列。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1466,7 +1566,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「读懂一帧触摸：从原始码到动作语义」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 一帧典型的「单指按下」，注意最后一行是句号\n#   时间戳        type  code                     value\n[  1234.567890] EV_ABS  ABS_MT_TRACKING_ID       000000a1   ← 手指有了身份 = 按下\n[  1234.567890] EV_ABS  ABS_MT_POSITION_X        00000280   ← 原始 X（注意是十六进制）\n[  1234.567890] EV_ABS  ABS_MT_POSITION_Y        000001e0   ← 原始 Y\n[  1234.567890] EV_ABS  ABS_MT_PRESSURE          0000003c   ← 压力\n[  1234.567890] EV_SYN  SYN_REPORT               00000000   ← 这一帧结束，可以处理了\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：TRACKING_ID 从无到有即 DOWN，置 -1 即 UP；先确认节点是对的、轴范围是多少，再解读数值。把 getevent 的十六进制坐标直接当像素用，是新手最常见的误解。"
+          "p": "这一段是「读懂一帧触摸：从原始码到动作语义」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 一帧典型的「单指按下」，注意最后一行是句号\n#   时间戳        type  code                     value\n[  1234.567890] EV_ABS  ABS_MT_TRACKING_ID       000000a1   ← 手指有了身份 = 按下\n[  1234.567890] EV_ABS  ABS_MT_POSITION_X        00000280   ← 原始 X（注意是十六进制）\n[  1234.567890] EV_ABS  ABS_MT_POSITION_Y        000001e0   ← 原始 Y\n[  1234.567890] EV_ABS  ABS_MT_PRESSURE          0000003c   ← 压力\n[  1234.567890] EV_SYN  SYN_REPORT               00000000   ← 这一帧结束，可以处理了\n\n```\n\n原书对这一段的提醒：TRACKING_ID 从无到有即 DOWN，置 -1 即 UP；先确认节点是对的、轴范围是多少，再解读数值。把 getevent 的十六进制坐标直接当像素用，是新手最常见的误解。"
         },
         {
           "h": "压成一张对照表",
@@ -1480,7 +1580,29 @@
           "h": "一句话带走",
           "p": "1. input_event 只有 type/code/value 三个语义字段，getevent 输出就是它的符号化版本。\n\n2. SYN_REPORT 是帧的分隔符，必须先把一帧圈出来再解读，否则会读成「手指乱跳」。\n\n3. 按下与抬起看 TRACKING_ID（出现 / 变成 -1），不要用坐标或压力来判断。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputReader",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lt /dev/input/event2",
+          "adb shell getevent -lp /dev/input/event2 | head -20",
+          "adb shell cat /proc/bus/input/devices | grep -A3 -i touch"
+        ],
+        "expect": [
+          "input_event",
+          "EV_KEY"
+        ],
+        "goal": "能读懂 getevent 的输出并说出每个字段含义；能理解 EV_KEY/EV_ABS/EV_REL/EV_SYN 的分工；能靠 ABS_MT_TRACKING_ID 准确判断手指"
+      }
     },
     {
       "id": "s4-06",
@@ -1651,11 +1773,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：多指触控协议深入分析。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：两代协议的区别在「省不省带宽」：Type A 每帧把所有手指的坐标全报一遍，靠 SYN_MT_REPORT 分隔手指，数据量大；Type B 引入 slot，内核为每个 slot 保存状态，只有变化时才上报，带宽省很多…\n\n合上笔记自测：固件按 slot 上报变化 之后系统里多了什么？SYN_REPORT 结束一帧 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：多指触控协议深入分析。\n\n一句话记住：两代协议的区别在「省不省带宽」：Type A 每帧把所有手指的坐标全报一遍，靠 SYN_MT_REPORT 分隔手指，数据量大；Type B 引入 slot，内核为每个 slot 保存状态，只有变化时才上报，带宽省很多…\n\n合上笔记自测：固件按 slot 上报变化 之后系统里多了什么？SYN_REPORT 结束一帧 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「getevent 与 input_event 结构」，往下交「InputManager 启动源码」。\n\n真实场景：两根手指同时按在屏幕上，内核怎么告诉系统「这是两根、各自在哪」？答案是槽位（slot）与身份（tracking id）——一个负责住在哪，一个负责是谁。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「getevent 与 input_event 结构」，往下交「InputManager 启动源码」。\n\n真实场景：两根手指同时按在屏幕上，内核怎么告诉系统「这是两根、各自在哪」？答案是槽位（slot）与身份（tracking id）——一个负责住在哪，一个负责是谁。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1725,7 +1847,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Type B 两指帧示例与正确取值方式」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── Type B：先切槽（ABS_MT_SLOT），再报该槽的属性\n[  100.000000] EV_ABS  ABS_MT_SLOT           00000000   ← 切到 0 号位\n[  100.000000] EV_ABS  ABS_MT_TRACKING_ID    000000a1   ← 0 号位上有了一根手指\n[  100.000000] EV_ABS  ABS_MT_POSITION_X     00000280\n[  100.000000] EV_ABS  ABS_MT_POSITION_Y     000001e0\n[  100.000000] EV_ABS  ABS_MT_SLOT           00000001   ← 切到 1 号位\n[  100.000000] EV_ABS  ABS_MT_TRACKING_ID    000000b2   ← 1 号位上也有一根\n[  100.000000] EV_ABS  ABS_MT_POSITION_X     000003c0\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：没有 ABS_MT_SLOT 说明是 Type A 协议，多个点直接追加，不能用 slot 的思路去读。另外 slot 会复用，真正的身份永远是 TRACKING_ID / pointerId。"
+          "p": "这一段是「Type B 两指帧示例与正确取值方式」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── Type B：先切槽（ABS_MT_SLOT），再报该槽的属性\n[  100.000000] EV_ABS  ABS_MT_SLOT           00000000   ← 切到 0 号位\n[  100.000000] EV_ABS  ABS_MT_TRACKING_ID    000000a1   ← 0 号位上有了一根手指\n[  100.000000] EV_ABS  ABS_MT_POSITION_X     00000280\n[  100.000000] EV_ABS  ABS_MT_POSITION_Y     000001e0\n[  100.000000] EV_ABS  ABS_MT_SLOT           00000001   ← 切到 1 号位\n[  100.000000] EV_ABS  ABS_MT_TRACKING_ID    000000b2   ← 1 号位上也有一根\n[  100.000000] EV_ABS  ABS_MT_POSITION_X     000003c0\n```\n\n原书对这一段的提醒：没有 ABS_MT_SLOT 说明是 Type A 协议，多个点直接追加，不能用 slot 的思路去读。另外 slot 会复用，真正的身份永远是 TRACKING_ID / pointerId。"
         },
         {
           "h": "压成一张对照表",
@@ -1739,7 +1861,29 @@
           "h": "一句话带走",
           "p": "1. Type A 每帧重报所有手指，Type B 用 slot 只报变化；有 ABS_MT_SLOT 就是 Type B。\n\n2. slot 是位置会复用，TRACKING_ID 是身份永不复用；把两者混了就是多指错乱的根源。\n\n3. pointerId 稳定、pointerIndex 会变；actionIndex 是 index 不是 id，取身份必须反查。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputReader",
+          "InputDispatcher",
+          "InputDevice"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lp /dev/input/event2 | grep -E \"ABS_MT_SLOT|ABS_MT_TRACKING_ID\"",
+          "adb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_SLOT|TRACKING_ID|SYN_REPORT\""
+        ],
+        "expect": [
+          "Type A 协议",
+          "Type B 协议"
+        ],
+        "goal": "能区分 MT Protocol A 与 B；能读懂 Type B 的 slot 序列；能解释 pointerId 与 pointerIndex 的区别，并在代码里取对值。"
+      }
     },
     {
       "id": "s4-07",
@@ -1940,11 +2084,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：InputManager 启动源码。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：Java 侧的创建位置很明确：frameworks/base/services/core/java/com/android/server/input/InputManagerService.java…\n\n合上笔记自测：SystemServer star… 之后系统里多了什么？创建 EventHub 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：InputManager 启动源码。\n\n一句话记住：Java 侧的创建位置很明确：frameworks/base/services/core/java/com/android/server/input/InputManagerService.java…\n\n合上笔记自测：SystemServer star… 之后系统里多了什么？创建 EventHub 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「多指触控协议深入分析」，往下交「InputReader 源码精讲（五讲合并）」。\n\n真实场景：InputManagerService 在 system_server 里只做两件事：开张，和传话。真正读设备、翻译事件、决定给谁的是 native 侧的三个对象加两条线程——它们全都跑在 system_server 进程内部。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「多指触控协议深入分析」，往下交「InputReader 源码精讲（五讲合并）」。\n\n真实场景：InputManagerService 在 system_server 里只做两件事：开张，和传话。真正读设备、翻译事件、决定给谁的是 native 侧的三个对象加两条线程——它们全都跑在 system_server 进程内部。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 9 步",
@@ -2032,7 +2176,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认服务、线程与投递状态」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) InputManagerService 是否已注册（服务名一般是 input）\nadb shell service list | grep -i input\nadb shell dumpsys input | head -20\n\n# 2) 两个 native 线程是否在 system_server 里跑着（关键检查）\nadb shell ps -T -p $(pidof system_server) | grep -iE \"InputReader|InputDispatcher\"\n# 期望看到两行，STATE 一般是 S（可中断睡眠，正常等事件）\n# 若长期是 D，说明被内核或其他锁拖住，优先怀疑存储/驱动阻塞\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：dumpsys input 里出现 Waiting because no window has focus 往往只是启动早期或切换窗口的瞬间状态，别当故障上报。判断看持续时长，稳定运行后还一直出现才是问题。"
+          "p": "这一段是「确认服务、线程与投递状态」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) InputManagerService 是否已注册（服务名一般是 input）\nadb shell service list | grep -i input\nadb shell dumpsys input | head -20\n\n# 2) 两个 native 线程是否在 system_server 里跑着（关键检查）\nadb shell ps -T -p $(pidof system_server) | grep -iE \"InputReader|InputDispatcher\"\n# 期望看到两行，STATE 一般是 S（可中断睡眠，正常等事件）\n# 若长期是 D，说明被内核或其他锁拖住，优先怀疑存储/驱动阻塞\n```\n\n原书对这一段的提醒：dumpsys input 里出现 Waiting because no window has focus 往往只是启动早期或切换窗口的瞬间状态，别当故障上报。判断看持续时长，稳定运行后还一直出现才是问题。"
         },
         {
           "h": "压成一张对照表",
@@ -2046,7 +2190,36 @@
           "h": "一句话带走",
           "p": "1. IMS 在 startOtherServices 阶段创建并 start，native 三件套是 EventHub + InputReader + InputDispatcher。\n\n2. 两条线程同住 system_server，所以输入卡住会影响整机，用 ps -T 看它们的状态是最快的健康检查。\n\n3. start 必须在 WMS 之后就绪，因此早期的无焦点窗口日志是正常状态，看持续时长而不是看有没有。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/inputflinger",
+          "frameworks/base/services/core/jni",
+          "frameworks/base/services/core/java/com/android/server/input/InputManagerService.java",
+          "frameworks/native/services/inputflinger/InputManager.cpp",
+          "frameworks/base/services/core/java/com/android/server/input/In"
+        ],
+        "keys": [
+          "InputReader",
+          "InputDispatcher",
+          "EventHub",
+          "InputManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | grep -i input",
+          "adb shell dumpsys input | head -20",
+          "adb shell ps -T -p $(pidof system_server) | grep -iE \"InputReader|InputDispatcher\""
+        ],
+        "expect": [
+          "InputManagerService",
+          "NativeInputManager"
+        ],
+        "goal": "能说清 InputManagerService 在 SystemServer 的哪一段被创建、native 侧哪三个对象与两条线程被搭起来、start() 的时机为什么必须在窗口系"
+      }
     },
     {
       "id": "s4-08",
@@ -2251,11 +2424,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：InputReader 源码精讲（五讲合并）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：主循环的骨架值得逐行记住：InputReaderThread::threadLoop 反复调用 loopOnce()，loopOnce 里做三件事——mEventHub->getEvents(timeout) 拿原始事件…\n\n合上笔记自测：InputReaderThread… 之后系统里多了什么？Mapper 处理原始轴值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：InputReader 源码精讲（五讲合并）。\n\n一句话记住：主循环的骨架值得逐行记住：InputReaderThread::threadLoop 反复调用 loopOnce()，loopOnce 里做三件事——mEventHub->getEvents(timeout) 拿原始事件…\n\n合上笔记自测：InputReaderThread… 之后系统里多了什么？Mapper 处理原始轴值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「InputManager 启动源码」，往下交「InputReader 中的数据加工（两讲合并）」。\n\n真实场景：InputReader 是整个输入链路里唯一「既懂硬件、又懂屏幕」的地方：它一手拿着设备上报的原始轴值，一手拿着屏幕的分辨率与旋转角度，把前者翻译成后者。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「InputManager 启动源码」，往下交「InputReader 中的数据加工（两讲合并）」。\n\n真实场景：InputReader 是整个输入链路里唯一「既懂硬件、又懂屏幕」的地方：它一手拿着设备上报的原始轴值，一手拿着屏幕的分辨率与旋转角度，把前者翻译成后者。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 9 步",
@@ -2343,7 +2516,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看设备能力、看原始序列、找坐标换算」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 设备能力（轴范围决定坐标怎么换算，这是换算的输入之一）\nadb shell getevent -lp /dev/input/event2\nadb shell dumpsys input | grep -A18 \"Device 0\"     # 看 Sources 与 Viewport\n\n# 2) 原始多点触摸序列（ABS_MT_* 协议）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION|SYN_REPORT\"\n\n# 3) 关键：Viewport 在哪里、配成什么样（多屏坐标错位必查）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：ABS_MT_POSITION_X/Y 的数值不是像素。必须先拿 getevent -lp 的 min/max，再加 dumpsys input 的 Viewport 宽高与方向，才能换算出屏幕坐标。跳过这两步去解释数值，一定对不上。"
+          "p": "这一段是「看设备能力、看原始序列、找坐标换算」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 设备能力（轴范围决定坐标怎么换算，这是换算的输入之一）\nadb shell getevent -lp /dev/input/event2\nadb shell dumpsys input | grep -A18 \"Device 0\"     # 看 Sources 与 Viewport\n\n# 2) 原始多点触摸序列（ABS_MT_* 协议）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION|SYN_REPORT\"\n\n# 3) 关键：Viewport 在哪里、配成什么样（多屏坐标错位必查）\n```\n\n原书对这一段的提醒：ABS_MT_POSITION_X/Y 的数值不是像素。必须先拿 getevent -lp 的 min/max，再加 dumpsys input 的 Viewport 宽高与方向，才能换算出屏幕坐标。跳过这两步去解释数值，一定对不上。"
         },
         {
           "h": "压成一张对照表",
@@ -2357,7 +2530,32 @@
           "h": "一句话带走",
           "p": "1. 主循环：threadLoop → loopOnce → EventHub::getEvents → processEventsLocked → Mapper → NotifyMotionArgs → 推入 inbound 队列。\n\n2. EventHub 只搬运不解释，语义全在 InputMapper；设备类型决定用哪个 Mapper，选错整条链都错。\n\n3. 坐标换算依据 Viewport（尺寸/方向/displayId），多屏错位先对配置再改代码。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/inputflinger/reader"
+        ],
+        "keys": [
+          "EventHub",
+          "InputReader",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lp /dev/input/event2",
+          "adb shell dumpsys input | grep -A18 \"Device 0\"     # 看 Sources 与 Viewport",
+          "adb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION|SYN_REPORT\""
+        ],
+        "expect": [
+          "loopOnce",
+          "InputMapper"
+        ],
+        "goal": "能跟完 InputReaderThread::threadLoop → loopOnce → EventHub::getEvents → processEventsLocked →"
+      }
     },
     {
       "id": "s4-09",
@@ -2539,11 +2737,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：InputReader 中的数据加工（两讲合并）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：坐标变换是这一层最核心的加工：TouchInputMapper 拿到 DisplayViewport（含 orientation、logical/physical size、displayId），把设备的原始轴范围线性映射到显示坐标系…\n\n合上笔记自测：RawEvent 累积到一帧 之后系统里多了什么？坐标与方向变换 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：InputReader 中的数据加工（两讲合并）。\n\n一句话记住：坐标变换是这一层最核心的加工：TouchInputMapper 拿到 DisplayViewport（含 orientation、logical/physical size、displayId），把设备的原始轴范围线性映射到显示坐标系…\n\n合上笔记自测：RawEvent 累积到一帧 之后系统里多了什么？坐标与方向变换 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「InputReader 源码精讲（五讲合并）」，往下交「InputReader 总结：从字节到事件」。\n\n真实场景：原始坐标是传感器说的「方言」，屏幕要听的是「普通话」。旋转、缩放、校准、压力阈值、防误触——这一整套翻译工作，全在 InputReader 里完成，一行都不用改 App。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「InputReader 源码精讲（五讲合并）」，往下交「InputReader 总结：从字节到事件」。\n\n真实场景：原始坐标是传感器说的「方言」，屏幕要听的是「普通话」。旋转、缩放、校准、压力阈值、防误触——这一整套翻译工作，全在 InputReader 里完成，一行都不用改 App。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -2619,7 +2817,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三类配置文件与车机常见定制」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 配置文件在哪（文件名要匹配设备名，空格换成下划线）\nadb shell ls /system/usr/idc/\nadb shell ls /system/usr/keylayout/\nadb shell ls /system/usr/keychars/\n\n# 看设备名（决定配置文件名该叫什么）\nadb shell getevent -i | grep -iE \"name|add device\"\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：改完配置不需要重编框架，但要重启对应输入设备或整个 system_server 才会重新加载。文件名与设备名不匹配、或 SELinux 标签不对，都会表现为「改了完全没生效」——先查这两个，再怀疑配置项写错。"
+          "p": "这一段是「三类配置文件与车机常见定制」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 配置文件在哪（文件名要匹配设备名，空格换成下划线）\nadb shell ls /system/usr/idc/\nadb shell ls /system/usr/keylayout/\nadb shell ls /system/usr/keychars/\n\n# 看设备名（决定配置文件名该叫什么）\nadb shell getevent -i | grep -iE \"name|add device\"\n\n```\n\n原书对这一段的提醒：改完配置不需要重编框架，但要重启对应输入设备或整个 system_server 才会重新加载。文件名与设备名不匹配、或 SELinux 标签不对，都会表现为「改了完全没生效」——先查这两个，再怀疑配置项写错。"
         },
         {
           "h": "压成一张对照表",
@@ -2633,7 +2831,35 @@
           "h": "一句话带走",
           "p": "1. 坐标变换靠 TouchInputMapper + DisplayViewport，旋转与多屏错位都出在这一层。\n\n2. .kl 决定「是哪个键」，.kcm 决定「打出什么字符」，.idc 管触摸校准与屏幕关联。\n\n3. 改配置不改代码：横屏映射、手套模式、自定义按键都能在 /system/usr 下解决，前提是文件名与设备名匹配、SELinux 标签正确。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/usr/idc/",
+          "system/usr/keylayout/",
+          "system/usr/keychars/",
+          "system/usr"
+        ],
+        "keys": [
+          "InputReader",
+          "EventHub",
+          "MotionEvent",
+          "InputDispatcher"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls /system/usr/idc/",
+          "adb shell ls /system/usr/keylayout/",
+          "adb shell ls /system/usr/keychars/"
+        ],
+        "expect": [
+          ".idc 文件",
+          ".kl 文件"
+        ],
+        "goal": "理解从 raw 坐标到 MotionEvent 坐标的关键变换；知道 idc / kl / kcm 三类配置文件各管什么、放在哪里；能在不改 App 的前提下完成横屏映射、手套模式"
+      }
     },
     {
       "id": "s4-10",
@@ -2819,11 +3045,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从字节到事件。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：边界先划清，这是本课最重要的一条：Reader 只负责「把设备事件变成标准 Android 输入事件」。它不决定发给哪个窗口（那是 Dispatcher）、不判断窗口是否可见（那是 WMS）…\n\n合上笔记自测：getevent 确认内核有数据 之后系统里多了什么？Mapper 加工结果是否符合预期 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从字节到事件。\n\n一句话记住：边界先划清，这是本课最重要的一条：Reader 只负责「把设备事件变成标准 Android 输入事件」。它不决定发给哪个窗口（那是 Dispatcher）、不判断窗口是否可见（那是 WMS）…\n\n合上笔记自测：getevent 确认内核有数据 之后系统里多了什么？Mapper 加工结果是否符合预期 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「InputReader 中的数据加工（两讲合并）」，往下交「实战：动态控制触摸功能」。\n\n真实场景：InputReader 的职责只有一句话：把设备事件变成标准的 Android 输入事件。它不决定给谁，不判断窗口，也不会产生 ANR——把这条边界记牢，排查时就不会改错地方。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「InputReader 中的数据加工（两讲合并）」，往下交「实战：动态控制触摸功能」。\n\n真实场景：InputReader 的职责只有一句话：把设备事件变成标准的 Android 输入事件。它不决定给谁，不判断窗口，也不会产生 ANR——把这条边界记牢，排查时就不会改错地方。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2887,7 +3113,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「五步复盘与四类 bug 的定位口诀」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 五步复盘（按顺序，不要跳）\n# 1) 内核有数据吗\nadb shell getevent -lt /dev/input/event2\n\n# 2) EventHub 认到设备了吗（Devices 段有没有它、capabilities 对不对）\nadb shell dumpsys input | grep -A12 \"Device 0\"\n\n# 3) Mapper 加工对吗（坐标 → Viewport / idc；按键 → kl / kcm）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这五步的价值在于「不跳步」。跳过第 1、2 步直接看 App，是把 80% 的时间花在 20% 可能性的地方——而真正的原因往往就在被跳过的那两步里。"
+          "p": "这一段是「五步复盘与四类 bug 的定位口诀」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 五步复盘（按顺序，不要跳）\n# 1) 内核有数据吗\nadb shell getevent -lt /dev/input/event2\n\n# 2) EventHub 认到设备了吗（Devices 段有没有它、capabilities 对不对）\nadb shell dumpsys input | grep -A12 \"Device 0\"\n\n# 3) Mapper 加工对吗（坐标 → Viewport / idc；按键 → kl / kcm）\n```\n\n原书对这一段的提醒：这五步的价值在于「不跳步」。跳过第 1、2 步直接看 App，是把 80% 的时间花在 20% 可能性的地方——而真正的原因往往就在被跳过的那两步里。"
         },
         {
           "h": "压成一张对照表",
@@ -2901,7 +3127,30 @@
           "h": "一句话带走",
           "p": "1. Reader 只造事件：不选窗口、不判 ANR，边界清楚才不会改错地方。\n\n2. 四类 bug 对应四个位置：设备识别、坐标映射、按键映射、帧聚合。\n\n3. 五步复盘不能跳步，队列长度是 Reader 与 Dispatcher 两侧共用的体温计。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "EventHub",
+          "InputReader",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lt /dev/input/event2",
+          "adb shell dumpsys input | grep -A12 \"Device 0\"",
+          "adb shell dumpsys input | grep -iE \"Viewport|KeyLayout|Configuration\""
+        ],
+        "expect": [
+          "职责边界",
+          "帧聚合"
+        ],
+        "goal": "能用一句话概括 InputReader 的职责边界；能把四类常见 bug（设备没识别、坐标不对、按键码不对、事件丢失）准确对应到具体位置；能写出一份三步排查清单并指明每步用哪个工具"
+      }
     },
     {
       "id": "s4-11",
@@ -3071,11 +3320,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：动态控制触摸功能。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：设备层是最彻底也最危险的：通过 InputManagerService 把某个 InputDevice 置为不可用，或直接控制 /sys/class/input 下的设备节点，效果是「这块屏完全没有事件」。优点是一次生效、无法绕过…\n\n合上笔记自测：明确开关粒度 之后系统里多了什么？对在途手势补发 CANCEL 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：动态控制触摸功能。\n\n一句话记住：设备层是最彻底也最危险的：通过 InputManagerService 把某个 InputDevice 置为不可用，或直接控制 /sys/class/input 下的设备节点，效果是「这块屏完全没有事件」。优点是一次生效、无法绕过…\n\n合上笔记自测：明确开关粒度 之后系统里多了什么？对在途手势补发 CANCEL 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「InputReader 总结：从字节到事件」，往下交「事件分发源码（六讲合并精讲）」。\n\n真实场景：「行驶中禁用车机触摸」听起来像关个开关，实际上有三个完全不同的实现层次，选错层次的结果是：要么影响范围过大，要么被第三方窗口轻松绕过。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「InputReader 总结：从字节到事件」，往下交「事件分发源码（六讲合并精讲）」。\n\n真实场景：「行驶中禁用车机触摸」听起来像关个开关，实际上有三个完全不同的实现层次，选错层次的结果是：要么影响范围过大，要么被第三方窗口轻松绕过。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3145,7 +3394,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三个层次的实现要点与 CANCEL 处理」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 层次一：应用层（最轻，只管自己的界面）\n// 方式 A：窗口不可触摸\ngetWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);\n// 方式 B：拦截并吞掉事件\n@Override public boolean onInterceptTouchEvent(MotionEvent ev) {\n    if (mTouchDisabled) {\n        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {\n            // 注意：吞 DOWN 就收不到后续，直接把手势置为无效\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：只看代码容易漏掉「在途手势」：用户按着屏幕时开关被切换，是最容易出状态悬挂的时刻。测试时一定要在按住不放的情况下触发禁用与恢复各一次。"
+          "p": "这一段是「三个层次的实现要点与 CANCEL 处理」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 层次一：应用层（最轻，只管自己的界面）\n// 方式 A：窗口不可触摸\ngetWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);\n// 方式 B：拦截并吞掉事件\n@Override public boolean onInterceptTouchEvent(MotionEvent ev) {\n    if (mTouchDisabled) {\n        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {\n            // 注意：吞 DOWN 就收不到后续，直接把手势置为无效\n```\n\n原书对这一段的提醒：只看代码容易漏掉「在途手势」：用户按着屏幕时开关被切换，是最容易出状态悬挂的时刻。测试时一定要在按住不放的情况下触发禁用与恢复各一次。"
         },
         {
           "h": "压成一张对照表",
@@ -3159,7 +3408,29 @@
           "h": "一句话带走",
           "p": "1. 三个层次影响范围不同：设备层是整块屏、分发层可按屏或窗口、应用层只管自己。\n\n2. 拉闸必须补 ACTION_CANCEL，否则 View 的按下态会悬挂；恢复时要重置所有 pointer。\n\n3. 车机的安全限制走分发/策略层配 CarUxRestrictions，不要用关设备的方式实现。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputReader",
+          "InputDispatcher",
+          "InputDevice"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input | grep -iE \"Device .*:|Enabled|Disabled\"",
+          "adb shell getevent -lt /dev/input/event2   # 禁用生效后这里应无输出"
+        ],
+        "expect": [
+          "设备层禁用",
+          "分发层禁用"
+        ],
+        "goal": "能说清动态控制触摸的三种层次及各自影响范围；能处理「手指还在屏幕上时拉闸」这个关键细节；能为一个真实的车机安全限制需求选出合适的实现层次。"
+      }
     },
     {
       "id": "s4-12",
@@ -3375,11 +3646,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：事件分发源码（六讲合并精讲）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：派送侧的动作链很短但要记准：InputDispatcher.cpp 的 dispatchOnce → dispatchOnceInnerLocked → 按键走 findFocusedWindowTargetsLocked…\n\n合上笔记自测：Dispatcher 收到 Not… 之后系统里多了什么？doProcessInputEve… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：事件分发源码（六讲合并精讲）。\n\n一句话记住：派送侧的动作链很短但要记准：InputDispatcher.cpp 的 dispatchOnce → dispatchOnceInnerLocked → 按键走 findFocusedWindowTargetsLocked…\n\n合上笔记自测：Dispatcher 收到 Not… 之后系统里多了什么？doProcessInputEve… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：动态控制触摸功能」，往下交「Key 事件拦截分析（两讲合并）」。\n\n真实场景：事件分发是两个部门接力：系统那一侧只决定「这一单派给哪个窗口」，应用这一侧才决定「窗口内部由哪个 View 接」。搞混这两件事，就会在错误的楼层找错人。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：动态控制触摸功能」，往下交「Key 事件拦截分析（两讲合并）」。\n\n真实场景：事件分发是两个部门接力：系统那一侧只决定「这一单派给哪个窗口」，应用这一侧才决定「窗口内部由哪个 View 接」。搞混这两件事，就会在错误的楼层找错人。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 10 步",
@@ -3473,7 +3744,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看窗口级派送 + 三层嵌套分发实验」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 系统侧：看重放与目标窗口\nadb shell dumpsys input | grep -A20 \"Input Dispatcher State\"\nadb shell dumpsys input | grep -B2 -A8 \"FocusedWindow\"\n\n# ── 注入事件验证链路（注意：注入在 Reader 之前就分叉，别用它验驱动层）\nadb shell input tap 500 800\nadb shell input swipe 300 1200 300 400 300\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：input tap / swipe 走的是 InputManager 注入通道，与真实触摸在 InputReader 之前就分叉了。用它验证 App 侧分发完全够用，但不要用它验证驱动层与坐标映射。"
+          "p": "这一段是「看窗口级派送 + 三层嵌套分发实验」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 系统侧：看重放与目标窗口\nadb shell dumpsys input | grep -A20 \"Input Dispatcher State\"\nadb shell dumpsys input | grep -B2 -A8 \"FocusedWindow\"\n\n# ── 注入事件验证链路（注意：注入在 Reader 之前就分叉，别用它验驱动层）\nadb shell input tap 500 800\nadb shell input swipe 300 1200 300 400 300\n\n```\n\n原书对这一段的提醒：input tap / swipe 走的是 InputManager 注入通道，与真实触摸在 InputReader 之前就分叉了。用它验证 App 侧分发完全够用，但不要用它验证驱动层与坐标映射。"
         },
         {
           "h": "压成一张对照表",
@@ -3487,7 +3758,33 @@
           "h": "一句话带走",
           "p": "1. 两个部门接力：Dispatcher 按坐标与 z 序选窗口（按键按焦点），ViewGroup 在窗口内按 View 树选目标。\n\n2. InputChannel 是 socketpair 不是 Binder；mFirstTouchTarget 让后续 MOVE 不再重新遍历。\n\n3. 父容器中途拦截会给子 View 发 ACTION_CANCEL，这是补偿设计，不是 bug。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/android/view/ViewGroup.java",
+          "frameworks/native/services/inputflinger/dispatcher"
+        ],
+        "keys": [
+          "InputReader",
+          "InputChannel",
+          "InputDispatcher",
+          "ViewRootImpl"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input | grep -A20 \"Input Dispatcher State\"",
+          "adb shell dumpsys input | grep -B2 -A8 \"FocusedWindow\"",
+          "adb shell input tap 500 800"
+        ],
+        "expect": [
+          "findTouchedWindowTargetsLocked",
+          "InputChannel"
+        ],
+        "goal": "能跟完 InputDispatcher → InputChannel → ViewRootImpl → ViewGroup → View 的完整链路；能解释 mFirstTouch"
+      }
     },
     {
       "id": "s4-13",
@@ -3667,11 +3964,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Key 事件拦截分析（两讲合并）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：两个拦截点的位置决定了它们能做什么：interceptKeyBeforeQueueing 在事件刚进来、还没进入 inbound 队列时被调用，适合处理「必须立刻响应的全局键」——电源键、唤醒键、组合键，因为此时不做就可能错过唤醒时机…\n\n合上笔记自测：Dispatcher 收到 Not… 之后系统里多了什么？dispatchKeyLocked… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Key 事件拦截分析（两讲合并）。\n\n一句话记住：两个拦截点的位置决定了它们能做什么：interceptKeyBeforeQueueing 在事件刚进来、还没进入 inbound 队列时被调用，适合处理「必须立刻响应的全局键」——电源键、唤醒键、组合键，因为此时不做就可能错过唤醒时机…\n\n合上笔记自测：Dispatcher 收到 Not… 之后系统里多了什么？dispatchKeyLocked… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「事件分发源码（六讲合并精讲）」，往下交「触摸事件分离分析（两讲合并）」。\n\n真实场景：按键要过两道安检：入队前决定「系统要不要直接收走」，分发前再决定「要不要交给窗口」。你在 App 里等不到那个键，很可能在第一次安检就被拦下了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「事件分发源码（六讲合并精讲）」，往下交「触摸事件分离分析（两讲合并）」。\n\n真实场景：按键要过两道安检：入队前决定「系统要不要直接收走」，分发前再决定「要不要交给窗口」。你在 App 里等不到那个键，很可能在第一次安检就被拦下了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3747,7 +4044,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「判断一个按键到底被谁拿走了」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 最底层：按键有没有进来（没有 → 驱动或 VHAL 层）\nadb shell getevent -lt | grep -E \"EV_KEY\"\n\n# 2) 事件层：系统有没有记录这个按键（有记录说明进了 Input 系统）\nadb shell logcat -b events -d | grep -iE \"key|am_\" | tail -20\n\n# 3) 焦点窗口是谁（按键按焦点派送，焦点错就全错）\nadb shell dumpsys input | grep -B2 -A6 \"FocusedWindow\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：电源键、唤醒键这类在第一道安检就被处理，App 里永远收不到；音量、返回、HOME 在第二道被吃。所以「等不到某个键」先分类，再决定要不要改代码。"
+          "p": "这一段是「判断一个按键到底被谁拿走了」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 最底层：按键有没有进来（没有 → 驱动或 VHAL 层）\nadb shell getevent -lt | grep -E \"EV_KEY\"\n\n# 2) 事件层：系统有没有记录这个按键（有记录说明进了 Input 系统）\nadb shell logcat -b events -d | grep -iE \"key|am_\" | tail -20\n\n# 3) 焦点窗口是谁（按键按焦点派送，焦点错就全错）\nadb shell dumpsys input | grep -B2 -A6 \"FocusedWindow\"\n```\n\n原书对这一段的提醒：电源键、唤醒键这类在第一道安检就被处理，App 里永远收不到；音量、返回、HOME 在第二道被吃。所以「等不到某个键」先分类，再决定要不要改代码。"
         },
         {
           "h": "压成一张对照表",
@@ -3761,7 +4058,33 @@
           "h": "一句话带走",
           "p": "1. 两个拦截点：入队前管全局键（电源/唤醒），分发前管系统键（音量/返回/HOME）。\n\n2. 策略在 Java（PhoneWindowManager）实现，却被 native 分发线程同步调用，里面做耗时操作会全局卡。\n\n3. 按键按焦点派送、触摸按坐标派送；车机还要先排除 CarInputService 的路由层。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/services/core/java/com/android/server/policy",
+          "frameworks/native/services/inputflinger/dispatcher"
+        ],
+        "keys": [
+          "InputReader",
+          "InputChannel",
+          "InputDispatcher",
+          "ViewRootImpl"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lt | grep -E \"EV_KEY\"",
+          "adb shell logcat -b events -d | grep -iE \"key|am_\" | tail -20",
+          "adb shell dumpsys input | grep -B2 -A6 \"FocusedWindow\""
+        ],
+        "expect": [
+          "interceptKeyBeforeQueueing",
+          "interceptKeyBeforeDispatching"
+        ],
+        "goal": "能说清 interceptKeyBeforeQueueing 与 interceptKeyBeforeDispatching 的差别与各自负责的按键类型；知道策略在 Java 层（"
+      }
     },
     {
       "id": "s4-14",
@@ -3932,11 +4255,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：触摸事件分离分析（两讲合并）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：建映射的时机是 DOWN，这是理解分离机制的前提：系统在手指按下那一刻，就为每个 pointer 记录它落在哪个窗口（TouchedWindow），之后的 MOVE/UP 都按这份映射分发，而不是每个 MOVE 重新按坐标找窗口…\n\n合上笔记自测：ACTION_DOWN 记录目标窗口 之后系统里多了什么？必要时 pilferPointer… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：触摸事件分离分析（两讲合并）。\n\n一句话记住：建映射的时机是 DOWN，这是理解分离机制的前提：系统在手指按下那一刻，就为每个 pointer 记录它落在哪个窗口（TouchedWindow），之后的 MOVE/UP 都按这份映射分发，而不是每个 MOVE 重新按坐标找窗口…\n\n合上笔记自测：ACTION_DOWN 记录目标窗口 之后系统里多了什么？必要时 pilferPointer… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Key 事件拦截分析（两讲合并）」，往下交「dumpsys input 分析」。\n\n真实场景：一根手指本该只属于一个窗口。但现实中两只手可能同时在不同区域操作，系统手势还要随时「抢走」你的一根手指——分离机制就是解决「谁的手指归谁」的规则。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Key 事件拦截分析（两讲合并）」，往下交「dumpsys input 分析」。\n\n真实场景：一根手指本该只属于一个窗口。但现实中两只手可能同时在不同区域操作，系统手势还要随时「抢走」你的一根手指——分离机制就是解决「谁的手指归谁」的规则。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4006,7 +4329,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「正确处理分离：用 pointerId 跟踪，按 actionIndex 判断变化」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 正确做法：pointerId 当身份，index 只是下标\nprivate final SparseArray<PointF> mPointers = new SparseArray<>();\n\n@Override public boolean onTouchEvent(MotionEvent ev) {\n    int action = ev.getActionMasked();\n    switch (action) {\n        case MotionEvent.ACTION_DOWN:\n        case MotionEvent.ACTION_POINTER_DOWN: {\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：ACTION_CANCEL 之后不要继续沿用之前的手指状态：系统已经把这个手势判为结束，继续用旧坐标画线就会出现「断线后突然连到新位置」的诡异轨迹。"
+          "p": "这一段是「正确处理分离：用 pointerId 跟踪，按 actionIndex 判断变化」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 正确做法：pointerId 当身份，index 只是下标\nprivate final SparseArray<PointF> mPointers = new SparseArray<>();\n\n@Override public boolean onTouchEvent(MotionEvent ev) {\n    int action = ev.getActionMasked();\n    switch (action) {\n        case MotionEvent.ACTION_DOWN:\n        case MotionEvent.ACTION_POINTER_DOWN: {\n```\n\n原书对这一段的提醒：ACTION_CANCEL 之后不要继续沿用之前的手指状态：系统已经把这个手势判为结束，继续用旧坐标画线就会出现「断线后突然连到新位置」的诡异轨迹。"
         },
         {
           "h": "压成一张对照表",
@@ -4020,7 +4343,29 @@
           "h": "一句话带走",
           "p": "1. pointer → 窗口映射在 DOWN 时建立，后续 MOVE/UP 按映射分发，不重新按坐标找。\n\n2. split touch 让不同手指落到不同窗口；pilferPointers 让系统能夺走手指，被夺走的窗口收 CANCEL。\n\n3. 跟踪手指必须用 pointerId；收到 CANCEL 必须全量清理，不能沿用旧状态。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputReader",
+          "InputDispatcher",
+          "InputChannel"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input | grep -A10 \"TouchedWindow\"     # 谁在接收触摸",
+          "adb shell dumpsys input | grep -iE \"displayId|SPLIT_TOUCH|NOT_TOUCHABLE\""
+        ],
+        "expect": [
+          "pointer → 窗口映射",
+          "split touch"
+        ],
+        "goal": "能说清 DOWN 时建立的 pointer → 窗口映射如何决定后续分发；能区分 split touch 与 pilferPointers 两种机制；能解释系统手势导致 CANCE"
+      }
     },
     {
       "id": "s4-15",
@@ -4227,11 +4572,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：dumpsys input 分析。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：读的顺序很重要，建议固定为四段：Input Manager State（全局配置与设备列表）→ Event Hub State（设备有没有被打开）→ Input Reader State（Mapper 与坐标配置）→ Input Dispatcher Sta…\n\n合上笔记自测：导出到文件 之后系统里多了什么？看 Dispatcher 的焦点与… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：dumpsys input 分析。\n\n一句话记住：读的顺序很重要，建议固定为四段：Input Manager State（全局配置与设备列表）→ Event Hub State（设备有没有被打开）→ Input Reader State（Mapper 与坐标配置）→ Input Dispatcher Sta…\n\n合上笔记自测：导出到文件 之后系统里多了什么？看 Dispatcher 的焦点与… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「触摸事件分离分析（两讲合并）」，往下交「ANR 产生源码分析」。\n\n真实场景：dumpsys input 是输入系统的一张 X 光片：设备、窗口、队列、最近一次 ANR 原因全在里面。学会读它，一半的现场勘查就不用远程连设备了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「触摸事件分离分析（两讲合并）」，往下交「ANR 产生源码分析」。\n\n真实场景：dumpsys input 是输入系统的一张 X 光片：设备、窗口、队列、最近一次 ANR 原因全在里面。学会读它，一半的现场勘查就不用远程连设备了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4301,7 +4646,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「分段读取与关键字段过滤」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 导出后按段定位（比在终端滚动可靠得多）\nadb shell dumpsys input > input.txt\ngrep -n \"Input Manager State\\|Event Hub State\\|Input Reader State\\|Input Dispatcher State\" input.txt\n\n# ── 第一段：设备在不在（不在 → 驱动/权限/SELinux）\ngrep -n -A20 \"Event Hub State\" input.txt\nadb shell ls -Z /dev/input/          # 顺带看权限与 SELinux 标签\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：把输出存文件再 grep，比在终端滚动查看可靠得多。段名在不同版本略有差异，先 grep 一遍确认实际名字，再按名字搜索——照抄别人的关键字经常搜不到。"
+          "p": "这一段是「分段读取与关键字段过滤」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 导出后按段定位（比在终端滚动可靠得多）\nadb shell dumpsys input > input.txt\ngrep -n \"Input Manager State\\|Event Hub State\\|Input Reader State\\|Input Dispatcher State\" input.txt\n\n# ── 第一段：设备在不在（不在 → 驱动/权限/SELinux）\ngrep -n -A20 \"Event Hub State\" input.txt\nadb shell ls -Z /dev/input/          # 顺带看权限与 SELinux 标签\n\n```\n\n原书对这一段的提醒：把输出存文件再 grep，比在终端滚动查看可靠得多。段名在不同版本略有差异，先 grep 一遍确认实际名字，再按名字搜索——照抄别人的关键字经常搜不到。"
         },
         {
           "h": "压成一张对照表",
@@ -4315,7 +4660,30 @@
           "h": "一句话带走",
           "p": "1. 读的顺序固定在四段：Manager → Event Hub → Reader → Dispatcher，与数据流同向。\n\n2. Event Hub 段判「设备在不在」，缺了就别往 Mapper 里查。\n\n3. 点不动看窗口 flags（NOT_TOUCHABLE），卡顿看 waitQueue；末尾 ANR 段落最容易被漏，却常是答案。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "dumpsys",
+          "InputReader",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input > input.txt",
+          "adb shell ls -Z /dev/input/          # 顺带看权限与 SELinux 标签",
+          "adb shell dumpsys input | grep -iE \"FocusedWindow|NOT_TOUCHABLE\""
+        ],
+        "expect": [
+          "Event Hub State",
+          "Input Reader State"
+        ],
+        "goal": "能按顺序读完 dumpsys input 的关键段落；能通过 Event Hub / Reader / Dispatcher 三段判断问题所在层次；能从窗口 flags 与队列长度"
+      }
     },
     {
       "id": "s4-16",
@@ -4505,11 +4873,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：ANR 产生源码分析。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：判定权在 Dispatcher，这一点决定了排查入口：事件投递后进入等待队列，超时（Input ANR 的超时是 5 秒量级）仍未收到 finishInputEvent，就触发 ANR 流程，再回调 InputManagerService 上报给 AMS…\n\n合上笔记自测：Dispatcher 投递事件到窗口 之后系统里多了什么？回调 IMS 上报 AMS 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：ANR 产生源码分析。\n\n一句话记住：判定权在 Dispatcher，这一点决定了排查入口：事件投递后进入等待队列，超时（Input ANR 的超时是 5 秒量级）仍未收到 finishInputEvent，就触发 ANR 流程，再回调 InputManagerService 上报给 AMS…\n\n合上笔记自测：Dispatcher 投递事件到窗口 之后系统里多了什么？回调 IMS 上报 AMS 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「dumpsys input 分析」，往下交「ANR 实例分析（两讲合并）」。\n\n真实场景：Input ANR 不是一句「应用慢」就能概括的：它是「事件派出去了，窗口在 5 秒内没把回执交回来」这一件具体的事。判定的不是 AMS，也不是你的应用，而是 InputDispatcher。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「dumpsys input 分析」，往下交「ANR 实例分析（两讲合并）」。\n\n真实场景：Input ANR 不是一句「应用慢」就能概括的：它是「事件派出去了，窗口在 5 秒内没把回执交回来」这一件具体的事。判定的不是 AMS，也不是你的应用，而是 InputDispatcher。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -4591,7 +4959,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「还原一次 Input ANR 的完整证据链」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 先确认是输入超时，而不是别的 ANR（内存、服务启动超时等）\nadb logcat -d | grep -iE \"ANR in|Input dispatching timed out\" | tail -20\n# 关键：读「Input dispatching timed out」后面半句，它写明等的是哪个窗口\n\n# 2) 看 Dispatcher 当时在等什么（队列与焦点）\nadb shell dumpsys input | grep -A25 \"Input Dispatcher State\" | \\\n  grep -iE \"PendingEvent|waitQueue|outboundQueue|FocusedWindow|TouchedWindow\"\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：日志里 Input dispatching timed out 后面通常跟着「等的是哪个窗口、队列里有什么」，这半句比栈更有用。先读它，再决定要不要翻 traces。"
+          "p": "这一段是「还原一次 Input ANR 的完整证据链」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 先确认是输入超时，而不是别的 ANR（内存、服务启动超时等）\nadb logcat -d | grep -iE \"ANR in|Input dispatching timed out\" | tail -20\n# 关键：读「Input dispatching timed out」后面半句，它写明等的是哪个窗口\n\n# 2) 看 Dispatcher 当时在等什么（队列与焦点）\nadb shell dumpsys input | grep -A25 \"Input Dispatcher State\" | \\\n  grep -iE \"PendingEvent|waitQueue|outboundQueue|FocusedWindow|TouchedWindow\"\n\n```\n\n原书对这一段的提醒：日志里 Input dispatching timed out 后面通常跟着「等的是哪个窗口、队列里有什么」，这半句比栈更有用。先读它，再决定要不要翻 traces。"
         },
         {
           "h": "压成一张对照表",
@@ -4605,7 +4973,30 @@
           "h": "一句话带走",
           "p": "1. Input ANR 由 Dispatcher 判定：投递后 5 秒没收到 finishInputEvent 就上报 AMS。\n\n2. 两类超时要分清：没回执（真 ANR）与无窗口可投（不是应用问题），日志关键词不同。\n\n3. 栈形态决定修复方向：同步 IPC、主线程重活、主线程空闲（焦点问题）三种处理方式完全不同。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "logcat",
+          "InputDispatcher",
+          "dumpsys",
+          "InputManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -iE \"ANR in|Input dispatching timed out\" | tail -20",
+          "adb shell dumpsys input | grep -A25 \"Input Dispatcher State\" | \\",
+          "adb shell ls -lt /data/anr/ | head"
+        ],
+        "expect": [
+          "finishInputEvent",
+          "waitQueue"
+        ],
+        "goal": "能说清 Input ANR 的判定者与超时机制；能区分「投出去没回执」与「没有可投窗口」两类超时；能按「日志 → traces → dumpsys」三步建立完整证据链，并据栈形态判"
+      }
     },
     {
       "id": "s4-17",
@@ -4766,11 +5157,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：ANR 实例分析（两讲合并）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：读报告的顺序要固定，不要跳：Reason → 进程与窗口 → 主线程栈 → CPU/IO 负载 → 前后 5 秒 logcat。Reason 告诉你「是什么超时」，进程与窗口告诉你「谁受影响」，栈告诉你「卡在哪类操作」，负载告诉你「是不是资源问题」…\n\n合上笔记自测：导出报告 之后系统里多了什么？定位主线程栈顶 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：ANR 实例分析（两讲合并）。\n\n一句话记住：读报告的顺序要固定，不要跳：Reason → 进程与窗口 → 主线程栈 → CPU/IO 负载 → 前后 5 秒 logcat。Reason 告诉你「是什么超时」，进程与窗口告诉你「谁受影响」，栈告诉你「卡在哪类操作」，负载告诉你「是不是资源问题」…\n\n合上笔记自测：导出报告 之后系统里多了什么？定位主线程栈顶 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「ANR 产生源码分析」，往下交「触摸轨迹源码分析」。\n\n真实场景：一份 ANR 报告就像一份病历：先看超时原因，再看主线程栈，最后回看 5 秒前的日志。三段对齐才能确诊——只看其中一段，都是在猜。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「ANR 产生源码分析」，往下交「触摸轨迹源码分析」。\n\n真实场景：一份 ANR 报告就像一份病历：先看超时原因，再看主线程栈，最后回看 5 秒前的日志。三段对齐才能确诊——只看其中一段，都是在猜。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -4834,7 +5225,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两份典型报告的读法与验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 通用读法：先抓 Reason 与主线程栈\nadb shell cat /data/anr/anr_* | head -60\n# 关注三行：\n#   Reason: Input dispatching timed out (...等待的窗口...)\n#   \"main\" prio=5 tid=1 ...      ← 主线程栈开始\n#   at android.os.BinderProxy.transact(...) 或 at android.database.sqlite...\n\n# ── 典型一：同步 Binder 阻塞（需要往服务端查）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：同一台设备上连续出现多次 ANR 时，先把它们的 Reason 归类：如果多数都是输入超时且等的是同一个窗口，那问题在那个窗口的处理链路，而不是散在各处的应用代码。"
+          "p": "这一段是「两份典型报告的读法与验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 通用读法：先抓 Reason 与主线程栈\nadb shell cat /data/anr/anr_* | head -60\n# 关注三行：\n#   Reason: Input dispatching timed out (...等待的窗口...)\n#   \"main\" prio=5 tid=1 ...      ← 主线程栈开始\n#   at android.os.BinderProxy.transact(...) 或 at android.database.sqlite...\n\n# ── 典型一：同步 Binder 阻塞（需要往服务端查）\n```\n\n原书对这一段的提醒：同一台设备上连续出现多次 ANR 时，先把它们的 Reason 归类：如果多数都是输入超时且等的是同一个窗口，那问题在那个窗口的处理链路，而不是散在各处的应用代码。"
         },
         {
           "h": "压成一张对照表",
@@ -4848,7 +5239,30 @@
           "h": "一句话带走",
           "p": "1. 读报告的顺序固定：Reason → 进程窗口 → 主线程栈 → 负载 → 前后 5 秒日志。\n\n2. 三种栈形态三种解法：同步 IPC 要异步化加超时、主线程重活要挪走、主线程空闲要查焦点。\n\n3. ANR 记录的是结果，原因在前 5 秒；不复现就改代码，等于没有验证。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "logcat",
+          "dumpsys",
+          "InputReader",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /data/anr/anr_* | head -60",
+          "adb logcat -d | grep -iE \"Binder|transaction failed|Slow operation\" | tail -30",
+          "adb shell dumpsys activity services | grep -iE \"app=ProcessRecord|threads\" | head"
+        ],
+        "expect": [
+          "Reason",
+          "BinderProxy.transact"
+        ],
+        "goal": "能按固定套路读完一份 ANR 报告；能把主线程栈的三种典型形态对应到三种修复方向；能从前后 5 秒的日志里找到真正的触发事件，而不是把结果当原因。"
+      }
     },
     {
       "id": "s4-18",
@@ -5039,11 +5453,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：触摸轨迹源码分析。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：三层各自看到的点数完全不同，这是理解轨迹问题的起点：原始层（/dev/input）每次采样后跟一个 SYN_REPORT，一对 X/Y 加一次 SYN 就是一次采样…\n\n合上笔记自测：硬件按固定频率采样 之后系统里多了什么？按 vsync 边界打包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：触摸轨迹源码分析。\n\n一句话记住：三层各自看到的点数完全不同，这是理解轨迹问题的起点：原始层（/dev/input）每次采样后跟一个 SYN_REPORT，一对 X/Y 加一次 SYN 就是一次采样…\n\n合上笔记自测：硬件按固定频率采样 之后系统里多了什么？按 vsync 边界打包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「ANR 实例分析（两讲合并）」，往下交「触摸小圈（Show taps）源码分析」。\n\n真实场景：你在屏幕上划一道线，系统收到的不是一条线，而是一串点。硬件按固定频率采样，系统按 vsync 打包，中间被合并的点藏在 historical 里——轨迹分析的真相全在这些点的时间戳上。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「ANR 实例分析（两讲合并）」，往下交「触摸小圈（Show taps）源码分析」。\n\n真实场景：你在屏幕上划一道线，系统收到的不是一条线，而是一串点。硬件按固定频率采样，系统按 vsync 打包，中间被合并的点藏在 historical 里——轨迹分析的真相全在这些点的时间戳上。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -5125,7 +5539,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「对齐原始采样与 MotionEvent 历史点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 原始层：看采样间隔是否稳定（这是判断硬件问题的唯一依据）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION_[XY]|SYN_REPORT\"\n\n# ── 设备轴范围（换算轨迹坐标用）\nadb shell getevent -lp /dev/input/event2 | grep -E \"ABS_MT_POSITION\"\n\n// ── App 层：把历史点完整打出来（单指）\n@Override public boolean onTouchEvent(MotionEvent e) {\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：对比两边的点数与时间戳间隔，才能判断是「系统合并」还是「硬件采样不足」——这是唯一能定性的证据。只统计点数不比对间隔，得出的结论经常是错的。"
+          "p": "这一段是「对齐原始采样与 MotionEvent 历史点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 原始层：看采样间隔是否稳定（这是判断硬件问题的唯一依据）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION_[XY]|SYN_REPORT\"\n\n# ── 设备轴范围（换算轨迹坐标用）\nadb shell getevent -lp /dev/input/event2 | grep -E \"ABS_MT_POSITION\"\n\n// ── App 层：把历史点完整打出来（单指）\n@Override public boolean onTouchEvent(MotionEvent e) {\n```\n\n原书对这一段的提醒：对比两边的点数与时间戳间隔，才能判断是「系统合并」还是「硬件采样不足」——这是唯一能定性的证据。只统计点数不比对间隔，得出的结论经常是错的。"
         },
         {
           "h": "压成一张对照表",
@@ -5139,7 +5553,30 @@
           "h": "一句话带走",
           "p": "1. 三层点数不同：原始层按采样、Reader 按 vsync 打包、App 收到的是「一批点」。\n\n2. 中间点藏在 historical 里，只读 getX 就会得到折线轨迹；多指要用双参数重载。\n\n3. 掉点定性靠两端对齐：原始间隔稳而点数少是合并，原始间隔不稳是硬件。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "EventHub",
+          "MotionEvent",
+          "InputReader",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION_[XY]|SYN_REPORT\"",
+          "adb shell getevent -lp /dev/input/event2 | grep -E \"ABS_MT_POSITION\"",
+          "adb shell getevent -lt /dev/input/event2 | grep -c SYN_REPORT"
+        ],
+        "expect": [
+          "采样率",
+          "vsync 打包"
+        ],
+        "goal": "能说清一次滑动在原始层、Reader 层、MotionEvent 层分别有多少个点、时间戳从哪来；会用 historical 数据还原完整轨迹；能通过两端数据对齐判断是「系统合并」"
+      }
     },
     {
       "id": "s4-19",
@@ -5320,11 +5757,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：触摸小圈（Show taps）源码分析。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：开关就是两个系统设置项，命令行能直接改：show_touches 控制小圈，pointer_location 控制坐标十字线与轨迹信息。改完立刻生效，不用重启——开发者选项里那两个勾，改的就是它们。这是本课最实用的一条…\n\n合上笔记自测：settings 打开 show_… 之后系统里多了什么？Dispatcher 投递事件给真… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：触摸小圈（Show taps）源码分析。\n\n一句话记住：开关就是两个系统设置项，命令行能直接改：show_touches 控制小圈，pointer_location 控制坐标十字线与轨迹信息。改完立刻生效，不用重启——开发者选项里那两个勾，改的就是它们。这是本课最实用的一条…\n\n合上笔记自测：settings 打开 show_… 之后系统里多了什么？Dispatcher 投递事件给真… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「触摸轨迹源码分析」，往下交「实战：过滤某个窗口不接受触摸」。\n\n真实场景：「显示点按操作」这个开关的本质，是系统在屏幕上盖了一层透明的观察窗：它不改事件流，只是把经过的事件顺手画成小圈。所以它能在所有界面生效，也完全不影响手感。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「触摸轨迹源码分析」，往下交「实战：过滤某个窗口不接受触摸」。\n\n真实场景：「显示点按操作」这个开关的本质，是系统在屏幕上盖了一层透明的观察窗：它不改事件流，只是把经过的事件顺手画成小圈。所以它能在所有界面生效，也完全不影响手感。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -5400,7 +5837,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「开关、核对、定位实现」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 打开 / 关闭「显示点按操作」\nadb shell settings put system show_touches 1\nadb shell settings get system show_touches       # 1=开 0=关\n\n# 2) 指针位置（坐标十字线与历史轨迹，比小圈信息更多）\nadb shell settings put system pointer_location 1\nadb shell settings get system pointer_location\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：如果打开后小圈出现但点击无效，问题在分发侧或应用消费侧；小圈完全不出现，才该怀疑事件没进系统。这一条能把「显示问题」和「分发问题」一次性分开。"
+          "p": "这一段是「开关、核对、定位实现」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 打开 / 关闭「显示点按操作」\nadb shell settings put system show_touches 1\nadb shell settings get system show_touches       # 1=开 0=关\n\n# 2) 指针位置（坐标十字线与历史轨迹，比小圈信息更多）\nadb shell settings put system pointer_location 1\nadb shell settings get system pointer_location\n\n```\n\n原书对这一段的提醒：如果打开后小圈出现但点击无效，问题在分发侧或应用消费侧；小圈完全不出现，才该怀疑事件没进系统。这一条能把「显示问题」和「分发问题」一次性分开。"
         },
         {
           "h": "压成一张对照表",
@@ -5414,7 +5851,32 @@
           "h": "一句话带走",
           "p": "1. 开关就是 system.show_touches 与 system.pointer_location，命令行立即生效。\n\n2. 实现是系统侧的一层透明观察视图，不拦截不消费，所以在所有界面生效且不影响手感。\n\n3. 它是最好的「显示 vs 分发」判定工具；多屏要注意叠加层挂在哪块 Display 上。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base",
+          "frameworks/base/packages/SystemUI"
+        ],
+        "keys": [
+          "InputReader",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell settings put system show_touches 1",
+          "adb shell settings get system show_touches       # 1=开 0=关",
+          "adb shell settings put system pointer_location 1"
+        ],
+        "expect": [
+          "show_touches",
+          "pointer_location"
+        ],
+        "goal": "知道这个功能由哪个系统设置控制、实现在哪一侧、为什么它不影响事件消费；能自己用命令开关它并定位实现代码；能把它当成「显示问题还是分发问题」的判定工具。"
+      }
     },
     {
       "id": "s4-20",
@@ -5574,11 +6036,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：过滤某个窗口不接受触摸。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：方案 A 是窗口属性：给目标窗口加 FLAG_NOT_TOUCHABLE（或直接改它 InputWindowHandle 的 flags），Dispatcher 在 findTouchedWindowTargetsLocked 阶段就会把它当不存在…\n\n合上笔记自测：确定过滤条件 之后系统里多了什么？在目标查找阶段生效 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：过滤某个窗口不接受触摸。\n\n一句话记住：方案 A 是窗口属性：给目标窗口加 FLAG_NOT_TOUCHABLE（或直接改它 InputWindowHandle 的 flags），Dispatcher 在 findTouchedWindowTargetsLocked 阶段就会把它当不存在…\n\n合上笔记自测：确定过滤条件 之后系统里多了什么？在目标查找阶段生效 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「触摸小圈（Show taps）源码分析」，往下交「实战：触摸事件注入（两讲合并）」。\n\n真实场景：「让这个窗口不收触摸」看似一句话，实际有两种做法，而它们的差别决定了事件是被「跳过」还是被「吞掉」——跳过会穿透，吞掉才不会误点下层。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「触摸小圈（Show taps）源码分析」，往下交「实战：触摸事件注入（两讲合并）」。\n\n真实场景：「让这个窗口不收触摸」看似一句话，实际有两种做法，而它们的差别决定了事件是被「跳过」还是被「吞掉」——跳过会穿透，吞掉才不会误点下层。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -5642,7 +6104,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两种方案的写法与穿透验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 方案 A：窗口属性（简单，但会穿透）\n// App 侧：让本窗口不收触摸\ngetWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);\n// 注意：加了这个 flag，事件会落到下层窗口，不是「到此为止」\n\n// 系统侧：批量给某类窗口设 flags（示意）\n// inputWindowHandle->setFlags(flags | InputWindowInfo::Flag::NOT_TOUCHABLE);\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：写完之后一定要问自己一句：我要的是「不收，也别给别人」还是「不收，给别人」？这一个问题决定了你该用策略吞掉还是用 flags 跳过，选错的后果是意外的穿透点击。"
+          "p": "这一段是「两种方案的写法与穿透验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 方案 A：窗口属性（简单，但会穿透）\n// App 侧：让本窗口不收触摸\ngetWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);\n// 注意：加了这个 flag，事件会落到下层窗口，不是「到此为止」\n\n// 系统侧：批量给某类窗口设 flags（示意）\n// inputWindowHandle->setFlags(flags | InputWindowInfo::Flag::NOT_TOUCHABLE);\n\n```\n\n原书对这一段的提醒：写完之后一定要问自己一句：我要的是「不收，也别给别人」还是「不收，给别人」？这一个问题决定了你该用策略吞掉还是用 flags 跳过，选错的后果是意外的穿透点击。"
         },
         {
           "h": "压成一张对照表",
@@ -5656,7 +6118,30 @@
           "h": "一句话带走",
           "p": "1. 两种方案：窗口 flags（简单但会穿透）与策略层过滤（可吞掉但要改系统且要快）。\n\n2. 「跳过」与「吞掉」语义不同，选错就是意外穿透；动态切换必须补 ACTION_CANCEL。\n\n3. 车机推荐集中式「区域 + 场景」策略，避免 flags 散落各处导致行为不可维护。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputWindowHandle",
+          "MotionEvent",
+          "InputReader",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input | grep -iE \"NOT_TOUCHABLE|TouchedWindow|FocusedWindow\"",
+          "adb shell dumpsys window windows | grep -iE \"Window #|mTouchableInsets|flags\" | head -40",
+          "adb shell input tap 500 800"
+        ],
+        "expect": [
+          "FLAG_NOT_TOUCHABLE",
+          "事件穿透"
+        ],
+        "goal": "能实现「按窗口/包名过滤触摸」的两种方案并说清取舍；能处理事件穿透这个关键副作用；能在动态切换时正确补发 CANCEL。"
+      }
     },
     {
       "id": "s4-21",
@@ -5827,11 +6312,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：触摸事件注入（两讲合并）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：注入绕过的是读取与加工两层：事件不进 EventHub、不过 InputReader，直接进入 Dispatcher 的 inboundQueue。所以它不会出现在 getevent 里（getevent 读的是 /dev/input 原始节点）…\n\n合上笔记自测：构造 KeyEvent / Mot… 之后系统里多了什么？进入 Dispatcher inb… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：触摸事件注入（两讲合并）。\n\n一句话记住：注入绕过的是读取与加工两层：事件不进 EventHub、不过 InputReader，直接进入 Dispatcher 的 inboundQueue。所以它不会出现在 getevent 里（getevent 读的是 /dev/input 原始节点）…\n\n合上笔记自测：构造 KeyEvent / Mot… 之后系统里多了什么？进入 Dispatcher inb… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：过滤某个窗口不接受触摸」，往下交「实战：没有 system_server 时识别触摸」。\n\n真实场景：注入是不走内核的「伪造快递」：你把一条 MotionEvent 直接塞进派送中心，后面的分发流程和真实触摸一模一样——但 getevent 里永远看不到它。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：过滤某个窗口不接受触摸」，往下交「实战：没有 system_server 时识别触摸」。\n\n真实场景：注入是不走内核的「伪造快递」：你把一条 MotionEvent 直接塞进派送中心，后面的分发流程和真实触摸一模一样——但 getevent 里永远看不到它。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -5901,7 +6386,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「命令行注入与系统 API 注入」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 命令行注入（优先用这个，够用且不用写代码）\nadb shell input tap 640 360\nadb shell input swipe 300 800 300 200 300      # 300ms 的滑动\nadb shell input keyevent 24                     # KEYCODE_VOLUME_UP\nadb shell input text \"hello\"\n\n// ── 系统侧 API 注入（需要 INJECT_EVENTS 权限）\nlong downTime = SystemClock.uptimeMillis();\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：注入点的坐标系是目标 display 的坐标，不是物理屏原始坐标。多屏设备上如果点在错误的屏上，先检查 displayId，而不是怀疑坐标算错。"
+          "p": "这一段是「命令行注入与系统 API 注入」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 命令行注入（优先用这个，够用且不用写代码）\nadb shell input tap 640 360\nadb shell input swipe 300 800 300 200 300      # 300ms 的滑动\nadb shell input keyevent 24                     # KEYCODE_VOLUME_UP\nadb shell input text \"hello\"\n\n// ── 系统侧 API 注入（需要 INJECT_EVENTS 权限）\nlong downTime = SystemClock.uptimeMillis();\n```\n\n原书对这一段的提醒：注入点的坐标系是目标 display 的坐标，不是物理屏原始坐标。多屏设备上如果点在错误的屏上，先检查 displayId，而不是怀疑坐标算错。"
         },
         {
           "h": "压成一张对照表",
@@ -5915,7 +6400,30 @@
           "h": "一句话带走",
           "p": "1. 注入绕过 EventHub 与 InputReader，直接进 Dispatcher，所以 getevent 看不到但 dumpsys 与应用能看到。\n\n2. 四个必填语义：downTime、eventTime（递增）、action、坐标；source 与 displayId 也影响行为。\n\n3. 需要 INJECT_EVENTS 权限；车机 VHAL 硬按键链路注入覆盖不到，要单独模拟属性上报。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputReader",
+          "EventHub",
+          "MotionEvent",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell input tap 640 360",
+          "adb shell input swipe 300 800 300 200 300      # 300ms 的滑动",
+          "adb shell input keyevent 24                     # KEYCODE_VOLUME_UP"
+        ],
+        "expect": [
+          "injectInputEvent",
+          "INJECT_EVENTS"
+        ],
+        "goal": "理解 injectInputEvent 的入口、权限与两种注入模式；知道注入事件绕过了哪两层、因此在哪些工具里看不到；能构造一条时间戳正确、source 与 displayId 正"
+      }
     },
     {
       "id": "s4-22",
@@ -6105,11 +6613,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：没有 system_server 时识别触摸。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：适用场景要说清楚，否则容易用错地方：开机动画阶段的紧急交互、恢复模式或最小系统、system_server 崩溃时的降级触控、早期倒车影像切换。它们的共同点是「框架还没就绪或已经不可用」，而不是「框架不好用」——框架正常时没有任何理由绕开它。\n\n合上笔记自测：扫描 /dev/input 找设备 之后系统里多了什么？判定 DOWN/MOVE/UP 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：没有 system_server 时识别触摸。\n\n一句话记住：适用场景要说清楚，否则容易用错地方：开机动画阶段的紧急交互、恢复模式或最小系统、system_server 崩溃时的降级触控、早期倒车影像切换。它们的共同点是「框架还没就绪或已经不可用」，而不是「框架不好用」——框架正常时没有任何理由绕开它。\n\n合上笔记自测：扫描 /dev/input 找设备 之后系统里多了什么？判定 DOWN/MOVE/UP 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：触摸事件注入（两讲合并）」，往下交「实战：后台监听触摸事件」。\n\n真实场景：派送中心还没开门，但收货口已经在出货：不依赖 InputManagerService，自己直接读 /dev/input 也能识别点击——代价是原本框架替你做的那些事，全得自己补。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：触摸事件注入（两讲合并）」，往下交「实战：后台监听触摸事件」。\n\n真实场景：派送中心还没开门，但收货口已经在出货：不依赖 InputManagerService，自己直接读 /dev/input 也能识别点击——代价是原本框架替你做的那些事，全得自己补。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -6191,7 +6699,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「最小触摸识别：从 open 到状态机」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 最小骨架（C++ 伪代码，省略错误处理）\nint fd = open(\"/dev/input/event2\", O_RDONLY | O_NONBLOCK);\nif (fd < 0) { /* 量产机上大概率是 SELinux 拒绝，先查 avc log */ }\n\nint ep = epoll_create1(0);\nepoll_event ev{}; ev.events = EPOLLIN; ev.data.fd = fd;\nepoll_ctl(ep, EPOLL_CTL_ADD, fd, &ev);\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：Type A 协议的设备没有 ABS_MT_SLOT，需要换一套解析方式（每帧重报所有点、用 SYN_MT_REPORT 分指）。先 getevent -lp 确认协议，再决定写哪套代码。"
+          "p": "这一段是「最小触摸识别：从 open 到状态机」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 最小骨架（C++ 伪代码，省略错误处理）\nint fd = open(\"/dev/input/event2\", O_RDONLY | O_NONBLOCK);\nif (fd < 0) { /* 量产机上大概率是 SELinux 拒绝，先查 avc log */ }\n\nint ep = epoll_create1(0);\nepoll_event ev{}; ev.events = EPOLLIN; ev.data.fd = fd;\nepoll_ctl(ep, EPOLL_CTL_ADD, fd, &ev);\n\n```\n\n原书对这一段的提醒：Type A 协议的设备没有 ABS_MT_SLOT，需要换一套解析方式（每帧重报所有点、用 SYN_MT_REPORT 分指）。先 getevent -lp 确认协议，再决定写哪套代码。"
         },
         {
           "h": "压成一张对照表",
@@ -6205,7 +6713,30 @@
           "h": "一句话带走",
           "p": "1. 核心就是 InputReader 的缩小版：open + epoll + 按 SYN_REPORT 分帧 + slot 状态表。\n\n2. 代价是坐标映射、多指、旋转、热插拔、SELinux 全要自己补，没有窗口也没有 ANR。\n\n3. 两个读者会打架，必须设计交棒；量产机的第一道墙往往是 SELinux 而不是代码。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputReader",
+          "InputManagerService",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -Z /dev/input/                      # SELinux 标签",
+          "adb logcat -d | grep -iE \"avc.*denied.*input\"    # 有没有被拒记录",
+          "adb shell getevent -lp /dev/input/event2         # 确认是不是 Type B（有 ABS_MT_SLOT）"
+        ],
+        "expect": [
+          "直接读设备",
+          "分帧"
+        ],
+        "goal": "理解不依赖 InputManagerService 的最小触摸识别方案与它的能力边界；能写出基于 slot/tracking id 的最小状态机；能列出必须先补齐的三个边界条件，避"
+      }
     },
     {
       "id": "s4-23",
@@ -6365,11 +6896,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：后台监听触摸事件。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：先理解「为什么拿不到」，否则会一直找 API：输入事件只投给目标窗口（DOWN 时建立的映射），后台窗口不在候选里，所以普通 App 即使申请了各种权限也收不到全局触摸。这是安全设计的一部分——如果任意应用都能监听全屏触摸，密码键盘就没有任何意义了。\n\n合上笔记自测：明确监听粒度 之后系统里多了什么？确认权限与策略 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：后台监听触摸事件。\n\n一句话记住：先理解「为什么拿不到」，否则会一直找 API：输入事件只投给目标窗口（DOWN 时建立的映射），后台窗口不在候选里，所以普通 App 即使申请了各种权限也收不到全局触摸。这是安全设计的一部分——如果任意应用都能监听全屏触摸，密码键盘就没有任何意义了。\n\n合上笔记自测：明确监听粒度 之后系统里多了什么？确认权限与策略 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：没有 system_server 时识别触摸」，往下交「ACTION_CANCEL 与 Input Can…」。\n\n真实场景：普通应用拿不到全局触摸——事件只发给目标窗口，后台窗口根本收不到。想在后台「看到所有触摸」，只有三条路：无障碍授权、系统签名、或者更底层的只读探头，每一条都有明确代价。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：没有 system_server 时识别触摸」，往下交「ACTION_CANCEL 与 Input Can…」。\n\n真实场景：普通应用拿不到全局触摸——事件只发给目标窗口，后台窗口根本收不到。想在后台「看到所有触摸」，只有三条路：无障碍授权、系统签名、或者更底层的只读探头，每一条都有明确代价。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -6433,7 +6964,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条路径的入口与合规检查点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 路径一：无障碍服务（第三方唯一合规途径）\npublic class TouchObserver extends AccessibilityService {\n    @Override public void onAccessibilityEvent(AccessibilityEvent e) {\n        // 能拿到：事件类型（点击/滚动/窗口变化）、来源包名、时间\n        // 拿不到：完整原始坐标流、每次 MOVE 的精确轨迹\n    }\n    @Override public void onInterrupt() { }\n}\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：判断一个方案是否可行，只需问两个问题：它靠什么授权？它会不会进入分发的同步路径？前一个问题决定能不能上线，后一个决定上了线会不会把整机拖慢。"
+          "p": "这一段是「三条路径的入口与合规检查点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 路径一：无障碍服务（第三方唯一合规途径）\npublic class TouchObserver extends AccessibilityService {\n    @Override public void onAccessibilityEvent(AccessibilityEvent e) {\n        // 能拿到：事件类型（点击/滚动/窗口变化）、来源包名、时间\n        // 拿不到：完整原始坐标流、每次 MOVE 的精确轨迹\n    }\n    @Override public void onInterrupt() { }\n}\n```\n\n原书对这一段的提醒：判断一个方案是否可行，只需问两个问题：它靠什么授权？它会不会进入分发的同步路径？前一个问题决定能不能上线，后一个决定上了线会不会把整机拖慢。"
         },
         {
           "h": "压成一张对照表",
@@ -6447,7 +6978,29 @@
           "h": "一句话带走",
           "p": "1. 普通应用拿不到全局触摸是安全设计；只有无障碍授权、系统签名、native 只读三条路。\n\n2. 无障碍拿不到完整坐标流，系统侧接口每版本都会变，native 只读仅限系统与诊断场景。\n\n3. 两条红线：最小必要（不采原始轨迹）与不进同步路径（不影响手感）。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputReader",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -Z /dev/input/",
+          "adb logcat -d | grep -iE \"avc.*denied.*input\"",
+          "adb shell dumpsys input | grep -iE \"PendingEvent|waitQueue\"   # 开启监听前后对比"
+        ],
+        "expect": [
+          "目标窗口投递",
+          "AccessibilityService"
+        ],
+        "goal": "能说清普通应用为什么拿不到全局触摸；能列出三条可行路径及各自的授权方式与能力边界；能为一个真实需求设计出合规、最小必要的采集方案。"
+      }
     },
     {
       "id": "s4-24",
@@ -6628,11 +7181,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：ACTION_CANCEL 与 Input Cancel 产生场景（两讲合并）。\n\nInput 是「事件从内核到窗口」的一条流水线：evdev 出原始事件、InputReader 转成 MotionEvent、InputDispatcher 按窗口与焦点派发。绝大多数「点了没反应」发生在派发阶段，不在驱动。\n\n一句话记住：View 层最常见的来源是父容器拦截：DOWN 之后父 ViewGroup 的 onInterceptTouchEvent 返回 true，系统会把后续事件交给父容器，同时给已经消费的子 View 补一个 CANCEL。这不是异常…\n\n合上笔记自测：手势进行中已建立 target 之后系统里多了什么？目标 View 收到 CANCEL 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：ACTION_CANCEL 与 Input Cancel 产生场景（两讲合并）。\n\n一句话记住：View 层最常见的来源是父容器拦截：DOWN 之后父 ViewGroup 的 onInterceptTouchEvent 返回 true，系统会把后续事件交给父容器，同时给已经消费的子 View 补一个 CANCEL。这不是异常…\n\n合上笔记自测：手势进行中已建立 target 之后系统里多了什么？目标 View 收到 CANCEL 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：后台监听触摸事件」，往下交这一阶段的收尾。\n\n真实场景：ACTION_CANCEL 不是「抬起」，而是「这封信别等了」。手势被别人接手，系统通知你清理状态——把它当 UP 处理，用户就会看到「手指还按着却触发了点击」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：后台监听触摸事件」，往下交这一阶段的收尾。\n\n真实场景：ACTION_CANCEL 不是「抬起」，而是「这封信别等了」。手势被别人接手，系统通知你清理状态——把它当 UP 处理，用户就会看到「手指还按着却触发了点击」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -6708,7 +7261,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「正确的处理模板与来源定位」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 标准模板：清理放在 CANCEL 与 UP 共用分支，提交只放 UP\n@Override public boolean onTouchEvent(MotionEvent ev) {\n    int action = ev.getActionMasked();\n    switch (action) {\n        case MotionEvent.ACTION_DOWN:\n            mVelocityTracker = VelocityTracker.obtain();\n            mVelocityTracker.addMovement(ev);\n            setPressed(true);\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：一个自查办法：把项目里所有自定义 View 的 onTouchEvent 搜一遍，凡是只有 DOWN/MOVE/UP 三个分支的，全部是潜在的状态悬挂点。这种代码在手机上可能很久不发作，在车机上很快就会被浮窗和焦点切换触发。"
+          "p": "这一段是「正确的处理模板与来源定位」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 标准模板：清理放在 CANCEL 与 UP 共用分支，提交只放 UP\n@Override public boolean onTouchEvent(MotionEvent ev) {\n    int action = ev.getActionMasked();\n    switch (action) {\n        case MotionEvent.ACTION_DOWN:\n            mVelocityTracker = VelocityTracker.obtain();\n            mVelocityTracker.addMovement(ev);\n            setPressed(true);\n```\n\n原书对这一段的提醒：一个自查办法：把项目里所有自定义 View 的 onTouchEvent 搜一遍，凡是只有 DOWN/MOVE/UP 三个分支的，全部是潜在的状态悬挂点。这种代码在手机上可能很久不发作，在车机上很快就会被浮窗和焦点切换触发。"
         },
         {
           "h": "压成一张对照表",
@@ -6722,7 +7275,30 @@
           "h": "一句话带走",
           "p": "1. CANCEL 的语义是「手势被收回」，不是「完成」；三类来源：父容器拦截、窗口状态变化、系统夺走或重定向。\n\n2. 处理模板：清理同 UP（状态、动画、追踪器），提交只放 UP（点击、表单、请求）。\n\n3. 车机上浮窗、模式切换、旋转都会频繁产生 CANCEL，自定义 View 必须默认写好这个分支。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/android/view/ViewGroup.java"
+        ],
+        "keys": [
+          "MotionEvent",
+          "InputReader",
+          "InputDispatcher"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"ACTION_CANCEL\" frameworks/base/core/java/android/view/ViewGroup.java",
+          "adb shell dumpsys input | grep -iE \"cancel|FocusedWindow|TouchedWindow\" | head -20"
+        ],
+        "expect": [
+          "ACTION_CANCEL",
+          "onInterceptTouchEvent"
+        ],
+        "goal": "能列举 CANCEL 在 View 层、窗口层、系统层三类来源；能写出「清理但不提交」的正确处理模板；能区分 ACTION_POINTER_UP 与 CANCEL 的适用场景。"
+      }
     }
   ]
 }

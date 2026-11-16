@@ -227,11 +227,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：触摸怎么识别、Task 怎么搬（三讲合并）。\n\n车载多屏比手机多一层「屏与屏之间的所有权」：副屏、仪表、后排各自有 Display，Home 与 Task 落在哪个 Display 由系统策略决定。多屏问题最后都回到「这个 Task 的 Display 与 bounds 是谁给的」。\n\n一句话记住：多屏在 WindowManager 里不是「一个屏幕的多个区域」，而是多个 DisplayContent，每个都有自己的窗口层级树、自己的焦点窗口、自己的 InputDispatcher 通道。理解这一点，后面的所有现象都能解释：为什么跨屏后要重新请求焦点…\n\n合上笔记自测：手指按下，记录起点 之后系统里多了什么？建立临时图层接住画面 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：触摸怎么识别、Task 怎么搬（三讲合并）。\n\n一句话记住：多屏在 WindowManager 里不是「一个屏幕的多个区域」，而是多个 DisplayContent，每个都有自己的窗口层级树、自己的焦点窗口、自己的 InputDispatcher 通道。理解这一点，后面的所有现象都能解释：为什么跨屏后要重新请求焦点…\n\n合上笔记自测：手指按下，记录起点 之后系统里多了什么？建立临时图层接住画面 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「拖动的图层：SurfaceFlinger 里怎么临…」。\n\n真实场景：多屏互动的本质只有两件事：判断手指有没有跨过屏幕边界，以及把手指按住的那个 Task 从一块屏搬到另一块屏。前者是触摸识别，后者是 Task 移动，剩下的动画、黑屏、闪屏都是这两件事的副作用。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「拖动的图层：SurfaceFlinger 里怎么临…」。\n\n真实场景：多屏互动的本质只有两件事：判断手指有没有跨过屏幕边界，以及把手指按住的那个 Task 从一块屏搬到另一块屏。前者是触摸识别，后者是 Task 移动，剩下的动画、黑屏、闪屏都是这两件事的副作用。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -301,7 +301,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「搬运前后各抓一次，对比 Task 挂在哪块屏」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 0. 先确认有几块屏、各自的 id 与分辨率\nadb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|real \"\n\n# 1. 搬运前：记录 Task 所在 display 与 windowingMode\nadb shell dumpsys activity activities | grep -E \"Task\\{|mDisplayId|mWindowingMode|bounds\" | head -40\n\n# 2. 搬运前：记录窗口挂在哪个 DisplayContent 下\nadb shell dumpsys window displays | grep -E \"DisplayContent|Display: mDisplayId\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 1 步和第 3 步必须抓同一段输出做 diff，只看一次看不出变化。重点看 mDisplayId 是否变了、Task 的 taskId 是否没变——taskId 没变才说明是搬而不是重建。"
+          "p": "这一段是「搬运前后各抓一次，对比 Task 挂在哪块屏」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 0. 先确认有几块屏、各自的 id 与分辨率\nadb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|real \"\n\n# 1. 搬运前：记录 Task 所在 display 与 windowingMode\nadb shell dumpsys activity activities | grep -E \"Task\\{|mDisplayId|mWindowingMode|bounds\" | head -40\n\n# 2. 搬运前：记录窗口挂在哪个 DisplayContent 下\nadb shell dumpsys window displays | grep -E \"DisplayContent|Display: mDisplayId\"\n```\n\n原书对这一段的提醒：第 1 步和第 3 步必须抓同一段输出做 diff，只看一次看不出变化。重点看 mDisplayId 是否变了、Task 的 taskId 是否没变——taskId 没变才说明是搬而不是重建。"
         },
         {
           "h": "压成一张对照表",
@@ -315,7 +315,30 @@
           "h": "一句话带走",
           "p": "1. 多屏互动的两件核心事：触摸跨屏识别、Task 跨屏 reparent。\n\n2. 实现顺序必须是「先接住画面、再搬 Task、最后清临时图层」，顺序错了就黑屏。\n\n3. 方案先定落点：Launcher 侧改动小、系统侧能力全，车机还要给目标屏加白名单。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DisplayContent",
+          "InputDispatcher",
+          "SurfaceControl",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|real \"",
+          "adb shell dumpsys activity activities | grep -E \"Task\\{|mDisplayId|mWindowingMode|bounds\" | head -40",
+          "adb shell dumpsys window displays | grep -E \"DisplayContent|Display: mDisplayId\""
+        ],
+        "expect": [
+          "DisplayContent",
+          "跨屏移动"
+        ],
+        "goal": "学完你能说清多屏互动的四个环节（识别、接管、搬运、落地）；能判断需求该在 Launcher 侧还是系统侧做；能用 dumpsys 看到 Task 到底挂在哪个 DisplayCon"
+      }
     },
     {
       "id": "s7-02",
@@ -487,11 +510,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SurfaceFlinger 里怎么临时托住画面（两讲合并）。\n\n车载多屏比手机多一层「屏与屏之间的所有权」：副屏、仪表、后排各自有 Display，Home 与 Task 落在哪个 Display 由系统策略决定。多屏问题最后都回到「这个 Task 的 Display 与 bounds 是谁给的」。\n\n一句话记住：窗口的坐标是相对它所属 DisplayContent 的，一旦挂上就被该屏边界裁剪。所以「让一个窗口横跨两块屏连续显示」在 WindowManager 层做不到，必须下沉到 SurfaceFlinger 用图层解决…\n\n合上笔记自测：拿到要搬的图层句柄 之后系统里多了什么？跨过边界时切换父节点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SurfaceFlinger 里怎么临时托住画面（两讲合并）。\n\n一句话记住：窗口的坐标是相对它所属 DisplayContent 的，一旦挂上就被该屏边界裁剪。所以「让一个窗口横跨两块屏连续显示」在 WindowManager 层做不到，必须下沉到 SurfaceFlinger 用图层解决…\n\n合上笔记自测：拿到要搬的图层句柄 之后系统里多了什么？跨过边界时切换父节点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「多屏互动全景：触摸怎么识别、Task 怎么搬（三讲…」，往下交「跟手移动实战：坐标、卡顿与那些「差一点」的问题（两…」。\n\n真实场景：用户拖动时看到的那个「跟着手指走的画面」，在 WindowManager 里可能还没有归宿。它是 SurfaceFlinger 里一个临时图层——由 SurfaceControl 创建、每帧改位置、搬运结束后销毁。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「多屏互动全景：触摸怎么识别、Task 怎么搬（三讲…」，往下交「跟手移动实战：坐标、卡顿与那些「差一点」的问题（两…」。\n\n真实场景：用户拖动时看到的那个「跟着手指走的画面」，在 WindowManager 里可能还没有归宿。它是 SurfaceFlinger 里一个临时图层——由 SurfaceControl 创建、每帧改位置、搬运结束后销毁。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -561,7 +584,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「在 SurfaceFlinger 里看临时图层的一生」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 拖动前：记录图层总数与目标 Task 的图层名\nadb shell dumpsys SurfaceFlinger --list | wc -l\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"leash|Animation|Drag\"\n\n# 2. 拖动过程中再抓一次，看是否多出临时图层\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"leash|Animation|Drag\"\n\n# 3. 看图层层级树，确认它挂在哪个父节点下\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 1 步和第 4 步的数量必须一致。不一致说明临时图层没释放，这是跨屏拖动最常见的资源泄漏。"
+          "p": "这一段是「在 SurfaceFlinger 里看临时图层的一生」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 拖动前：记录图层总数与目标 Task 的图层名\nadb shell dumpsys SurfaceFlinger --list | wc -l\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"leash|Animation|Drag\"\n\n# 2. 拖动过程中再抓一次，看是否多出临时图层\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"leash|Animation|Drag\"\n\n# 3. 看图层层级树，确认它挂在哪个父节点下\n```\n\n原书对这一段的提醒：第 1 步和第 4 步的数量必须一致。不一致说明临时图层没释放，这是跨屏拖动最常见的资源泄漏。"
         },
         {
           "h": "压成一张对照表",
@@ -575,7 +598,29 @@
           "h": "一句话带走",
           "p": "1. 跨屏拖动必须用 SurfaceControl 临时图层，因为窗口会被所属屏裁剪。\n\n2. leash 把动画位置和逻辑位置解耦，应用全程不用重绘。\n\n3. create 与 release 必须配对，车机上还要控制临时图层尺寸。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceControl",
+          "DisplayContent",
+          "InputManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list | wc -l",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"leash|Animation|Drag\"",
+          "adb shell dumpsys SurfaceFlinger | grep -A6 -iE \"leash|Animation layer\""
+        ],
+        "expect": [
+          "SurfaceControl",
+          "leash layer"
+        ],
+        "goal": "学完你能说清 leash layer 的作用与生命周期；能解释为什么跨屏拖动必须用 SurfaceControl 而不是改窗口坐标；能用 dumpsys SurfaceFlinge"
+      }
     },
     {
       "id": "s7-03",
@@ -748,11 +793,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：坐标、卡顿与那些「差一点」的问题（两讲合并）。\n\n车载多屏比手机多一层「屏与屏之间的所有权」：副屏、仪表、后排各自有 Display，Home 与 Task 落在哪个 Display 由系统策略决定。多屏问题最后都回到「这个 Task 的 Display 与 bounds 是谁给的」。\n\n一句话记住：跨屏后位置偏一大截，几乎一定是「只换了父节点、没重算坐标」。图层 reparent 到目标屏之后，它的坐标基准变成了目标屏左上角，而代码里还在用源屏坐标系下的数值。解法是 reparent 的同一个 Transaction 里补上目标屏的偏移量。\n\n合上笔记自测：统一入口坐标 之后系统里多了什么？每帧提交位置 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：坐标、卡顿与那些「差一点」的问题（两讲合并）。\n\n一句话记住：跨屏后位置偏一大截，几乎一定是「只换了父节点、没重算坐标」。图层 reparent 到目标屏之后，它的坐标基准变成了目标屏左上角，而代码里还在用源屏坐标系下的数值。解法是 reparent 的同一个 Transaction 里补上目标屏的偏移量。\n\n合上笔记自测：统一入口坐标 之后系统里多了什么？每帧提交位置 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「拖动的图层：SurfaceFlinger 里怎么临…」，往下交「拖到一半背景黑屏：不是没画，是没人打底」。\n\n真实场景：拖动看着简单——手指在哪，画面就在哪。但真正做起来，90% 的问题都出在坐标：你以为的坐标和图层实际使用的坐标不是同一个坐标系。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「拖动的图层：SurfaceFlinger 里怎么临…」，往下交「拖到一半背景黑屏：不是没画，是没人打底」。\n\n真实场景：拖动看着简单——手指在哪，画面就在哪。但真正做起来，90% 的问题都出在坐标：你以为的坐标和图层实际使用的坐标不是同一个坐标系。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -822,7 +867,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把三个坐标都打出来，一眼看出是哪一步错了」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 触摸原始坐标与屏幕坐标（对比就知道换算关系）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION\"\nadb shell dumpsys input | grep -A8 \"Touch Input Mapper\" | head -20\n\n# 2. 图层当前的位置与父节点（确认父节点是否已切换）\nadb shell dumpsys SurfaceFlinger | grep -A8 -iE \"leash|Drag\"\n\n# 3. 窗口的逻辑边界（和图层位置对比，差值就是偏移没补上）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步和第 3 步的数值差，就是「坐标没换算」的直接证据。差值刚好等于目标屏原点偏移量时，根因就确定了。"
+          "p": "这一段是「把三个坐标都打出来，一眼看出是哪一步错了」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 触摸原始坐标与屏幕坐标（对比就知道换算关系）\nadb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION\"\nadb shell dumpsys input | grep -A8 \"Touch Input Mapper\" | head -20\n\n# 2. 图层当前的位置与父节点（确认父节点是否已切换）\nadb shell dumpsys SurfaceFlinger | grep -A8 -iE \"leash|Drag\"\n\n# 3. 窗口的逻辑边界（和图层位置对比，差值就是偏移没补上）\n```\n\n原书对这一段的提醒：第 2 步和第 3 步的数值差，就是「坐标没换算」的直接证据。差值刚好等于目标屏原点偏移量时，根因就确定了。"
         },
         {
           "h": "压成一张对照表",
@@ -836,7 +881,29 @@
           "h": "一句话带走",
           "p": "1. 跨屏问题的根因基本都在坐标：父节点变了，坐标基准就变了。\n\n2. 跟手要快只有一条路：收到 MOVE 立刻提交 Transaction，不缓存不延迟。\n\n3. 吸附终点用预存值，不用运行时值；不同分辨率的屏之间位移要按比例换算。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputManagerService",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getevent -lt /dev/input/event2 | grep -E \"ABS_MT_POSITION\"",
+          "adb shell dumpsys input | grep -A8 \"Touch Input Mapper\" | head -20",
+          "adb shell dumpsys SurfaceFlinger | grep -A8 -iE \"leash|Drag\""
+        ],
+        "expect": [
+          "原始坐标",
+          "屏幕坐标"
+        ],
+        "goal": "学完你能算清三套坐标（原始触摸、屏幕、图层父坐标）之间的换算；能定位拖动滞后的两类原因（更新时机、事件采样）；能让拖动在不同分辨率的屏之间正确跟手。"
+      }
     },
     {
       "id": "s7-04",
@@ -1008,11 +1075,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：不是没画，是没人打底。\n\n车载多屏比手机多一层「屏与屏之间的所有权」：副屏、仪表、后排各自有 Display，Home 与 Task 落在哪个 Display 由系统策略决定。多屏问题最后都回到「这个 Task 的 Display 与 bounds 是谁给的」。\n\n一句话记住：第一类成因是背景图层缺失。跨屏拖动时如果目标屏的壁纸/桌面图层被移除或者被移到别的层级，被拖走的 Task 又腾出了位置，那一块就没有任何图层打底。判断方法很简单：看图层树里目标屏的根节点下，被拖走的位置还有没有底图层。\n\n合上笔记自测：先确认是整屏黑还是局部黑 之后系统里多了什么？对齐销毁与就绪的时序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：不是没画，是没人打底。\n\n一句话记住：第一类成因是背景图层缺失。跨屏拖动时如果目标屏的壁纸/桌面图层被移除或者被移到别的层级，被拖走的 Task 又腾出了位置，那一块就没有任何图层打底。判断方法很简单：看图层树里目标屏的根节点下，被拖走的位置还有没有底图层。\n\n合上笔记自测：先确认是整屏黑还是局部黑 之后系统里多了什么？对齐销毁与就绪的时序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「跟手移动实战：坐标、卡顿与那些「差一点」的问题（两…」，往下交「Animator 驱动动画，以及「结束那一刻状态要…」。\n\n真实场景：黑屏从来不是「内容没画出来」，而是「这一帧里某个位置没有任何图层愿意负责」。拖动过程中背景图层没了、或者内容图层正在重建，那一块就露成了黑。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「跟手移动实战：坐标、卡顿与那些「差一点」的问题（两…」，往下交「Animator 驱动动画，以及「结束那一刻状态要…」。\n\n真实场景：黑屏从来不是「内容没画出来」，而是「这一帧里某个位置没有任何图层愿意负责」。拖动过程中背景图层没了、或者内容图层正在重建，那一块就露成了黑。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1082,7 +1149,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「定位黑屏到底是哪一帧缺了哪个图层」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 图层树：看目标屏根节点下的底图层是否还在\nadb shell dumpsys SurfaceFlinger | sed -n '/Display .*HWC/,/^$/p' | head -40\n\n# 2. 对比前后两次的图层列表，找名字变化（名字变了=surface 重建过）\nadb shell dumpsys SurfaceFlinger --list | sort > /data/local/tmp/l1.txt\n# 拖动一次\nadb shell dumpsys SurfaceFlinger --list | sort > /data/local/tmp/l2.txt\nadb shell diff /data/local/tmp/l1.txt /data/local/tmp/l2.txt\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步的 diff 是最有效的一招：图层名变了说明 surface 被重建，那么黑屏几乎必然发生在那次重建里。"
+          "p": "这一段是「定位黑屏到底是哪一帧缺了哪个图层」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 图层树：看目标屏根节点下的底图层是否还在\nadb shell dumpsys SurfaceFlinger | sed -n '/Display .*HWC/,/^$/p' | head -40\n\n# 2. 对比前后两次的图层列表，找名字变化（名字变了=surface 重建过）\nadb shell dumpsys SurfaceFlinger --list | sort > /data/local/tmp/l1.txt\n# 拖动一次\nadb shell dumpsys SurfaceFlinger --list | sort > /data/local/tmp/l2.txt\nadb shell diff /data/local/tmp/l1.txt /data/local/tmp/l2.txt\n```\n\n原书对这一段的提醒：第 2 步的 diff 是最有效的一招：图层名变了说明 surface 被重建，那么黑屏几乎必然发生在那次重建里。"
         },
         {
           "h": "压成一张对照表",
@@ -1096,7 +1163,29 @@
           "h": "一句话带走",
           "p": "1. 黑屏的本质是某块区域这一帧没有图层负责，不是没画出来。\n\n2. 三类成因：背景缺失、surface 重建、临时图层销毁过早，排查按这个顺序。\n\n3. 修法从便宜到贵：补背景、调时序、兜底占位窗口。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DisplayManagerService",
+          "VirtualDisplay",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | sed -n '/Display .*HWC/,/^$/p' | head -40",
+          "adb shell dumpsys SurfaceFlinger --list | sort > /data/local/tmp/l1.txt",
+          "adb shell dumpsys SurfaceFlinger --list | sort > /data/local/tmp/l2.txt"
+        ],
+        "expect": [
+          "空帧",
+          "背景图层"
+        ],
+        "goal": "学完你能区分黑屏的三类成因（背景缺失、内容重建、图层销毁时序）；能用图层树和 trace 定位到具体是哪一帧缺了哪个图层；能说出三种修法各自的代价。"
+      }
     },
     {
       "id": "s7-05",
@@ -1269,11 +1358,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Animator 驱动动画，以及「结束那一刻状态要对」（两讲合并）。\n\n车载多屏比手机多一层「屏与屏之间的所有权」：副屏、仪表、后排各自有 Display，Home 与 Task 落在哪个 Display 由系统策略决定。多屏问题最后都回到「这个 Task 的 Display 与 bounds 是谁给的」。\n\n一句话记住：动画要驱动 SurfaceControl 而不是 View。View 动画改的是绘制变换，窗口在 WindowManager 里的真实边界没变，跨屏这种需要真实边界的场景根本用不了。用 ValueAnimator 拿到进度值…\n\n合上笔记自测：算好终点，先不动画面 之后系统里多了什么？动画期间冻结布局 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Animator 驱动动画，以及「结束那一刻状态要对」（两讲合并）。\n\n一句话记住：动画要驱动 SurfaceControl 而不是 View。View 动画改的是绘制变换，窗口在 WindowManager 里的真实边界没变，跨屏这种需要真实边界的场景根本用不了。用 ValueAnimator 拿到进度值…\n\n合上笔记自测：算好终点，先不动画面 之后系统里多了什么？动画期间冻结布局 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「拖到一半背景黑屏：不是没画，是没人打底」，往下交「回到屏幕与闪屏：越界回弹、首末帧对齐（两讲合并）」。\n\n真实场景：动画写得漂不漂亮是次要的。真正决定这个功能能不能上线的，是动画结束那一刻：窗口的位置、大小、层级、焦点，是不是和「没有动画时直接跳过去」的状态一模一样。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「拖到一半背景黑屏：不是没画，是没人打底」，往下交「回到屏幕与闪屏：越界回弹、首末帧对齐（两讲合并）」。\n\n真实场景：动画写得漂不漂亮是次要的。真正决定这个功能能不能上线的，是动画结束那一刻：窗口的位置、大小、层级、焦点，是不是和「没有动画时直接跳过去」的状态一模一样。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1343,7 +1432,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认动画结束时状态是否真的收敛」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 动画前后各抓一次窗口边界，必须完全一致\nadb shell dumpsys window windows | grep -E \"Window #|mFrame|mDisplayId|mLayer\" | head -30\n\n# 2. 抓动画期间的位置变化，看有没有「跳一下」（数值不该出现回退）\nfor i in 1 2 3 4 5 6 7 8; do\n  adb shell dumpsys window windows | grep -m1 -E \"mFrame\"\n  sleep 0.05\ndone\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 1 步是判据：动画前记录的边界，和动画结束后的边界必须逐字段相同。差一个像素就是没收敛。"
+          "p": "这一段是「确认动画结束时状态是否真的收敛」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 动画前后各抓一次窗口边界，必须完全一致\nadb shell dumpsys window windows | grep -E \"Window #|mFrame|mDisplayId|mLayer\" | head -30\n\n# 2. 抓动画期间的位置变化，看有没有「跳一下」（数值不该出现回退）\nfor i in 1 2 3 4 5 6 7 8; do\n  adb shell dumpsys window windows | grep -m1 -E \"mFrame\"\n  sleep 0.05\ndone\n```\n\n原书对这一段的提醒：第 1 步是判据：动画前记录的边界，和动画结束后的边界必须逐字段相同。差一个像素就是没收敛。"
         },
         {
           "h": "压成一张对照表",
@@ -1357,7 +1446,29 @@
           "h": "一句话带走",
           "p": "1. 动画驱动图层位置，不是驱动 View；View 变换改不动窗口的真实边界。\n\n2. 收敛的唯一做法：结束回调里用预先算好的终点值设置一次真实状态。\n\n3. 布局回流会覆盖临时位置，动画期间要冻结布局；动画必须可中断且中断后设终点。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceControl",
+          "TransitionController",
+          "WindowManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -E \"Window #|mFrame|mDisplayId|mLayer\" | head -30",
+          "adb shell dumpsys window windows | grep -m1 -E \"mFrame\"",
+          "adb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\""
+        ],
+        "expect": [
+          "ValueAnimator",
+          "状态收敛"
+        ],
+        "goal": "学完你能用 ValueAnimator 驱动 SurfaceControl 做动画并保证状态收敛；能说清「逻辑位置」与「显示位置」在动画期间的关系；能避免 WMS 布局在动画中途把"
+      }
     },
     {
       "id": "s7-06",
@@ -1530,11 +1641,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：越界回弹、首末帧对齐（两讲合并）。\n\n车载多屏比手机多一层「屏与屏之间的所有权」：副屏、仪表、后排各自有 Display，Home 与 Task 落在哪个 Display 由系统策略决定。多屏问题最后都回到「这个 Task 的 Display 与 bounds 是谁给的」。\n\n一句话记住：边界约束要按「最少可见量」算，不是按「完全在屏内」算。要求窗口整个在屏内，用户没法把大窗口拖到边缘只露出想要的局部；只要求至少 48dp 可见，体验更好。约束的算法是：窗口边界与屏幕可用区域求交，交集宽度或高度小于阈值时就钳制。\n\n合上笔记自测：算可用区域 之后系统里多了什么？回弹用可中断动画 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：越界回弹、首末帧对齐（两讲合并）。\n\n一句话记住：边界约束要按「最少可见量」算，不是按「完全在屏内」算。要求窗口整个在屏内，用户没法把大窗口拖到边缘只露出想要的局部；只要求至少 48dp 可见，体验更好。约束的算法是：窗口边界与屏幕可用区域求交，交集宽度或高度小于阈值时就钳制。\n\n合上笔记自测：算可用区域 之后系统里多了什么？回弹用可中断动画 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Animator 驱动动画，以及「结束那一刻状态要…」，往下交这一阶段的收尾。\n\n真实场景：「回到屏幕」是拖出去之后怎么优雅地回来；「闪屏」是动画首帧和末帧之间那一瞬间的颜色跳变。前者考的是边界约束，后者考的是帧对齐。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Animator 驱动动画，以及「结束那一刻状态要…」，往下交这一阶段的收尾。\n\n真实场景：「回到屏幕」是拖出去之后怎么优雅地回来；「闪屏」是动画首帧和末帧之间那一瞬间的颜色跳变。前者考的是边界约束，后者考的是帧对齐。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1604,7 +1715,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「定位闪屏是哪一帧、哪个图层的问题」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 慢放录屏：闪屏只持续 1~3 帧，正常播放看不出来\nadb shell screenrecord --bit-rate 30000000 --time-limit 8 /sdcard/flicker.mp4\n# 拉回本地后用播放器逐帧看（或 ffmpeg 拆帧）\n# adb pull /sdcard/flicker.mp4 .\n# ffmpeg -i flicker.mp4 -vf fps=60 frame_%04d.png\n\n# 2. 抓 trace 看动画期间每帧的图层与 buffer 状态\nadb shell perfetto -o /data/misc/perfetto-traces/flicker.pftrace -t 4s sched gfx view wm\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：闪屏必须用高帧率录屏加逐帧看，靠肉眼实时观察基本抓不到。数清楚是首帧还是末帧，修法完全不同。"
+          "p": "这一段是「定位闪屏是哪一帧、哪个图层的问题」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 慢放录屏：闪屏只持续 1~3 帧，正常播放看不出来\nadb shell screenrecord --bit-rate 30000000 --time-limit 8 /sdcard/flicker.mp4\n# 拉回本地后用播放器逐帧看（或 ffmpeg 拆帧）\n# adb pull /sdcard/flicker.mp4 .\n# ffmpeg -i flicker.mp4 -vf fps=60 frame_%04d.png\n\n# 2. 抓 trace 看动画期间每帧的图层与 buffer 状态\nadb shell perfetto -o /data/misc/perfetto-traces/flicker.pftrace -t 4s sched gfx view wm\n```\n\n原书对这一段的提醒：闪屏必须用高帧率录屏加逐帧看，靠肉眼实时观察基本抓不到。数清楚是首帧还是末帧，修法完全不同。"
         },
         {
           "h": "压成一张对照表",
@@ -1618,7 +1729,29 @@
           "h": "一句话带走",
           "p": "1. 边界按「最少可见量」约束，车机再叠加禁区，且要「到边就停」而不是事后修正。\n\n2. 回弹必须可中断；动画终点要预先算好。\n\n3. 闪屏分首末帧，原则只有一条：任何时刻这块区域都得有图层负责。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DisplayManagerService",
+          "VirtualDisplay",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screenrecord --bit-rate 30000000 --time-limit 8 /sdcard/flicker.mp4",
+          "adb shell perfetto -o /data/misc/perfetto-traces/flicker.pftrace -t 4s sched gfx view wm",
+          "adb shell dumpsys SurfaceFlinger --list | wc -l"
+        ],
+        "expect": [
+          "边界约束",
+          "回弹动画"
+        ],
+        "goal": "学完你能给拖动加正确的边界约束（含车机禁区）；能把「越界回弹」做成可中断的动画；能定位闪屏是首帧问题还是末帧问题，并给出对应修法。"
+      }
     }
   ]
 }

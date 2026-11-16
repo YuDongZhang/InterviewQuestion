@@ -231,11 +231,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么要学系统源码。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：供给侧的差别是结构性的。线下培训机构这些年几乎不再培养 Android 系统层的人（课程成本高、设备要求高、老师少），而业务开发的培训班年年大批输出。结果是：应用岗位几十人抢一个名额，系统岗位常年招不到能改 WMS 的人。这不是「谁更努力」的问题…\n\n合上笔记自测：先确认方向 之后系统里多了什么？动手编一次系统 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么要学系统源码。\n\n一句话记住：供给侧的差别是结构性的。线下培训机构这些年几乎不再培养 Android 系统层的人（课程成本高、设备要求高、老师少），而业务开发的培训班年年大批输出。结果是：应用岗位几十人抢一个名额，系统岗位常年招不到能改 WMS 的人。这不是「谁更努力」的问题…\n\n合上笔记自测：先确认方向 之后系统里多了什么？动手编一次系统 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「Android 与 AAOS：车载系统到底改了什么」。\n\n真实场景：应用层的内卷是「人太多、活太少」；系统层的内卷是「活很多、人太少」——你站在哪一边，决定你未来五年的价格。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「Android 与 AAOS：车载系统到底改了什么」。\n\n真实场景：应用层的内卷是「人太多、活太少」；系统层的内卷是「活很多、人太少」——你站在哪一边，决定你未来五年的价格。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -299,7 +299,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「用一条命令检验自己的系统功底」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 给你一个现象：车机挂倒挡，倒车影像出来时屏幕闪一下黑。\n# 请不看资料，写出你能想到的排查层次与工具。\n\n# 参考的分层思路（能写到第 3 层以上才算入门）：\n# 1) 应用/HMI 层：倒车 Activity 的启动时机、窗口背景是否透明\n#    → 工具：adb logcat、am start -W 看启动耗时\n# 2) Window 层：窗口添加顺序、起始窗口（StartingWindow）、转场动画\n#    → 工具：dumpsys window、SurfaceFlinger 的 layers 列表\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这条命令不是真的命令，而是一道自测题。能列出五层并且每层说得出工具，你就已经具备系统层的基本思维。"
+          "p": "这一段是「用一条命令检验自己的系统功底」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 给你一个现象：车机挂倒挡，倒车影像出来时屏幕闪一下黑。\n# 请不看资料，写出你能想到的排查层次与工具。\n\n# 参考的分层思路（能写到第 3 层以上才算入门）：\n# 1) 应用/HMI 层：倒车 Activity 的启动时机、窗口背景是否透明\n#    → 工具：adb logcat、am start -W 看启动耗时\n# 2) Window 层：窗口添加顺序、起始窗口（StartingWindow）、转场动画\n#    → 工具：dumpsys window、SurfaceFlinger 的 layers 列表\n```\n\n原书对这一段的提醒：这条命令不是真的命令，而是一道自测题。能列出五层并且每层说得出工具，你就已经具备系统层的基本思维。"
         },
         {
           "h": "压成一张对照表",
@@ -313,7 +313,17 @@
           "h": "一句话带走",
           "p": "1. 应用层内卷是供需失衡，系统层稀缺是培养成本高，两者是结构性差别。\n\n2. 定制 Android（车机、IoT、TV）都建立在同一套 Framework 机制上，可迁移性强。\n\n3. 正确路径是先打机制地基再进业务，检验标准是「能否分层定位问题」。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "ActivityTaskManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-02",
@@ -474,11 +484,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：车载系统到底改了什么。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：AAOS 与 Android 的关系是「增量」而不是「分支」。它没有替换 Activity、Window、Binder 这些底层机制，只是在上面加了一层车载语义：车有哪些状态（VHAL 属性）、谁能看这些状态（CarService 权限）…\n\n合上笔记自测：先分清三层 之后系统里多了什么？看一眼 VHAL 属性 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：车载系统到底改了什么。\n\n一句话记住：AAOS 与 Android 的关系是「增量」而不是「分支」。它没有替换 Activity、Window、Binder 这些底层机制，只是在上面加了一层车载语义：车有哪些状态（VHAL 属性）、谁能看这些状态（CarService 权限）…\n\n合上笔记自测：先分清三层 之后系统里多了什么？看一眼 VHAL 属性 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「安卓的未来在哪里：为什么要学系统源码」，往下交「车载 Launcher 在系统里的位置与启动链」。\n\n真实场景：AAOS 不是另一个操作系统，它就是在 Android 上多装了两样东西：一个管车的服务（CarService）和一套和车说话的接口（Vehicle HAL）。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「安卓的未来在哪里：为什么要学系统源码」，往下交「车载 Launcher 在系统里的位置与启动链」。\n\n真实场景：AAOS 不是另一个操作系统，它就是在 Android 上多装了两样东西：一个管车的服务（CarService）和一套和车说话的接口（Vehicle HAL）。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -542,7 +552,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条命令看清一台车机跑了什么」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 车载服务进程是否独立存在 ──\nadb shell ps -A | grep -E \"com.android.car|system_server\"\n# 典型输出里会有两行：\n#   system  1234  1  ...  system_server\n#   system  2345  1  ...  com.android.car        <- 独立的车载服务进程\n\n# ── 2. 看车载服务暴露了哪些子服务 ──\nadb shell dumpsys car_service --services\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：不同厂商的 dumpsys 参数不完全一样，dumpsys car_service --help 先看一眼。有些定制版把 CarService 拆成了多个进程，grep com.android.car 会看到多行。"
+          "p": "这一段是「三条命令看清一台车机跑了什么」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 车载服务进程是否独立存在 ──\nadb shell ps -A | grep -E \"com.android.car|system_server\"\n# 典型输出里会有两行：\n#   system  1234  1  ...  system_server\n#   system  2345  1  ...  com.android.car        <- 独立的车载服务进程\n\n# ── 2. 看车载服务暴露了哪些子服务 ──\nadb shell dumpsys car_service --services\n```\n\n原书对这一段的提醒：不同厂商的 dumpsys 参数不完全一样，dumpsys car_service --help 先看一眼。有些定制版把 CarService 拆成了多个进程，grep com.android.car 会看到多行。"
         },
         {
           "h": "压成一张对照表",
@@ -556,7 +566,29 @@
           "h": "一句话带走",
           "p": "1. AAOS = AOSP + CarService + Vehicle HAL + 驾驶限制，是在 Android 上的增量而非分支。\n\n2. CarService 是独立进程，VHAL 是属性模型（id + 值 + 订阅），不是方法调用模型。\n\n3. 国内车厂基于 AOSP + 部分 AAOS 代码深度定制，Launcher 与 CarService 是差异化主战场。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarService",
+          "CarLauncher",
+          "CarPropertyService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -E \"com.android.car|system_server\"",
+          "adb shell dumpsys car_service --services",
+          "adb shell dumpsys car_service | grep -i -A5 \"UxRestrictions\""
+        ],
+        "expect": [
+          "AAOS",
+          "CarService"
+        ],
+        "goal": "学完你能用一句话说清 AAOS 与 Android 的关系，能列出 AAOS 增加的三类内容（CarService、Vehicle HAL、驾驶限制），能说清国内车厂为什么大多在 "
+      }
     },
     {
       "id": "s11-03",
@@ -728,11 +760,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：车载 Launcher 在系统里的位置与启动链。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：启动链的完整顺序是：init → Zygote → system_server → AMS 启动 → 用户解锁前先起 FallbackHome（direct boot 阶段）→ 用户解锁后 AMS 重新解析 HOME → 启动真正的 Launcher…\n\n合上笔记自测：确认系统里有几个 HOME 之后系统里多了什么？确认 product 只编入你的 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：车载 Launcher 在系统里的位置与启动链。\n\n一句话记住：启动链的完整顺序是：init → Zygote → system_server → AMS 启动 → 用户解锁前先起 FallbackHome（direct boot 阶段）→ 用户解锁后 AMS 重新解析 HOME → 启动真正的 Launcher…\n\n合上笔记自测：确认系统里有几个 HOME 之后系统里多了什么？确认 product 只编入你的 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Android 与 AAOS：车载系统到底改了什么」，往下交「AOSP12 车载环境与模拟器搭建」。\n\n真实场景：Launcher 不是「一个应用」，它是系统里唯一响应 HOME 的那个应用——谁抢到 HOME，谁就是桌面。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Android 与 AAOS：车载系统到底改了什么」，往下交「AOSP12 车载环境与模拟器搭建」。\n\n真实场景：Launcher 不是「一个应用」，它是系统里唯一响应 HOME 的那个应用——谁抢到 HOME，谁就是桌面。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -802,7 +834,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「查清「谁在当桌面」并换成自己的」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 系统里有几个应用能当桌面 ──\nadb shell cmd package query-activities \\\n    -a android.intent.action.MAIN \\\n    -c android.intent.category.HOME\n\n# ── 2. 当前前台是哪个桌面 ──\nadb shell dumpsys activity activities | grep -i -m3 \"mResumedActivity\\|home\"\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：set-home-activity 只是改了 PMS 里的 preferred 记录，适合调试；正式替换必须靠 overrides + PRODUCT_PACKAGES，否则恢复出厂后又变回旧桌面。"
+          "p": "这一段是「查清「谁在当桌面」并换成自己的」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 系统里有几个应用能当桌面 ──\nadb shell cmd package query-activities \\\n    -a android.intent.action.MAIN \\\n    -c android.intent.category.HOME\n\n# ── 2. 当前前台是哪个桌面 ──\nadb shell dumpsys activity activities | grep -i -m3 \"mResumedActivity\\|home\"\n\n```\n\n原书对这一段的提醒：set-home-activity 只是改了 PMS 里的 preferred 记录，适合调试；正式替换必须靠 overrides + PRODUCT_PACKAGES，否则恢复出厂后又变回旧桌面。"
         },
         {
           "h": "压成一张对照表",
@@ -816,7 +848,29 @@
           "h": "一句话带走",
           "p": "1. Launcher 的本质是「唯二响应 HOME 的应用」，启动链是 AMS 解析 HOME，中间由 FallbackHome 过渡。\n\n2. 正式替换要用 overrides + PRODUCT_PACKAGES，改 preferred activity 只是调试手段。\n\n3. 车机 Launcher 必须 distractionOptimized，并且要和倒车影像抢启动时机。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarLauncher",
+          "init",
+          "CarService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cmd package query-activities \\",
+          "adb shell dumpsys activity activities | grep -i -m3 \"mResumedActivity\\|home\"",
+          "adb logcat -c && adb reboot"
+        ],
+        "expect": [
+          "CATEGORY_HOME",
+          "FallbackHome"
+        ],
+        "goal": "学完你能完整说出从开机到 Launcher 显示的那条链（Zygote → system_server → AMS → FallbackHome → 真正的 Launcher），能"
+      }
     },
     {
       "id": "s11-04",
@@ -988,11 +1042,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：AOSP12 车载环境与模拟器搭建。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：环境搭建的关键不是「装什么软件」，而是「选对 lunch 目标 + 记得 -writable-system」。前者决定你能不能在 PC 上跑起来，后者决定你能不能改系统文件。很多人装好了发现 remount 一直失败，就是启动时没加参数。\n\n合上笔记自测：确认源码与 lunch 目标 之后系统里多了什么？打开可写权限 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：AOSP12 车载环境与模拟器搭建。\n\n一句话记住：环境搭建的关键不是「装什么软件」，而是「选对 lunch 目标 + 记得 -writable-system」。前者决定你能不能在 PC 上跑起来，后者决定你能不能改系统文件。很多人装好了发现 remount 一直失败，就是启动时没加参数。\n\n合上笔记自测：确认源码与 lunch 目标 之后系统里多了什么？打开可写权限 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「车载 Launcher 在系统里的位置与启动链」，往下交「Launcher 源码怎么读：AS 导入与多工具配合」。\n\n真实场景：跑车机不用真车，一个能起 CarLauncher、能改 /system 的模拟器就够你把 80% 的活干完。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「车载 Launcher 在系统里的位置与启动链」，往下交「Launcher 源码怎么读：AS 导入与多工具配合」。\n\n真实场景：跑车机不用真车，一个能起 CarLauncher、能改 /system 的模拟器就够你把 80% 的活干完。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1062,7 +1116,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从零起一个可改系统的车载模拟器」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 选目标 ──\nsource build/envsetup.sh\nlunch sdk_car_x86_64-userdebug\necho $TARGET_PRODUCT          # 确认是 sdk_car_x86_64\n\n# ── 2. 编译 ──\nmake -j16                     # 第一次很久，耐心等\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：$OUT 在 lunch 之后才有值，指向 out/target/product/<product>。如果提示 $OUT 为空，说明当前 shell 没有 source 过 envsetup 或没 lunch。"
+          "p": "这一段是「从零起一个可改系统的车载模拟器」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 选目标 ──\nsource build/envsetup.sh\nlunch sdk_car_x86_64-userdebug\necho $TARGET_PRODUCT          # 确认是 sdk_car_x86_64\n\n# ── 2. 编译 ──\nmake -j16                     # 第一次很久，耐心等\n\n```\n\n原书对这一段的提醒：$OUT 在 lunch 之后才有值，指向 out/target/product/<product>。如果提示 $OUT 为空，说明当前 shell 没有 source 过 envsetup 或没 lunch。"
         },
         {
           "h": "压成一张对照表",
@@ -1076,7 +1130,34 @@
           "h": "一句话带走",
           "p": "1. 车载模拟器用 sdk_car_x86_64-userdebug 目标，启动必须加 -writable-system 才能改 /system。\n\n2. remount 五步：root、disable-verity、reboot、root、remount，顺序不能乱。\n\n3. 模拟器适合逻辑与布局，性能、时序、外设类问题必须上真机。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/apps/Car/Launcher",
+          "system/priv-app/CarLauncher/CarLauncher.apk",
+          "system/priv-app/CarLauncher/",
+          "system/priv-app/CarLa"
+        ],
+        "keys": [
+          "CarLauncher",
+          "adb",
+          "CarService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root",
+          "adb disable-verity",
+          "adb reboot                   # 这一步必须重启，让 verity 关闭生效"
+        ],
+        "expect": [
+          "sdk_car_x86_64-userdebug",
+          "emulator -writable-system"
+        ],
+        "goal": "学完你能独立编出并启动一个车载模拟器，能让 /system 可写以便随时改文件，能用 Android Studio 编 APK 装进去，知道模拟器与真机的三个关键差别（性能、外设、"
+      }
     },
     {
       "id": "s11-05",
@@ -1248,11 +1329,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：AS 导入与多工具配合。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：千万不要「Open 源码根目录」。AS 会把整个树（含 out、prebuilts、第三方库）都当源码索引，索引体量爆炸，而且大量重复符号（同名类在多个模块里），跳转必然混乱。正确姿势是用 idegen 生成 ipr…\n\n合上笔记自测：先生成工程文件 之后系统里多了什么？配好命令行搜索 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：AS 导入与多工具配合。\n\n一句话记住：千万不要「Open 源码根目录」。AS 会把整个树（含 out、prebuilts、第三方库）都当源码索引，索引体量爆炸，而且大量重复符号（同名类在多个模块里），跳转必然混乱。正确姿势是用 idegen 生成 ipr…\n\n合上笔记自测：先生成工程文件 之后系统里多了什么？配好命令行搜索 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AOSP12 车载环境与模拟器搭建」，往下交「Android.bp 精讲：overrides 与…」。\n\n真实场景：读 AOSP 不是「打开一个工程按跳转」，而是「用对的工具做对的事」——AS 看逻辑、Sublime 搜全局、命令行编验证。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AOSP12 车载环境与模拟器搭建」，往下交「Android.bp 精讲：overrides 与…」。\n\n真实场景：读 AOSP 不是「打开一个工程按跳转」，而是「用对的工具做对的事」——AS 看逻辑、Sublime 搜全局、命令行编验证。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1322,7 +1403,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三种读代码方式的实际命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 方式 1：idegen 生成 AS 工程（推荐整体阅读）══\ncd <aosp 根目录>\ndevelopment/tools/idegen/idegen.sh\n# 生成 android.ipr / android.iml\n# 然后用 AS 打开 android.ipr（不要打开根目录！）\n\n# ══ 方式 2：只读单个模块（最快，适合精读一个应用）══\n# AS → New → Project from Existing Sources → 选这个目录：\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：在源码根目录直接 cscope -R 会建出巨大的索引，几十分钟起步。正确做法是 cd 到 packages/apps/Car 这样的子目录再建。"
+          "p": "这一段是「三种读代码方式的实际命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 方式 1：idegen 生成 AS 工程（推荐整体阅读）══\ncd <aosp 根目录>\ndevelopment/tools/idegen/idegen.sh\n# 生成 android.ipr / android.iml\n# 然后用 AS 打开 android.ipr（不要打开根目录！）\n\n# ══ 方式 2：只读单个模块（最快，适合精读一个应用）══\n# AS → New → Project from Existing Sources → 选这个目录：\n```\n\n原书对这一段的提醒：在源码根目录直接 cscope -R 会建出巨大的索引，几十分钟起步。正确做法是 cd 到 packages/apps/Car 这样的子目录再建。"
         },
         {
           "h": "压成一张对照表",
@@ -1336,7 +1417,33 @@
           "h": "一句话带走",
           "p": "1. 读 AOSP 用 idegen 的 ipr 或只导入单模块，绝不要直接开根目录。\n\n2. AS 只负责看结构与跳转，编译永远回终端 mm，红波浪线不可信。\n\n3. 带具体问题倒推调用链，比顺序阅读快十倍；跨模块搜索用 rg/cscope。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/apps/Car/Launcher",
+          "packages/apps/Car",
+          "frameworks/base"
+        ],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"config_homeCardModuleClasses\" packages/apps/Car frameworks/base",
+          "rg -n \"class CarLauncher\" --type java",
+          "rg -n \"setUpTaskView\\\\(\" packages/apps/Car"
+        ],
+        "expect": [
+          "idegen",
+          "android.ipr"
+        ],
+        "goal": "学完你知道三种读 AOSP 的方式（idegen 生成 AS 工程、只导入单个模块、纯 grep/cscope），各自的适用场景与代价；能配出一套「阅读在 AS、搜索用命令行、编译"
+      }
     },
     {
       "id": "s11-06",
@@ -1508,11 +1615,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：overrides 与 privileged。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：为什么拆成 android_library + android_app 两个模块？因为这样可以把「代码与资源」和「打包成 APK」分开：library 可以被其它模块（比如测试、变体）复用，app 只负责最终打包与签名…\n\n合上笔记自测：先写 library 块 之后系统里多了什么？决定是否关优化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：overrides 与 privileged。\n\n一句话记住：为什么拆成 android_library + android_app 两个模块？因为这样可以把「代码与资源」和「打包成 APK」分开：library 可以被其它模块（比如测试、变体）复用，app 只负责最终打包与签名…\n\n合上笔记自测：先写 library 块 之后系统里多了什么？决定是否关优化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Launcher 源码怎么读：AS 导入与多工具配合」，往下交「AndroidManifest 精讲：HOME…」。\n\n真实场景：CarLauncher 能被系统认可，不是因为它叫 Launcher，而是因为 bp 里那七行配置：平台签名、priv-app、覆盖旧桌面、特权白名单。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Launcher 源码怎么读：AS 导入与多工具配合」，往下交「AndroidManifest 精讲：HOME…」。\n\n真实场景：CarLauncher 能被系统认可，不是因为它叫 Launcher，而是因为 bp 里那七行配置：平台签名、priv-app、覆盖旧桌面、特权白名单。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1582,7 +1689,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「CarLauncher 的 Android.bp 逐行拆解（可作模板）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第一块：代码与资源（静态库）══\nandroid_library {\n  name: \"CarLauncher-core\",\n  platform_apis: true,              // 允许用 hide API（CarService 内部类）\n  srcs: [\"src/**/*.java\"],          // 全部 Java 源码\n  resource_dirs: [\"res\"],           // 资源在这里\n\n  static_libs: [                    // 静态依赖（会被打进 APK）\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：static_libs 与 libs 的区别是「打不打进 APK」：前者会被合进 APK，后者运行时期望系统里已有（如 android.car）。清单里能看到 android.car 同时出现在两处，就是这种混合依赖的典型写法。"
+          "p": "这一段是「CarLauncher 的 Android.bp 逐行拆解（可作模板）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第一块：代码与资源（静态库）══\nandroid_library {\n  name: \"CarLauncher-core\",\n  platform_apis: true,              // 允许用 hide API（CarService 内部类）\n  srcs: [\"src/**/*.java\"],          // 全部 Java 源码\n  resource_dirs: [\"res\"],           // 资源在这里\n\n  static_libs: [                    // 静态依赖（会被打进 APK）\n```\n\n原书对这一段的提醒：static_libs 与 libs 的区别是「打不打进 APK」：前者会被合进 APK，后者运行时期望系统里已有（如 android.car）。清单里能看到 android.car 同时出现在两处，就是这种混合依赖的典型写法。"
         },
         {
           "h": "压成一张对照表",
@@ -1596,7 +1703,21 @@
           "h": "一句话带走",
           "p": "1. CarLauncher 拆成 library + app 两块：前者载代码资源，后者负责打包签名与交付属性。\n\n2. platform_apis 管编译期、certificate 管运行期签名、privileged 管安装位置，三者缺一不可。\n\n3. overrides 顶掉旧桌面、required 指向权限白名单，这两项漏了会静默失败。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/priv-app",
+          "system/priv-app/Xxx/Xxx.apk",
+          "system/app"
+        ],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "ActivityTaskManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s11-07",
@@ -1768,11 +1889,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：HOME、distractionOptimized 与系统权限。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：三个 Activity 属性是桌面的「生存配置」。singleTask 保证只有一个实例（按多少次 Home 都是同一个）；clearTaskOnLaunch 保证从桌面点进去再回来时任务栈干净；stateNotNeeded 表示桌面不依赖保存的状态…\n\n合上笔记自测：配桌面的 intent-filter 之后系统里多了什么？按功能申请权限 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：HOME、distractionOptimized 与系统权限。\n\n一句话记住：三个 Activity 属性是桌面的「生存配置」。singleTask 保证只有一个实例（按多少次 Home 都是同一个）；clearTaskOnLaunch 保证从桌面点进去再回来时任务栈干净；stateNotNeeded 表示桌面不依赖保存的状态…\n\n合上笔记自测：配桌面的 intent-filter 之后系统里多了什么？按功能申请权限 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Android.bp 精讲：overrides 与…」，往下交「首页布局与卡片：地图、音频、天气三块拼起来」。\n\n真实场景：桌面应用和普通应用最大的区别，不在代码里，而在清单文件的那几十行：一个 HOME 类别、一个驾驶优化标记、十几个系统权限。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Android.bp 精讲：overrides 与…」，往下交「首页布局与卡片：地图、音频、天气三块拼起来」。\n\n真实场景：桌面应用和普通应用最大的区别，不在代码里，而在清单文件的那几十行：一个 HOME 类别、一个驾驶优化标记、十几个系统权限。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1842,7 +1963,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「CarLauncher 的 Manifest 关键片段（可直接作为模板）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- ══ 桌面必须具备的权限（按卡片功能裁剪）══ -->\n<uses-permission android:name=\"android.car.permission.ACCESS_CAR_PROJECTION_STATUS\"/>\n<uses-permission android:name=\"android.permission.ACTIVITY_EMBEDDING\"/>      <!-- TaskView 嵌地图 -->\n<uses-permission android:name=\"android.permission.INJECT_EVENTS\"/>            <!-- 向嵌入的任务注入触摸 -->\n<uses-permission android:name=\"android.permission.INTERNAL_SYSTEM_WINDOW\"/>\n<uses-permission android:name=\"android.permission.MANAGE_ACTIVITY_TASKS\"/>    <!-- 最近任务 -->\n<uses-permission android:name=\"android.permission.REORDER_TASKS\"/>\n<uses-permission android:name=\"android.permission.REMOVE_TASKS\"/>\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：distractionOptimized 要加在每个会显示的 Activity 上，不只是主界面。AppGridActivity 漏标的话，行车中打开应用列表会被限制。"
+          "p": "这一段是「CarLauncher 的 Manifest 关键片段（可直接作为模板）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- ══ 桌面必须具备的权限（按卡片功能裁剪）══ -->\n<uses-permission android:name=\"android.car.permission.ACCESS_CAR_PROJECTION_STATUS\"/>\n<uses-permission android:name=\"android.permission.ACTIVITY_EMBEDDING\"/>      <!-- TaskView 嵌地图 -->\n<uses-permission android:name=\"android.permission.INJECT_EVENTS\"/>            <!-- 向嵌入的任务注入触摸 -->\n<uses-permission android:name=\"android.permission.INTERNAL_SYSTEM_WINDOW\"/>\n<uses-permission android:name=\"android.permission.MANAGE_ACTIVITY_TASKS\"/>    <!-- 最近任务 -->\n<uses-permission android:name=\"android.permission.REORDER_TASKS\"/>\n<uses-permission android:name=\"android.permission.REMOVE_TASKS\"/>\n```\n\n原书对这一段的提醒：distractionOptimized 要加在每个会显示的 Activity 上，不只是主界面。AppGridActivity 漏标的话，行车中打开应用列表会被限制。"
         },
         {
           "h": "压成一张对照表",
@@ -1856,7 +1977,17 @@
           "h": "一句话带走",
           "p": "1. 桌面的身份靠 Manifest：HOME 类别 + singleTask/clearTaskOnLaunch/stateNotNeeded/resumeWhilePausing。\n\n2. 每个会显示的 Activity 都要 distractionOptimized，否则行车中被限制。\n\n3. 权限要按功能提前配齐，车机上缺权限常常是静默失败；InCallService 只取通话状态不做 UI。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarLauncher",
+          "SELinux",
+          "AppOpsService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-08",
@@ -2028,11 +2159,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：地图、音频、天气三块拼起来。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：为什么地图用 TaskView 而其它卡片用 Fragment？因为地图是「另一个应用的真实任务」，它有自己的进程、生命周期、渲染；而天气/媒体卡只是「显示数据的一段布局」。前者必须嵌入一个活的任务（TaskView），后者用 Fragment 就够了…\n\n合上笔记自测：看布局骨架 之后系统里多了什么？追初始化代码 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：地图、音频、天气三块拼起来。\n\n一句话记住：为什么地图用 TaskView 而其它卡片用 Fragment？因为地图是「另一个应用的真实任务」，它有自己的进程、生命周期、渲染；而天气/媒体卡只是「显示数据的一段布局」。前者必须嵌入一个活的任务（TaskView），后者用 Fragment 就够了…\n\n合上笔记自测：看布局骨架 之后系统里多了什么？追初始化代码 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AndroidManifest 精讲：HOME…」，往下交「TaskView：在一块屏里嵌一个活的任务」。\n\n真实场景：CarLauncher 的首页不是「一堆图标」，而是三块各司其职的卡片：一块放活的地图，一块放媒体，一块放建议。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AndroidManifest 精讲：HOME…」，往下交「TaskView：在一块屏里嵌一个活的任务」。\n\n真实场景：CarLauncher 的首页不是「一堆图标」，而是三块各司其职的卡片：一块放活的地图，一块放媒体，一块放建议。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2102,7 +2233,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「布局骨架与卡片初始化」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- ══ res/layout/car_launcher.xml（简化后的结构）══ -->\n<LinearLayout android:orientation=\"vertical\">\n    <!-- 上：地图卡，塞 TaskView 进来（不是 Fragment） -->\n    <FrameLayout\n        android:id=\"@+id/maps_card\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"0dp\"\n        android:layout_weight=\"3\" />\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：地图卡不走这套机制，它在 onCreate 里单独用 setUpTaskView(mapsCard) 塞 TaskView。所以「地图换应用」是换 TaskView 里的 Intent，「卡片换内容」是换 config 里的类名，两条路互不干扰。"
+          "p": "这一段是「布局骨架与卡片初始化」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- ══ res/layout/car_launcher.xml（简化后的结构）══ -->\n<LinearLayout android:orientation=\"vertical\">\n    <!-- 上：地图卡，塞 TaskView 进来（不是 Fragment） -->\n    <FrameLayout\n        android:id=\"@+id/maps_card\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"0dp\"\n        android:layout_weight=\"3\" />\n```\n\n原书对这一段的提醒：地图卡不走这套机制，它在 onCreate 里单独用 setUpTaskView(mapsCard) 塞 TaskView。所以「地图换应用」是换 TaskView 里的 Intent，「卡片换内容」是换 config 里的类名，两条路互不干扰。"
         },
         {
           "h": "压成一张对照表",
@@ -2116,7 +2247,17 @@
           "h": "一句话带走",
           "p": "1. 首页是三个插槽：maps_card 塞 TaskView（活任务），top/bottom 塞 Fragment（卡片模块）。\n\n2. 卡片由 config_homeCardModuleClasses 反射加载，换卡片不用改主代码。\n\n3. 多窗口下要换布局去掉地图卡（CTS 兼容性），尺寸用权重适配多分辨率。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarLauncher",
+          "SystemServer",
+          "Binder"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-09",
@@ -2304,11 +2445,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：在一块屏里嵌一个活的任务。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：TaskView 不是「把别人的界面截图贴上来」，是真把那个 Activity 的任务搬进了一个子窗口。所以里面的 App 完全活着：能响应点击、能自己刷新、能播放导航语音。这也是它和「截一张地图当背景」的本质区别——用户能真的在里面规划路线。\n\n合上笔记自测：先留一块容器 之后系统里多了什么？等 onInitialized 再… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：在一块屏里嵌一个活的任务。\n\n一句话记住：TaskView 不是「把别人的界面截图贴上来」，是真把那个 Activity 的任务搬进了一个子窗口。所以里面的 App 完全活着：能响应点击、能自己刷新、能播放导航语音。这也是它和「截一张地图当背景」的本质区别——用户能真的在里面规划路线。\n\n合上笔记自测：先留一块容器 之后系统里多了什么？等 onInitialized 再… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「首页布局与卡片：地图、音频、天气三块拼起来」，往下交「TaskViewManager 与 ShellTa…」。\n\n真实场景：桌面上的地图卡不是一张图片，也不是一个 View，而是「另一个 App 的整个 Activity 被搬进了你的界面里」——TaskView 就是这扇窗户。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「首页布局与卡片：地图、音频、天气三块拼起来」，往下交「TaskViewManager 与 ShellTa…」。\n\n真实场景：桌面上的地图卡不是一张图片，也不是一个 View，而是「另一个 App 的整个 Activity 被搬进了你的界面里」——TaskView 就是这扇窗户。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -2384,7 +2525,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「CarLauncher 里的两段关键代码（真实源码精讲）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 建立 TaskView，并把它塞进 maps_card 容器 ══\nprivate void setUpTaskView(ViewGroup parent) {\n    mTaskViewManager = new TaskViewManager(this,\n            new HandlerExecutor(getMainThreadHandler()));\n    // 异步创建：回调回来才算拿到实例\n    mTaskViewManager.createTaskView(taskView -> {\n        taskView.setListener(getMainExecutor(), mTaskViewListener);\n        parent.addView(taskView);   // 把「窗户」装到墙上\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段代码有个容易被忽略的细节：onResume 里的重新启动条件是 mFocused && mTaskViewTaskId == INVALID_TASK_ID。为什么需要 mFocused？因为桌面退到后台时不该去拉地图，那会白占一个前台进程。为什么需要判 INVALID_TASK_ID？因为地图 App 可能在桌面在后台时崩溃，回到前台必须能自愈。两个条件缺一个，线上就会出「地图卡常年黑屏，重启车机才好」的疑难 bug。"
+          "p": "这一段是「CarLauncher 里的两段关键代码（真实源码精讲）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 建立 TaskView，并把它塞进 maps_card 容器 ══\nprivate void setUpTaskView(ViewGroup parent) {\n    mTaskViewManager = new TaskViewManager(this,\n            new HandlerExecutor(getMainThreadHandler()));\n    // 异步创建：回调回来才算拿到实例\n    mTaskViewManager.createTaskView(taskView -> {\n        taskView.setListener(getMainExecutor(), mTaskViewListener);\n        parent.addView(taskView);   // 把「窗户」装到墙上\n```\n\n原书对这一段的提醒：这段代码有个容易被忽略的细节：onResume 里的重新启动条件是 mFocused && mTaskViewTaskId == INVALID_TASK_ID。为什么需要 mFocused？因为桌面退到后台时不该去拉地图，那会白占一个前台进程。为什么需要判 INVALID_TASK_ID？因为地图 App 可能在桌面在后台时崩溃，回到前台必须能自愈。两个条件缺一个，线上就会出「地图卡常年黑屏，重启车机才好」的疑难 bug。"
         },
         {
           "h": "压成一张对照表",
@@ -2398,7 +2539,18 @@
           "h": "一句话带走",
           "p": "1. TaskView 是把另一个 App 的活任务嵌进你的界面，不是截图；必须由 TaskViewFactory 创建，不能用 new。\n\n2. 启动目标 App 用 TaskView.startActivity 配 PendingIntent，且必须 setTaskAlwaysOnTop(true)，否则全屏盖住桌面。\n\n3. 触摸要通靠 PRIVATE_FLAG_TRUSTED_OVERLAY + FLAG_NOT_TOUCH_MODAL；用完要 release()，还要在 onResume 里做崩溃自愈。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "TaskViewManager",
+          "CarLauncher",
+          "ShellTaskOrganizer",
+          "ActivityTaskManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-10",
@@ -2575,11 +2727,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：TaskViewManager 与 ShellTaskOrganizer。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：initWmShell() 六步的顺序不能乱：建 Organizer → 建事务池 → 挂全屏监听 → 装启动窗口控制器 → registerOrganizer 报到 → 拿工厂。事务池要先于监听器（监听器依赖它）…\n\n合上笔记自测：建 Organizer 之后系统里多了什么？装启动窗口控制器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：TaskViewManager 与 ShellTaskOrganizer。\n\n一句话记住：initWmShell() 六步的顺序不能乱：建 Organizer → 建事务池 → 挂全屏监听 → 装启动窗口控制器 → registerOrganizer 报到 → 拿工厂。事务池要先于监听器（监听器依赖它）…\n\n合上笔记自测：建 Organizer 之后系统里多了什么？装启动窗口控制器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「TaskView：在一块屏里嵌一个活的任务」，往下交「HomeCardModule：反射加载卡片的机制」。\n\n真实场景：TaskView 之所以能「嵌一个活任务」，是因为有人在系统里替它办了一张「任务管理员」的证——那张证就是 ShellTaskOrganizer。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「TaskView：在一块屏里嵌一个活的任务」，往下交「HomeCardModule：反射加载卡片的机制」。\n\n真实场景：TaskView 之所以能「嵌一个活任务」，是因为有人在系统里替它办了一张「任务管理员」的证——那张证就是 ShellTaskOrganizer。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2649,7 +2801,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「initWmShell 全文（每一步都标注了为什么）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate TaskViewFactory initWmShell() {\n    // ① 任务组织者：所有任务回调的入口\n    ShellTaskOrganizer taskOrganizer = new ShellTaskOrganizer(mExecutor, mContext);\n\n    // ② 事务池：窗口变化复用 Transaction，避免 GC 抖动\n    TransactionPool transactionPool = new TransactionPool();\n\n    // ③ 全屏任务监听器：任务出现时建 leash、定尺寸\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：观察第 ⑤ 步：registerOrganizer 返回的是「注册这一刻系统里已经存在的任务快照」，不是事件流。所以清扫只能做一次，之后新出现的任务靠 FullscreenTaskListener 的回调处理。这个「快照 + 事件」的组合是理解所有 Organizer 类 API 的通用思路，WindowManager 里到处是这种设计。"
+          "p": "这一段是「initWmShell 全文（每一步都标注了为什么）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate TaskViewFactory initWmShell() {\n    // ① 任务组织者：所有任务回调的入口\n    ShellTaskOrganizer taskOrganizer = new ShellTaskOrganizer(mExecutor, mContext);\n\n    // ② 事务池：窗口变化复用 Transaction，避免 GC 抖动\n    TransactionPool transactionPool = new TransactionPool();\n\n    // ③ 全屏任务监听器：任务出现时建 leash、定尺寸\n```\n\n原书对这一段的提醒：观察第 ⑤ 步：registerOrganizer 返回的是「注册这一刻系统里已经存在的任务快照」，不是事件流。所以清扫只能做一次，之后新出现的任务靠 FullscreenTaskListener 的回调处理。这个「快照 + 事件」的组合是理解所有 Organizer 类 API 的通用思路，WindowManager 里到处是这种设计。"
         },
         {
           "h": "压成一张对照表",
@@ -2663,7 +2815,20 @@
           "h": "一句话带走",
           "p": "1. TaskViewManager 的核心是 initWmShell 六步：Organizer、事务池、全屏监听、启动窗口、注册报到、导出工厂，顺序不能乱。\n\n2. registerOrganizer 返回已存在任务的快照，配合 windowingMode == MULTI_WINDOW 清扫野任务是防泄漏关键。\n\n3. 这套类属于 platform_apis 的 hide API，只有系统签名 + WindowManager-Shell 依赖才能用，普通 App 搬不动。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/apps/Car/Launcher"
+        ],
+        "keys": [
+          "ShellTaskOrganizer",
+          "TaskViewManager",
+          "TaskOrganizerController",
+          "Stage"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s11-11",
@@ -2850,11 +3015,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：反射加载卡片的机制。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：反射 + 配置数组是这个设计的全部精髓。CarLauncher 完全不知道有哪些卡，它只做四件事：读数组、反射建实例、调 getCardResId 找位置、把 getCardView 返回的 Fragment replace 进去…\n\n合上笔记自测：布局里留孔位 之后系统里多了什么？注入 ViewModel 作用域 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：反射加载卡片的机制。\n\n一句话记住：反射 + 配置数组是这个设计的全部精髓。CarLauncher 完全不知道有哪些卡，它只做四件事：读数组、反射建实例、调 getCardResId 找位置、把 getCardView 返回的 Fragment replace 进去…\n\n合上笔记自测：布局里留孔位 之后系统里多了什么？注入 ViewModel 作用域 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「TaskViewManager 与 ShellTa…」，往下交「AppGridActivity：全部应用列表怎么排」。\n\n真实场景：首页的「天气」「音乐」两张卡不是硬编码的 Fragment，而是从一份 XML 类名数组里读出来、反射 newInstance 出来的——想加一张卡，改一行 XML 就够。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「TaskViewManager 与 ShellTa…」，往下交「AppGridActivity：全部应用列表怎么排」。\n\n真实场景：首页的「天气」「音乐」两张卡不是硬编码的 Fragment，而是从一份 XML 类名数组里读出来、反射 newInstance 出来的——想加一张卡，改一行 XML 就够。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -2930,7 +3095,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「initializeCards 全文 + 配置数组」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ res/values/config.xml：插件清单 ══\n<string-array name=\"config_homeCardModuleClasses\" translatable=\"false\">\n    <item>com.android.car.carlauncher.homescreen.assistive.AssistiveCard</item>\n    <item>com.android.car.carlauncher.homescreen.audio.AudioCard</item>\n</string-array>\n\n// ══ CarLauncher.initializeCards：反射 + 落位 ══\nprivate void initializeCards() {\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：把 HomeCardFragment 一起看会更透：它把 content 分三种类型（DESCRIPTIVE_TEXT / DESCRIPTIVE_TEXT_WITH_CONTROLS / TEXT_BLOCK），每种对应一套 ViewStub 延迟 inflate 的布局。也就是说「加卡片」其实有两层自由：一层是加一张全新的卡（实现 Module），一层是改卡片里显示什么（返回不同的 CardContent）。前者改配置，后者只改 Presenter 的返回值。"
+          "p": "这一段是「initializeCards 全文 + 配置数组」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ res/values/config.xml：插件清单 ══\n<string-array name=\"config_homeCardModuleClasses\" translatable=\"false\">\n    <item>com.android.car.carlauncher.homescreen.assistive.AssistiveCard</item>\n    <item>com.android.car.carlauncher.homescreen.audio.AudioCard</item>\n</string-array>\n\n// ══ CarLauncher.initializeCards：反射 + 落位 ══\nprivate void initializeCards() {\n```\n\n原书对这一段的提醒：把 HomeCardFragment 一起看会更透：它把 content 分三种类型（DESCRIPTIVE_TEXT / DESCRIPTIVE_TEXT_WITH_CONTROLS / TEXT_BLOCK），每种对应一套 ViewStub 延迟 inflate 的布局。也就是说「加卡片」其实有两层自由：一层是加一张全新的卡（实现 Module），一层是改卡片里显示什么（返回不同的 CardContent）。前者改配置，后者只改 Presenter 的返回值。"
         },
         {
           "h": "压成一张对照表",
@@ -2944,7 +3109,17 @@
           "h": "一句话带走",
           "p": "1. 卡片是配置驱动的：config.xml 存类名 → 反射 newInstance → 注入 ViewModelProvider → FragmentTransaction.replace。\n\n2. 反射包了 try-catch 只打 warning 是刻意容错，坏一张卡不能拖垮整个桌面；ViewModelProvider 必须在 replace 前注入。\n\n3. 加卡片的正确姿势是改配置 + 实现接口，宿主代码零改动；车型差异可以用 RRO overlay 换 config，连 APK 都不用重编。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarLauncher",
+          "CarService",
+          "CarPropertyService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-12",
@@ -3141,11 +3316,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：全部应用列表怎么排。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：onCreate 的顺序是有硬依赖的，抄错一行就 NPE。mCar = Car.createCar(this, listener) 要早（后面依赖 Car 服务）…\n\n合上笔记自测：解析 Mode 之后系统里多了什么？onStart 注册并连接 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：全部应用列表怎么排。\n\n一句话记住：onCreate 的顺序是有硬依赖的，抄错一行就 NPE。mCar = Car.createCar(this, listener) 要早（后面依赖 Car 服务）…\n\n合上笔记自测：解析 Mode 之后系统里多了什么？onStart 注册并连接 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HomeCardModule：反射加载卡片的机制」，往下交「AppLauncherUtils：应用清单怎么筛出来」。\n\n真实场景：首页往下滑是「所有应用」，那一屏不是静态列表——它会根据「车在不在开」自动把不安全的 App 标灰、锁死。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HomeCardModule：反射加载卡片的机制」，往下交「AppLauncherUtils：应用清单怎么筛出来」。\n\n真实场景：首页往下滑是「所有应用」，那一屏不是静态列表——它会根据「车在不在开」自动把不安全的 App 标灰、锁死。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 8 步",
@@ -3227,7 +3402,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「ServiceConnection 与 onCreate 的真实顺序」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ onCreate：注意每一步的先后依赖 ══\nprotected void onCreate(Bundle savedInstanceState) {\n    super.onCreate(savedInstanceState);\n    mColumnNumber = getResources().getInteger(R.integer.car_app_selector_column_number);\n    mPackageManager = getPackageManager();\n    mUsageStatsManager = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);\n    mCar = Car.createCar(this, mCarConnectionListener);   // ① 先建连接对象\n    mHiddenApps.addAll(Arrays.asList(\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：源码里 onStop() 的第一行调用的是 super.onPause() 而不是 super.onStop()——这是 AOSP 自己的小瑕疵，会导致 onPause 在某些路径被跳过一次。读源码时要能识别这类「官方代码也有 bug」的情况，不要无脑照抄。面试里能指出这一点，说明你真的逐行读过，不是抄的博客。"
+          "p": "这一段是「ServiceConnection 与 onCreate 的真实顺序」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ onCreate：注意每一步的先后依赖 ══\nprotected void onCreate(Bundle savedInstanceState) {\n    super.onCreate(savedInstanceState);\n    mColumnNumber = getResources().getInteger(R.integer.car_app_selector_column_number);\n    mPackageManager = getPackageManager();\n    mUsageStatsManager = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);\n    mCar = Car.createCar(this, mCarConnectionListener);   // ① 先建连接对象\n    mHiddenApps.addAll(Arrays.asList(\n```\n\n原书对这一段的提醒：源码里 onStop() 的第一行调用的是 super.onPause() 而不是 super.onStop()——这是 AOSP 自己的小瑕疵，会导致 onPause 在某些路径被跳过一次。读源码时要能识别这类「官方代码也有 bug」的情况，不要无脑照抄。面试里能指出这一点，说明你真的逐行读过，不是抄的博客。"
         },
         {
           "h": "压成一张对照表",
@@ -3241,7 +3416,17 @@
           "h": "一句话带走",
           "p": "1. AppGridActivity 的初始化有严格顺序：建 Car 连接 → setContentView → 建 Adapter → setAdapter → connect，错一步就 NPE。\n\n2. DO（分心优化）状态从 CarUxRestrictionsManager 出发，经 Adapter 的 boolean 下发到每个 item，行驶中自动锁住不安全应用。\n\n3. 「最近使用」靠 SpanSizeLookup + ViewType 实现占满整行，列表刷新有 onResume / 包广播 / DO 变化三个触发点。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ActivityTaskManagerService",
+          "ActivityThread",
+          "ActivityRecord"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-13",
@@ -3418,11 +3603,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：应用清单怎么筛出来。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：筛选来源是两套、不是一套。可用应用来自 LauncherApps.getActivityList（有桌面入口的 Activity），媒体源来自 queryIntentServices(MediaBrowserService)。很多车机应用两者都有…\n\n合上笔记自测：先做空值防御 之后系统里多了什么？过一遍准入规则 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：应用清单怎么筛出来。\n\n一句话记住：筛选来源是两套、不是一套。可用应用来自 LauncherApps.getActivityList（有桌面入口的 Activity），媒体源来自 queryIntentServices(MediaBrowserService)。很多车机应用两者都有…\n\n合上笔记自测：先做空值防御 之后系统里多了什么？过一遍准入规则 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AppGridActivity：全部应用列表怎么排」，往下交「RecentApps：最近任务那一行」。\n\n真实场景：桌面上能看到哪些应用，不是问 PackageManager「装了啥」这么简单——它筛的是「能启动的 Activity」加「能播的媒体服务」，两套来源合并成一张清单。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AppGridActivity：全部应用列表怎么排」，往下交「RecentApps：最近任务那一行」。\n\n真实场景：桌面上能看到哪些应用，不是问 PackageManager「装了啥」这么简单——它筛的是「能启动的 Activity」加「能播的媒体服务」，两套来源合并成一张清单。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3492,7 +3677,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「getLauncherApps 主干 + 两个启动回调的差异」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nstatic LauncherAppsInfo getLauncherApps(\n        Set<String> appsToHide,            // 黑名单：完全不显示\n        Set<String> customMediaComponents, // 已被自家 App 入口代表的媒体源\n        @AppTypes int appTypes,            // 位掩码：1=应用 2=媒体源\n        boolean openMediaCenter,\n        LauncherApps launcherApps,\n        CarPackageManager carPackageManager,\n        PackageManager packageManager,\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：注意 shouldAddToLaunchables 里媒体服务那条特殊规则：如果这个媒体源在 customMediaComponents 里，而当前又要显示可启动应用，就把它排除掉。原因很实在——一个音乐 App 既有桌面图标又有媒体服务，两条都显示会让用户看到两个「酷狗」，非常困惑。车厂的做法是只留 App 入口，媒体服务靠 App 内部播放来激活。"
+          "p": "这一段是「getLauncherApps 主干 + 两个启动回调的差异」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nstatic LauncherAppsInfo getLauncherApps(\n        Set<String> appsToHide,            // 黑名单：完全不显示\n        Set<String> customMediaComponents, // 已被自家 App 入口代表的媒体源\n        @AppTypes int appTypes,            // 位掩码：1=应用 2=媒体源\n        boolean openMediaCenter,\n        LauncherApps launcherApps,\n        CarPackageManager carPackageManager,\n        PackageManager packageManager,\n```\n\n原书对这一段的提醒：注意 shouldAddToLaunchables 里媒体服务那条特殊规则：如果这个媒体源在 customMediaComponents 里，而当前又要显示可启动应用，就把它排除掉。原因很实在——一个音乐 App 既有桌面图标又有媒体服务，两条都显示会让用户看到两个「酷狗」，非常困惑。车厂的做法是只留 App 入口，媒体服务靠 App 内部播放来激活。"
         },
         {
           "h": "压成一张对照表",
@@ -3506,7 +3691,17 @@
           "h": "一句话带走",
           "p": "1. 应用清单来自两套来源：LauncherApps 的可启动 Activity + queryIntentServices 的媒体服务，都包装成 AppMetaData。\n\n2. 媒体服务的 DO 固定为 true、短按是切全车媒体源并关闭、长按才打开 App；Activity 的 DO 要实时问 CarPackageManager。\n\n3. 车机启动必须 setLaunchDisplayId，否则多屏车型上应用会跑到别的屏，表现为「点了没反应」。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "LauncherApps",
+          "CarLauncher",
+          "PackageManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-14",
@@ -3692,11 +3887,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：最近任务那一行。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：数据源是 UsageStats，不是任务栈。所以「最近使用」反映的是「你这一年用过什么」，跟你刚才按没按返回键没关系。这带来两个真实行为：刚装的应用第一次不会出现（还没用够），一年前用过、之后没碰的应用会消失（超出窗口）。\n\n合上笔记自测：查一年的统计 之后系统里多了什么？逐个过三层过滤 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：最近任务那一行。\n\n一句话记住：数据源是 UsageStats，不是任务栈。所以「最近使用」反映的是「你这一年用过什么」，跟你刚才按没按返回键没关系。这带来两个真实行为：刚装的应用第一次不会出现（还没用够），一年前用过、之后没碰的应用会消失（超出窗口）。\n\n合上笔记自测：查一年的统计 之后系统里多了什么？逐个过三层过滤 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AppLauncherUtils：应用清单怎么筛出来」，往下交「定制实战：改背景、加卡片、换布局」。\n\n真实场景：全部应用列表最上面那一行「最近使用」，数据不是从任务栈来的，而是从系统埋了一年的使用统计里挖出来的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AppLauncherUtils：应用清单怎么筛出来」，往下交「定制实战：改背景、加卡片、换布局」。\n\n真实场景：全部应用列表最上面那一行「最近使用」，数据不是从任务栈来的，而是从系统埋了一年的使用统计里挖出来的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3772,7 +3967,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「getMostRecentApps：三层过滤 + 去重」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate List<AppMetaData> getMostRecentApps(LauncherAppsInfo appsInfo) {\n    ArrayList<AppMetaData> apps = new ArrayList<>();\n    if (appsInfo.isEmpty()) return apps;\n\n    // ① 查最近一年的使用统计（不是任务栈！）\n    List<UsageStats> stats = mUsageStatsManager.queryUsageStats(\n            UsageStatsManager.INTERVAL_YEARLY,\n            System.currentTimeMillis() - DateUtils.YEAR_IN_MILLIS,\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：源码里有一条 TODO(b/136222320) 值得注意：UsageStats 是按包统计的，但一个包可能有多个媒体服务，所以这里拿不到「哪个服务被用过」，只能取包里第一个媒体源。这是已知限制，AOSP 自己也没解决。读源码时看到 TODO 不要跳过——它往往标出了这类设计的真实边界，面试里说出来就是加分项。"
+          "p": "这一段是「getMostRecentApps：三层过滤 + 去重」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nprivate List<AppMetaData> getMostRecentApps(LauncherAppsInfo appsInfo) {\n    ArrayList<AppMetaData> apps = new ArrayList<>();\n    if (appsInfo.isEmpty()) return apps;\n\n    // ① 查最近一年的使用统计（不是任务栈！）\n    List<UsageStats> stats = mUsageStatsManager.queryUsageStats(\n            UsageStatsManager.INTERVAL_YEARLY,\n            System.currentTimeMillis() - DateUtils.YEAR_IN_MILLIS,\n```\n\n原书对这一段的提醒：源码里有一条 TODO(b/136222320) 值得注意：UsageStats 是按包统计的，但一个包可能有多个媒体服务，所以这里拿不到「哪个服务被用过」，只能取包里第一个媒体源。这是已知限制，AOSP 自己也没解决。读源码时看到 TODO 不要跳过——它往往标出了这类设计的真实边界，面试里说出来就是加分项。"
         },
         {
           "h": "压成一张对照表",
@@ -3786,7 +3981,17 @@
           "h": "一句话带走",
           "p": "1. 最近使用来自 UsageStats 的一年统计并降序排，不是任务栈；新装应用不会立刻出现，老应用会过期消失。\n\n2. 四层过滤：跳过自己、跳过纯后台、跳过无桌面入口（媒体服务免检后两条）、去重防跨年重复。\n\n3. 跨整行靠 SpanSizeLookup + ViewType + 稳定 itemId 三处配合；ViewHolder 用 weightSum 均分并补空 View 防变形。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ShellTaskOrganizer",
+          "TaskViewManager",
+          "TaskOrganizerController"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-15",
@@ -3963,11 +4168,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：改背景、加卡片、换布局。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：改布局前先看懂三块的约束关系。top_card 与 bottom_card 左右并列（top 的右边接 bottom 的左边），两者底部都接 maps_card 顶部，maps_card 铺满底部并到底。想改「左窄右宽」…\n\n合上笔记自测：先找色值与尺寸 之后系统里多了什么？同步改多窗口布局 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：改背景、加卡片、换布局。\n\n一句话记住：改布局前先看懂三块的约束关系。top_card 与 bottom_card 左右并列（top 的右边接 bottom 的左边），两者底部都接 maps_card 顶部，maps_card 铺满底部并到底。想改「左窄右宽」…\n\n合上笔记自测：先找色值与尺寸 之后系统里多了什么？同步改多窗口布局 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「RecentApps：最近任务那一行」，往下交「单独编译、全量整合、起模拟器验证」。\n\n真实场景：定制车机桌面，90% 的需求都能收成三件事：改颜色尺寸、加一张卡、调布局分块。真正难的不是改，是知道「改在哪里才不会影响别的车型」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「RecentApps：最近任务那一行」，往下交「单独编译、全量整合、起模拟器验证」。\n\n真实场景：定制车机桌面，90% 的需求都能收成三件事：改颜色尺寸、加一张卡、调布局分块。真正难的不是改，是知道「改在哪里才不会影响别的车型」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4037,7 +4242,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三块布局的真实结构与 overlayable 的用法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- ══ car_launcher.xml：三块区域的约束关系 ══ -->\n<androidx.constraintlayout.widget.ConstraintLayout\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"#00f\">          <!-- ← 想改背景，别写死在这里 -->\n\n    <!-- 左上：天气卡 -->\n    <com.android.car.ui.FocusArea\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：资料里的源码把 android:background 直接写死成 #00f（蓝色），是为了录制时一眼看出「我改的就是这里」。生产代码千万别这么写：写死色值既不能 overlay，也会在深色/浅色主题切换时失效。这就是「教学代码」和「生产代码」的区别，读别人代码时要能分辨哪些是演示用的临时改动。"
+          "p": "这一段是「三块布局的真实结构与 overlayable 的用法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- ══ car_launcher.xml：三块区域的约束关系 ══ -->\n<androidx.constraintlayout.widget.ConstraintLayout\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"#00f\">          <!-- ← 想改背景，别写死在这里 -->\n\n    <!-- 左上：天气卡 -->\n    <com.android.car.ui.FocusArea\n```\n\n原书对这一段的提醒：资料里的源码把 android:background 直接写死成 #00f（蓝色），是为了录制时一眼看出「我改的就是这里」。生产代码千万别这么写：写死色值既不能 overlay，也会在深色/浅色主题切换时失效。这就是「教学代码」和「生产代码」的区别，读别人代码时要能分辨哪些是演示用的临时改动。"
         },
         {
           "h": "压成一张对照表",
@@ -4051,7 +4256,17 @@
           "h": "一句话带走",
           "p": "1. 三块布局靠约束链组织（上两块左右并列、下块地图），改比例动 constraintWidth_percent，别写死 dp。\n\n2. 视觉定制一律走 colors/dimens 资源并在 overlayable.xml 登记，才能做车型 RRO 差异化；写死色值等于放弃定制能力。\n\n3. 加卡片三步：容器 id → 实现 HomeCardModule → 加进 config 数组；改布局要同时覆盖多窗口那份。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "ActivityTaskManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s11-16",
@@ -4238,11 +4453,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：单独编译、全量整合、起模拟器验证。\n\nCar Launcher 是车载第一屏：它同时受 Launcher 自身逻辑与 CarService 的乘员/驾驶状态约束。动手前先搞清「哪一层决定能不能显示」，否则改完只在某种挡位下生效。\n\n一句话记住：Android.bp 分两段是关键设计。android_library（CarLauncher-core）承载所有 java 与 res，android_app（CarLauncher）只做打包与安装属性…\n\n合上笔记自测：初始化编译环境 之后系统里多了什么？全量整合进镜像 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：单独编译、全量整合、起模拟器验证。\n\n一句话记住：Android.bp 分两段是关键设计。android_library（CarLauncher-core）承载所有 java 与 res，android_app（CarLauncher）只做打包与安装属性…\n\n合上笔记自测：初始化编译环境 之后系统里多了什么？全量整合进镜像 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「定制实战：改背景、加卡片、换布局」，往下交这一阶段的收尾。\n\n真实场景：改完 Launcher 到看见效果，中间隔着一整套编译链路：单独编模块、整合进系统、烧进模拟器。少走一步，你看到的都是旧画面。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「定制实战：改背景、加卡片、换布局」，往下交这一阶段的收尾。\n\n真实场景：改完 Launcher 到看见效果，中间隔着一整套编译链路：单独编模块、整合进系统、烧进模拟器。少走一步，你看到的都是旧画面。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -4318,7 +4533,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Android.bp 逐行 + 完整编译命令链」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第一段：library，承载代码与资源 ══\nandroid_library {\n  name: \"CarLauncher-core\",\n  platform_apis: true,              // 允许用 hide API\n  srcs: [\"src/**/*.java\"],\n  resource_dirs: [\"res\"],\n  static_libs: [\n      \"androidx-constraintlayout_constraintlayout-solver\",\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：注意 resource_dirs: [] 这一行——app 段空着，因为资源在 library 段已经编过。如果在这里又写 res，会出现「资源重复定义」或者两个 R 类打架的诡异编译错误。Soong 的 library + app 拆分不是风格问题，是必须理解的依赖边界：library 产 R 与 jar，app 只负责打包签名的最后一公里。"
+          "p": "这一段是「Android.bp 逐行 + 完整编译命令链」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第一段：library，承载代码与资源 ══\nandroid_library {\n  name: \"CarLauncher-core\",\n  platform_apis: true,              // 允许用 hide API\n  srcs: [\"src/**/*.java\"],\n  resource_dirs: [\"res\"],\n  static_libs: [\n      \"androidx-constraintlayout_constraintlayout-solver\",\n```\n\n原书对这一段的提醒：注意 resource_dirs: [] 这一行——app 段空着，因为资源在 library 段已经编过。如果在这里又写 res，会出现「资源重复定义」或者两个 R 类打架的诡异编译错误。Soong 的 library + app 拆分不是风格问题，是必须理解的依赖边界：library 产 R 与 jar，app 只负责打包签名的最后一公里。"
         },
         {
           "h": "压成一张对照表",
@@ -4332,7 +4547,35 @@
           "h": "一句话带走",
           "p": "1. Android.bp 拆 library + app 两段：library 编代码资源，app 管签名、安装路径、overrides 抢 HOME，app 段 resource_dirs 要留空。\n\n2. 改系统应用必须走 mm 快速验证 → m 整合 → emulator 启动；adb install 会被 priv-app 旧版本顶掉。\n\n3. lunch 用 sdk_car_x86_64-userdebug；首次全量编译对内存/磁盘/swap 要求很高，内存不足表现为随机编译失败。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/priv-app",
+          "packages/apps/Car/Launcher",
+          "system/priv-app/CarLauncher/CarLauncher.apk",
+          "system/priv-app/CarLauncher/",
+          "packages/apps/Ca"
+        ],
+        "keys": [
+          "CarLauncher",
+          "adb",
+          "Soong"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb root && adb remount",
+          "adb push $OUT/system/priv-app/CarLauncher/CarLauncher.apk \\",
+          "adb reboot"
+        ],
+        "expect": [
+          "android_library / android_app",
+          "overrides"
+        ],
+        "goal": "能读懂 CarLauncher 的 Android.bp（library + app 两段、overrides、privileged、certificate）；能走通「mm 单编 "
+      }
     }
   ]
 }

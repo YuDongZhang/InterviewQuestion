@@ -225,11 +225,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：内核 OOM Killer 在 Android 上不够用。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：分工是「策略 vs 兜底」：lmkd 负责按重要性主动杀进程（策略），内核 OOM Killer 只在极端情况下兜底。二者不是替代关系，是主备关系。\n\n合上笔记自测：先看内核能做什么 之后系统里多了什么？看新方案 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：内核 OOM Killer 在 Android 上不够用。\n\n一句话记住：分工是「策略 vs 兜底」：lmkd 负责按重要性主动杀进程（策略），内核 OOM Killer 只在极端情况下兜底。二者不是替代关系，是主备关系。\n\n合上笔记自测：先看内核能做什么 之后系统里多了什么？看新方案 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「PSI：把「卡住了」变成可读的四个数字」。\n\n真实场景：Linux 有自己的 OOM Killer，但 Android 不用它做主要裁决——因为它不知道「哪个进程对用户更重要」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「PSI：把「卡住了」变成可读的四个数字」。\n\n真实场景：Linux 有自己的 OOM Killer，但 Android 不用它做主要裁决——因为它不知道「哪个进程对用户更重要」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -299,7 +299,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从驱动到 PSI 的演进（原书 P185–P187）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n早期（Android < 10）\n  kernel driver: lowmemorykiller\n  依据 minfree 阈值 + oom_score_adj 分档\n  问题：余量低 != 真的卡（page cache 可回收）\n\nAndroid 10+\n  userspace: /system/bin/lmkd\n  读写 /proc、cgroup，主动 kill\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：面试里最容易答错的是「lmkd 就是内核驱动」。Android 12 上它是用户态进程，靠 PSI 感知压力。记住这条时间线，能立刻区分「背过旧资料」与「真读过新代码」。"
+          "p": "这一段是「从驱动到 PSI 的演进（原书 P185–P187）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n早期（Android < 10）\n  kernel driver: lowmemorykiller\n  依据 minfree 阈值 + oom_score_adj 分档\n  问题：余量低 != 真的卡（page cache 可回收）\n\nAndroid 10+\n  userspace: /system/bin/lmkd\n  读写 /proc、cgroup，主动 kill\n```\n\n原书对这一段的提醒：面试里最容易答错的是「lmkd 就是内核驱动」。Android 12 上它是用户态进程，靠 PSI 感知压力。记住这条时间线，能立刻区分「背过旧资料」与「真读过新代码」。"
         },
         {
           "h": "压成一张对照表",
@@ -313,7 +313,19 @@
           "h": "一句话带走",
           "p": "1. lmkd 是用户态守护进程，Android 12 起基于 PSI。\n\n2. 它负责「有判断力的杀」，OOM Killer 只是兜底。\n\n3. 判据从「剩余多少」变成「有没有人在等」。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/bin/lmkd"
+        ],
+        "keys": [
+          "lmkd",
+          "PSI",
+          "ProcessList"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s21-02",
@@ -484,11 +496,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把「卡住了」变成可读的四个数字。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：some 与 full 的区别是「部分等」与「全部等」：some 在轻度压力下就会涨，full 只有整个系统几乎停摆才涨。lmkd 用 some 触发一般查杀、用 full 判断危急。\n\n合上笔记自测：先读原始文件 之后系统里多了什么？看怎么注册触发 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把「卡住了」变成可读的四个数字。\n\n一句话记住：some 与 full 的区别是「部分等」与「全部等」：some 在轻度压力下就会涨，full 只有整个系统几乎停摆才涨。lmkd 用 some 触发一般查杀、用 full 判断危急。\n\n合上笔记自测：先读原始文件 之后系统里多了什么？看怎么注册触发 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「为什么需要 lmkd：内核 OOM Killer …」，往下交「LMKD 的设计原则：不杀该活的，只在该杀时杀」。\n\n真实场景：/proc/pressure/memory 里有四个数字：avg10、avg60、avg300、total。它们决定了系统该不该开始杀进程。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「为什么需要 lmkd：内核 OOM Killer …」，往下交「LMKD 的设计原则：不杀该活的，只在该杀时杀」。\n\n真实场景：/proc/pressure/memory 里有四个数字：avg10、avg60、avg300、total。它们决定了系统该不该开始杀进程。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -558,7 +570,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「PSI 格式与 lmkd 的注册方式（原书 P187–P189、P198）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n$ cat /proc/pressure/memory\nsome  avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull  avg10=0.00 avg60=0.00 avg300=0.00 total=0\n\n# 字段含义\nsome   至少一个任务因等内存停住的时间占比\nfull   所有可运行任务都因等内存停住的时间占比\navg10/60/300  指数加权平均（10s / 60s / 300s）\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：关键认知：PSI 是「写参数、等通知」的机制，不是「读数值、自己判断」。lmkd 把阈值写进内核，内核到点唤醒它——所以调 ro.lmk.* 就能改变灵敏度的根源就在这里。"
+          "p": "这一段是「PSI 格式与 lmkd 的注册方式（原书 P187–P189、P198）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n$ cat /proc/pressure/memory\nsome  avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull  avg10=0.00 avg60=0.00 avg300=0.00 total=0\n\n# 字段含义\nsome   至少一个任务因等内存停住的时间占比\nfull   所有可运行任务都因等内存停住的时间占比\navg10/60/300  指数加权平均（10s / 60s / 300s）\n```\n\n原书对这一段的提醒：关键认知：PSI 是「写参数、等通知」的机制，不是「读数值、自己判断」。lmkd 把阈值写进内核，内核到点唤醒它——所以调 ro.lmk.* 就能改变灵敏度的根源就在这里。"
         },
         {
           "h": "压成一张对照表",
@@ -572,7 +584,17 @@
           "h": "一句话带走",
           "p": "1. PSI 把「卡住」量化成 some/full 的失速占比。\n\n2. lmkd 是「写阈值等通知」，不是「读数值自己算」。\n\n3. avg10 看瞬时，avg300 看趋势，full 看危急。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "PSI",
+          "lmkd",
+          "ProcessList"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s21-03",
@@ -743,11 +765,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：不杀该活的，只在该杀时杀。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：原则一：优先保护用户可感知的应用。默认 min_score_adj = PERCEPTIBLE_APP_ADJ + 1，意味着音乐播放这类可感知进程不在默认查杀范围内。\n\n合上笔记自测：先定「谁不能杀」 之后系统里多了什么？定「多久之后才能再杀」 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：不杀该活的，只在该杀时杀。\n\n一句话记住：原则一：优先保护用户可感知的应用。默认 min_score_adj = PERCEPTIBLE_APP_ADJ + 1，意味着音乐播放这类可感知进程不在默认查杀范围内。\n\n合上笔记自测：先定「谁不能杀」 之后系统里多了什么？定「多久之后才能再杀」 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「PSI：把「卡住了」变成可读的四个数字」，往下交「lmkd 的启动：init.rc 里的能力集与 m…」。\n\n真实场景：lmkd 的第一原则不是「省内存」，而是「别杀错人」——杀掉前台，用户立刻能感知。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「PSI：把「卡住了」变成可读的四个数字」，往下交「lmkd 的启动：init.rc 里的能力集与 m…」。\n\n真实场景：lmkd 的第一原则不是「省内存」，而是「别杀错人」——杀掉前台，用户立刻能感知。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -817,7 +839,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条原则对应的实现点（原书 P203–P212、P226–P233）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n原则一：保护可感知应用\n  min_score_adj = PERCEPTIBLE_APP_ADJ + 1   // 默认\n  critical_stall 时 min_score_adj = 0        // 极端放开\n\n原则二：只在真的卡时动手\n  判据：PSI some/full 失速 或 vmpressure level\n  依据：thrashing 百分比、swap_is_low、水位\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：看这段要意识到「三条原则都在代码里有对应点」：保护对应 min_score_adj、时机对应压力判据、收敛对应 break 条件与超时。面试时按这个结构答，比逐个变量解释清楚得多。"
+          "p": "这一段是「三条原则对应的实现点（原书 P203–P212、P226–P233）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n原则一：保护可感知应用\n  min_score_adj = PERCEPTIBLE_APP_ADJ + 1   // 默认\n  critical_stall 时 min_score_adj = 0        // 极端放开\n\n原则二：只在真的卡时动手\n  判据：PSI some/full 失速 或 vmpressure level\n  依据：thrashing 百分比、swap_is_low、水位\n\n```\n\n原书对这一段的提醒：看这段要意识到「三条原则都在代码里有对应点」：保护对应 min_score_adj、时机对应压力判据、收敛对应 break 条件与超时。面试时按这个结构答，比逐个变量解释清楚得多。"
         },
         {
           "h": "压成一张对照表",
@@ -831,7 +853,17 @@
           "h": "一句话带走",
           "p": "1. lmkd 的第一原则是保护可感知，不是省内存。\n\n2. 判据是压力而不是余量，避免误杀缓存。\n\n3. 杀一个够用就停，并靠超时与阈值衰减收敛。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "PSI",
+          "AdapterService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s21-04",
@@ -1002,11 +1034,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：init.rc 里的能力集与 main() 的四步。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 四项，socket lmkd seqpacket 0660 system system，随 class_start 启动。\n\n合上笔记自测：看 rc 怎么定义 之后系统里多了什么？初始化监视器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：init.rc 里的能力集与 main() 的四步。\n\n一句话记住：rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 四项，socket lmkd seqpacket 0660 system system，随 class_start 启动。\n\n合上笔记自测：看 rc 怎么定义 之后系统里多了什么？初始化监视器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「LMKD 的设计原则：不杀该活的，只在该杀时杀」，往下交「PSI 监视器：把阈值写进内核，然后等它叫醒你」。\n\n真实场景：lmkd 在 init.rc 里只要了四个 capability：DAC_OVERRIDE、KILL、IPC_LOCK、SYS_NICE——每一个都对得上它要干的活。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「LMKD 的设计原则：不杀该活的，只在该杀时杀」，往下交「PSI 监视器：把阈值写进内核，然后等它叫醒你」。\n\n真实场景：lmkd 在 init.rc 里只要了四个 capability：DAC_OVERRIDE、KILL、IPC_LOCK、SYS_NICE——每一个都对得上它要干的活。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1076,7 +1108,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「lmkd 的 rc 与 main() 四步（原书 P193–P196）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# init.rc\nservice lmkd /system/bin/lmkd\n    class core\n    socket lmkd seqpacket+passcred 0660 system system\n    capabilities DAC_OVERRIDE KILL IPC_LOCK SYS_NICE\n    writepid /dev/cpuset/system-background/tasks\n\n# main()\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这四步每一步都对应一个「如果没做会怎样」：不读属性 → 策略用默认值；不锁内存 → 紧张时自己被换出；不提优先级 → 抢不到 CPU；不进 epoll → 收不到 AMS 命令与压力通知。"
+          "p": "这一段是「lmkd 的 rc 与 main() 四步（原书 P193–P196）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# init.rc\nservice lmkd /system/bin/lmkd\n    class core\n    socket lmkd seqpacket+passcred 0660 system system\n    capabilities DAC_OVERRIDE KILL IPC_LOCK SYS_NICE\n    writepid /dev/cpuset/system-background/tasks\n\n# main()\n```\n\n原书对这一段的提醒：这四步每一步都对应一个「如果没做会怎样」：不读属性 → 策略用默认值；不锁内存 → 紧张时自己被换出；不提优先级 → 抢不到 CPU；不进 epoll → 收不到 AMS 命令与压力通知。"
         },
         {
           "h": "压成一张对照表",
@@ -1090,7 +1122,19 @@
           "h": "一句话带走",
           "p": "1. 四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级。\n\n2. main() 四步：读属性 → 初始化 → 锁内存与提优先级 → 事件循环。\n\n3. 属性只在启动时读，改了要重启 lmkd。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/bin/lmkd"
+        ],
+        "keys": [
+          "lmkd",
+          "PSI",
+          "init"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s21-05",
@@ -1261,11 +1305,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把阈值写进内核，然后等它叫醒你。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：init_monitors 是分叉点：先尝试 init_psi_monitor，失败才走 init_mp_common（vmpressure）。这解释了为什么老内核上仍能工作。\n\n合上笔记自测：选路 之后系统里多了什么？注册 epoll 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把阈值写进内核，然后等它叫醒你。\n\n一句话记住：init_monitors 是分叉点：先尝试 init_psi_monitor，失败才走 init_mp_common（vmpressure）。这解释了为什么老内核上仍能工作。\n\n合上笔记自测：选路 之后系统里多了什么？注册 epoll 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「lmkd 的启动：init.rc 里的能力集与 m…」，往下交「vmpressure 回退路径：cgroup 的内…」。\n\n真实场景：init_psi_monitor 做的不是「采样」，而是「往内核写一行参数」，然后挂进 epoll 睡大觉。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「lmkd 的启动：init.rc 里的能力集与 m…」，往下交「vmpressure 回退路径：cgroup 的内…」。\n\n真实场景：init_psi_monitor 做的不是「采样」，而是「往内核写一行参数」，然后挂进 epoll 睡大觉。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1335,7 +1379,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「PSI 监视器的初始化与回调（原书 P198–P199、P207–P209）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\ninit_monitors()\n  if (use_psi && init_psi_monitor(...))  return;   // 优先 PSI\n  init_mp_common(...);                              // 回退 vmpressure\n\ninit_psi_monitor(stall_limit, window)\n  snprintf(buf, \"%s %d %d\", \"some\", stall_us, window_us)\n  write(psi_fd, buf);        // 注册触发条件\n  epoll_ctl(epollfd, EPOLL_CTL_ADD, psi_fd, ...)\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段代码的教学点是「机制形态」：注册条件 → 等通知 → 采样 → 决策。理解这个形态，你就能读懂其他事件驱动的系统组件（如 Healthd、Watchdog），而不只是记住 lmkd 的函数名。"
+          "p": "这一段是「PSI 监视器的初始化与回调（原书 P198–P199、P207–P209）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\ninit_monitors()\n  if (use_psi && init_psi_monitor(...))  return;   // 优先 PSI\n  init_mp_common(...);                              // 回退 vmpressure\n\ninit_psi_monitor(stall_limit, window)\n  snprintf(buf, \"%s %d %d\", \"some\", stall_us, window_us)\n  write(psi_fd, buf);        // 注册触发条件\n  epoll_ctl(epollfd, EPOLL_CTL_ADD, psi_fd, ...)\n```\n\n原书对这一段的提醒：这段代码的教学点是「机制形态」：注册条件 → 等通知 → 采样 → 决策。理解这个形态，你就能读懂其他事件驱动的系统组件（如 Healthd、Watchdog），而不只是记住 lmkd 的函数名。"
         },
         {
           "h": "压成一张对照表",
@@ -1349,7 +1393,17 @@
           "h": "一句话带走",
           "p": "1. PSI 监视器是「写阈值 + 挂 epoll」，不是轮询。\n\n2. 唤醒后先采样再决策，阈值与窗口成对调。\n\n3. PSI 不可用会回退 vmpressure，行为有差异。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "PSI",
+          "lmkd",
+          "ProcessList"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s21-06",
@@ -1520,11 +1574,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：cgroup 的内存压力信号与 calc_vmpressure。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：信号来源不同：PSI 统计的是「任务等待内存的时间」，vmpressure 来自「cgroup 回收内存的困难程度」。前者更贴近用户体验，后者更贴近内存子系统状态。\n\n合上笔记自测：先判断有没有 PSI 之后系统里多了什么？换算分值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：cgroup 的内存压力信号与 calc_vmpressure。\n\n一句话记住：信号来源不同：PSI 统计的是「任务等待内存的时间」，vmpressure 来自「cgroup 回收内存的困难程度」。前者更贴近用户体验，后者更贴近内存子系统状态。\n\n合上笔记自测：先判断有没有 PSI 之后系统里多了什么？换算分值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「PSI 监视器：把阈值写进内核，然后等它叫醒你」，往下交「采样三件套：vmstat、meminfo 与 zo…」。\n\n真实场景：PSI 是全局视角，vmpressure 是 cgroup 视角——它来自每个内存 cgroup 的回收事件。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「PSI 监视器：把阈值写进内核，然后等它叫醒你」，往下交「采样三件套：vmstat、meminfo 与 zo…」。\n\n真实场景：PSI 是全局视角，vmpressure 是 cgroup 视角——它来自每个内存 cgroup 的回收事件。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1594,7 +1648,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「vmpressure 初始化与三档映射（原书 P228–P232）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\ninit_mp_common()\n  eventfd(0, EFD_NONBLOCK)\n  epoll_ctl(EPOLL_CTL_ADD, mp_fd, ...)\n  // 关联 cgroup memory.pressure_level / memory.events\n\nmp_event_common()\n  read(mp_fd) -> level (low / medium / critical)\n  min_score_adj = ro.lmk.low | medium | critical\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这课的实用价值是「排查前先确认路径」：对着 PSI 的属性调半天，结果设备走的是 vmpressure，等于白调。两条路的属性名都不一样。"
+          "p": "这一段是「vmpressure 初始化与三档映射（原书 P228–P232）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\ninit_mp_common()\n  eventfd(0, EFD_NONBLOCK)\n  epoll_ctl(EPOLL_CTL_ADD, mp_fd, ...)\n  // 关联 cgroup memory.pressure_level / memory.events\n\nmp_event_common()\n  read(mp_fd) -> level (low / medium / critical)\n  min_score_adj = ro.lmk.low | medium | critical\n```\n\n原书对这一段的提醒：这课的实用价值是「排查前先确认路径」：对着 PSI 的属性调半天，结果设备走的是 vmpressure，等于白调。两条路的属性名都不一样。"
         },
         {
           "h": "压成一张对照表",
@@ -1608,7 +1662,28 @@
           "h": "一句话带走",
           "p": "1. vmpressure 来自 cgroup 回收压力，只有三档。\n\n2. 三档映射到 ro.lmk.low/medium/critical 三个分值。\n\n3. 排查前先确认走 PSI 还是 vmpressure，否则调错属性。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "PSI",
+          "lmkd",
+          "ProcessList"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "cat /proc/pressure/memory       存在？",
+          "getprop ro.lmk.use_psi          true？"
+        ],
+        "expect": [
+          "vmpressure",
+          "init_mp_common"
+        ],
+        "goal": "能说清 vmpressure 的信号来源（cgroup 回收事件）；能解释 low/medium/critical 三档与 oom_score_adj 的对应；能说出回退路径与 P"
+      }
     },
     {
       "id": "s21-07",
@@ -1779,11 +1854,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：vmstat、meminfo 与 zoneinfo 水位。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：vmstat 看「回收有多忙」：pgscan_direct 表示进程直接触发的扫描（说明分配时就得回收），pgscan_kswapd 是后台回收；两者都高说明压力已经影响到分配路径。\n\n合上笔记自测：先读 vmstat 之后系统里多了什么？算 thrashing 百分比 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：vmstat、meminfo 与 zoneinfo 水位。\n\n一句话记住：vmstat 看「回收有多忙」：pgscan_direct 表示进程直接触发的扫描（说明分配时就得回收），pgscan_kswapd 是后台回收；两者都高说明压力已经影响到分配路径。\n\n合上笔记自测：先读 vmstat 之后系统里多了什么？算 thrashing 百分比 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「vmpressure 回退路径：cgroup 的内…」，往下交「kill 决策：从最高分值往下扫，杀一个够用就停」。\n\n真实场景：lmkd 被唤醒后先看三张表：内存回收得多不多（vmstat）、还有多少可用（meminfo）、水位够不够（zoneinfo）。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「vmpressure 回退路径：cgroup 的内…」，往下交「kill 决策：从最高分值往下扫，杀一个够用就停」。\n\n真实场景：lmkd 被唤醒后先看三张表：内存回收得多不多（vmstat）、还有多少可用（meminfo）、水位够不够（zoneinfo）。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1853,7 +1928,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三张采样表与水位判据（原书 P202–P205、P229–P232）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) /proc/vmstat\npgscan_direct      进程分配时直接触发的页扫描（压力已在分配路径）\npgscan_kswapd      后台回收线程扫描\nworkingset_refault 工作集页被换出后又立刻回访（抖动证据）\n\n# 2) /proc/meminfo\nMemFree        空闲页\nSwapFree       交换空间剩余\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这三个采样源的价值是「互相校验」。工程上判断「要不要减常驻服务」时，也应该同时看回收活跃度与可用量，而不是只看一个 meminfo 数字。"
+          "p": "这一段是「三张采样表与水位判据（原书 P202–P205、P229–P232）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) /proc/vmstat\npgscan_direct      进程分配时直接触发的页扫描（压力已在分配路径）\npgscan_kswapd      后台回收线程扫描\nworkingset_refault 工作集页被换出后又立刻回访（抖动证据）\n\n# 2) /proc/meminfo\nMemFree        空闲页\nSwapFree       交换空间剩余\n```\n\n原书对这一段的提醒：这三个采样源的价值是「互相校验」。工程上判断「要不要减常驻服务」时，也应该同时看回收活跃度与可用量，而不是只看一个 meminfo 数字。"
         },
         {
           "h": "压成一张对照表",
@@ -1867,7 +1942,17 @@
           "h": "一句话带走",
           "p": "1. vmstat 看回收活跃度，meminfo 看可用量，zoneinfo 看水位。\n\n2. 三者组合才能判断真实压力，单看一项容易误判。\n\n3. 水位每 60 秒重算一次，判断时要考虑延迟。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "PSI",
+          "ProcessList"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s21-08",
@@ -2038,11 +2123,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从最高分值往下扫，杀一个够用就停。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：遍历是「从高到低」：从 OOM_SCORE_ADJ_MAX 开始往下，直到 min_score_adj。分值越高越不重要，所以先扫这些。\n\n合上笔记自测：先定扫描区间 之后系统里多了什么？执行查杀 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从最高分值往下扫，杀一个够用就停。\n\n一句话记住：遍历是「从高到低」：从 OOM_SCORE_ADJ_MAX 开始往下，直到 min_score_adj。分值越高越不重要，所以先扫这些。\n\n合上笔记自测：先定扫描区间 之后系统里多了什么？执行查杀 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「采样三件套：vmstat、meminfo 与 zo…」，往下交「ro.lmk.* 属性表：每个开关改变哪一种行为」。\n\n真实场景：kill_one_process 不是「杀掉最差的」，而是「从最该死的往下找，找到第一个够用的就停手」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「采样三件套：vmstat、meminfo 与 zo…」，往下交「ro.lmk.* 属性表：每个开关改变哪一种行为」。\n\n真实场景：kill_one_process 不是「杀掉最差的」，而是「从最该死的往下找，找到第一个够用的就停手」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2112,7 +2197,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「查杀决策主循环（原书 P232）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nfind_and_kill_process(min_score_adj)\n  for (adj = OOM_SCORE_ADJ_MAX; adj >= min_score_adj; --adj) {\n      proc = kill_heaviest_task ? proc_get_heaviest(adj)\n                                : proc_adj_lru(adj);\n      if (!proc) continue;\n      killed_size = kill_one_process(proc, ...);\n      if (killed_size >= 0) break;      // 有效即停\n  }\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：「杀一个够用就停」是这套设计最容易被误解的地方：它不是杀得不够狠，而是刻意避免连锁杀。真需要狠的时候，靠的是 min_score_adj 被降到 0，而不是一次杀很多个。"
+          "p": "这一段是「查杀决策主循环（原书 P232）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nfind_and_kill_process(min_score_adj)\n  for (adj = OOM_SCORE_ADJ_MAX; adj >= min_score_adj; --adj) {\n      proc = kill_heaviest_task ? proc_get_heaviest(adj)\n                                : proc_adj_lru(adj);\n      if (!proc) continue;\n      killed_size = kill_one_process(proc, ...);\n      if (killed_size >= 0) break;      // 有效即停\n  }\n```\n\n原书对这一段的提醒：「杀一个够用就停」是这套设计最容易被误解的地方：它不是杀得不够狠，而是刻意避免连锁杀。真需要狠的时候，靠的是 min_score_adj 被降到 0，而不是一次杀很多个。"
         },
         {
           "h": "压成一张对照表",
@@ -2126,7 +2211,17 @@
           "h": "一句话带走",
           "p": "1. 从高分值往下扫，到 min_score_adj 为止。\n\n2. 档内按 heaviest 或 LRU 选人，取决于属性开关。\n\n3. 杀一个够用就停，避免连锁杀。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "ProcessList",
+          "OomAdjuster"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s21-09",
@@ -2301,11 +2396,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：每个开关改变哪一种行为。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：启用与兼容组：use_psi（是否用 PSI）、use_new_strategy（新策略开关）、use_minfree_levels（是否用老 minfree 表）。这一组决定「走哪条路」，改错等于换了一套算法。\n\n合上笔记自测：先确认走哪条路 之后系统里多了什么？调节奏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：每个开关改变哪一种行为。\n\n一句话记住：启用与兼容组：use_psi（是否用 PSI）、use_new_strategy（新策略开关）、use_minfree_levels（是否用老 minfree 表）。这一组决定「走哪条路」，改错等于换了一套算法。\n\n合上笔记自测：先确认走哪条路 之后系统里多了什么？调节奏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「kill 决策：从最高分值往下扫，杀一个够用就停」，往下交「AMS 与 lmkd：谁告诉谁「这个进程值多少分」」。\n\n真实场景：lmkd 的行为几乎全部由 ro.lmk.* 决定：阈值、选人策略、是否用 minfree 表、甚至是否启用新策略。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「kill 决策：从最高分值往下扫，杀一个够用就停」，往下交「AMS 与 lmkd：谁告诉谁「这个进程值多少分」」。\n\n真实场景：lmkd 的行为几乎全部由 ro.lmk.* 决定：阈值、选人策略、是否用 minfree 表、甚至是否启用新策略。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2375,7 +2470,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「ro.lmk.* 属性表（原书 P186、P200、P233）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# A 启用与兼容\nro.lmk.use_psi=true             使用 PSI（false 回退 vmpressure）\nro.lmk.use_new_strategy         新策略开关\nro.lmk.use_minfree_levels=false 是否用老 minfree 分级表\n\n# B 阈值（灵敏度）\nro.lmk.psi_partial_stall_ms=70     一般压力，低内存设备 200\nro.lmk.psi_complete_stall_ms=700   危急压力\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这张表的正确用法是「一次只改一组」：先确认路径（A），再调灵敏度（B），再看深度（D），最后调节奏（C）。同时改三个以上，出问题无法归因。"
+          "p": "这一段是「ro.lmk.* 属性表（原书 P186、P200、P233）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# A 启用与兼容\nro.lmk.use_psi=true             使用 PSI（false 回退 vmpressure）\nro.lmk.use_new_strategy         新策略开关\nro.lmk.use_minfree_levels=false 是否用老 minfree 分级表\n\n# B 阈值（灵敏度）\nro.lmk.psi_partial_stall_ms=70     一般压力，低内存设备 200\nro.lmk.psi_complete_stall_ms=700   危急压力\n```\n\n原书对这一段的提醒：这张表的正确用法是「一次只改一组」：先确认路径（A），再调灵敏度（B），再看深度（D），最后调节奏（C）。同时改三个以上，出问题无法归因。"
         },
         {
           "h": "压成一张对照表",
@@ -2389,7 +2484,17 @@
           "h": "一句话带走",
           "p": "1. 属性分五组：路径、阈值、选人与节奏、分级分值、调试。\n\n2. 一次只改一组，否则出问题无法归因。\n\n3. 低内存设备（ro.config.low_ram）多项默认值不同，参数不能照搬。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "PSI",
+          "lmkd",
+          "CarService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s21-10",
@@ -2560,11 +2665,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：谁告诉谁「这个进程值多少分」。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：分工明确：AMS 决定「每个进程值多少分」，lmkd 决定「什么时候、按什么顺序杀」。前者需要应用语义，后者只需要分值与压力。\n\n合上笔记自测：看开机时做了什么 之后系统里多了什么？看分值语义 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：谁告诉谁「这个进程值多少分」。\n\n一句话记住：分工明确：AMS 决定「每个进程值多少分」，lmkd 决定「什么时候、按什么顺序杀」。前者需要应用语义，后者只需要分值与压力。\n\n合上笔记自测：看开机时做了什么 之后系统里多了什么？看分值语义 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「ro.lmk.* 属性表：每个开关改变哪一种行为」，往下交「动手验证：用 tmpfs + dd 把 lmkd …」。\n\n真实场景：lmkd 不认识 App，它只知道分值。分值是谁算的？是 AMS 通过一个 socket 一条条发过去的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「ro.lmk.* 属性表：每个开关改变哪一种行为」，往下交「动手验证：用 tmpfs + dd 把 lmkd …」。\n\n真实场景：lmkd 不认识 App，它只知道分值。分值是谁算的？是 AMS 通过一个 socket 一条条发过去的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2634,7 +2739,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「AMS 与 lmkd 的命令通道（原书 P216–P222）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// AMS 侧\nupdateOomLevels()  -> writeLmkd(LMK_TARGET, minfree[], adj[])   // 开机/配置变化\nsetOomAdj(pid, adj) -> writeLmkd(LMK_PROCPRIO, pid, adj)        // 状态变化\n\n// lmkd 侧\nctrl_command_handler()\n  case LMK_TARGET:    更新 minfree/adj 分级表\n  case LMK_PROCPRIO:  更新该 pid 的 oom_score_adj\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这段的关键认知是「分值由 AMS 算，lmkd 只执行」。所以「为什么我的进程被杀」这个问题，要先问「它当时的分值是多少」，再问「这个分值合理吗」。"
+          "p": "这一段是「AMS 与 lmkd 的命令通道（原书 P216–P222）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// AMS 侧\nupdateOomLevels()  -> writeLmkd(LMK_TARGET, minfree[], adj[])   // 开机/配置变化\nsetOomAdj(pid, adj) -> writeLmkd(LMK_PROCPRIO, pid, adj)        // 状态变化\n\n// lmkd 侧\nctrl_command_handler()\n  case LMK_TARGET:    更新 minfree/adj 分级表\n  case LMK_PROCPRIO:  更新该 pid 的 oom_score_adj\n```\n\n原书对这一段的提醒：这段的关键认知是「分值由 AMS 算，lmkd 只执行」。所以「为什么我的进程被杀」这个问题，要先问「它当时的分值是多少」，再问「这个分值合理吗」。"
         },
         {
           "h": "压成一张对照表",
@@ -2648,7 +2753,28 @@
           "h": "一句话带走",
           "p": "1. AMS 算分值，lmkd 按分值杀，职责清晰。\n\n2. LMK_TARGET 下发分级表，LMK_PROCPRIO 更新单个进程。\n\n3. 排查误杀先看分值是否合理，再看查杀逻辑。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "ProcessList",
+          "OomAdjuster"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity processes | grep -i oom",
+          "adb shell getprop sys.lmk.minfree_levels     # 示例"
+        ],
+        "expect": [
+          "LMK_TARGET",
+          "LMK_PROCPRIO"
+        ],
+        "goal": "能说清 AMS 与 lmkd 之间的三类命令（LMK_TARGET / LMK_PROCPRIO 等）；能解释 updateOomLevels 与 setOomAdj 的触发时机；"
+      }
     },
     {
       "id": "s21-11",
@@ -2819,11 +2945,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：用 tmpfs + dd 把 lmkd 逼出来。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：用 tmpfs 造压力最直接：写入的数据不可回收，会真实占用内存，逼 lmkd 做决策；普通文件写多了只是 page cache，容易被回收掉，压不出查杀。\n\n合上笔记自测：先记录基线 之后系统里多了什么？盯日志 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：用 tmpfs + dd 把 lmkd 逼出来。\n\n一句话记住：用 tmpfs 造压力最直接：写入的数据不可回收，会真实占用内存，逼 lmkd 做决策；普通文件写多了只是 page cache，容易被回收掉，压不出查杀。\n\n合上笔记自测：先记录基线 之后系统里多了什么？盯日志 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AMS 与 lmkd：谁告诉谁「这个进程值多少分」」，往下交「查杀规则与调优：改属性、改分值，还是减服务」。\n\n真实场景：挂一个 4G 的 tmpfs，再用 dd 写 100 次 50MB——你会亲眼看到 lowmemorykiller 的 Kill 日志。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AMS 与 lmkd：谁告诉谁「这个进程值多少分」」，往下交「查杀规则与调优：改属性、改分值，还是减服务」。\n\n真实场景：挂一个 4G 的 tmpfs，再用 dd 写 100 次 50MB——你会亲眼看到 lowmemorykiller 的 Kill 日志。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2893,7 +3019,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「压测脚本与关键日志（原书 P223–P224）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 造内存压力（tmpfs + dd）\nadb shell su -c \"mkdir -p /data/local/tmp/balloon\"\nadb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"\nadb shell su -c \"dd if=/dev/zero of=/data/local/tmp/balloon/fill bs=50M count=100\"\n\n# 2) 观察\nadb shell cat /proc/pressure/memory\nadb logcat -s lowmemorykiller\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：压测的价值是「可复现地验证策略」：你调了 ro.lmk.low，就可以用同一套脚本对比调前调后的 Kill 触发点。没有复现手段的调参都是猜。"
+          "p": "这一段是「压测脚本与关键日志（原书 P223–P224）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 造内存压力（tmpfs + dd）\nadb shell su -c \"mkdir -p /data/local/tmp/balloon\"\nadb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"\nadb shell su -c \"dd if=/dev/zero of=/data/local/tmp/balloon/fill bs=50M count=100\"\n\n# 2) 观察\nadb shell cat /proc/pressure/memory\nadb logcat -s lowmemorykiller\n```\n\n原书对这一段的提醒：压测的价值是「可复现地验证策略」：你调了 ro.lmk.low，就可以用同一套脚本对比调前调后的 Kill 触发点。没有复现手段的调参都是猜。"
         },
         {
           "h": "压成一张对照表",
@@ -2907,7 +3033,29 @@
           "h": "一句话带走",
           "p": "1. tmpfs + dd 是可控的内存压测手段。\n\n2. Kill 行给决策证据，Reclaimed 行给压力证据。\n\n3. 压测必须清理，否则后续测试全部失真。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "ProcessList",
+          "OomAdjuster"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell su -c \"mkdir -p /data/local/tmp/balloon\"",
+          "adb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"",
+          "adb shell su -c \"dd if=/dev/zero of=/data/local/tmp/balloon/fill bs=50M count=100\""
+        ],
+        "expect": [
+          "tmpfs",
+          "dd"
+        ],
+        "goal": "能复现一次 lmkd 查杀；能读懂 Kill 与 Reclaimed 两类日志；能解释为什么用 tmpfs 而不是普通文件占内存。"
+      }
     },
     {
       "id": "s21-12",
@@ -3078,11 +3226,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：改属性、改分值，还是减服务。\n\nLMKD 要回答：内存不够时杀谁、什么时候杀、杀多少。输入是压力读数与 AMS 给的分值，输出是一次 kill——所以调优永远先取证，再动阈值。\n\n一句话记住：先分清症状：被杀的是「谁」、发生在「什么场景」、当时「分值多少」。三个信息决定该动哪一侧。\n\n合上笔记自测：先取证 之后系统里多了什么？其次改阈值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：改属性、改分值，还是减服务。\n\n一句话记住：先分清症状：被杀的是「谁」、发生在「什么场景」、当时「分值多少」。三个信息决定该动哪一侧。\n\n合上笔记自测：先取证 之后系统里多了什么？其次改阈值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「动手验证：用 tmpfs + dd 把 lmkd …」，往下交这一阶段的收尾。\n\n真实场景：内存不够时有三条路：改 lmkd 策略（更激进）、改 AMS 分值（更保护）、减常驻服务（真解决）。多数团队只在第一条路上打转。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「动手验证：用 tmpfs + dd 把 lmkd …」，往下交这一阶段的收尾。\n\n真实场景：内存不够时有三条路：改 lmkd 策略（更激进）、改 AMS 分值（更保护）、减常驻服务（真解决）。多数团队只在第一条路上打转。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3152,7 +3300,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条路的判断与验证（原书 P216、P224、P233 综合）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n症状 -> 路径\n  关键服务在后台被杀，分值明显偏高   -> 改 AMS 分值（分级保护）\n  压力不大就开始杀                   -> 调高 psi_partial_stall_ms / thrashing_limit\n  压力很大却迟迟不杀，一直卡           -> 调低阈值，或检查 min_score_adj 是否过大\n  长期压力高、反复杀                   -> 减常驻服务（根治）\n\n# 验证基线\nadb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这课的核心是「先分类再动手」：三条路的成本与收益完全不同。绝大多数「内存优化」项目失败，是因为一上来就调 lmkd，而真正该做的是减少常驻内存。"
+          "p": "这一段是「三条路的判断与验证（原书 P216、P224、P233 综合）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n症状 -> 路径\n  关键服务在后台被杀，分值明显偏高   -> 改 AMS 分值（分级保护）\n  压力不大就开始杀                   -> 调高 psi_partial_stall_ms / thrashing_limit\n  压力很大却迟迟不杀，一直卡           -> 调低阈值，或检查 min_score_adj 是否过大\n  长期压力高、反复杀                   -> 减常驻服务（根治）\n\n# 验证基线\nadb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"\n```\n\n原书对这一段的提醒：这课的核心是「先分类再动手」：三条路的成本与收益完全不同。绝大多数「内存优化」项目失败，是因为一上来就调 lmkd，而真正该做的是减少常驻内存。"
         },
         {
           "h": "压成一张对照表",
@@ -3166,7 +3314,29 @@
           "h": "一句话带走",
           "p": "1. 先取证：谁被杀、什么场景、多少分值、什么原因。\n\n2. 三条路按成本排序：改分值 → 改阈值 → 减占用。\n\n3. 没有回归基线的调参，等于没有调参。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "PSI",
+          "ProcessList"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell su -c \"mount -t tmpfs -o size=4g tmpfs /data/local/tmp/balloon\"",
+          "adb shell su -c \"dd if=/dev/zero of=/data/local/tmp/balloon/fill bs=50M count=100\"",
+          "adb logcat -s lowmemorykiller | tee lmk-baseline.log"
+        ],
+        "expect": [
+          "分级保护",
+          "常驻成本"
+        ],
+        "goal": "能按症状判断该调 lmkd、调 AMS 分值还是减占用；能说出改 lmkd 的常见误区；能设计一套可回归的验证方法。"
+      }
     }
   ]
 }

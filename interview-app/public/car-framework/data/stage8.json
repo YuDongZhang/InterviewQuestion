@@ -511,11 +511,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Android 为什么非要加一层（三讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：HAL 的第一价值是解耦，不是抽象。抽象是为了「用同一套接口操作不同硬件」，解耦是为了「系统升级不必等厂商」。Android 的 HAL 设计里，解耦的权重远高于抽象——这也解释了为什么 HAL 接口经常很薄、甚至只是转发。\n\n合上笔记自测：从应用往下看第一层 之后系统里多了什么？HAL 实现往下调驱动 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Android 为什么非要加一层（三讲合并）。\n\n一句话记住：HAL 的第一价值是解耦，不是抽象。抽象是为了「用同一套接口操作不同硬件」，解耦是为了「系统升级不必等厂商」。Android 的 HAL 设计里，解耦的权重远高于抽象——这也解释了为什么 HAL 接口经常很薄、甚至只是转发。\n\n合上笔记自测：从应用往下看第一层 之后系统里多了什么？HAL 实现往下调驱动 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「经典 HAL：一个 .so、一个结构体…」。\n\n真实场景：HAL 只解决一个问题：让「系统代码」和「厂商驱动代码」能各自独立升级。为了这一个目标，Android 付出了三层接口、四种实现形态、几十个版本演进的代价。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「经典 HAL：一个 .so、一个结构体…」。\n\n真实场景：HAL 只解决一个问题：让「系统代码」和「厂商驱动代码」能各自独立升级。为了这一个目标，Android 付出了三层接口、四种实现形态、几十个版本演进的代价。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -585,7 +585,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「在设备上把 HAL 这条链完整看一遍」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 本机提供了哪些 HIDL HAL（Android 8~10 主力形态）\nadb shell lshal | head -40\n\n# 2. 本机提供了哪些 AIDL HAL（Android 11+ 主力形态）\nadb shell dumpsys -l | grep -iE \"hal|aidl\" | head -20\n\n# 3. VINTF 清单：设备声明提供/需要哪些 HAL\nadb shell cat /vendor/etc/vintf/manifest.xml | head -40\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：lshal 是排查 HAL 问题最重要的一个命令：它同时列出「声明了什么」和「实际起来了吗」。声明了但状态是 not found，说明实现没编进去或没启动。"
+          "p": "这一段是「在设备上把 HAL 这条链完整看一遍」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 本机提供了哪些 HIDL HAL（Android 8~10 主力形态）\nadb shell lshal | head -40\n\n# 2. 本机提供了哪些 AIDL HAL（Android 11+ 主力形态）\nadb shell dumpsys -l | grep -iE \"hal|aidl\" | head -20\n\n# 3. VINTF 清单：设备声明提供/需要哪些 HAL\nadb shell cat /vendor/etc/vintf/manifest.xml | head -40\n```\n\n原书对这一段的提醒：lshal 是排查 HAL 问题最重要的一个命令：它同时列出「声明了什么」和「实际起来了吗」。声明了但状态是 not found，说明实现没编进去或没启动。"
         },
         {
           "h": "压成一张对照表",
@@ -599,7 +599,36 @@
           "h": "一句话带走",
           "p": "1. HAL 的第一目标是解耦，让系统与厂商代码各自升级。\n\n2. Treble 是分水岭，之前混编、之后可分别升级；判定靠 VINTF 清单。\n\n3. 四种形态：经典 .so、HIDL、AIDL、passthrough，新项目优先 AIDL。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/etc/vintf/manifest.xml",
+          "vendor/etc/vintf/compatibility_matrix.xml",
+          "vendor/lib64/hw/",
+          "vendor/bin/hw/",
+          "vendor/lib64/hw"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Layer",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal | head -40",
+          "adb shell dumpsys -l | grep -iE \"hal|aidl\" | head -20",
+          "adb shell cat /vendor/etc/vintf/manifest.xml | head -40"
+        ],
+        "expect": [
+          "HAL",
+          "Project Treble"
+        ],
+        "goal": "学完你能画出 App → Framework → Native Service → HAL → Kernel 这条完整链路；能解释 Project Treble 之前和之后 HAL"
+      }
     },
     {
       "id": "s8-02",
@@ -771,11 +800,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一个 .so、一个结构体、一次 dlopen（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：hw_get_module 的查找路径是有顺序的：先 /vendor/lib64/hw，再 /system/lib64/hw，并且每个目录下先试带变体后缀的名字（如 sensors.$(ro.hardware).so），再试 .default.so…\n\n合上笔记自测：调用方传入模块 id 之后系统里多了什么？dlsym 找导出符号 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一个 .so、一个结构体、一次 dlopen（两讲合并）。\n\n一句话记住：hw_get_module 的查找路径是有顺序的：先 /vendor/lib64/hw，再 /system/lib64/hw，并且每个目录下先试带变体后缀的名字（如 sensors.$(ro.hardware).so），再试 .default.so…\n\n合上笔记自测：调用方传入模块 id 之后系统里多了什么？dlsym 找导出符号 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HAL 是什么：Android 为什么非要加一层（…」，往下交「经典 HAL 实战：HID 设备从握手到上报（两讲…」。\n\n真实场景：经典 HAL 的全部秘密就在 hardware.h 里那几个结构体：hw_module_t 描述模块、hw_device_t 描述设备、methods->open 是唯一入口。看懂这三个，Android 8 之前的所有 HAL 你都读得懂。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HAL 是什么：Android 为什么非要加一层（…」，往下交「经典 HAL 实战：HID 设备从握手到上报（两讲…」。\n\n真实场景：经典 HAL 的全部秘密就在 hardware.h 里那几个结构体：hw_module_t 描述模块、hw_device_t 描述设备、methods->open 是唯一入口。看懂这三个，Android 8 之前的所有 HAL 你都读得懂。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -845,7 +874,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「自己写一个最小 HAL 并验证能被加载」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 最小模块实现（保存为 mini_hal.c）\n#include <hardware/hardware.h>\n#include <string.h>\n\ntypedef struct {\n    struct hw_device_t common;\n    int (*ping)(void);          // 自定义方法\n} mini_device_t;\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步的 nm 最关键：符号不在，hw_get_module 一定失败，而报错信息里通常不会提符号名。"
+          "p": "这一段是「自己写一个最小 HAL 并验证能被加载」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 最小模块实现（保存为 mini_hal.c）\n#include <hardware/hardware.h>\n#include <string.h>\n\ntypedef struct {\n    struct hw_device_t common;\n    int (*ping)(void);          // 自定义方法\n} mini_device_t;\n```\n\n原书对这一段的提醒：第 3 步的 nm 最关键：符号不在，hw_get_module 一定失败，而报错信息里通常不会提符号名。"
         },
         {
           "h": "压成一张对照表",
@@ -859,7 +888,35 @@
           "h": "一句话带走",
           "p": "1. 经典 HAL 三件套：hw_module_t 描述模块、hw_device_t 描述设备、methods->open 是唯一入口。\n\n2. 查找靠 id 拼文件名，vendor 优先、变体后缀优先，符号名固定为 HAL_MODULE_INFO_SYM。\n\n3. 优势是零跨进程，代价是故障域共享且无法独立升级。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "hardware/hardware.h",
+          "hardware/libhardware/include",
+          "vendor/lib64/hw/",
+          "vendor/lib64/hw/mini.default.so",
+          "system/lib64/hw/"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb push mini.default.so /vendor/lib64/hw/",
+          "adb shell nm -D /vendor/lib64/hw/mini.default.so | grep HAL_MODULE_INFO_SYM",
+          "adb shell dumpsys | grep -i mini"
+        ],
+        "expect": [
+          "hw_get_module",
+          "hw_module_t"
+        ],
+        "goal": "学完你能背出 hw_module_t 的关键字段与查找路径；能自己写一个最小 HAL 模块并让 hw_get_module 成功加载；能判断一个 HAL 加载失败是找不到 so、符"
+      }
     },
     {
       "id": "s8-03",
@@ -1031,11 +1088,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：HID 设备从握手到上报（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：第一关是内核识别。USB HID 设备插入后，usbhid 驱动读描述符、申请 input 设备、在 /dev/input 下生成节点。这一关的判据是 dmesg 里有没有 input 设备的注册信息…\n\n合上笔记自测：看内核有没有认出来 之后系统里多了什么？看 Mapper 匹配对不对 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：HID 设备从握手到上报（两讲合并）。\n\n一句话记住：第一关是内核识别。USB HID 设备插入后，usbhid 驱动读描述符、申请 input 设备、在 /dev/input 下生成节点。这一关的判据是 dmesg 里有没有 input 设备的注册信息…\n\n合上笔记自测：看内核有没有认出来 之后系统里多了什么？看 Mapper 匹配对不对 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「经典 HAL：一个 .so、一个结构体…」，往下交「HIDL 为什么出现：把 HAL 搬出进程（两讲合…」。\n\n真实场景：HID 设备接进 Android 要过三关：内核识别成 input 设备、HAL 拿到设备节点并握手、上层 InputReader 才能读到事件。任何一关断了，现象都一样——「插上没反应」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「经典 HAL：一个 .so、一个结构体…」，往下交「HIDL 为什么出现：把 HAL 搬出进程（两讲合…」。\n\n真实场景：HID 设备接进 Android 要过三关：内核识别成 input 设备、HAL 拿到设备节点并握手、上层 InputReader 才能读到事件。任何一关断了，现象都一样——「插上没反应」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1105,7 +1162,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三关依次验证，一次定位卡在哪」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第一关：内核有没有认出这个 HID 设备\nadb shell dmesg | grep -iE \"hid|input\" | tail -20\nadb shell cat /proc/bus/input/devices\n\n# 第二关：上层有没有打开它（看 Devices 段里有没有）\nadb shell dumpsys input | sed -n '/Devices/,/^$/p' | head -60\n\n# 第三关：直接读原始事件，按一下按键看有没有输出\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：上面三步的日志分别来自内核、InputManager、input 设备节点，互相独立。任意一步断了，现象都是「插上没反应」，所以必须自下而上逐关确认。"
+          "p": "这一段是「三关依次验证，一次定位卡在哪」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第一关：内核有没有认出这个 HID 设备\nadb shell dmesg | grep -iE \"hid|input\" | tail -20\nadb shell cat /proc/bus/input/devices\n\n# 第二关：上层有没有打开它（看 Devices 段里有没有）\nadb shell dumpsys input | sed -n '/Devices/,/^$/p' | head -60\n\n# 第三关：直接读原始事件，按一下按键看有没有输出\n```\n\n原书对这一段的提醒：上面三步的日志分别来自内核、InputManager、input 设备节点，互相独立。任意一步断了，现象都是「插上没反应」，所以必须自下而上逐关确认。"
         },
         {
           "h": "压成一张对照表",
@@ -1119,7 +1176,33 @@
           "h": "一句话带走",
           "p": "1. HID 接入有三关：内核识别、上层打开、事件读取，任一关断了表现都是「没反应」。\n\n2. 排查必须自下而上：dmesg → /proc/bus/input/devices → dumpsys input → getevent。\n\n3. 局部按键失效指向描述符映射问题，要靠改 keylayout 或内核映射表解决。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/usr/keylayout/",
+          "system/usr/keylayout/",
+          "vendor/usr/keylayout/Vendor_XXXX_Product_YYYY.kl"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dmesg | grep -iE \"hid|input\" | tail -20",
+          "adb shell cat /proc/bus/input/devices",
+          "adb shell dumpsys input | sed -n '/Devices/,/^$/p' | head -60"
+        ],
+        "expect": [
+          "HID 描述符",
+          "input 设备节点"
+        ],
+        "goal": "学完你能沿着「内核 → HAL → InputReader」逐层确认 HID 设备到底卡在哪一关；能读懂 HID 描述符与 input 事件的对应关系；能解释「枚举成功但没事件」的"
+      }
     },
     {
       "id": "s8-04",
@@ -1291,11 +1374,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把 HAL 搬出进程（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：HIDL 解决的第一个问题是故障隔离。HAL 跑在独立进程里，崩了只是那一个服务重启，调用它的系统服务能感知到并重连，不会连带崩溃。这是跨越式的改进——从「整机不可用」变成「某个功能短暂不可用」。\n\n合上笔记自测：先看有没有 .hal 契约 之后系统里多了什么？客户端按名取服务 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把 HAL 搬出进程（两讲合并）。\n\n一句话记住：HIDL 解决的第一个问题是故障隔离。HAL 跑在独立进程里，崩了只是那一个服务重启，调用它的系统服务能感知到并重连，不会连带崩溃。这是跨越式的改进——从「整机不可用」变成「某个功能短暂不可用」。\n\n合上笔记自测：先看有没有 .hal 契约 之后系统里多了什么？客户端按名取服务 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「经典 HAL 实战：HID 设备从握手到上报（两讲…」，往下交「hidl-gen 到底生成了什么（两讲合并）」。\n\n真实场景：HIDL 不是一门「新语言」，它是把 HAL 从「进程内的一个函数调用」改成「跨进程的接口调用」的整套工程方案——语言、工具链、注册中心、版本管理，四件事一起换。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「经典 HAL 实战：HID 设备从握手到上报（两讲…」，往下交「hidl-gen 到底生成了什么（两讲合并）」。\n\n真实场景：HIDL 不是一门「新语言」，它是把 HAL 从「进程内的一个函数调用」改成「跨进程的接口调用」的整套工程方案——语言、工具链、注册中心、版本管理，四件事一起换。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1365,7 +1448,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「认识一个真实的 .hal 契约并验证服务在跑」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 一个最小 interface 声明（IFoo.hal）\npackage android.hardware.foo@1.0;\n\ninterface IFoo {\n    // 同步方法：调用方等返回\n    int32_t getValue() generates (int32_t value);\n\n    // 单向方法：不等返回，适合高频上报\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步的 debug 子命令能直接看到接口方法签名，是查「某个 HAL 到底支不支持某个方法」最快的办法。"
+          "p": "这一段是「认识一个真实的 .hal 契约并验证服务在跑」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 一个最小 interface 声明（IFoo.hal）\npackage android.hardware.foo@1.0;\n\ninterface IFoo {\n    // 同步方法：调用方等返回\n    int32_t getValue() generates (int32_t value);\n\n    // 单向方法：不等返回，适合高频上报\n```\n\n原书对这一段的提醒：第 3 步的 debug 子命令能直接看到接口方法签名，是查「某个 HAL 到底支不支持某个方法」最快的办法。"
         },
         {
           "h": "压成一张对照表",
@@ -1379,7 +1462,35 @@
           "h": "一句话带走",
           "p": "1. HIDL 解决三件事：故障隔离、独立升级、接口契约化。\n\n2. 独立 hwbinder 域是关键路径的专用车道，代价是跨域要显式指定。\n\n3. 版本规则：次版本兼容新增、主版本不兼容，升级时必须保留旧实现。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/lib64/hw/",
+          "vendor/bin/hw/",
+          "vendor/etc/init/android.hardware.foo",
+          "hardware/interfaces/",
+          "vendor/lib64/hw"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal --types=HIDL | head -30",
+          "adb shell lshal debug android.hardware.camera.provider@2.4::ICameraProvider/default",
+          "adb shell ls -l /vendor/lib64/hw/ | grep -i foo"
+        ],
+        "expect": [
+          "HIDL",
+          "hwbinder"
+        ],
+        "goal": "学完你能说清 HIDL 相对经典 HAL 解决了哪三个问题；能读懂一个 .hal 文件的接口声明；能解释为什么 HIDL 要独立一套 hwbinder 而不用普通 binder。"
+      }
     },
     {
       "id": "s8-05",
@@ -1555,11 +1666,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：hidl-gen 到底生成了什么（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：hidl-gen 的第一类产物是 C++ 头文件与实现：IFoo.h 里声明接口，BpFoo 是代理、BnFoo 是桩，还有一个 IFoo::getService 的静态方法。这三者构成了跨进程调用的骨架——Bp 负责「打包发送」…\n\n合上笔记自测：写 .hal 声明接口 之后系统里多了什么？在服务里注册 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：hidl-gen 到底生成了什么（两讲合并）。\n\n一句话记住：hidl-gen 的第一类产物是 C++ 头文件与实现：IFoo.h 里声明接口，BpFoo 是代理、BnFoo 是桩，还有一个 IFoo::getService 的静态方法。这三者构成了跨进程调用的骨架——Bp 负责「打包发送」…\n\n合上笔记自测：写 .hal 声明接口 之后系统里多了什么？在服务里注册 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HIDL 为什么出现：把 HAL 搬出进程（两讲合…」，往下交「HIDL 实战：从零写一个能跑起来的 HAL 服务…」。\n\n真实场景：写 HIDL 的时候你只写一个 .hal 文件，但编译时会凭空多出十几个文件。不理解 hidl-gen 生成了什么，就没法解释「为什么少一个 Android.bp 就链不上」和「哈希校验到底在校验什么」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HIDL 为什么出现：把 HAL 搬出进程（两讲合…」，往下交「HIDL 实战：从零写一个能跑起来的 HAL 服务…」。\n\n真实场景：写 HIDL 的时候你只写一个 .hal 文件，但编译时会凭空多出十几个文件。不理解 hidl-gen 生成了什么，就没法解释「为什么少一个 Android.bp 就链不上」和「哈希校验到底在校验什么」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1629,7 +1740,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把生成物摊开看一遍」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. hidl-gen 常用生成命令（在源码树里执行）\nhidl-gen -o out -L c++-headers -r android.hardware:hardware/interfaces \\\n         -r android.hidl:system/libhidl/transport \\\n         android.hardware.foo@1.0\n\n// 生成的 C++ 产物长这样：\n//   out/android/hardware/foo/1.0/IFoo.h        // 接口声明 + BpFoo + BnFoo\n//   out/android/hardware/foo/1.0/types.h       // 结构体与枚举\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的 -i 参数会打印接口的详细信息含哈希。客户端与服务端哈希不一样时，调用会直接失败而不是降级，这是 HIDL 有意为之。"
+          "p": "这一段是「把生成物摊开看一遍」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. hidl-gen 常用生成命令（在源码树里执行）\nhidl-gen -o out -L c++-headers -r android.hardware:hardware/interfaces \\\n         -r android.hidl:system/libhidl/transport \\\n         android.hardware.foo@1.0\n\n// 生成的 C++ 产物长这样：\n//   out/android/hardware/foo/1.0/IFoo.h        // 接口声明 + BpFoo + BnFoo\n//   out/android/hardware/foo/1.0/types.h       // 结构体与枚举\n```\n\n原书对这一段的提醒：第 4 步的 -i 参数会打印接口的详细信息含哈希。客户端与服务端哈希不一样时，调用会直接失败而不是降级，这是 HIDL 有意为之。"
         },
         {
           "h": "压成一张对照表",
@@ -1643,7 +1754,34 @@
           "h": "一句话带走",
           "p": "1. hidl-gen 产出五类东西：C++ 头与桩、Android.bp、哈希、Java/Lite 变体、接口清单。\n\n2. Bp 打包发送、Bn 接收分发，Stub 提供默认实现方便分阶段开发。\n\n3. 哈希校验防静默破坏兼容性，代价是任何改动都必须走版本升级流程。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "hardware/interfaces",
+          "system/libhidl/transport",
+          "hardware/foo/1.0/IFoo.h",
+          "hardware/foo/1.0/types.h",
+          "hardware/foo/1.0/IFoo.cpp"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal --types=HIDL -i | grep -A6 \"IFoo\"",
+          "adb shell logcat -d | grep -iE \"hash mismatch|hash.*interface\" | tail"
+        ],
+        "expect": [
+          "BpFoo",
+          "BnFoo"
+        ],
+        "goal": "学完你能说出 hidl-gen 至少生成哪五类产物；能解释 Bp / Bn / Stub 三者的关系；能定位「链接失败」「哈希不匹配」「服务找不到」这三类错误的成因。"
+      }
     },
     {
       "id": "s8-06",
@@ -1815,11 +1953,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从零写一个能跑起来的 HAL 服务（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：接口库和实现库是两回事。接口库由 hidl-gen 从 .hal 生成，提供 Bp/Bn 骨架；实现库是你写的业务代码，链接接口库。安装位置也不同：接口库通常在 /vendor/lib64，实现库在 /vendor/lib64/hw。把实现库当接口库装…\n\n合上笔记自测：写 .hal 并生成骨架 之后系统里多了什么？写 init .rc 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从零写一个能跑起来的 HAL 服务（两讲合并）。\n\n一句话记住：接口库和实现库是两回事。接口库由 hidl-gen 从 .hal 生成，提供 Bp/Bn 骨架；实现库是你写的业务代码，链接接口库。安装位置也不同：接口库通常在 /vendor/lib64，实现库在 /vendor/lib64/hw。把实现库当接口库装…\n\n合上笔记自测：写 .hal 并生成骨架 之后系统里多了什么？写 init .rc 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「hidl-gen 到底生成了什么（两讲合并）」，往下交「passthrough 模式：过渡形态的坑与判断（…」。\n\n真实场景：一个 HIDL HAL 能跑起来，需要四样东西同时到位：接口库、实现库、服务可执行文件、init 配置。少一样，现象都是「服务找不到」，但原因完全不同。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「hidl-gen 到底生成了什么（两讲合并）」，往下交「passthrough 模式：过渡形态的坑与判断（…」。\n\n真实场景：一个 HIDL HAL 能跑起来，需要四样东西同时到位：接口库、实现库、服务可执行文件、init 配置。少一样，现象都是「服务找不到」，但原因完全不同。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1889,7 +2027,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一个完整可跑的最小 HAL 服务」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 服务入口（android.hardware.foo@1.0-service/main.cpp）\n#include <android/hardware/foo/1.0/IFoo.h>\n#include <hidl/LegacySupport.h>\n#include \"Foo.h\"\n\nusing android::hardware::foo::V1_0::IFoo;\nusing android::hardware::foo::V1_0::implementation::Foo;\nusing android::hardware::defaultPassthroughServiceImplementation;\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的四条命令必须按顺序跑：进程不在就看 init 为什么没拉起、进程在但 lshal 没有就看注册代码、都正常但调用失败就看 SELinux。"
+          "p": "这一段是「一个完整可跑的最小 HAL 服务」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 服务入口（android.hardware.foo@1.0-service/main.cpp）\n#include <android/hardware/foo/1.0/IFoo.h>\n#include <hidl/LegacySupport.h>\n#include \"Foo.h\"\n\nusing android::hardware::foo::V1_0::IFoo;\nusing android::hardware::foo::V1_0::implementation::Foo;\nusing android::hardware::defaultPassthroughServiceImplementation;\n```\n\n原书对这一段的提醒：第 4 步的四条命令必须按顺序跑：进程不在就看 init 为什么没拉起、进程在但 lshal 没有就看注册代码、都正常但调用失败就看 SELinux。"
         },
         {
           "h": "压成一张对照表",
@@ -1903,7 +2041,34 @@
           "h": "一句话带走",
           "p": "1. 四样东西缺一不可：接口库、实现库、服务可执行文件、init 配置。\n\n2. 注册后必须进入循环保持进程存活，注册名要与客户端查找名一致。\n\n3. 排查顺序固定：进程 → 注册 → 权限 → 实现，反过来查最费时间。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "hardware/foo/1.0/IFoo.h",
+          "vendor/bin/hw/android.hardware.foo",
+          "vendor/lib64",
+          "vendor/lib64/hw"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep foo",
+          "adb shell lshal | grep -i foo",
+          "adb shell logcat -d | grep -iE \"avc.*denied.*foo|foo.*avc\" | tail"
+        ],
+        "expect": [
+          "registerAsService",
+          "服务可执行文件"
+        ],
+        "goal": "学完你能从零搭出一个可运行的 HIDL HAL 服务；能逐项确认四样东西是否到位；能在服务起不来时按「进程 → 注册 → 权限 → 实现」四条线索快速定位。"
+      }
     },
     {
       "id": "s8-07",
@@ -2075,11 +2240,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：过渡形态的坑与判断（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：passthrough 的模式判定很直接：看实现是被 dlopen 加载到调用进程里，还是跑在独立进程里。lshal 输出里会标明服务的传输方式；也可以看进程列表里有没有对应的 HAL 服务进程——没有独立进程就是 passthrough。\n\n合上笔记自测：先确认当前是哪种模式 之后系统里多了什么？先用 passthrough 保功能 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：过渡形态的坑与判断（两讲合并）。\n\n一句话记住：passthrough 的模式判定很直接：看实现是被 dlopen 加载到调用进程里，还是跑在独立进程里。lshal 输出里会标明服务的传输方式；也可以看进程列表里有没有对应的 HAL 服务进程——没有独立进程就是 passthrough。\n\n合上笔记自测：先确认当前是哪种模式 之后系统里多了什么？先用 passthrough 保功能 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HIDL 实战：从零写一个能跑起来的 HAL 服务…」，往下交「VNDK：为什么厂商只能链接「某一份」系统库（两讲…」。\n\n真实场景：passthrough 是一个奇怪的形态：接口看着是 HIDL，实现却是同进程直调。它存在的唯一理由是「让老 HAL 不用重写就能过 Treble」。它也是很多「HIDL 明明崩溃隔离了却没隔离」的答案。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HIDL 实战：从零写一个能跑起来的 HAL 服务…」，往下交「VNDK：为什么厂商只能链接「某一份」系统库（两讲…」。\n\n真实场景：passthrough 是一个奇怪的形态：接口看着是 HIDL，实现却是同进程直调。它存在的唯一理由是「让老 HAL 不用重写就能过 Treble」。它也是很多「HIDL 明明崩溃隔离了却没隔离」的答案。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2149,7 +2314,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「判断模式并验证隔离是否真的生效」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 有没有独立的 HAL 服务进程（没有 = 大概率 passthrough）\nadb shell ps -A | grep -iE \"android.hardware.*service\"\n\n# 2. lshal 里看传输方式与实现位置\nadb shell lshal -i | grep -A12 -i \"foo\"\n\n# 3. 实现库形态：-impl.so 通常意味着 passthrough\nadb shell ls -l /vendor/lib64/hw/ | grep -iE \"impl|foo\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步是最有说服力的验证：故意让 HAL 崩一次，看调用方进程是否存活。存活并且能重连，隔离才算真生效。"
+          "p": "这一段是「判断模式并验证隔离是否真的生效」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 有没有独立的 HAL 服务进程（没有 = 大概率 passthrough）\nadb shell ps -A | grep -iE \"android.hardware.*service\"\n\n# 2. lshal 里看传输方式与实现位置\nadb shell lshal -i | grep -A12 -i \"foo\"\n\n# 3. 实现库形态：-impl.so 通常意味着 passthrough\nadb shell ls -l /vendor/lib64/hw/ | grep -iE \"impl|foo\"\n```\n\n原书对这一段的提醒：第 4 步是最有说服力的验证：故意让 HAL 崩一次，看调用方进程是否存活。存活并且能重连，隔离才算真生效。"
         },
         {
           "h": "压成一张对照表",
@@ -2163,7 +2328,31 @@
           "h": "一句话带走",
           "p": "1. passthrough 是形式上的 HIDL、实质上的同进程直调，没有故障隔离。\n\n2. 它的代价是故障域共享、不可独立重启、阻塞会传给调用方。\n\n3. 迁移路径应是先 passthrough 保功能、再分步 binderized，最后用故意崩溃验证隔离。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/lib64/hw/"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -iE \"android.hardware.*service\"",
+          "adb shell lshal -i | grep -A12 -i \"foo\"",
+          "adb shell ls -l /vendor/lib64/hw/ | grep -iE \"impl|foo\""
+        ],
+        "expect": [
+          "passthrough",
+          "binderized"
+        ],
+        "goal": "学完你能判断一个 HAL 跑的是 passthrough 还是 binderized；能解释两种模式在故障隔离、性能、线程模型上的差异；能在迁移时选择合适的模式并知道它的代价。"
+      }
     },
     {
       "id": "s8-08",
@@ -2339,11 +2528,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么厂商只能链接「某一份」系统库（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：问题的根源是 C++ 没有稳定的二进制接口。源码层面「加一个虚函数」是完全兼容的改动，但二进制层面对象布局变了，任何按旧布局编译的代码都会读错成员。Java 有 ART 帮你做兼容，C++ 没有，所以只能靠「冻结快照」这种笨办法。\n\n合上笔记自测：先确认本机 VNDK 版本 之后系统里多了什么？区分 LLNDK 与 VNDK 依赖 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么厂商只能链接「某一份」系统库（两讲合并）。\n\n一句话记住：问题的根源是 C++ 没有稳定的二进制接口。源码层面「加一个虚函数」是完全兼容的改动，但二进制层面对象布局变了，任何按旧布局编译的代码都会读错成员。Java 有 ART 帮你做兼容，C++ 没有，所以只能靠「冻结快照」这种笨办法。\n\n合上笔记自测：先确认本机 VNDK 版本 之后系统里多了什么？区分 LLNDK 与 VNDK 依赖 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「passthrough 模式：过渡形态的坑与判断（…」，往下交「VNDK 的版本演进与现场排查」。\n\n真实场景：VNDK 不是一套新库，而是「把某一版系统库拍个快照冻起来，只让厂商链接这份快照」。它解决的是 ABI 兼容，而不是功能。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「passthrough 模式：过渡形态的坑与判断（…」，往下交「VNDK 的版本演进与现场排查」。\n\n真实场景：VNDK 不是一套新库，而是「把某一版系统库拍个快照冻起来，只让厂商链接这份快照」。它解决的是 ABI 兼容，而不是功能。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2413,7 +2602,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「查清本机 VNDK 状态与 HAL 的真实依赖」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 本机 VNDK 版本与是否为 Lite\nadb shell getprop ro.vndk.version\nadb shell getprop ro.vndk.lite\n\n# 2. 快照安装位置\nadb shell ls -d /system/lib64/vndk* /vendor/lib64/vndk* 2>/dev/null\nadb shell ls /system/lib64/vndk/ 2>/dev/null | head -20\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 5 步的思路最实用：把 NEEDED 列表逐个和 VNDK 目录比对，不在其中的就是「越界依赖」，它们就是未来升级系统时的雷。"
+          "p": "这一段是「查清本机 VNDK 状态与 HAL 的真实依赖」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 本机 VNDK 版本与是否为 Lite\nadb shell getprop ro.vndk.version\nadb shell getprop ro.vndk.lite\n\n# 2. 快照安装位置\nadb shell ls -d /system/lib64/vndk* /vendor/lib64/vndk* 2>/dev/null\nadb shell ls /system/lib64/vndk/ 2>/dev/null | head -20\n\n```\n\n原书对这一段的提醒：第 5 步的思路最实用：把 NEEDED 列表逐个和 VNDK 目录比对，不在其中的就是「越界依赖」，它们就是未来升级系统时的雷。"
         },
         {
           "h": "压成一张对照表",
@@ -2427,7 +2616,35 @@
           "h": "一句话带走",
           "p": "1. VNDK 冻结的是某一版系统库的快照，解决 C++ 的 ABI 兼容问题。\n\n2. LLNDK 是稳定最小集合，VNDK 是更大集合，VNDK-SP 是给同进程 HAL 的裁剪版。\n\n3. 用 readelf 的 NEEDED 列表与 VNDK 目录比对，就能提前识别升级风险。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/lib64/vndk",
+          "vendor/lib64/vndk",
+          "system/lib64/vndk/",
+          "vendor/lib64/hw/camera.default.so",
+          "vendor/lib64/hw"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.vndk.version",
+          "adb shell getprop ro.vndk.lite",
+          "adb shell ls -d /system/lib64/vndk* /vendor/lib64/vndk* 2>/dev/null"
+        ],
+        "expect": [
+          "VNDK",
+          "VNDK-SP"
+        ],
+        "goal": "学完你能说清 VNDK 与 LLNDK 的分工；能解释为什么「升级系统后厂商 HAL 崩了」这类问题的根因在 ABI；能在设备上确认当前 VNDK 版本与快照位置。"
+      }
     },
     {
       "id": "s8-09",
@@ -2598,11 +2815,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：VNDK 的版本演进与现场排查。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：版本声明的来源有三个：编译期的 VNDK 版本（决定链接哪份头文件）、运行期的 ro.vndk.version 属性、以及实际快照目录。三者应当一致。不一致时不一定立刻崩，而是在某个特定符号上莫名其妙地失败，这是最难查的一类问题。\n\n合上笔记自测：确认进程实际加载的库路径 之后系统里多了什么？确认 VNDK 版本三处一致 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：VNDK 的版本演进与现场排查。\n\n一句话记住：版本声明的来源有三个：编译期的 VNDK 版本（决定链接哪份头文件）、运行期的 ro.vndk.version 属性、以及实际快照目录。三者应当一致。不一致时不一定立刻崩，而是在某个特定符号上莫名其妙地失败，这是最难查的一类问题。\n\n合上笔记自测：确认进程实际加载的库路径 之后系统里多了什么？确认 VNDK 版本三处一致 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VNDK：为什么厂商只能链接「某一份」系统库（两讲…」，往下交「AIDL 做 HAL：为什么换、换了什么（两讲合并）」。\n\n真实场景：VNDK 的版本不是一个数字，而是三件事的组合：系统提供哪份快照、vendor 声明用哪份、实际加载了哪份。三者不一致，就会出现在「库明明存在却加载失败」的怪现象。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VNDK：为什么厂商只能链接「某一份」系统库（两讲…」，往下交「AIDL 做 HAL：为什么换、换了什么（两讲合并）」。\n\n真实场景：VNDK 的版本不是一个数字，而是三件事的组合：系统提供哪份快照、vendor 声明用哪份、实际加载了哪份。三者不一致，就会出现在「库明明存在却加载失败」的怪现象。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2672,7 +2889,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三步定位「库在但符号找不到」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第一步：进程实际映射了哪个路径的库（最容易搞错的一步）\nPID=$(adb shell pidof android.hardware.audio@7.1-service)\nadb shell cat /proc/$PID/maps | grep -iE \"libaudio|vndk\" | head -20\n\n# 第二步：那个库到底有没有这个符号\nadb shell readelf -s /system/lib64/vndk/libaudiohal.so | grep -i \"你的符号名\"\n\n# 第三步：符号版本是否匹配\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第一步最关键。90% 的「符号找不到」最终都是「加载的和你以为的不是同一个文件」，而 /proc/<pid>/maps 给出的是无可辩驳的事实。"
+          "p": "这一段是「三步定位「库在但符号找不到」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第一步：进程实际映射了哪个路径的库（最容易搞错的一步）\nPID=$(adb shell pidof android.hardware.audio@7.1-service)\nadb shell cat /proc/$PID/maps | grep -iE \"libaudio|vndk\" | head -20\n\n# 第二步：那个库到底有没有这个符号\nadb shell readelf -s /system/lib64/vndk/libaudiohal.so | grep -i \"你的符号名\"\n\n# 第三步：符号版本是否匹配\n```\n\n原书对这一段的提醒：第一步最关键。90% 的「符号找不到」最终都是「加载的和你以为的不是同一个文件」，而 /proc/<pid>/maps 给出的是无可辩驳的事实。"
         },
         {
           "h": "压成一张对照表",
@@ -2686,7 +2903,34 @@
           "h": "一句话带走",
           "p": "1. 版本错配的本质是「编译期、声明、实际加载」三者不一致。\n\n2. 排查三步：进程实际映射路径 → 库符号 → 符号版本。\n\n3. VNDK 从 Android 15 起废弃，但「稳定快照」的思路与排查方法仍然适用。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/lib64/vndk/libaudiohal.so",
+          "system/lib64/vndk",
+          "vendor/lib64/vndk",
+          "vendor/lib64/hw/"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /proc/$PID/maps | grep -iE \"libaudio|vndk\" | head -20",
+          "adb shell readelf -s /system/lib64/vndk/libaudiohal.so | grep -i \"你的符号名\"",
+          "adb shell readelf --dyn-syms /system/lib64/vndk/libaudiohal.so | head -30"
+        ],
+        "expect": [
+          "ro.vndk.version",
+          "VNDK Lite"
+        ],
+        "goal": "学完你能解释 VNDK 版本声明的三种来源与优先级；能定位「库在但符号找不到」这类版本错配问题；能在系统升级前做一次版本兼容性核查。"
+      }
     },
     {
       "id": "s8-10",
@@ -2858,11 +3102,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么换、换了什么（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：第一个变化是工具链统一。AIDL HAL 用 aidl 编译器，和系统里其他 AIDL 接口同一套；HIDL 要单独一套 hidl-gen。统一之后，构建规则、代码生成、调试手段都归一，工程上省下的成本是实打实的。\n\n合上笔记自测：写 .aidl 并加稳定性注解 之后系统里多了什么？客户端按名查找 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么换、换了什么（两讲合并）。\n\n一句话记住：第一个变化是工具链统一。AIDL HAL 用 aidl 编译器，和系统里其他 AIDL 接口同一套；HIDL 要单独一套 hidl-gen。统一之后，构建规则、代码生成、调试手段都归一，工程上省下的成本是实打实的。\n\n合上笔记自测：写 .aidl 并加稳定性注解 之后系统里多了什么？客户端按名查找 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VNDK 的版本演进与现场排查」，往下交「AIDL 实战：接口冻结、服务注册与联调（两讲合并）」。\n\n真实场景：从 Android 11 起，新 HAL 一律用 AIDL。不是因为 HIDL 不好，而是因为维护两套接口语言（HIDL 与 AIDL）的成本，已经超过 HIDL 那点专属优化带来的收益。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VNDK 的版本演进与现场排查」，往下交「AIDL 实战：接口冻结、服务注册与联调（两讲合并）」。\n\n真实场景：从 Android 11 起，新 HAL 一律用 AIDL。不是因为 HIDL 不好，而是因为维护两套接口语言（HIDL 与 AIDL）的成本，已经超过 HIDL 那点专属优化带来的收益。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2932,7 +3176,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一个 stable AIDL HAL 的最小样子」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 接口声明（android/hardware/foo/IFoo.aidl）\npackage android.hardware.foo;\n\n@VintfStability\ninterface IFoo {\n    int getValue();\n    oneway void notifyEvent(int what);\n}\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的 service list 是 AIDL 域的服务清单。查 AIDL HAL 不要用 lshal，那是 HIDL 的清单，会得出「不存在」的错误结论。"
+          "p": "这一段是「一个 stable AIDL HAL 的最小样子」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 接口声明（android/hardware/foo/IFoo.aidl）\npackage android.hardware.foo;\n\n@VintfStability\ninterface IFoo {\n    int getValue();\n    oneway void notifyEvent(int what);\n}\n```\n\n原书对这一段的提醒：第 4 步的 service list 是 AIDL 域的服务清单。查 AIDL HAL 不要用 lshal，那是 HIDL 的清单，会得出「不存在」的错误结论。"
         },
         {
           "h": "压成一张对照表",
@@ -2946,7 +3190,33 @@
           "h": "一句话带走",
           "p": "1. AIDL HAL 的价值主要是工具链统一，不是性能。\n\n2. 三处差异：编译器（aidl vs hidl-gen）、注册中心（AServiceManager vs hwservicemanager）、版本管理（冻结 vs 哈希）。\n\n3. 迁移看成本收益：新模块直接用 AIDL，稳定的老 HIDL 不必为了迁而迁。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "hardware/foo/IFoo.aidl",
+          "vendor/etc/init/",
+          "hardware/interfaces/foo/aidl/aidl_api/android.hardware.foo/"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | grep -i \"android.hardware.foo\"",
+          "adb shell dumpsys -l | grep -i foo",
+          "adb shell ls /vendor/etc/init/ | grep foo"
+        ],
+        "expect": [
+          "stable AIDL",
+          "AServiceManager"
+        ],
+        "goal": "学完你能说清 AIDL HAL 与 HIDL 在语法、版本管理、注册中心三处的差异；能读懂带 @VintfStability 的 .aidl 文件；能判断一个已有 HIDL HAL"
+      }
     },
     {
       "id": "s8-11",
@@ -3118,11 +3388,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：接口冻结、服务注册与联调（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：冻结目录的结构是理解整套机制的关键：aidl_api/<包名>/<版本>/ 下是一份完整的 .aidl 快照，配套一个 .hash 文件。编译时系统会拿当前接口和最新冻结版本比对，只允许「新增」，不允许「删除或修改已有方法签名」。这条规则是硬约束，绕不过去。\n\n合上笔记自测：写 1 版本接口 之后系统里多了什么？客户端 waitForServic… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：接口冻结、服务注册与联调（两讲合并）。\n\n一句话记住：冻结目录的结构是理解整套机制的关键：aidl_api/<包名>/<版本>/ 下是一份完整的 .aidl 快照，配套一个 .hash 文件。编译时系统会拿当前接口和最新冻结版本比对，只允许「新增」，不允许「删除或修改已有方法签名」。这条规则是硬约束，绕不过去。\n\n合上笔记自测：写 1 版本接口 之后系统里多了什么？客户端 waitForServic… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AIDL 做 HAL：为什么换、换了什么（两讲合并）」，往下交「Java 端怎么用 AIDL HAL：三层穿透的规矩」。\n\n真实场景：AIDL HAL 的实战难点不在写代码，而在「冻结流程」：一旦发布，接口就不能改，只能新增版本。不理解这个流程，第一次改接口就会把整个模块的兼容性搞坏。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AIDL 做 HAL：为什么换、换了什么（两讲合并）」，往下交「Java 端怎么用 AIDL HAL：三层穿透的规矩」。\n\n真实场景：AIDL HAL 的实战难点不在写代码，而在「冻结流程」：一旦发布，接口就不能改，只能新增版本。不理解这个流程，第一次改接口就会把整个模块的兼容性搞坏。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3192,7 +3462,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「接口冻结目录与两两组合验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 冻结目录结构长这样（源码树）\n# hardware/interfaces/foo/aidl/aidl_api/android.hardware.foo/\n#   1/android/hardware/foo/IFoo.aidl\n#   1/android/hardware/foo/IFoo.hash      <- 每版本一个 hash\n#   2/...                                <- 新版本，旧的不动\n\n# 2. 编译期兼容性检查（改错接口会在这里失败）\n# m android.hardware.foo-update-api\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 5 步是这套机制存在的意义所在。只测「新配新」永远发现不了兼容性问题，因为两边都是最新，什么都不缺。"
+          "p": "这一段是「接口冻结目录与两两组合验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 冻结目录结构长这样（源码树）\n# hardware/interfaces/foo/aidl/aidl_api/android.hardware.foo/\n#   1/android/hardware/foo/IFoo.aidl\n#   1/android/hardware/foo/IFoo.hash      <- 每版本一个 hash\n#   2/...                                <- 新版本，旧的不动\n\n# 2. 编译期兼容性检查（改错接口会在这里失败）\n# m android.hardware.foo-update-api\n```\n\n原书对这一段的提醒：第 5 步是这套机制存在的意义所在。只测「新配新」永远发现不了兼容性问题，因为两边都是最新，什么都不缺。"
         },
         {
           "h": "压成一张对照表",
@@ -3206,7 +3476,33 @@
           "h": "一句话带走",
           "p": "1. aidl_api 目录下每个版本一份快照加 hash，发布后只读，只能新增版本。\n\n2. 注册名用 descriptor + /default，注册后必须进入线程池循环。\n\n3. 验证要测两两交叉组合，只测新配新等于没测。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "hardware/interfaces/foo/aidl/aidl_api/android.hardware.foo/",
+          "hardware/foo/IFoo.aidl",
+          "hardware/foo/IFoo.hash"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | grep -i \"android.hardware.foo\"",
+          "adb shell dumpsys android.hardware.foo.IFoo/default",
+          "adb shell logcat -d | grep -iE \"avc.*denied\" | grep -i foo | tail"
+        ],
+        "expect": [
+          "aidl_api",
+          "版本目录"
+        ],
+        "goal": "学完你能完整走一遍「写接口 → 冻结 → 实现 → 注册 → 客户端调用 → 升级版本」的流程；能解释冻结目录的结构与作用；能避免「原地改接口」这个最常见的坑。"
+      }
     },
     {
       "id": "s8-12",
@@ -3377,11 +3673,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：三层穿透的规矩。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：为什么应用不能直连 HAL：HAL 接口通常没有权限检查（它假设调用方都是系统组件），如果应用能直接调，就等于把设备控制权开放给任意应用。系统服务存在的第一职责就是挡在中间做权限校验，所以这不是架构洁癖，是安全边界。\n\n合上笔记自测：先确认有没有现成的 Manager 之后系统里多了什么？确认服务端并发行为 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：三层穿透的规矩。\n\n一句话记住：为什么应用不能直连 HAL：HAL 接口通常没有权限检查（它假设调用方都是系统组件），如果应用能直接调，就等于把设备控制权开放给任意应用。系统服务存在的第一职责就是挡在中间做权限校验，所以这不是架构洁癖，是安全边界。\n\n合上笔记自测：先确认有没有现成的 Manager 之后系统里多了什么？确认服务端并发行为 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AIDL 实战：接口冻结、服务注册与联调（两讲合并）」，往下交「VINTF：开机时那张「供需清单」（两讲合并）」。\n\n真实场景：应用不能直接调 HAL。哪怕 AIDL 让接口看起来「就是一个 Java 接口」，中间也一定隔着一个系统服务——这不是限制，而是权限、并发与生命周期的唯一去处。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AIDL 实战：接口冻结、服务注册与联调（两讲合并）」，往下交「VINTF：开机时那张「供需清单」（两讲合并）」。\n\n真实场景：应用不能直接调 HAL。哪怕 AIDL 让接口看起来「就是一个 Java 接口」，中间也一定隔着一个系统服务——这不是限制，而是权限、并发与生命周期的唯一去处。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3451,7 +3747,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看清三层结构并验证权限边界」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. Java 端通过 Manager 使用能力（推荐方式）\n// CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);\n// cm.openCamera(id, callback, handler);   // 权限、回调、状态都由 Manager 封装\n\n// 2. 系统内部按名字取 binder（仅调试或系统代码用）\n// IBinder b = ServiceManager.getService(\"media.camera\");\n// ICameraService svc = ICameraService.Stub.asInterface(b);\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 6 步很关键：跨进程调用之前要确认服务端的并发策略。很多「偶发失败」不是代码 bug，而是服务端按设计只允许一个客户端。"
+          "p": "这一段是「看清三层结构并验证权限边界」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. Java 端通过 Manager 使用能力（推荐方式）\n// CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);\n// cm.openCamera(id, callback, handler);   // 权限、回调、状态都由 Manager 封装\n\n// 2. 系统内部按名字取 binder（仅调试或系统代码用）\n// IBinder b = ServiceManager.getService(\"media.camera\");\n// ICameraService svc = ICameraService.Stub.asInterface(b);\n\n```\n\n原书对这一段的提醒：第 6 步很关键：跨进程调用之前要确认服务端的并发策略。很多「偶发失败」不是代码 bug，而是服务端按设计只允许一个客户端。"
         },
         {
           "h": "压成一张对照表",
@@ -3465,7 +3761,30 @@
           "h": "一句话带走",
           "p": "1. 三层结构：App → Java 系统服务 → HAL，中间那层是安全与并发的唯一去处。\n\n2. 跨进程调用阻塞，必须放工作线程；权限被拒是正确行为。\n\n3. 要新能力就新增系统服务，不要开放 HAL 给应用。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface",
+          "Binder"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | head -40",
+          "adb shell service list | grep -i camera",
+          "adb shell ps -A | grep -iE \"cameraserver|system_server\""
+        ],
+        "expect": [
+          "系统服务",
+          "Binder 代理"
+        ],
+        "goal": "学完你能画出 App → Java 系统服务 → AIDL HAL 的三层结构；能解释为什么应用不直连 HAL；能判断某个功能该直接用 SDK API 还是自己起一个系统服务。"
+      }
     },
     {
       "id": "s8-13",
@@ -3637,11 +3956,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：开机时那张「供需清单」（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：两份文件的语义方向相反，这点最容易搞混。manifest 是「我有什么」（供应商视角），compatibility_matrix 是「我要什么」（框架视角）。开机时框架拿自己的「要什么」去比对设备的「有什么」，缺了或版本低了就失败…\n\n合上笔记自测：先确认校验是否真的失败 之后系统里多了什么？判断是缺声明还是缺实现 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：开机时那张「供需清单」（两讲合并）。\n\n一句话记住：两份文件的语义方向相反，这点最容易搞混。manifest 是「我有什么」（供应商视角），compatibility_matrix 是「我要什么」（框架视角）。开机时框架拿自己的「要什么」去比对设备的「有什么」，缺了或版本低了就失败…\n\n合上笔记自测：先确认校验是否真的失败 之后系统里多了什么？判断是缺声明还是缺实现 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Java 端怎么用 AIDL HAL：三层穿透的规矩」，往下交「Perfetto：把「卡」变成可测量的事实（两讲合…」。\n\n真实场景：VINTF 是一份对账单：设备声明「我提供哪些 HAL」，系统声明「我需要哪些 HAL」，开机早期两者一比，对不上就不让启动。它把「运行到一半才发现缺东西」提前成了「开机就失败」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Java 端怎么用 AIDL HAL：三层穿透的规矩」，往下交「Perfetto：把「卡」变成可测量的事实（两讲合…」。\n\n真实场景：VINTF 是一份对账单：设备声明「我提供哪些 HAL」，系统声明「我需要哪些 HAL」，开机早期两者一比，对不上就不让启动。它把「运行到一半才发现缺东西」提前成了「开机就失败」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3711,7 +4030,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从校验失败到定位到具体条目」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看 VINTF 校验结果（失败会在这里有明确条目）\nadb shell dmesg | grep -iE \"vintf|checkvintf\" | head -30\n\n# 2. 设备实际声明的 HAL（manifest）\nadb shell cat /vendor/etc/vintf/manifest.xml | grep -A6 -i \"camera\"\n\n# 3. 框架要求的最低版本（compatibility matrix）\nadb shell cat /vendor/etc/vintf/compatibility_matrix.xml | grep -A8 -i \"camera\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 5 步很实用：lshal --init-vintf 会按当前实际运行情况生成一份 manifest 片段，直接拷进配置就能补齐声明。"
+          "p": "这一段是「从校验失败到定位到具体条目」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看 VINTF 校验结果（失败会在这里有明确条目）\nadb shell dmesg | grep -iE \"vintf|checkvintf\" | head -30\n\n# 2. 设备实际声明的 HAL（manifest）\nadb shell cat /vendor/etc/vintf/manifest.xml | grep -A6 -i \"camera\"\n\n# 3. 框架要求的最低版本（compatibility matrix）\nadb shell cat /vendor/etc/vintf/compatibility_matrix.xml | grep -A8 -i \"camera\"\n```\n\n原书对这一段的提醒：第 5 步很实用：lshal --init-vintf 会按当前实际运行情况生成一份 manifest 片段，直接拷进配置就能补齐声明。"
         },
         {
           "h": "压成一张对照表",
@@ -3725,7 +4044,34 @@
           "h": "一句话带走",
           "p": "1. VINTF 是开机早期的供需对账：manifest（我有什么）对 compatibility matrix（我要什么）。\n\n2. 版本规则是「至少」，主版本必须相同；失败现象是开机早期卡住。\n\n3. 补声明要改源码里的 manifest 并重编，临时改设备文件只用于验证。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/etc/vintf/manifest.xml",
+          "vendor/etc/vintf/compatibility_matrix.xml",
+          "system/etc/vintf/manifest.xml"
+        ],
+        "keys": [
+          "init",
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dmesg | grep -iE \"vintf|checkvintf\" | head -30",
+          "adb shell cat /vendor/etc/vintf/manifest.xml | grep -A6 -i \"camera\"",
+          "adb shell cat /vendor/etc/vintf/compatibility_matrix.xml | grep -A8 -i \"camera\""
+        ],
+        "expect": [
+          "VINTF",
+          "manifest.xml"
+        ],
+        "goal": "学完你能读懂 manifest 与 compatibility matrix 两份文件；能解释「开机卡住但日志只有一行」这类问题的排查入口；能自己补一条 HAL 声明让它通过校验。"
+      }
     },
     {
       "id": "s8-14",
@@ -3897,11 +4243,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把「卡」变成可测量的事实（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：抓 trace 的第一原则是「先小后大」。默认全开所有类别、开大 buffer、抓 30 秒，结果是几十 MB 的文件和一堆无关信息，反而看不出问题。正确做法是只开与问题相关的类别（掉帧开 gfx + view + sched），抓 3~5 秒…\n\n合上笔记自测：先确认刷新率与目标 之后系统里多了什么？拉到本地用 UI 打开 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把「卡」变成可测量的事实（两讲合并）。\n\n一句话记住：抓 trace 的第一原则是「先小后大」。默认全开所有类别、开大 buffer、抓 30 秒，结果是几十 MB 的文件和一堆无关信息，反而看不出问题。正确做法是只开与问题相关的类别（掉帧开 gfx + view + sched），抓 3~5 秒…\n\n合上笔记自测：先确认刷新率与目标 之后系统里多了什么？拉到本地用 UI 打开 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VINTF：开机时那张「供需清单」（两讲合并）」，往下交「Perfetto 进阶：自定义 tag 与查询技巧…」。\n\n真实场景：Perfetto 的价值不是「能抓 trace」，而是「把主观的『卡』变成可以指着屏幕说『这一帧用了 47ms』」。没有这个转换，性能讨论永远停留在互相说服。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VINTF：开机时那张「供需清单」（两讲合并）」，往下交「Perfetto 进阶：自定义 tag 与查询技巧…」。\n\n真实场景：Perfetto 的价值不是「能抓 trace」，而是「把主观的『卡』变成可以指着屏幕说『这一帧用了 47ms』」。没有这个转换，性能讨论永远停留在互相说服。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3971,7 +4317,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「抓一段能直接定位问题的 trace」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 基准：刷新率与单帧预算\nadb shell dumpsys display | grep -iE \"fps|refresh|mode\" | head\n\n# 2. 抓 5 秒 trace（只开相关类别，buffer 给足）\nadb shell perfetto -o /data/misc/perfetto-traces/frames.pftrace -t 5s \\\n  -b 32mb sched gfx view wm\n\n# 3. 拉回本地\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 5 步是关键能力：能写 SQL 的 trace 分析者，效率是纯看图的十倍。actual_frame_timeline_slice 是判断掉帧最直接的一张表。"
+          "p": "这一段是「抓一段能直接定位问题的 trace」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 基准：刷新率与单帧预算\nadb shell dumpsys display | grep -iE \"fps|refresh|mode\" | head\n\n# 2. 抓 5 秒 trace（只开相关类别，buffer 给足）\nadb shell perfetto -o /data/misc/perfetto-traces/frames.pftrace -t 5s \\\n  -b 32mb sched gfx view wm\n\n# 3. 拉回本地\n```\n\n原书对这一段的提醒：第 5 步是关键能力：能写 SQL 的 trace 分析者，效率是纯看图的十倍。actual_frame_timeline_slice 是判断掉帧最直接的一张表。"
         },
         {
           "h": "压成一张对照表",
@@ -3985,7 +4331,29 @@
           "h": "一句话带走",
           "p": "1. Perfetto 把主观的「卡」变成可测量的帧耗时，这是所有性能讨论的前提。\n\n2. 抓取原则：类别最小、时长最短、buffer 给足、现场有标记。\n\n3. 分析路径：异常帧 → 主线程 → 渲染线程 → 合成 → CPU 调度，顺序不能反。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -iE \"fps|refresh|mode\" | head",
+          "adb shell perfetto -o /data/misc/perfetto-traces/frames.pftrace -t 5s \\",
+          "adb pull /data/misc/perfetto-traces/frames.pftrace ."
+        ],
+        "expect": [
+          "Perfetto",
+          "data source"
+        ],
+        "goal": "学完你能用命令行抓一段可分析的 trace；能在 Perfetto UI 里找到掉帧的那一帧并定位到具体线程与方法；能用 SQL 数出问题出现的次数。"
+      }
     },
     {
       "id": "s8-15",
@@ -4157,11 +4525,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：自定义 tag 与查询技巧（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：打点的第一原则是「按阶段，不按函数」。给每个函数都加打点，trace 会变成一片密密麻麻的条，看不出重点。正确做法是把业务流程切成五到八个有意义的阶段（请求、解析、鉴权、渲染、上报），每个阶段一个打点，这样 trace 上看到的就是流程。\n\n合上笔记自测：先定阶段划分 之后系统里多了什么？Native 侧加宏打点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：自定义 tag 与查询技巧（两讲合并）。\n\n一句话记住：打点的第一原则是「按阶段，不按函数」。给每个函数都加打点，trace 会变成一片密密麻麻的条，看不出重点。正确做法是把业务流程切成五到八个有意义的阶段（请求、解析、鉴权、渲染、上报），每个阶段一个打点，这样 trace 上看到的就是流程。\n\n合上笔记自测：先定阶段划分 之后系统里多了什么？Native 侧加宏打点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Perfetto：把「卡」变成可测量的事实（两讲合…」，往下交「SurfaceControl：SurfaceFli…」。\n\n真实场景：系统打点只告诉你「系统做了什么」，不告诉你「你的代码在干什么」。想在 trace 里看到自己的业务阶段，必须自己打点——这是从「会用工具」到「用工具解决问题」的分界。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Perfetto：把「卡」变成可测量的事实（两讲合…」，往下交「SurfaceControl：SurfaceFli…」。\n\n真实场景：系统打点只告诉你「系统做了什么」，不告诉你「你的代码在干什么」。想在 trace 里看到自己的业务阶段，必须自己打点——这是从「会用工具」到「用工具解决问题」的分界。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4245,7 +4613,29 @@
           "h": "一句话带走",
           "p": "1. 打点按阶段不按函数，名字要稳定可聚合。\n\n2. Java 用 beginSection 配 try/finally，Native 用 RAII 封装保证配对。\n\n3. 真正的价值在 SQL 聚合分布，单次 trace 只能看一次。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/mine.pftrace -t 4s -b 32mb sched gfx view",
+          "adb pull /data/misc/perfetto-traces/mine.pftrace ."
+        ],
+        "expect": [
+          "Trace.beginSection",
+          "ATRACE_BEGIN / END"
+        ],
+        "goal": "学完你能在 Java 与 Native 两侧加自定义打点；能设计一套「按阶段打点」的方案而不是到处乱打；能用 SQL 把自定义打点聚合成阶段耗时统计。"
+      }
     },
     {
       "id": "s8-16",
@@ -4421,11 +4811,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SurfaceFlinger 里的「图层句柄」（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：三者关系一句话说清：Surface 是「往里画」，SurfaceControl 是「怎么显示」。一个 layer 通常对应一个 BufferQueue，Surface 是它的写入端，SurfaceControl 是它的属性控制端。理解了这层分工…\n\n合上笔记自测：先拿到句柄 之后系统里多了什么？设置层级 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SurfaceFlinger 里的「图层句柄」（两讲合并）。\n\n一句话记住：三者关系一句话说清：Surface 是「往里画」，SurfaceControl 是「怎么显示」。一个 layer 通常对应一个 BufferQueue，Surface 是它的写入端，SurfaceControl 是它的属性控制端。理解了这层分工…\n\n合上笔记自测：先拿到句柄 之后系统里多了什么？设置层级 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Perfetto 进阶：自定义 tag 与查询技巧…」，往下交「Transaction：为什么改完不生效…」。\n\n真实场景：应用以为自己画在一块「画布」上，其实它拿到的是一个生产者端；真正的画布在 SurfaceFlinger 里，叫 layer。连接两者的那个句柄，就是 SurfaceControl。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Perfetto 进阶：自定义 tag 与查询技巧…」，往下交「Transaction：为什么改完不生效…」。\n\n真实场景：应用以为自己画在一块「画布」上，其实它拿到的是一个生产者端；真正的画布在 SurfaceFlinger 里，叫 layer。连接两者的那个句柄，就是 SurfaceControl。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4495,7 +4885,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「在设备上观察 layer 的属性与层级」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 列出所有 layer（名字 + 数量）\nadb shell dumpsys SurfaceFlinger --list | head -30\nadb shell dumpsys SurfaceFlinger --list | wc -l\n\n# 2. 看某个 layer 的详细属性（位置、尺寸、透明度、层级）\nadb shell dumpsys SurfaceFlinger | grep -A20 \"Layer name\"\n\n# 3. 只看图层树结构（父子关系）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步是判断泄漏的标准做法：进出前后图层数必须回到同一水平。只增不减就是没 release。"
+          "p": "这一段是「在设备上观察 layer 的属性与层级」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 列出所有 layer（名字 + 数量）\nadb shell dumpsys SurfaceFlinger --list | head -30\nadb shell dumpsys SurfaceFlinger --list | wc -l\n\n# 2. 看某个 layer 的详细属性（位置、尺寸、透明度、层级）\nadb shell dumpsys SurfaceFlinger | grep -A20 \"Layer name\"\n\n# 3. 只看图层树结构（父子关系）\n```\n\n原书对这一段的提醒：第 4 步是判断泄漏的标准做法：进出前后图层数必须回到同一水平。只增不减就是没 release。"
         },
         {
           "h": "压成一张对照表",
@@ -4509,7 +4899,30 @@
           "h": "一句话带走",
           "p": "1. Surface 管画，SurfaceControl 管显示，layer 是 SurfaceFlinger 里的实体。\n\n2. 窗口动画必须动 SurfaceControl，因为改的是合成阶段的位置。\n\n3. setLayer 换顺序、reparent 换父节点；句柄必须 release，否则泄漏。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceControl",
+          "SurfaceFlinger",
+          "Surface",
+          "BufferQueue"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list | head -30",
+          "adb shell dumpsys SurfaceFlinger --list | wc -l",
+          "adb shell dumpsys SurfaceFlinger | grep -A20 \"Layer name\""
+        ],
+        "expect": [
+          "Surface",
+          "SurfaceControl"
+        ],
+        "goal": "学完你能说清 Surface、SurfaceControl、layer 三者的关系；能用 SurfaceControl 的常用属性控制位置层级透明度；能解释为什么窗口动画都在这一层"
+      }
     },
     {
       "id": "s8-17",
@@ -4681,11 +5094,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么改完不生效，以及「原子」到底保了什么（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：原子性保护的是「视觉一致性」。一个窗口的位置、尺寸、裁剪、透明度如果分开提交，中间必然有一帧是「位置变了但尺寸没变」的错位状态。人眼对这类错位极其敏感，尤其是动画中。所以凡是「一组相关的修改」，必须在一个 Transaction 里。\n\n合上笔记自测：把所有相关修改收集起来 之后系统里多了什么？必要时 merge 减少提交 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么改完不生效，以及「原子」到底保了什么（两讲合并）。\n\n一句话记住：原子性保护的是「视觉一致性」。一个窗口的位置、尺寸、裁剪、透明度如果分开提交，中间必然有一帧是「位置变了但尺寸没变」的错位状态。人眼对这类错位极其敏感，尤其是动画中。所以凡是「一组相关的修改」，必须在一个 Transaction 里。\n\n合上笔记自测：把所有相关修改收集起来 之后系统里多了什么？必要时 merge 减少提交 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SurfaceControl：SurfaceFli…」，往下交「VSYNC：屏幕的心跳与三个相位（两讲合并）」。\n\n真实场景：SurfaceControl 上的每一次修改都只是「记在草稿上」，只有 apply 之后才会真正生效。Transaction 就是那张草稿，而它的核心价值不是「批量」，是「要么全生效、要么全不生效」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SurfaceControl：SurfaceFli…」，往下交「VSYNC：屏幕的心跳与三个相位（两讲合并）」。\n\n真实场景：SurfaceControl 上的每一次修改都只是「记在草稿上」，只有 apply 之后才会真正生效。Transaction 就是那张草稿，而它的核心价值不是「批量」，是「要么全生效、要么全不生效」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4769,7 +5182,30 @@
           "h": "一句话带走",
           "p": "1. Transaction 的价值是原子性：一组修改同帧生效，不露中间态。\n\n2. apply 之后要等下一个合成周期，不能立刻假设已生效。\n\n3. 提交时机在数据就绪且 VSYNC 之前；分帧问题用 transaction trace 定位。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "SurfaceControl",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service call SurfaceFlinger 1008 i32 1",
+          "adb shell dumpsys SurfaceFlinger --timestats -enable",
+          "adb shell dumpsys SurfaceFlinger --timestats -dump | head -40"
+        ],
+        "expect": [
+          "Transaction",
+          "apply"
+        ],
+        "goal": "学完你能解释 Transaction 的原子性到底保护什么；能说出 apply 之后到实际上屏之间发生了什么；能避免「分批提交导致撕裂」与「提交过早导致花屏」两类问题。"
+      }
     },
     {
       "id": "s8-18",
@@ -4941,11 +5377,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：屏幕的心跳与三个相位（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：三个相位的目的只有一个：让「绘制」和「合成」错开，形成流水线。应用在 VSYNC-App 之后开始绘制，画完把 buffer 交出去；SurfaceFlinger 在 VSYNC-SF 时取最新可用的 buffer 合成上屏。如果两者同时发生…\n\n合上笔记自测：先确认刷新率 之后系统里多了什么？抓 trace 看相位线 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：屏幕的心跳与三个相位（两讲合并）。\n\n一句话记住：三个相位的目的只有一个：让「绘制」和「合成」错开，形成流水线。应用在 VSYNC-App 之后开始绘制，画完把 buffer 交出去；SurfaceFlinger 在 VSYNC-SF 时取最新可用的 buffer 合成上屏。如果两者同时发生…\n\n合上笔记自测：先确认刷新率 之后系统里多了什么？抓 trace 看相位线 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Transaction：为什么改完不生效…」，往下交「VSYNC 源码（一）：从硬件中断到应用回调（两讲…」。\n\n真实场景：VSYNC 不是一个信号，是三个：硬件 VSYNC、合成用的 VSYNC-SF、应用用的 VSYNC-App。三者有固定偏移，这个偏移就是 Android 渲染流水线的节拍器。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Transaction：为什么改完不生效…」，往下交「VSYNC 源码（一）：从硬件中断到应用回调（两讲…」。\n\n真实场景：VSYNC 不是一个信号，是三个：硬件 VSYNC、合成用的 VSYNC-SF、应用用的 VSYNC-App。三者有固定偏移，这个偏移就是 Android 渲染流水线的节拍器。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -5015,7 +5451,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看到三个相位并判断谁没赶上」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 当前刷新率与模式\nadb shell dumpsys display | grep -iE \"refresh|fps|mode\" | head -10\n\n# 2. 抓 trace（gfx 类别里有 VSYNC 与帧时间轴）\nadb shell perfetto -o /data/misc/perfetto-traces/vsync.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/vsync.pftrace .\n\n# 3. 用 SQL 看 VSYNC 周期是否稳定\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的阈值要按实际刷新率改：120Hz 屏应该用 8.3e6 而不是 16.6e6，否则测不出问题。"
+          "p": "这一段是「看到三个相位并判断谁没赶上」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 当前刷新率与模式\nadb shell dumpsys display | grep -iE \"refresh|fps|mode\" | head -10\n\n# 2. 抓 trace（gfx 类别里有 VSYNC 与帧时间轴）\nadb shell perfetto -o /data/misc/perfetto-traces/vsync.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/vsync.pftrace .\n\n# 3. 用 SQL 看 VSYNC 周期是否稳定\n```\n\n原书对这一段的提醒：第 4 步的阈值要按实际刷新率改：120Hz 屏应该用 8.3e6 而不是 16.6e6，否则测不出问题。"
         },
         {
           "h": "压成一张对照表",
@@ -5029,7 +5465,30 @@
           "h": "一句话带走",
           "p": "1. 三个相位：硬件是基准，App 提前给绘制时间，SF 在其后取结果。\n\n2. 动画必须用 Choreographer 挂 VSYNC，定时器会错拍。\n\n3. 高刷屏周期更短、刷新率会动态切换，性能验证必须在最高刷下做。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Choreographer",
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -iE \"refresh|fps|mode\" | head -10",
+          "adb shell perfetto -o /data/misc/perfetto-traces/vsync.pftrace -t 4s -b 32mb sched gfx",
+          "adb pull /data/misc/perfetto-traces/vsync.pftrace ."
+        ],
+        "expect": [
+          "VSYNC",
+          "VSYNC-App"
+        ],
+        "goal": "学完你能说清三个 VSYNC 相位的关系与作用；能解释为什么应用有「一帧的时间」来绘制；能读懂 trace 上 app / sf 两条 VSYNC 线的位置含义。"
+      }
     },
     {
       "id": "s8-19",
@@ -5201,11 +5660,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从硬件中断到应用回调（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：链条的第一环是 HWC 上报。显示控制器在每次刷新时产生 VSYNC，通过回调交给 SurfaceFlinger。这一环的精度取决于硬件与驱动，如果硬件本身抖动大，后面再优化也没用。所以遇到「整体节拍不稳」的问题，要先看硬件 VSYNC 的间隔是否稳定。\n\n合上笔记自测：先确认硬件 VSYNC 间隔稳定 之后系统里多了什么？看应用收到后多久开始绘制 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从硬件中断到应用回调（两讲合并）。\n\n一句话记住：链条的第一环是 HWC 上报。显示控制器在每次刷新时产生 VSYNC，通过回调交给 SurfaceFlinger。这一环的精度取决于硬件与驱动，如果硬件本身抖动大，后面再优化也没用。所以遇到「整体节拍不稳」的问题，要先看硬件 VSYNC 的间隔是否稳定。\n\n合上笔记自测：先确认硬件 VSYNC 间隔稳定 之后系统里多了什么？看应用收到后多久开始绘制 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSYNC：屏幕的心跳与三个相位（两讲合并）」，往下交「VSYNC 源码（二）：预测、切刷新率与掉帧分类（…」。\n\n真实场景：VSYNC 在源码里是一条完整的链：HWC 上报 → Scheduler 分发 → EventThread 唤醒 → 应用的 DisplayEventReceiver 收到 → Choreographer 跑回调。这条链上任何一环有延迟，表现为「动画起步慢半拍」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSYNC：屏幕的心跳与三个相位（两讲合并）」，往下交「VSYNC 源码（二）：预测、切刷新率与掉帧分类（…」。\n\n真实场景：VSYNC 在源码里是一条完整的链：HWC 上报 → Scheduler 分发 → EventThread 唤醒 → 应用的 DisplayEventReceiver 收到 → Choreographer 跑回调。这条链上任何一环有延迟，表现为「动画起步慢半拍」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -5275,7 +5734,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「在 trace 上把四个环节分别量出来」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓含 VSYNC 与调度的 trace\nadb shell perfetto -o /data/misc/perfetto-traces/vsync2.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/vsync2.pftrace .\n\n# 2. 硬件 VSYNC 间隔是否稳定\ntrace_processor_shell vsync2.pftrace -q \"\n  select round(dur/1e6,2) as period_ms, count(*) n\n  from slice where name glob '*VSYNC-hw*' or name glob '*VSYNC*'\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步的查询是把「分发延迟」和「主线程延迟」分开的关键。只看总耗时永远分不清责任方。"
+          "p": "这一段是「在 trace 上把四个环节分别量出来」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓含 VSYNC 与调度的 trace\nadb shell perfetto -o /data/misc/perfetto-traces/vsync2.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/vsync2.pftrace .\n\n# 2. 硬件 VSYNC 间隔是否稳定\ntrace_processor_shell vsync2.pftrace -q \"\n  select round(dur/1e6,2) as period_ms, count(*) n\n  from slice where name glob '*VSYNC-hw*' or name glob '*VSYNC*'\n```\n\n原书对这一段的提醒：第 3 步的查询是把「分发延迟」和「主线程延迟」分开的关键。只看总耗时永远分不清责任方。"
         },
         {
           "h": "压成一张对照表",
@@ -5289,7 +5748,33 @@
           "h": "一句话带走",
           "p": "1. VSYNC 链路：HWC → Scheduler/VsyncDispatch → EventThread → DisplayEventReceiver → Choreographer。\n\n2. 每段延迟指向不同责任方：硬件抖动、分发阻塞、主线程排队。\n\n3. 多屏刷新率不同就不可能完全同步，要提前定好以谁为准。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/surfaceflinger/Scheduler/",
+          "frameworks/base/core/java/android/view/Choreographer.java",
+          "frameworks/base/core/java/android/view/DisplayEventReceiver.java"
+        ],
+        "keys": [
+          "EventThread",
+          "Choreographer",
+          "SurfaceFlinger",
+          "BufferQueue"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/vsync2.pftrace -t 4s -b 32mb sched gfx",
+          "adb pull /data/misc/perfetto-traces/vsync2.pftrace ."
+        ],
+        "expect": [
+          "HWC",
+          "Scheduler"
+        ],
+        "goal": "学完你能画出 VSYNC 分发的完整调用链；能说出 Scheduler、VsyncDispatch、EventThread 各自负责什么；能在 trace 上区分「应用慢」与「分发"
+      }
     },
     {
       "id": "s8-20",
@@ -5461,11 +5946,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：预测、切刷新率与掉帧分类（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：为什么要预测：VSYNC 事件是在硬件刷新时产生的，等收到再动作就已经晚了。系统必须提前知道「下一次 VSYNC 在什么时刻」，才能在正确的时间唤醒应用开始绘制。VsyncPredictor 用历史间隔做拟合，算出理想时刻，再在硬件事件到来时校正模型。\n\n合上笔记自测：抓带 FrameTimeline … 之后系统里多了什么？按类型分流排查 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：预测、切刷新率与掉帧分类（两讲合并）。\n\n一句话记住：为什么要预测：VSYNC 事件是在硬件刷新时产生的，等收到再动作就已经晚了。系统必须提前知道「下一次 VSYNC 在什么时刻」，才能在正确的时间唤醒应用开始绘制。VsyncPredictor 用历史间隔做拟合，算出理想时刻，再在硬件事件到来时校正模型。\n\n合上笔记自测：抓带 FrameTimeline … 之后系统里多了什么？按类型分流排查 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSYNC 源码（一）：从硬件中断到应用回调（两讲…」，往下交「VSYNC 硬件校准：相位偏移为什么值得调」。\n\n真实场景：系统的 VSYNC 不是「等硬件通知」，而是「提前预测 + 到点校正」。理解这个预测模型，才能解释为什么切刷新率时会掉几帧、为什么 trace 上的 VSYNC 是均匀的但硬件不一定均匀。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSYNC 源码（一）：从硬件中断到应用回调（两讲…」，往下交「VSYNC 硬件校准：相位偏移为什么值得调」。\n\n真实场景：系统的 VSYNC 不是「等硬件通知」，而是「提前预测 + 到点校正」。理解这个预测模型，才能解释为什么切刷新率时会掉几帧、为什么 trace 上的 VSYNC 是均匀的但硬件不一定均匀。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -5535,7 +6020,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「用 jank type 直接定位责任方」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓 trace（确保含 gfx）\nadb shell perfetto -o /data/misc/perfetto-traces/jank.pftrace -t 5s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/jank.pftrace .\n\n# 2. 按掉帧类型统计（Android 12+ 有 jank_type 列）\ntrace_processor_shell jank.pftrace -q \"\n  select jank_type, count(*) n\n  from actual_frame_timeline_slice\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步是整个排查的起点：先知道「谁的责任」，再决定看哪一段代码。跳过这步直接看应用代码，方向大概率错。"
+          "p": "这一段是「用 jank type 直接定位责任方」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓 trace（确保含 gfx）\nadb shell perfetto -o /data/misc/perfetto-traces/jank.pftrace -t 5s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/jank.pftrace .\n\n# 2. 按掉帧类型统计（Android 12+ 有 jank_type 列）\ntrace_processor_shell jank.pftrace -q \"\n  select jank_type, count(*) n\n  from actual_frame_timeline_slice\n```\n\n原书对这一段的提醒：第 2 步是整个排查的起点：先知道「谁的责任」，再决定看哪一段代码。跳过这步直接看应用代码，方向大概率错。"
         },
         {
           "h": "压成一张对照表",
@@ -5549,7 +6034,29 @@
           "h": "一句话带走",
           "p": "1. VSYNC 是「预测 + 校正」，不是单纯等硬件通知。\n\n2. 刷新率切换有 1~3 帧过渡期，掉帧要规避而不是硬优化。\n\n3. jank type 是责任方的直接答案：App、SF、DroppedFrame、BufferStuffing 各有修法。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/jank.pftrace -t 5s -b 32mb sched gfx",
+          "adb pull /data/misc/perfetto-traces/jank.pftrace .",
+          "adb shell dumpsys display | grep -iE \"mActiveMode|refreshRate|supportedModes\" | head"
+        ],
+        "expect": [
+          "VsyncPredictor",
+          "理想 VSYNC"
+        ],
+        "goal": "学完你能解释 VsyncPredictor 的作用与预测失败的表现；能说出刷新率切换会带来哪些副作用；能用掉帧分类（jank type）判断责任方，而不是靠猜。"
+      }
     },
     {
       "id": "s8-21",
@@ -5720,11 +6227,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：相位偏移为什么值得调。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：两个相位影响不同的东西。app 相位决定「应用什么时候开始画」，提前越多，应用的时间窗口越大越不容易超时，但画完到上屏的等待也越久。sf 相位决定「什么时候把画好的内容合成上屏」，越靠近硬件刷新越省延迟。两者要配合调，单独调一个往往只是把延迟从一段挪到另一段。\n\n合上笔记自测：先量出当前延迟 之后系统里多了什么？再调 sf 相位 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：相位偏移为什么值得调。\n\n一句话记住：两个相位影响不同的东西。app 相位决定「应用什么时候开始画」，提前越多，应用的时间窗口越大越不容易超时，但画完到上屏的等待也越久。sf 相位决定「什么时候把画好的内容合成上屏」，越靠近硬件刷新越省延迟。两者要配合调，单独调一个往往只是把延迟从一段挪到另一段。\n\n合上笔记自测：先量出当前延迟 之后系统里多了什么？再调 sf 相位 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSYNC 源码（二）：预测、切刷新率与掉帧分类（…」，往下交「VSYNC 总结：一张图串起全链路与速查表（两讲合…」。\n\n真实场景：相位偏移是一个几十微秒到几毫秒的数值，调它不会让帧变快，但会让「手指动」到「屏幕变」的延迟变小。车机上这个数字直接对应手感。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSYNC 源码（二）：预测、切刷新率与掉帧分类（…」，往下交「VSYNC 总结：一张图串起全链路与速查表（两讲合…」。\n\n真实场景：相位偏移是一个几十微秒到几毫秒的数值，调它不会让帧变快，但会让「手指动」到「屏幕变」的延迟变小。车机上这个数字直接对应手感。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -5794,7 +6301,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「量延迟、改相位、再量的完整流程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 当前相位偏移配置\nadb shell getprop | grep -iE \"vsync.*phase|phase.*offset\"\n# 常见属性名：\n#   debug.sf.vsync_event_phase_offset_ns\n#   debug.sf.vsync_sf_phase_offset_ns\n\n# 2. 面板时序与刷新率\nadb shell dumpsys display | grep -iE \"refresh|mode|porch|vsync\" | head\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步用 setprop 临时改值是最快的验证方式，但必须清楚它重启失效——验证通过后要写进系统配置，否则量产会丢。"
+          "p": "这一段是「量延迟、改相位、再量的完整流程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 当前相位偏移配置\nadb shell getprop | grep -iE \"vsync.*phase|phase.*offset\"\n# 常见属性名：\n#   debug.sf.vsync_event_phase_offset_ns\n#   debug.sf.vsync_sf_phase_offset_ns\n\n# 2. 面板时序与刷新率\nadb shell dumpsys display | grep -iE \"refresh|mode|porch|vsync\" | head\n```\n\n原书对这一段的提醒：第 3 步用 setprop 临时改值是最快的验证方式，但必须清楚它重启失效——验证通过后要写进系统配置，否则量产会丢。"
         },
         {
           "h": "压成一张对照表",
@@ -5808,7 +6315,29 @@
           "h": "一句话带走",
           "p": "1. app 相位管「什么时候开始画」，sf 相位管「什么时候合成上屏」，两者要配合调。\n\n2. 调相位是用稳定性换延迟，必须同时测延迟与掉帧率。\n\n3. 参数不能跨项目抄，面板时序不同；校准过程要记录成文档。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop | grep -iE \"vsync.*phase|phase.*offset\"",
+          "adb shell dumpsys display | grep -iE \"refresh|mode|porch|vsync\" | head",
+          "adb shell setprop debug.sf.vsync_event_phase_offset_ns 1000000"
+        ],
+        "expect": [
+          "相位偏移",
+          "app 相位"
+        ],
+        "goal": "学完你能说清 app 相位与 sf 相位各自影响什么；能判断一个延迟问题该不该调相位；能用数据验证调整前后的差异，而不是凭手感。"
+      }
     },
     {
       "id": "s8-22",
@@ -5980,11 +6509,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一张图串起全链路与速查表（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：全链路六个环节：输入采样 → 应用处理与绘制 → 提交 buffer → SurfaceFlinger 合成 → 送显 → 面板扫描出光。每一环都有明确的耗时与责任方，排查就是把总延迟拆分到这六段上，找出最长的一段。\n\n合上笔记自测：先分类现象 之后系统里多了什么？看 jank type 定责任方 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一张图串起全链路与速查表（两讲合并）。\n\n一句话记住：全链路六个环节：输入采样 → 应用处理与绘制 → 提交 buffer → SurfaceFlinger 合成 → 送显 → 面板扫描出光。每一环都有明确的耗时与责任方，排查就是把总延迟拆分到这六段上，找出最长的一段。\n\n合上笔记自测：先分类现象 之后系统里多了什么？看 jank type 定责任方 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSYNC 硬件校准：相位偏移为什么值得调」，往下交「VSYNC × Perfetto 巩固（一）：把理…」。\n\n真实场景：VSYNC 学到最后要能落到一张纸上：从硬件刷新到像素点亮，中间有六个环节，每个环节对应一类问题和一套排查命令。记不住细节没关系，记住这张表就能上手。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSYNC 硬件校准：相位偏移为什么值得调」，往下交「VSYNC × Perfetto 巩固（一）：把理…」。\n\n真实场景：VSYNC 学到最后要能落到一张纸上：从硬件刷新到像素点亮，中间有六个环节，每个环节对应一类问题和一套排查命令。记不住细节没关系，记住这张表就能上手。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6054,7 +6583,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一张速查表对应的命令集」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 现象一：晚一拍（输入或应用处理慢）\nadb shell perfetto -o /data/misc/perfetto-traces/a.pftrace -t 4s -b 32mb sched gfx input\n\n# 现象二：掉帧（绘制或合成超时）\ntrace_processor_shell a.pftrace -q \"\n  select jank_type, count(*) n from actual_frame_timeline_slice\n  where jank_type != 'None' group by jank_type;\n\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这张表可以直接贴在工位上。每一行对应一类现象，命令都是最常用的那一条，先跑它再看要不要深入。"
+          "p": "这一段是「一张速查表对应的命令集」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 现象一：晚一拍（输入或应用处理慢）\nadb shell perfetto -o /data/misc/perfetto-traces/a.pftrace -t 4s -b 32mb sched gfx input\n\n# 现象二：掉帧（绘制或合成超时）\ntrace_processor_shell a.pftrace -q \"\n  select jank_type, count(*) n from actual_frame_timeline_slice\n  where jank_type != 'None' group by jank_type;\n\"\n```\n\n原书对这一段的提醒：这张表可以直接贴在工位上。每一行对应一类现象，命令都是最常用的那一条，先跑它再看要不要深入。"
         },
         {
           "h": "压成一张对照表",
@@ -6068,7 +6597,29 @@
           "h": "一句话带走",
           "p": "1. 全链路六段：输入、绘制、提交、合成、送显、出光，排查就是找最长那段。\n\n2. 六类现象各有对应环节与命令，先分类再深入。\n\n3. 延迟与掉帧率必须成对看；优化前先能稳定复现。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/a.pftrace -t 4s -b 32mb sched gfx input",
+          "adb shell dumpsys SurfaceFlinger --list | wc -l",
+          "adb shell service call SurfaceFlinger 1008 i32 1    # 开事务日志"
+        ],
+        "expect": [
+          "流水线",
+          "背压"
+        ],
+        "goal": "学完你能用一张表覆盖 VSYNC 全链路的六个环节；能针对每类现象说出对应的排查命令；能在团队里用统一术语讨论性能问题，而不是各说各话。"
+      }
     },
     {
       "id": "s8-23",
@@ -6240,11 +6791,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把理论落到数据上（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：第一条查询永远是「掉了多少帧」。这一步决定要不要继续分析——如果 5 秒里只掉 1 帧，用户根本感知不到，继续深挖是浪费时间。判断标准是「掉帧率」而不是「有没有掉帧」，任何系统都会偶尔掉一帧。\n\n合上笔记自测：统计掉帧率 之后系统里多了什么？看那一帧在做什么 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把理论落到数据上（两讲合并）。\n\n一句话记住：第一条查询永远是「掉了多少帧」。这一步决定要不要继续分析——如果 5 秒里只掉 1 帧，用户根本感知不到，继续深挖是浪费时间。判断标准是「掉帧率」而不是「有没有掉帧」，任何系统都会偶尔掉一帧。\n\n合上笔记自测：统计掉帧率 之后系统里多了什么？看那一帧在做什么 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSYNC 总结：一张图串起全链路与速查表（两讲合…」，往下交「VSYNC × Perfetto 巩固（二）：缓冲…」。\n\n真实场景：前面学的相位、预测、jank type，如果不能变成一条 SQL 查出来的数字，就还只是知识。这一课的目标是：给你一段 trace，你能在五分钟内说出「这次掉帧怪谁、差多少」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSYNC 总结：一张图串起全链路与速查表（两讲合…」，往下交「VSYNC × Perfetto 巩固（二）：缓冲…」。\n\n真实场景：前面学的相位、预测、jank type，如果不能变成一条 SQL 查出来的数字，就还只是知识。这一课的目标是：给你一段 trace，你能在五分钟内说出「这次掉帧怪谁、差多少」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6328,7 +6879,17 @@
           "h": "一句话带走",
           "p": "1. 三条查询定乾坤：掉帧率、jank 分布、最慢帧归属。\n\n2. 先汇总后明细，别在百 MB trace 里用肉眼找问题。\n\n3. 结论要四要素齐全，优化前后必须同查询对比。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s8-24",
@@ -6500,11 +7061,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：缓冲深度与端到端延迟（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：缓冲堆积的判据是「等待时间」而不是「帧耗时」。应用每帧的绘制时间可能只有 5ms，但它花在等 dequeueBuffer 上的时间是 12ms——总耗时 17ms 就超了。这时候优化绘制毫无意义，真正该做的是减少提交频率或让下游更快。\n\n合上笔记自测：先看缓冲占用 之后系统里多了什么？量端到端延迟 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：缓冲深度与端到端延迟（两讲合并）。\n\n一句话记住：缓冲堆积的判据是「等待时间」而不是「帧耗时」。应用每帧的绘制时间可能只有 5ms，但它花在等 dequeueBuffer 上的时间是 12ms——总耗时 17ms 就超了。这时候优化绘制毫无意义，真正该做的是减少提交频率或让下游更快。\n\n合上笔记自测：先看缓冲占用 之后系统里多了什么？量端到端延迟 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSYNC × Perfetto 巩固（一）：把理…」，往下交「setTransaction 与 flushTra…」。\n\n真实场景：缓冲深度是延迟与稳定性的旋钮：缓冲越多越不容易卡，但每一步都要多等一帧。看懂 trace 里的缓冲占用曲线，就知道该拧哪边。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSYNC × Perfetto 巩固（一）：把理…」，往下交「setTransaction 与 flushTra…」。\n\n真实场景：缓冲深度是延迟与稳定性的旋钮：缓冲越多越不容易卡，但每一步都要多等一帧。看懂 trace 里的缓冲占用曲线，就知道该拧哪边。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6574,7 +7135,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看清缓冲状态与端到端延迟」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓含 input 与 gfx 的 trace\nadb shell perfetto -o /data/misc/perfetto-traces/lat2.pftrace -t 5s -b 32mb sched gfx input\nadb pull /data/misc/perfetto-traces/lat2.pftrace .\n\n# 2. 看应用时间花在等待还是绘制（dequeue 等待会出现在 slice 里）\ntrace_processor_shell lat2.pftrace -q \"\n  select s.name, count(*) n, round(avg(s.dur)/1e6,2) avg_ms,\n         round(max(s.dur)/1e6,2) max_ms\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步是分辨「真慢」还是「在等」的关键。如果 dequeue 等待占了大部分时间，优化绘制代码是白费力气。"
+          "p": "这一段是「看清缓冲状态与端到端延迟」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓含 input 与 gfx 的 trace\nadb shell perfetto -o /data/misc/perfetto-traces/lat2.pftrace -t 5s -b 32mb sched gfx input\nadb pull /data/misc/perfetto-traces/lat2.pftrace .\n\n# 2. 看应用时间花在等待还是绘制（dequeue 等待会出现在 slice 里）\ntrace_processor_shell lat2.pftrace -q \"\n  select s.name, count(*) n, round(avg(s.dur)/1e6,2) avg_ms,\n         round(max(s.dur)/1e6,2) max_ms\n```\n\n原书对这一段的提醒：第 2 步是分辨「真慢」还是「在等」的关键。如果 dequeue 等待占了大部分时间，优化绘制代码是白费力气。"
         },
         {
           "h": "压成一张对照表",
@@ -6588,7 +7149,29 @@
           "h": "一句话带走",
           "p": "1. 缓冲堆积看「等待」不看「绘制」，dequeue 等待多说明被背压。\n\n2. 三缓冲更稳但多一个周期延迟，要按场景选。\n\n3. 端到端延迟 = 输入投递到上屏，60Hz 上 2~4 帧是合理区间。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BufferQueue",
+          "SurfaceFlinger",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/lat2.pftrace -t 5s -b 32mb sched gfx input",
+          "adb pull /data/misc/perfetto-traces/lat2.pftrace .",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"buffer|triple|double\" | head -10"
+        ],
+        "expect": [
+          "缓冲深度",
+          "背压"
+        ],
+        "goal": "学完你能从 trace 判断缓冲是否堆积、系统是施加背压还是丢帧；能解释三缓冲为什么比双缓冲延迟更大但更稳；能量出端到端延迟（输入到上屏）的具体数值。"
+      }
     },
     {
       "id": "s8-25",
@@ -6760,11 +7343,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：事务到底何时生效（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：三个动作要分清。apply 是客户端行为：把修改打包发出去。setTransactionState 是传输：binder 调用，SF 收到并存进队列。生效是 SF 行为：在某个合成周期开始时把队列里的事务应用到图层上。三者时间点不同…\n\n合上笔记自测：先确认是客户端还是 SF 侧问题 之后系统里多了什么？需要即时生效时加 flush 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：事务到底何时生效（两讲合并）。\n\n一句话记住：三个动作要分清。apply 是客户端行为：把修改打包发出去。setTransactionState 是传输：binder 调用，SF 收到并存进队列。生效是 SF 行为：在某个合成周期开始时把队列里的事务应用到图层上。三者时间点不同…\n\n合上笔记自测：先确认是客户端还是 SF 侧问题 之后系统里多了什么？需要即时生效时加 flush 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSYNC × Perfetto 巩固（二）：缓冲…」，往下交「commit：一帧合成的完整流程与 systrac…」。\n\n真实场景：客户端说「我提交了」，SurfaceFlinger 说「我收到了」，但屏幕上是「下一帧才变」。这三件事发生在三个时刻，setTransaction 与 flushTransaction 就是控制后两个时刻的开关。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSYNC × Perfetto 巩固（二）：缓冲…」，往下交「commit：一帧合成的完整流程与 systrac…」。\n\n真实场景：客户端说「我提交了」，SurfaceFlinger 说「我收到了」，但屏幕上是「下一帧才变」。这三件事发生在三个时刻，setTransaction 与 flushTransaction 就是控制后两个时刻的开关。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6834,7 +7417,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「观察事务的提交与生效时刻」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 客户端：提交后按需 flush\nSurfaceControl.Transaction t = new SurfaceControl.Transaction();\nt.setPosition(layer, x, y).setAlpha(layer, 1f);\nt.apply();\n// 需要立刻生效时：\n// SurfaceControl.getPhysicalDisplayToken(...) 相关接口或 SF 侧 flush\n\n// 2. SF 侧签名（源码对照）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的 service call 编号随版本可能不同，用前确认。日志量很大，只在复现问题时开，看完立刻关。"
+          "p": "这一段是「观察事务的提交与生效时刻」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 客户端：提交后按需 flush\nSurfaceControl.Transaction t = new SurfaceControl.Transaction();\nt.setPosition(layer, x, y).setAlpha(layer, 1f);\nt.apply();\n// 需要立刻生效时：\n// SurfaceControl.getPhysicalDisplayToken(...) 相关接口或 SF 侧 flush\n\n// 2. SF 侧签名（源码对照）\n```\n\n原书对这一段的提醒：第 4 步的 service call 编号随版本可能不同，用前确认。日志量很大，只在复现问题时开，看完立刻关。"
         },
         {
           "h": "压成一张对照表",
@@ -6848,7 +7431,30 @@
           "h": "一句话带走",
           "p": "1. 三个时刻：apply（发出）、setTransaction（到达）、合成周期（生效）。\n\n2. flush 打破「等一等」，用于必须立刻变的场景，不能滥用。\n\n3. 事务按图层合并，中间态不可依赖；排查靠 SF 事务日志。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "SurfaceControl",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service call SurfaceFlinger 1008 i32 1",
+          "adb shell logcat -s SurfaceFlinger | grep -iE \"transaction|apply\" | head -30",
+          "adb shell dumpsys SurfaceFlinger --timestats -enable"
+        ],
+        "expect": [
+          "setTransaction",
+          "flushTransaction"
+        ],
+        "goal": "学完你能说清 apply、setTransactionState、flush 三个动作的区别；能解释事务何时被合并、何时被立即处理；能解决「第一帧位置不对」这类时序问题。"
+      }
     },
     {
       "id": "s8-26",
@@ -7020,11 +7626,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一帧合成的完整流程与 systrace 分析（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：commit 的四个阶段各有耗时来源：状态更新看图层数量与属性变化量；latch buffer 看客户端是否及时提交；合成看方式（硬件叠加最快、GPU 次之、Client 最慢）；送显看硬件与 fence 是否就绪。知道这四个阶段…\n\n合上笔记自测：量 commit 总耗时 之后系统里多了什么？检查 fence 等待 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一帧合成的完整流程与 systrace 分析（两讲合并）。\n\n一句话记住：commit 的四个阶段各有耗时来源：状态更新看图层数量与属性变化量；latch buffer 看客户端是否及时提交；合成看方式（硬件叠加最快、GPU 次之、Client 最慢）；送显看硬件与 fence 是否就绪。知道这四个阶段…\n\n合上笔记自测：量 commit 总耗时 之后系统里多了什么？检查 fence 等待 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「setTransaction 与 flushTra…」，往下交「BufferQueue 模型：三个角色…」。\n\n真实场景：commit 是 SurfaceFlinger 每帧的核心流程：把这一帧要显示什么、怎么显示、什么时候送出去，一次性确定并提交给硬件。它慢，整屏就慢。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「setTransaction 与 flushTra…」，往下交「BufferQueue 模型：三个角色…」。\n\n真实场景：commit 是 SurfaceFlinger 每帧的核心流程：把这一帧要显示什么、怎么显示、什么时候送出去，一次性确定并提交给硬件。它慢，整屏就慢。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7094,7 +7700,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「拆解一帧 commit 的耗时」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓 trace\nadb shell perfetto -o /data/misc/perfetto-traces/commit.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/commit.pftrace .\n\n# 2. commit 总耗时分布\ntrace_processor_shell commit.pftrace -q \"\n  select count(*) frames,\n         round(avg(dur)/1e6,2) avg_ms,\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步的子阶段名字在不同版本略有差异，用 glob 加通配能兼容。关键是先找到最长的那个阶段。"
+          "p": "这一段是「拆解一帧 commit 的耗时」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓 trace\nadb shell perfetto -o /data/misc/perfetto-traces/commit.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/commit.pftrace .\n\n# 2. commit 总耗时分布\ntrace_processor_shell commit.pftrace -q \"\n  select count(*) frames,\n         round(avg(dur)/1e6,2) avg_ms,\n```\n\n原书对这一段的提醒：第 3 步的子阶段名字在不同版本略有差异，用 glob 加通配能兼容。关键是先找到最长的那个阶段。"
         },
         {
           "h": "压成一张对照表",
@@ -7108,7 +7714,30 @@
           "h": "一句话带走",
           "p": "1. commit 四阶段：状态更新、latch、合成、送显。\n\n2. 合成方式退化（被迫 GPU）是性能断崖最常见的原因。\n\n3. latch 慢怪客户端、送显慢看 fence、多屏注意 GPU 争抢。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BufferQueue",
+          "SurfaceFlinger",
+          "Fence",
+          "dumpsys"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/commit.pftrace -t 4s -b 32mb sched gfx",
+          "adb pull /data/misc/perfetto-traces/commit.pftrace .",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"composition|HWC|GPU|Client\" | head -20"
+        ],
+        "expect": [
+          "commit",
+          "latch buffer"
+        ],
+        "goal": "学完你能说出 commit 的主要阶段与各自耗时来源；能判断一次合成慢是「图层太多」还是「被迫 GPU 合成」；能用 systrace/perfetto 定位到具体阶段。"
+      }
     },
     {
       "id": "s8-27",
@@ -7317,11 +7946,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：三个角色、四个状态（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：三个角色要分清：生产者（应用或 GPU）负责填数据；BufferQueue 负责管槽位与状态；消费者（SurfaceFlinger 或另一个 Surface）负责取用与归还。任何一方慢了，都会通过队列传导成等待。\n\n合上笔记自测：先分清生产与消费端 之后系统里多了什么？看 queue 到 acquire… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：三个角色、四个状态（两讲合并）。\n\n一句话记住：三个角色要分清：生产者（应用或 GPU）负责填数据；BufferQueue 负责管槽位与状态；消费者（SurfaceFlinger 或另一个 Surface）负责取用与归还。任何一方慢了，都会通过队列传导成等待。\n\n合上笔记自测：先分清生产与消费端 之后系统里多了什么？看 queue 到 acquire… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「commit：一帧合成的完整流程与 systrac…」，往下交「BufferQueue 深入：同步模式…」。\n\n真实场景：BufferQueue 是 Android 图形栈的地基：生产者往里放、消费者从里取、中间靠状态机管着。理解这四个状态，才能解释「为什么我的画面延迟一帧」和「为什么 buffer 被丢弃」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「commit：一帧合成的完整流程与 systrac…」，往下交「BufferQueue 深入：同步模式…」。\n\n真实场景：BufferQueue 是 Android 图形栈的地基：生产者往里放、消费者从里取、中间靠状态机管着。理解这四个状态，才能解释「为什么我的画面延迟一帧」和「为什么 buffer 被丢弃」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7391,7 +8020,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「观察 BufferQueue 的状态流转」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 当前 Surface 的 buffer 配置与状态\nadb shell dumpsys SurfaceFlinger | grep -A12 -iE \"BufferQueue|slot\" | head -40\n\n# 2. 看某个图层的 buffer 历史与延迟\nadb shell dumpsys SurfaceFlinger --latency <layerName>\n# 输出三列：desiredPresent、actualPresent、frameReady，差值就是延迟\n\n# 3. 关键接口签名（源码对照）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步的 --latency 输出非常适合评估单图层延迟：三列时间戳的差值就是「准备好到真正显示」的时长。"
+          "p": "这一段是「观察 BufferQueue 的状态流转」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 当前 Surface 的 buffer 配置与状态\nadb shell dumpsys SurfaceFlinger | grep -A12 -iE \"BufferQueue|slot\" | head -40\n\n# 2. 看某个图层的 buffer 历史与延迟\nadb shell dumpsys SurfaceFlinger --latency <layerName>\n# 输出三列：desiredPresent、actualPresent、frameReady，差值就是延迟\n\n# 3. 关键接口签名（源码对照）\n```\n\n原书对这一段的提醒：第 2 步的 --latency 输出非常适合评估单图层延迟：三列时间戳的差值就是「准备好到真正显示」的时长。"
         },
         {
           "h": "压成一张对照表",
@@ -7405,7 +8034,30 @@
           "h": "一句话带走",
           "p": "1. 三角色：生产者、队列、消费者；四状态：FREE、DEQUEUED、QUEUED、ACQUIRED。\n\n2. dequeue 阻塞是背压，不是应用慢；区分方法是看等待发生在哪。\n\n3. 缓冲深度是延迟与稳定性的旋钮，要按场景选，不能一刀切。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BufferQueue",
+          "BLASTBufferQueue",
+          "SurfaceControl",
+          "Fence"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -A12 -iE \"BufferQueue|slot\" | head -40",
+          "adb shell dumpsys SurfaceFlinger --latency <layerName>",
+          "adb shell getprop | grep -iE \"triple|buffer\""
+        ],
+        "expect": [
+          "BufferQueue",
+          "dequeueBuffer"
+        ],
+        "goal": "学完你能画出 BufferQueue 的三个角色与四个状态；能解释 buffer 在什么情况下被丢弃或阻塞；能通过减少缓冲深度改善延迟。"
+      }
     },
     {
       "id": "s8-28",
@@ -7577,11 +8229,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：同步模式、异步模式与丢帧规则（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：同步模式的取舍很明确：宁可少显示一帧，也不显示过时的内容。UI 渲染就属于这一类——用户已经滑过去了，你还显示滑动中间的画面，看起来就是「卡住」。所以窗口渲染基本都用同步模式。\n\n合上笔记自测：先确认当前是哪种模式 之后系统里多了什么？检查 maxDequeuedBuf… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：同步模式、异步模式与丢帧规则（两讲合并）。\n\n一句话记住：同步模式的取舍很明确：宁可少显示一帧，也不显示过时的内容。UI 渲染就属于这一类——用户已经滑过去了，你还显示滑动中间的画面，看起来就是「卡住」。所以窗口渲染基本都用同步模式。\n\n合上笔记自测：先确认当前是哪种模式 之后系统里多了什么？检查 maxDequeuedBuf… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BufferQueue 模型：三个角色…」，往下交「releaseBuffer 与队列收尾：为什么 b…」。\n\n真实场景：同样是 BufferQueue，同步模式下会主动丢旧帧，异步模式下会全部排队。这一个开关决定了「掉帧」到底是系统的优化还是真正的性能问题。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BufferQueue 模型：三个角色…」，往下交「releaseBuffer 与队列收尾：为什么 b…」。\n\n真实场景：同样是 BufferQueue，同步模式下会主动丢旧帧，异步模式下会全部排队。这一个开关决定了「掉帧」到底是系统的优化还是真正的性能问题。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7651,7 +8303,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「判断模式、追踪帧、看丢帧」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看队列配置（是否异步、槽位数）\nadb shell dumpsys SurfaceFlinger | grep -A15 -iE \"BufferQueue|async|slot\" | head -40\n\n# 2. 看某个图层的帧序列（判断是否有编号跳变=丢帧）\nadb shell dumpsys SurfaceFlinger --latency <layerName> | head -20\n# 三列分别是 desiredPresent / actualPresent / frameReady；编号断层说明丢了帧\n\n# 3. 连续采集，统计丢帧率\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步的编号断层是最直观的丢帧证据。注意要连续采集多次，单次数据看不出趋势。"
+          "p": "这一段是「判断模式、追踪帧、看丢帧」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看队列配置（是否异步、槽位数）\nadb shell dumpsys SurfaceFlinger | grep -A15 -iE \"BufferQueue|async|slot\" | head -40\n\n# 2. 看某个图层的帧序列（判断是否有编号跳变=丢帧）\nadb shell dumpsys SurfaceFlinger --latency <layerName> | head -20\n# 三列分别是 desiredPresent / actualPresent / frameReady；编号断层说明丢了帧\n\n# 3. 连续采集，统计丢帧率\n```\n\n原书对这一段的提醒：第 2 步的编号断层是最直观的丢帧证据。注意要连续采集多次，单次数据看不出趋势。"
         },
         {
           "h": "压成一张对照表",
@@ -7665,7 +8317,31 @@
           "h": "一句话带走",
           "p": "1. 同步模式丢旧帧保最新，异步模式全排队保完整。\n\n2. frameNumber 断层是丢帧的直接证据，比耗时更可靠。\n\n3. UI 用同步、采集用异步、仪表不能丢，模式要按场景配。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/libs/gui/BufferQueueCore.cpp"
+        ],
+        "keys": [
+          "BufferQueue",
+          "SurfaceFlinger",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -A15 -iE \"BufferQueue|async|slot\" | head -40",
+          "adb shell dumpsys SurfaceFlinger --latency <layerName> | head -20",
+          "adb shell dumpsys SurfaceFlinger --latency <layerName> | head -2 | tail -1"
+        ],
+        "expect": [
+          "同步模式",
+          "异步模式"
+        ],
+        "goal": "学完你能判断一段队列用的是同步还是异步模式；能用 frameNumber 追踪单帧生命周期；能解释「偶发丢帧」与「持续丢帧」在性质上的区别，并据此决定要不要优化。"
+      }
     },
     {
       "id": "s8-29",
@@ -7837,11 +8513,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么 buffer 会被耗尽（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：releaseBuffer 必须覆盖所有路径，包括异常路径。最常见的问题是「正常流程有 release，异常分支 return 了没 release」。这类 bug 在测试环境很难发现，因为异常分支不常走；一旦线上走到，就是慢性死亡。\n\n合上笔记自测：先确认症状是否符合泄漏 之后系统里多了什么？给 dequeue 加超时 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么 buffer 会被耗尽（两讲合并）。\n\n一句话记住：releaseBuffer 必须覆盖所有路径，包括异常路径。最常见的问题是「正常流程有 release，异常分支 return 了没 release」。这类 bug 在测试环境很难发现，因为异常分支不常走；一旦线上走到，就是慢性死亡。\n\n合上笔记自测：先确认症状是否符合泄漏 之后系统里多了什么？给 dequeue 加超时 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BufferQueue 深入：同步模式…」，往下交「BLASTBufferQueue：为什么要把 bu…」。\n\n真实场景：BufferQueue 的槽位是有限的，用掉不还就会耗尽。耗尽之后的症状不是报错，而是「应用卡住不动」——因为下一次 dequeue 永远等不到空闲槽位。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BufferQueue 深入：同步模式…」，往下交「BLASTBufferQueue：为什么要把 bu…」。\n\n真实场景：BufferQueue 的槽位是有限的，用掉不还就会耗尽。耗尽之后的症状不是报错，而是「应用卡住不动」——因为下一次 dequeue 永远等不到空闲槽位。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7911,7 +8587,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认槽位是否被耗尽」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看队列的槽位状态分布（关键）\nadb shell dumpsys SurfaceFlinger | grep -A20 -iE \"BufferQueue|slot\" | head -40\n\n# 2. 看某个图层的帧推进是否停止（编号不再增长=卡住）\nadb shell dumpsys SurfaceFlinger --latency <layerName> | head -3\n# 隔几秒再看一次，编号没变就是卡住了\n\n# 3. 看是否有进程在等 buffer（D 状态或 futex 等待）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步最简单有效：隔几秒看一次 frameNumber，不增长就是卡住了。配合第 1 步的槽位分布就能确认是耗尽而不是别的阻塞。"
+          "p": "这一段是「确认槽位是否被耗尽」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看队列的槽位状态分布（关键）\nadb shell dumpsys SurfaceFlinger | grep -A20 -iE \"BufferQueue|slot\" | head -40\n\n# 2. 看某个图层的帧推进是否停止（编号不再增长=卡住）\nadb shell dumpsys SurfaceFlinger --latency <layerName> | head -3\n# 隔几秒再看一次，编号没变就是卡住了\n\n# 3. 看是否有进程在等 buffer（D 状态或 futex 等待）\n```\n\n原书对这一段的提醒：第 2 步最简单有效：隔几秒看一次 frameNumber，不增长就是卡住了。配合第 1 步的槽位分布就能确认是耗尽而不是别的阻塞。"
         },
         {
           "h": "压成一张对照表",
@@ -7925,7 +8601,30 @@
           "h": "一句话带走",
           "p": "1. 槽位有限，用掉不还就耗尽；症状是静默卡死而非报错。\n\n2. release 要覆盖所有路径，并且要注意 fence 导致的延迟归还。\n\n3. 防御靠两点：dequeue 设超时、长跑测试验证。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "BufferQueue",
+          "SurfaceFlinger",
+          "Surface",
+          "BLASTBufferQueue"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -A20 -iE \"BufferQueue|slot\" | head -40",
+          "adb shell dumpsys SurfaceFlinger --latency <layerName> | head -3",
+          "adb shell ps -A -o PID,STAT,NAME | grep -iE \" D |Surface\""
+        ],
+        "expect": [
+          "releaseBuffer",
+          "fence"
+        ],
+        "goal": "学完你能说清 releaseBuffer 的时机与 fence 的关系；能识别 buffer 泄漏的典型症状；能在现场用命令确认槽位是否被耗尽。"
+      }
     },
     {
       "id": "s8-30",
@@ -8097,11 +8796,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么要把 buffer 和事务绑在一起（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：老模型的根本问题在于两条独立的通道：buffer 通过 BufferQueue 传，属性通过 Transaction 传。两条通道各自有序，但相互之间没有顺序保证。所以「内容」与「位置」可能在某一帧错配。这个问题在静态场景下不可见，一旦动起来就暴露。\n\n合上笔记自测：先确认是哪类 Surface 之后系统里多了什么？用完成回调做同步 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么要把 buffer 和事务绑在一起（两讲合并）。\n\n一句话记住：老模型的根本问题在于两条独立的通道：buffer 通过 BufferQueue 传，属性通过 Transaction 传。两条通道各自有序，但相互之间没有顺序保证。所以「内容」与「位置」可能在某一帧错配。这个问题在静态场景下不可见，一旦动起来就暴露。\n\n合上笔记自测：先确认是哪类 Surface 之后系统里多了什么？用完成回调做同步 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「releaseBuffer 与队列收尾：为什么 b…」，往下交「BLAST app 端：SurfaceView 的…」。\n\n真实场景：BLAST 解决的是一个非常具体的问题：buffer 内容和它的位置/变换如果分两次提交，中间那一帧就会「内容对了位置不对」或者反过来。把两者绑成一次原子提交，问题消失。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「releaseBuffer 与队列收尾：为什么 b…」，往下交「BLAST app 端：SurfaceView 的…」。\n\n真实场景：BLAST 解决的是一个非常具体的问题：buffer 内容和它的位置/变换如果分两次提交，中间那一帧就会「内容对了位置不对」或者反过来。把两者绑成一次原子提交，问题消失。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8171,7 +8870,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认 BLAST 路径与事务原子性」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看是否有 BLAST 相关日志与图层\nadb shell logcat -d | grep -iE \"BLASTBufferQueue|BLAST\" | tail -20\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"BLAST|SurfaceView\"\n\n# 2. 看图层对应的消费者类型（BLAST 会显示对应的 consumer）\nadb shell dumpsys SurfaceFlinger | grep -B3 -A10 -iE \"BLAST\" | head -40\n\n# 3. 关键源码位置（对照阅读）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的查询能把「buffer 提交」与「事务」两类打点并列，看出它们是否在同一帧里成对出现。"
+          "p": "这一段是「确认 BLAST 路径与事务原子性」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看是否有 BLAST 相关日志与图层\nadb shell logcat -d | grep -iE \"BLASTBufferQueue|BLAST\" | tail -20\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"BLAST|SurfaceView\"\n\n# 2. 看图层对应的消费者类型（BLAST 会显示对应的 consumer）\nadb shell dumpsys SurfaceFlinger | grep -B3 -A10 -iE \"BLAST\" | head -40\n\n# 3. 关键源码位置（对照阅读）\n```\n\n原书对这一段的提醒：第 4 步的查询能把「buffer 提交」与「事务」两类打点并列，看出它们是否在同一帧里成对出现。"
         },
         {
           "h": "压成一张对照表",
@@ -8185,7 +8884,34 @@
           "h": "一句话带走",
           "p": "1. BLAST 把 buffer 与图层属性合并成一次原子提交，消除错配。\n\n2. 它主要作用在 SurfaceView 这类独立 Surface 上，普通 View 本来就在同一事务里。\n\n3. 副产品是事务完成回调，用于精确的帧同步。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/libs/gui/BLASTBufferQueue.cpp",
+          "frameworks/native/libs/gui/BLASTBufferQueue.h",
+          "frameworks/native/services/surfaceflinger/BLASTBufferQueue.cpp"
+        ],
+        "keys": [
+          "Surface",
+          "BufferQueue",
+          "SurfaceFlinger",
+          "BLASTBufferQueue"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"BLASTBufferQueue|BLAST\" | tail -20",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"BLAST|SurfaceView\"",
+          "adb shell dumpsys SurfaceFlinger | grep -B3 -A10 -iE \"BLAST\" | head -40"
+        ],
+        "expect": [
+          "BLASTBufferQueue",
+          "原子提交"
+        ],
+        "goal": "学完你能说清 BLAST 相对传统 BufferQueue 的关键改动；能解释「buffer 与事务原子提交」为什么能消除一类时序问题；能判断一个 SurfaceView 是否走了"
+      }
     },
     {
       "id": "s8-31",
@@ -8357,11 +9083,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SurfaceView 的提交路径与回调（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：应用侧提交路径是固定的：拿到 canvas 或 EGL surface → 绘制 → unlockCanvasAndPost 或 eglSwapBuffers → buffer 进入队列 → BLAST 连同事务提交给 SF。每一步都有明确的时机要求…\n\n合上笔记自测：确认 surface 有效 之后系统里多了什么？用回调推进下一帧 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SurfaceView 的提交路径与回调（两讲合并）。\n\n一句话记住：应用侧提交路径是固定的：拿到 canvas 或 EGL surface → 绘制 → unlockCanvasAndPost 或 eglSwapBuffers → buffer 进入队列 → BLAST 连同事务提交给 SF。每一步都有明确的时机要求…\n\n合上笔记自测：确认 surface 有效 之后系统里多了什么？用回调推进下一帧 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BLASTBufferQueue：为什么要把 bu…」，往下交「BLAST 收尾：核心方法、常见坑与迁移判断（两讲…」。\n\n真实场景：从应用侧看 BLAST，最关键的两个字是「时机」：什么时候 queueBuffer、什么时候等回调、什么时候改属性。时机错了，原子性也救不了你。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BLASTBufferQueue：为什么要把 bu…」，往下交「BLAST 收尾：核心方法、常见坑与迁移判断（两讲…」。\n\n真实场景：从应用侧看 BLAST，最关键的两个字是「时机」：什么时候 queueBuffer、什么时候等回调、什么时候改属性。时机错了，原子性也救不了你。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8431,7 +9157,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「正确的提交路径与延迟测量」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. SurfaceView 标准绘制与提交\nsurfaceHolder.addCallback(new SurfaceHolder.Callback() {\n    @Override public void surfaceCreated(SurfaceHolder h) {\n        Canvas c = h.lockCanvas();\n        try { drawScene(c); } finally { h.unlockCanvasAndPost(c); }  // 提交 buffer\n    }\n    @Override public void surfaceDestroyed(SurfaceHolder h) { /* 停止一切提交 */ }\n    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) { /* 重建尺寸相关资源 */ }\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的间隔如果超过两帧，先查缓冲层数，再查是不是每次都等回调才提交导致串行化。"
+          "p": "这一段是「正确的提交路径与延迟测量」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. SurfaceView 标准绘制与提交\nsurfaceHolder.addCallback(new SurfaceHolder.Callback() {\n    @Override public void surfaceCreated(SurfaceHolder h) {\n        Canvas c = h.lockCanvas();\n        try { drawScene(c); } finally { h.unlockCanvasAndPost(c); }  // 提交 buffer\n    }\n    @Override public void surfaceDestroyed(SurfaceHolder h) { /* 停止一切提交 */ }\n    @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) { /* 重建尺寸相关资源 */ }\n```\n\n原书对这一段的提醒：第 4 步的间隔如果超过两帧，先查缓冲层数，再查是不是每次都等回调才提交导致串行化。"
         },
         {
           "h": "压成一张对照表",
@@ -8445,7 +9171,29 @@
           "h": "一句话带走",
           "p": "1. 提交路径：拿到 surface → 绘制 → 提交 → BLAST 连同事物发给 SF。\n\n2. 属性必须与 buffer 同一次提交，否则原子性无效。\n\n3. 完成回调用于推进流水线；延迟超标先查缓冲层数。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Surface",
+          "SurfaceFlinger",
+          "BufferQueue",
+          "BLASTBufferQueue"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -A6 -i \"<layerName>\" | grep -iE \"buffer|slot\"",
+          "adb shell dumpsys SurfaceFlinger --list | wc -l"
+        ],
+        "expect": [
+          "SurfaceHolder",
+          "queueBuffer 时机"
+        ],
+        "goal": "学完你能说清 SurfaceView 在应用侧的完整提交路径；能正确使用事务完成回调做同步；能避免「内容与属性分两次提交」这个最常见错误。"
+      }
     },
     {
       "id": "s8-32",
@@ -8617,11 +9365,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：核心方法、常见坑与迁移判断（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：setDefaultBufferSize 是最容易被忽略的一个。不调用它，buffer 会按默认尺寸分配，然后被拉伸到 view 大小，结果是画面变形或模糊。这类问题在「功能测试」里完全看不出来，只有对比像素或肉眼看细节才会发现。\n\n合上笔记自测：先设默认 buffer 尺寸 之后系统里多了什么？回调里先切线程再动 UI 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：核心方法、常见坑与迁移判断（两讲合并）。\n\n一句话记住：setDefaultBufferSize 是最容易被忽略的一个。不调用它，buffer 会按默认尺寸分配，然后被拉伸到 view 大小，结果是画面变形或模糊。这类问题在「功能测试」里完全看不出来，只有对比像素或肉眼看细节才会发现。\n\n合上笔记自测：先设默认 buffer 尺寸 之后系统里多了什么？回调里先切线程再动 UI 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BLAST app 端：SurfaceView 的…」，往下交「HWC 硬件合成：什么时候能用硬件…」。\n\n真实场景：BLAST 的方法不多，但每一个都对应一个曾经踩过的坑：默认尺寸、事务同步、提交完成、回调线程。记住这四个方法各自解决什么，比背 API 有用。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BLAST app 端：SurfaceView 的…」，往下交「HWC 硬件合成：什么时候能用硬件…」。\n\n真实场景：BLAST 的方法不多，但每一个都对应一个曾经踩过的坑：默认尺寸、事务同步、提交完成、回调线程。记住这四个方法各自解决什么，比背 API 有用。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8691,7 +9439,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四个方法对应的四类问题」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 尺寸：不设就会拉伸\n// blast.setDefaultBufferSize(width, height);\n\n// 2. 属性同步：改了要 update\n// blast.update(srcRect, dstRect, bufferTransform);\n\n// 3. 严格时序：下一次提交与当前事务同步\n// blast.syncNextTransaction(true);\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 5 步的 source/dst 尺寸比是最快的变形排查入口：两个值不等就是 buffer 尺寸与显示区域不匹配。"
+          "p": "这一段是「四个方法对应的四类问题」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 尺寸：不设就会拉伸\n// blast.setDefaultBufferSize(width, height);\n\n// 2. 属性同步：改了要 update\n// blast.update(srcRect, dstRect, bufferTransform);\n\n// 3. 严格时序：下一次提交与当前事务同步\n// blast.syncNextTransaction(true);\n```\n\n原书对这一段的提醒：第 5 步的 source/dst 尺寸比是最快的变形排查入口：两个值不等就是 buffer 尺寸与显示区域不匹配。"
         },
         {
           "h": "压成一张对照表",
@@ -8705,7 +9453,29 @@
           "h": "一句话带走",
           "p": "1. 四个方法各防一类问题：尺寸、属性同步、严格时序、回调线程。\n\n2. 变形看 source/dst 尺寸比，错位看是否调了 update。\n\n3. 迁移看场景是否依赖内容与属性一致，不是越新越好。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Surface",
+          "BufferQueue",
+          "SurfaceFlinger",
+          "BLASTBufferQueue"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -A8 -i \"<layerName>\" | grep -iE \"buffer|size|source|dst\"",
+          "adb shell logcat -d | grep -iE \"BLASTBufferQueue\" | tail -10"
+        ],
+        "expect": [
+          "setDefaultBufferSize",
+          "update"
+        ],
+        "goal": "学完你能说出 BLAST 四个关键方法各自的职责；能判断一个老代码迁移时最容易出问题的地方；能决定什么场景该迁、什么场景可以继续用老路径。"
+      }
     },
     {
       "id": "s8-33",
@@ -8877,11 +9647,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：什么时候能用硬件，什么时候必须回落（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：硬件叠加的条件相当苛刻：格式要支持、不能任意缩放、不能带复杂混合模式、不能超过通道数。任一条件不满足，该图层就要回落；而某些平台上「一个图层回落」会导致整屏都走 GPU——因为混合结果需要先合成再叠加，硬件做不到部分混合。\n\n合上笔记自测：先看当前合成方式分布 之后系统里多了什么？数一下图层总数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：什么时候能用硬件，什么时候必须回落（两讲合并）。\n\n一句话记住：硬件叠加的条件相当苛刻：格式要支持、不能任意缩放、不能带复杂混合模式、不能超过通道数。任一条件不满足，该图层就要回落；而某些平台上「一个图层回落」会导致整屏都走 GPU——因为混合结果需要先合成再叠加，硬件做不到部分混合。\n\n合上笔记自测：先看当前合成方式分布 之后系统里多了什么？数一下图层总数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「BLAST 收尾：核心方法、常见坑与迁移判断（两讲…」，往下交「HWC 源码（二）：validate 与 pres…」。\n\n真实场景：HWC 的决策逻辑可以概括成一句话：能硬件叠加就硬件叠加，不能就整屏回落 GPU。所以一个不起眼的图层属性，足以让整屏性能掉一半。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「BLAST 收尾：核心方法、常见坑与迁移判断（两讲…」，往下交「HWC 源码（二）：validate 与 pres…」。\n\n真实场景：HWC 的决策逻辑可以概括成一句话：能硬件叠加就硬件叠加，不能就整屏回落 GPU。所以一个不起眼的图层属性，足以让整屏性能掉一半。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8951,7 +9721,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看清每个图层走了哪条路」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 合成方式统计（Device / GPU / Client）\nadb shell dumpsys SurfaceFlinger | grep -iE \"composition|Device|GPU|Client\" | head -30\n\n# 2. 每个图层的 composition type\nadb shell dumpsys SurfaceFlinger | sed -n '/Layers:/,/^$/p' | grep -iE \"Layer name|composition\" | head -60\n\n# 3. 图层总数（对比硬件通道上限）\nadb shell dumpsys SurfaceFlinger --list | wc -l\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步要重点看哪些图层是 CLIENT。一个 CLIENT 图层在部分平台上就足以把整屏拉去 GPU 合成。"
+          "p": "这一段是「看清每个图层走了哪条路」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 合成方式统计（Device / GPU / Client）\nadb shell dumpsys SurfaceFlinger | grep -iE \"composition|Device|GPU|Client\" | head -30\n\n# 2. 每个图层的 composition type\nadb shell dumpsys SurfaceFlinger | sed -n '/Layers:/,/^$/p' | grep -iE \"Layer name|composition\" | head -60\n\n# 3. 图层总数（对比硬件通道上限）\nadb shell dumpsys SurfaceFlinger --list | wc -l\n```\n\n原书对这一段的提醒：第 2 步要重点看哪些图层是 CLIENT。一个 CLIENT 图层在部分平台上就足以把整屏拉去 GPU 合成。"
         },
         {
           "h": "压成一张对照表",
@@ -8965,7 +9735,30 @@
           "h": "一句话带走",
           "p": "1. HWC 的决策是「能硬件就硬件，不能就整屏 GPU」。\n\n2. 触发回落常见原因：圆角半透明、非整数缩放、格式不支持、超过通道数。\n\n3. 优化方向是减少图层与保证关键图层走硬件，不是让所有图层都走硬件。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Layer",
+          "RenderEngine"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"composition|Device|GPU|Client\" | head -30",
+          "adb shell dumpsys SurfaceFlinger | sed -n '/Layers:/,/^$/p' | grep -iE \"Layer name|composition\" | head -60",
+          "adb shell dumpsys SurfaceFlinger --list | wc -l"
+        ],
+        "expect": [
+          "HWC",
+          "Overlay"
+        ],
+        "goal": "学完你能列出硬件叠加的常见限制条件；能判断某个图层属性是否会导致整屏回落；能在 trace 上看懂合成方式的变化并定位到具体图层。"
+      }
     },
     {
       "id": "s8-34",
@@ -9137,11 +9930,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：validate 与 present 的一次完整往返（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：控制权的分配很关键：合成方式不是 SF 决定的，是 HWC 决定的。SF 只能「提议」一个图层集合，HWC 回答「哪些我能做、哪些你做」。这就是为什么应用侧无法控制自己走硬件还是 GPU——它连参与决策的资格都没有。\n\n合上笔记自测：看 validate 的调用次数 之后系统里多了什么？看 present 的 fence 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：validate 与 present 的一次完整往返（两讲合并）。\n\n一句话记住：控制权的分配很关键：合成方式不是 SF 决定的，是 HWC 决定的。SF 只能「提议」一个图层集合，HWC 回答「哪些我能做、哪些你做」。这就是为什么应用侧无法控制自己走硬件还是 GPU——它连参与决策的资格都没有。\n\n合上笔记自测：看 validate 的调用次数 之后系统里多了什么？看 present 的 fence 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HWC 硬件合成：什么时候能用硬件…」，往下交「HWC 的 HAL 层：接口长什么样…」。\n\n真实场景：HWC 的调用是「一问一答」：validate 问「这些图层你怎么处理」，HWC 逐层回答类型；present 说「那就这么办」，HWC 去执行并回一个 fence。理解这个往返，就理解了合成的控制权在谁手上。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HWC 硬件合成：什么时候能用硬件…」，往下交「HWC 的 HAL 层：接口长什么样…」。\n\n真实场景：HWC 的调用是「一问一答」：validate 问「这些图层你怎么处理」，HWC 逐层回答类型；present 说「那就这么办」，HWC 去执行并回一个 fence。理解这个往返，就理解了合成的控制权在谁手上。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -9211,7 +10004,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看一次合成的协商过程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓 trace\nadb shell perfetto -o /data/misc/perfetto-traces/hwc.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/hwc.pftrace .\n\n# 2. validate / present 的次数与耗时\ntrace_processor_shell hwc.pftrace -q \"\n  select name, count(*) n, round(avg(dur)/1e6,2) avg_ms, round(max(dur)/1e6,2) max_ms\n  from slice where name glob '*validate*' or name glob '*present*' or name glob '*Composite*'\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步很重要：validate 调用多次意味着协商没一次通过，往往伴随图层属性组合的冲突，是性能问题的高发区。"
+          "p": "这一段是「看一次合成的协商过程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 抓 trace\nadb shell perfetto -o /data/misc/perfetto-traces/hwc.pftrace -t 4s -b 32mb sched gfx\nadb pull /data/misc/perfetto-traces/hwc.pftrace .\n\n# 2. validate / present 的次数与耗时\ntrace_processor_shell hwc.pftrace -q \"\n  select name, count(*) n, round(avg(dur)/1e6,2) avg_ms, round(max(dur)/1e6,2) max_ms\n  from slice where name glob '*validate*' or name glob '*present*' or name glob '*Composite*'\n```\n\n原书对这一段的提醒：第 3 步很重要：validate 调用多次意味着协商没一次通过，往往伴随图层属性组合的冲突，是性能问题的高发区。"
         },
         {
           "h": "压成一张对照表",
@@ -9225,7 +10018,32 @@
           "h": "一句话带走",
           "p": "1. validate 问「怎么处理」、present 说「就这么办并回 fence」，控制权在 HWC。\n\n2. validate 成本随图层数与属性复杂度上升，可能被调用多次。\n\n3. SKIP_VALIDATE 让静止画面省掉决策开销；fence 延迟指向硬件侧。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/surfaceflinger/DisplayHardware/HWC2.cpp",
+          "frameworks/native/services/surfaceflinger/CompositionEngine/"
+        ],
+        "keys": [
+          "BufferQueue",
+          "SurfaceFlinger",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/hwc.pftrace -t 4s -b 32mb sched gfx",
+          "adb pull /data/misc/perfetto-traces/hwc.pftrace .",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"validate|present|skip\" | head -20"
+        ],
+        "expect": [
+          "validateDisplay",
+          "presentDisplay"
+        ],
+        "goal": "学完你能说清 validate 与 present 各自的输入输出；能解释「为什么 SF 要等 HWC 决定合成方式」；能读懂 trace 上这两段的耗时含义。"
+      }
     },
     {
       "id": "s8-35",
@@ -9397,11 +10215,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：接口长什么样、厂商实现差在哪（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：接口的组织方式很清晰：device 是入口，display 与 layer 是两类对象，各自有自己的方法表。SF 的流程就是「创建 layer → 配置属性 → validate → present」这一套固定调用序列。理解序列比记函数名重要。\n\n合上笔记自测：确认 HAL 版本与实现 之后系统里多了什么？确认格式与缩放支持 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：接口长什么样、厂商实现差在哪（两讲合并）。\n\n一句话记住：接口的组织方式很清晰：device 是入口，display 与 layer 是两类对象，各自有自己的方法表。SF 的流程就是「创建 layer → 配置属性 → validate → present」这一套固定调用序列。理解序列比记函数名重要。\n\n合上笔记自测：确认 HAL 版本与实现 之后系统里多了什么？确认格式与缩放支持 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HWC 源码（二）：validate 与 pres…」，往下交「HWC 实战：用 trace 判断「合成慢」到底慢…」。\n\n真实场景：HWC 在 Android 里是一个标准 HAL：一组函数指针、几个数据结构。厂商实现的差异，全部体现在「这些函数怎么回答」上。看懂接口，就能预判某个平台上什么能用、什么会回落。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HWC 源码（二）：validate 与 pres…」，往下交「HWC 实战：用 trace 判断「合成慢」到底慢…」。\n\n真实场景：HWC 在 Android 里是一个标准 HAL：一组函数指针、几个数据结构。厂商实现的差异，全部体现在「这些函数怎么回答」上。看懂接口，就能预判某个平台上什么能用、什么会回落。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -9471,7 +10289,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「读出一个平台的 HWC 能力」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. HWC 版本与实现\nadb shell lshal | grep -i composer\nadb shell dumpsys SurfaceFlinger | grep -iE \"HWC|composer\" | head -10\n\n# 2. 能力标记\nadb shell dumpsys SurfaceFlinger | grep -iE \"capabilit|SKIP_VALIDATE|fence\" | head -20\n\n# 3. 最大图层数 / 通道数\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2、3 步是导入新平台时最该先看的两项：能力标记决定行为边界，最大图层数决定 UI 设计的复杂度上限。"
+          "p": "这一段是「读出一个平台的 HWC 能力」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. HWC 版本与实现\nadb shell lshal | grep -i composer\nadb shell dumpsys SurfaceFlinger | grep -iE \"HWC|composer\" | head -10\n\n# 2. 能力标记\nadb shell dumpsys SurfaceFlinger | grep -iE \"capabilit|SKIP_VALIDATE|fence\" | head -20\n\n# 3. 最大图层数 / 通道数\n```\n\n原书对这一段的提醒：第 2、3 步是导入新平台时最该先看的两项：能力标记决定行为边界，最大图层数决定 UI 设计的复杂度上限。"
         },
         {
           "h": "压成一张对照表",
@@ -9485,7 +10303,32 @@
           "h": "一句话带走",
           "p": "1. HWC HAL 由 device、display、layer 三类对象组成，调用序列固定。\n\n2. 能力标记决定行为差异，最大图层数决定 UI 复杂度上限。\n\n3. 新平台导入必须产出能力表，否则 UI 设计一定返工。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "hardware/interfaces/graphics/composer/2.x/IHwComposer.hal",
+          "hardware/interfaces/graphics/composer/3.x/"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal | grep -i composer",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"HWC|composer\" | head -10",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"capabilit|SKIP_VALIDATE|fence\" | head -20"
+        ],
+        "expect": [
+          "hwc2_device",
+          "hwc2_display"
+        ],
+        "goal": "学完你能说出 HWC HAL 的核心接口与数据结构；能读懂一个平台的 HWC 能力声明；能在导入新平台时列出需要确认的能力清单。"
+      }
     },
     {
       "id": "s8-36",
@@ -9657,11 +10500,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：用 trace 判断「合成慢」到底慢在哪（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：第一种原因是图层太多。图层数与 validate 耗时近似线性关系，而且超过通道数后必然有回落。判据：图层数与合成耗时同向变化，减少图层后耗时下降。\n\n合上笔记自测：先看合成方式是否稳定 之后系统里多了什么？看是否存在大面积缩放 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：用 trace 判断「合成慢」到底慢在哪（两讲合并）。\n\n一句话记住：第一种原因是图层太多。图层数与 validate 耗时近似线性关系，而且超过通道数后必然有回落。判据：图层数与合成耗时同向变化，减少图层后耗时下降。\n\n合上笔记自测：先看合成方式是否稳定 之后系统里多了什么？看是否存在大面积缩放 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HWC 的 HAL 层：接口长什么样…」，往下交「GPU 合成：RenderEngine 与一个最小…」。\n\n真实场景：「合成慢」是一个笼统结论，实际可能慢在四处：图层太多导致决策慢、回落 GPU 导致执行慢、fence 等硬件导致上屏慢、内存带宽不足导致全流程慢。trace 能把它们分开。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HWC 的 HAL 层：接口长什么样…」，往下交「GPU 合成：RenderEngine 与一个最小…」。\n\n真实场景：「合成慢」是一个笼统结论，实际可能慢在四处：图层太多导致决策慢、回落 GPU 导致执行慢、fence 等硬件导致上屏慢、内存带宽不足导致全流程慢。trace 能把它们分开。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -9731,7 +10574,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四步拆解合成耗时」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 合成耗时分布（看是否双峰）\ntrace_processor_shell c.pftrace -q \"\n  select round(dur/1e6) as ms_bucket, count(*) n\n  from slice where name glob '*commit*' or name glob '*Composite*'\n  group by ms_bucket order by ms_bucket;\n\"\n\n# 2. 合成方式统计\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 1 步的直方图是最有信息量的一张图：单峰说明稳定，双峰说明有东西在切换，长尾说明有偶发因素。"
+          "p": "这一段是「四步拆解合成耗时」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 合成耗时分布（看是否双峰）\ntrace_processor_shell c.pftrace -q \"\n  select round(dur/1e6) as ms_bucket, count(*) n\n  from slice where name glob '*commit*' or name glob '*Composite*'\n  group by ms_bucket order by ms_bucket;\n\"\n\n# 2. 合成方式统计\n```\n\n原书对这一段的提醒：第 1 步的直方图是最有信息量的一张图：单峰说明稳定，双峰说明有东西在切换，长尾说明有偶发因素。"
         },
         {
           "h": "压成一张对照表",
@@ -9745,7 +10588,30 @@
           "h": "一句话带走",
           "p": "1. 合成慢有四种原因：图层多、回落 GPU、fence 等待、带宽不足。\n\n2. 判断顺序：合成方式 → 图层数 → 显示时间 → 带宽。\n\n3. 耗时直方图是最有信息量的一张图：单峰稳定、双峰切换、长尾偶发。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "BufferQueue",
+          "dumpsys",
+          "RenderEngine"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list | wc -l",
+          "adb shell dumpsys SurfaceFlinger | grep -A8 -i \"<layerName>\" | grep -iE \"source|dst|transform\"",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"composition\" | head -20"
+        ],
+        "expect": [
+          "决策耗时",
+          "执行耗时"
+        ],
+        "goal": "学完你能把「合成慢」拆成四种具体原因；能根据 trace 上的证据判断是哪一种；能给出对应的优化动作而不是笼统的「优化性能」。"
+      }
     },
     {
       "id": "s8-37",
@@ -9917,11 +10783,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：RenderEngine 与一个最小 demo（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：GPU 合成的四个步骤：绑定目标 buffer（client target）→ 逐个图层上传纹理 → 按 Z 序绘制并混合 → 生成 fence 表示完成。耗时主要在三处：纹理上传（格式转换最贵）、绘制（面积与混合模式）、以及 fence 等待 GPU 完成。\n\n合上笔记自测：确认这次合成是 GPU 路径 之后系统里多了什么？看是否有大面积缩放 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：RenderEngine 与一个最小 demo（两讲合并）。\n\n一句话记住：GPU 合成的四个步骤：绑定目标 buffer（client target）→ 逐个图层上传纹理 → 按 Z 序绘制并混合 → 生成 fence 表示完成。耗时主要在三处：纹理上传（格式转换最贵）、绘制（面积与混合模式）、以及 fence 等待 GPU 完成。\n\n合上笔记自测：确认这次合成是 GPU 路径 之后系统里多了什么？看是否有大面积缩放 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「HWC 实战：用 trace 判断「合成慢」到底慢…」，往下交「GPU 合成源码（二）：Skia 后端与 trac…」。\n\n真实场景：GPU 合成本质上就是「用 OpenGL 或 Vulkan 把几张纹理画到一张画布上」。听起来简单，但 Android 在这上面加了很多东西：纹理格式转换、颜色空间处理、混合模式、性能追踪。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「HWC 实战：用 trace 判断「合成慢」到底慢…」，往下交「GPU 合成源码（二）：Skia 后端与 trac…」。\n\n真实场景：GPU 合成本质上就是「用 OpenGL 或 Vulkan 把几张纹理画到一张画布上」。听起来简单，但 Android 在这上面加了很多东西：纹理格式转换、颜色空间处理、混合模式、性能追踪。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -9991,7 +10857,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「最小 GPU 合成 demo（EGL + GL）与开销观察」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 最小 GPU 合成流程（伪代码，思路比语法重要）\n//   eglCreateContext / eglMakeCurrent\n//   glGenTextures        -> 每个图层一个纹理\n//   glBindTexture + glTexImage2D（或 EGLImage 零拷贝绑定）\n//   glBindFramebuffer    -> 指向 client target\n//   for layer in zOrder: glDrawArrays(quad, 混合模式)\n//   eglCreateSyncKHR    -> 生成 fence\n//   eglSwapBuffers / 或直接把 client target 交给消费者\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步的参数是理解 GPU 合成成本的钥匙：sourceCrop 与 dstRect 的比值决定缩放比，格式决定是否要转，alpha 与 blendMode 决定混合路径。"
+          "p": "这一段是「最小 GPU 合成 demo（EGL + GL）与开销观察」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1. 最小 GPU 合成流程（伪代码，思路比语法重要）\n//   eglCreateContext / eglMakeCurrent\n//   glGenTextures        -> 每个图层一个纹理\n//   glBindTexture + glTexImage2D（或 EGLImage 零拷贝绑定）\n//   glBindFramebuffer    -> 指向 client target\n//   for layer in zOrder: glDrawArrays(quad, 混合模式)\n//   eglCreateSyncKHR    -> 生成 fence\n//   eglSwapBuffers / 或直接把 client target 交给消费者\n```\n\n原书对这一段的提醒：第 3 步的参数是理解 GPU 合成成本的钥匙：sourceCrop 与 dstRect 的比值决定缩放比，格式决定是否要转，alpha 与 blendMode 决定混合路径。"
         },
         {
           "h": "压成一张对照表",
@@ -10005,7 +10871,32 @@
           "h": "一句话带走",
           "p": "1. GPU 合成四步：绑目标、传纹理、绘制混合、生成 fence。\n\n2. client target 让合成方式解耦，代价是多一次内存往返。\n\n3. 格式转换与大面积缩放是两个隐藏成本，多屏共用 GPU 会互相拖累。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp",
+          "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.h"
+        ],
+        "keys": [
+          "RenderEngine",
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"GPU|Client|RenderEngine\" | head -20",
+          "adb shell dumpsys SurfaceFlinger | grep -A8 -i \"<layerName>\" | grep -iE \"format|dataspace\""
+        ],
+        "expect": [
+          "RenderEngine",
+          "client target"
+        ],
+        "goal": "学完你能说清 GPU 合成的主要步骤与耗时来源；能写一个最小的 EGL + GL 合成 demo；能判断一个场景的 GPU 合成开销是否合理。"
+      }
     },
     {
       "id": "s8-38",
@@ -10178,11 +11069,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Skia 后端与 trace 归因（三讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：Skia 后端的第一个优化是减少 draw call。GL 时代每个图层至少一次绘制调用，图层一多 CPU 就成了瓶颈。Skia 能把属性相近的图层合批，把 N 次调用压到几次。这就是「图层多但 CPU 不忙」的现象在新系统上更常见的原因。\n\n合上笔记自测：确认后端类型 之后系统里多了什么？看是否有格式转换 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Skia 后端与 trace 归因（三讲合并）。\n\n一句话记住：Skia 后端的第一个优化是减少 draw call。GL 时代每个图层至少一次绘制调用，图层一多 CPU 就成了瓶颈。Skia 能把属性相近的图层合批，把 N 次调用压到几次。这就是「图层多但 CPU 不忙」的现象在新系统上更常见的原因。\n\n合上笔记自测：确认后端类型 之后系统里多了什么？看是否有格式转换 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「GPU 合成：RenderEngine 与一个最小…」，往下交「Fence：图形流水线里的「什么时候能安全读」（两…」。\n\n真实场景：Android 的 GPU 合成后端从 GL 换到 Skia（Ganesh / Vulkan），换的不只是图形 API，还有一整套「按图层批量绘制、减少状态切换」的优化思路。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「GPU 合成：RenderEngine 与一个最小…」，往下交「Fence：图形流水线里的「什么时候能安全读」（两…」。\n\n真实场景：Android 的 GPU 合成后端从 GL 换到 Skia（Ganesh / Vulkan），换的不只是图形 API，还有一整套「按图层批量绘制、减少状态切换」的优化思路。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -10252,7 +11143,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把 GPU 合成的耗时归到具体原因」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 量总时长\ntrace_processor_shell g.pftrace -q \"\n  select name, count(*), round(avg(dur)/1e6,2) avg_ms, round(max(dur)/1e6,2) max_ms\n  from slice where name glob '*RenderEngine*' or name glob '*drawLayers*'\n  group by name;\n\"\n\n# 2. CPU 与 GPU 分布（CPU 段长=准备重，GPU 段长=填充重）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 步的「等效层数」是个很实用的指标：把所有图层目标面积加起来除以屏幕面积，得到的数字接近硬件填充能力的上限时，就只能减图层或降面积。"
+          "p": "这一段是「把 GPU 合成的耗时归到具体原因」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 量总时长\ntrace_processor_shell g.pftrace -q \"\n  select name, count(*), round(avg(dur)/1e6,2) avg_ms, round(max(dur)/1e6,2) max_ms\n  from slice where name glob '*RenderEngine*' or name glob '*drawLayers*'\n  group by name;\n\"\n\n# 2. CPU 与 GPU 分布（CPU 段长=准备重，GPU 段长=填充重）\n```\n\n原书对这一段的提醒：第 4 步的「等效层数」是个很实用的指标：把所有图层目标面积加起来除以屏幕面积，得到的数字接近硬件填充能力的上限时，就只能减图层或降面积。"
         },
         {
           "h": "压成一张对照表",
@@ -10266,7 +11157,32 @@
           "h": "一句话带走",
           "p": "1. Skia 后端靠合批减少 draw call，让图层多时 CPU 不再是瓶颈。\n\n2. 三类耗时：CPU 准备、GPU 填充、内存带宽，trace 上可分别识别。\n\n3. 填充率是硬上限，等效层数超过 2.5 就该考虑砍图层。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp",
+          "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.h"
+        ],
+        "keys": [
+          "RenderEngine",
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Fence"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -A6 -i \"<layerName>\" | grep -iE \"source|dst\"",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"RenderEngine|Skia|Ganesh|Vulkan|GLES\" | head"
+        ],
+        "expect": [
+          "SkiaRenderer",
+          "Ganesh"
+        ],
+        "goal": "学完你能说清 Skia 后端相对 GL 后端的主要优化点；能说出 GPU 合成的三类耗时来源；能用 trace 判断一次合成是「draw call 太多」还是「填充率不够」。"
+      }
     },
     {
       "id": "s8-39",
@@ -10438,11 +11354,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：图形流水线里的「什么时候能安全读」（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：两个 fence 的分工要牢记：acquire 是「可以读了」，release 是「可以写了」。生产者交出 buffer 时带 acquire fence，消费者用完归还时带 release fence。任何一方不等 fence 就动 buffer…\n\n合上笔记自测：先分清是哪个 fence 之后系统里多了什么？监控 fd 数量 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：图形流水线里的「什么时候能安全读」（两讲合并）。\n\n一句话记住：两个 fence 的分工要牢记：acquire 是「可以读了」，release 是「可以写了」。生产者交出 buffer 时带 acquire fence，消费者用完归还时带 release fence。任何一方不等 fence 就动 buffer…\n\n合上笔记自测：先分清是哪个 fence 之后系统里多了什么？监控 fd 数量 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「GPU 合成源码（二）：Skia 后端与 trac…」，往下交「VSCode 读 AOSP：让跳转在百万行代码里不卡」。\n\n真实场景：Fence 不是锁，是一个「未来时刻的承诺」：它告诉你这块 buffer 什么时候可以被安全地读或写。理解它，才能理解为什么 GPU 和 CPU 能并行工作而不互相踩踏。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「GPU 合成源码（二）：Skia 后端与 trac…」，往下交「VSCode 读 AOSP：让跳转在百万行代码里不卡」。\n\n真实场景：Fence 不是锁，是一个「未来时刻的承诺」：它告诉你这块 buffer 什么时候可以被安全地读或写。理解它，才能理解为什么 GPU 和 CPU 能并行工作而不互相踩踏。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -10512,7 +11428,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「观察 fence 行为与排查泄漏」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看进程的 fd 数量（泄漏检测的核心指标）\nadb shell ls /proc/<pid>/fd | wc -l\n# 隔 60 秒再看一次，持续增长就是泄漏\n\n# 2. 看 fence 相关 fd 有多少\nadb shell ls -l /proc/<pid>/fd | grep -c fence\n\n# 3. 确认 fence 的类型与状态\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 1 步是最实用的日常监控：fd 数量是 fence 泄漏最早暴露的指标，比等崩溃再查高效得多。"
+          "p": "这一段是「观察 fence 行为与排查泄漏」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看进程的 fd 数量（泄漏检测的核心指标）\nadb shell ls /proc/<pid>/fd | wc -l\n# 隔 60 秒再看一次，持续增长就是泄漏\n\n# 2. 看 fence 相关 fd 有多少\nadb shell ls -l /proc/<pid>/fd | grep -c fence\n\n# 3. 确认 fence 的类型与状态\n```\n\n原书对这一段的提醒：第 1 步是最实用的日常监控：fd 数量是 fence 泄漏最早暴露的指标，比等崩溃再查高效得多。"
         },
         {
           "h": "压成一张对照表",
@@ -10526,7 +11442,35 @@
           "h": "一句话带走",
           "p": "1. acquire 是「可以读」、release 是「可以写」、present 是「已上屏」。\n\n2. fence 让 CPU 与 GPU 并行，是图形性能的基础机制。\n\n3. 超时要带 timeout；fd 必须 close，泄漏只在长跑后暴露。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "kernel/debug/sync/info",
+          "system/core/libsync/sync.c",
+          "frameworks/native/libs/gui/BufferQueueProducer.cpp",
+          "frameworks/native/libs/gui/BufferQueueConsumer.cpp"
+        ],
+        "keys": [
+          "Fence",
+          "BufferQueue",
+          "SurfaceFlinger",
+          "Surface"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls /proc/<pid>/fd | wc -l",
+          "adb shell ls -l /proc/<pid>/fd | grep -c fence",
+          "adb shell cat /sys/kernel/debug/sync/info 2>/dev/null | head -20"
+        ],
+        "expect": [
+          "acquire fence",
+          "release fence"
+        ],
+        "goal": "学完你能说清 acquire fence 与 release fence 的区别；能解释为什么需要 fence 才能安全复用 buffer；能定位「fence 超时」与「fence"
+      }
     },
     {
       "id": "s8-40",
@@ -10697,11 +11641,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：让跳转在百万行代码里不卡。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：编译数据库是效率的核心。AOSP 里同一个函数名在几十个文件里都有定义，只有知道「这个文件是用什么宏、什么 include 路径编译的」，才能确定跳转到哪一个。没有它，跳转准确率大概只有五六成，剩下全靠人肉判断。\n\n合上笔记自测：先生成编译数据库 之后系统里多了什么？补充文本索引 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：让跳转在百万行代码里不卡。\n\n一句话记住：编译数据库是效率的核心。AOSP 里同一个函数名在几十个文件里都有定义，只有知道「这个文件是用什么宏、什么 include 路径编译的」，才能确定跳转到哪一个。没有它，跳转准确率大概只有五六成，剩下全靠人肉判断。\n\n合上笔记自测：先生成编译数据库 之后系统里多了什么？补充文本索引 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Fence：图形流水线里的「什么时候能安全读」（两…」，往下交「开机 logo：SurfaceFlinger 自己…」。\n\n真实场景：读 AOSP 效率的分水岭不是「用哪个编辑器」，而是「有没有 compile_commands.json」。有了它，跳转是精确的；没有它，跳转全靠猜。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Fence：图形流水线里的「什么时候能安全读」（两…」，往下交「开机 logo：SurfaceFlinger 自己…」。\n\n真实场景：读 AOSP 效率的分水岭不是「用哪个编辑器」，而是「有没有 compile_commands.json」。有了它，跳转是精确的；没有它，跳转全靠猜。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -10771,7 +11715,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从零到能跳转、能调试」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 生成编译数据库（在 AOSP 根目录）\n#    先整编一次目标模块，让 soong 产出构建信息\nsource build/envsetup.sh && lunch <target>\nm frameworks/native\n\n# 2. 用脚本导出 compile_commands.json（路径随版本略有差异）\nbuild/soong/scripts/gen_compdb.py -o compile_commands.json \\\n  -p out/soong/development/ide/compdb\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步的 grep 是关键验证：如果搜不到你关心的目录，说明模块没编或脚本参数不对，后面所有配置都是白费。"
+          "p": "这一段是「从零到能跳转、能调试」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 生成编译数据库（在 AOSP 根目录）\n#    先整编一次目标模块，让 soong 产出构建信息\nsource build/envsetup.sh && lunch <target>\nm frameworks/native\n\n# 2. 用脚本导出 compile_commands.json（路径随版本略有差异）\nbuild/soong/scripts/gen_compdb.py -o compile_commands.json \\\n  -p out/soong/development/ide/compdb\n```\n\n原书对这一段的提醒：第 3 步的 grep 是关键验证：如果搜不到你关心的目录，说明模块没编或脚本参数不对，后面所有配置都是白费。"
         },
         {
           "h": "压成一张对照表",
@@ -10785,7 +11729,32 @@
           "h": "一句话带走",
           "p": "1. 读 AOSP 的效率分水岭是编译数据库，不是编辑器。\n\n2. 按模块生成、排除巨大目录，索引才可用。\n\n3. 文本索引作为兜底；native 调试要 lldb-server 加符号库。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native"
+        ],
+        "keys": [
+          "Soong",
+          "SurfaceFlinger",
+          "BufferQueue",
+          "Fence"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb push prebuilts/.../lldb-server /data/local/tmp/",
+          "adb shell chmod 755 /data/local/tmp/lldb-server",
+          "adb forward tcp:5039 tcp:5039"
+        ],
+        "expect": [
+          "compile_commands.json",
+          "clangd"
+        ],
+        "goal": "学完你能为 AOSP 生成编译数据库并让编辑器正确跳转；能配置一套在百万行代码里不卡的阅读环境；能给 native 代码下断点调试。"
+      }
     },
     {
       "id": "s8-41",
@@ -10957,11 +11926,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SurfaceFlinger 自己画的第一帧（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：开机显示分三个阶段：bootloader 与内核显示静态 logo；SurfaceFlinger 起来后接管显示并可以绘制自定义内容；应用框架与 bootanimation 就绪后播放动画。三个阶段之间如果有空档，用户看到的就是黑屏或 logo 残留。\n\n合上笔记自测：先确认三个阶段的时间点 之后系统里多了什么？在 SF 里画到目标图层 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SurfaceFlinger 自己画的第一帧（两讲合并）。\n\n一句话记住：开机显示分三个阶段：bootloader 与内核显示静态 logo；SurfaceFlinger 起来后接管显示并可以绘制自定义内容；应用框架与 bootanimation 就绪后播放动画。三个阶段之间如果有空档，用户看到的就是黑屏或 logo 残留。\n\n合上笔记自测：先确认三个阶段的时间点 之后系统里多了什么？在 SF 里画到目标图层 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「VSCode 读 AOSP：让跳转在百万行代码里不卡」，往下交「用 Skia 画 logo，与「建一个窗口显示」的…」。\n\n真实场景：开机的第一帧画面不是应用的，也不是 WindowManager 的，而是 SurfaceFlinger 直接画出来的。它比任何窗口都早，因为它要证明「显示这条路通了」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「VSCode 读 AOSP：让跳转在百万行代码里不卡」，往下交「用 Skia 画 logo，与「建一个窗口显示」的…」。\n\n真实场景：开机的第一帧画面不是应用的，也不是 WindowManager 的，而是 SurfaceFlinger 直接画出来的。它比任何窗口都早，因为它要证明「显示这条路通了」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -11031,7 +12000,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「定位黑屏窗口并确认 SF 首帧」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 开机时间线（关键日志）\nadb shell dmesg | grep -iE \"logo|splash|fb0|drm\" | head -20\nadb logcat -b all -d | grep -iE \"SurfaceFlinger.*start|bootanim|BootAnimation\" | head -20\n\n# 2. 关键属性\nadb shell getprop | grep -iE \"bootanim|boot.logo|splash\"\n\n# 3. 图层树里看是否有 logo 相关图层\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 6 步是唯一可信的验证方式：黑屏窗口通常只有几百毫秒，靠肉眼与日志都对不准，必须逐帧数。"
+          "p": "这一段是「定位黑屏窗口并确认 SF 首帧」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 开机时间线（关键日志）\nadb shell dmesg | grep -iE \"logo|splash|fb0|drm\" | head -20\nadb logcat -b all -d | grep -iE \"SurfaceFlinger.*start|bootanim|BootAnimation\" | head -20\n\n# 2. 关键属性\nadb shell getprop | grep -iE \"bootanim|boot.logo|splash\"\n\n# 3. 图层树里看是否有 logo 相关图层\n```\n\n原书对这一段的提醒：第 6 步是唯一可信的验证方式：黑屏窗口通常只有几百毫秒，靠肉眼与日志都对不准，必须逐帧数。"
         },
         {
           "h": "压成一张对照表",
@@ -11045,7 +12014,33 @@
           "h": "一句话带走",
           "p": "1. 开机显示三阶段：内核 logo、SF 首帧、bootanim 动画。\n\n2. SF 直接绘制是唯一绕过窗口体系的路径，因为那时上层还没起来。\n\n3. 资源要预处理好、送显要等 VSYNC、多屏要指定目标，验证靠逐帧录屏。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+          "frameworks/base/cmds/bootanimation/BootAnimation.cpp"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "Surface",
+          "BootAnimation",
+          "BufferQueue"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dmesg | grep -iE \"logo|splash|fb0|drm\" | head -20",
+          "adb logcat -b all -d | grep -iE \"SurfaceFlinger.*start|bootanim|BootAnimation\" | head -20",
+          "adb shell getprop | grep -iE \"bootanim|boot.logo|splash\""
+        ],
+        "expect": [
+          "boot splash",
+          "SF 直接绘制"
+        ],
+        "goal": "学完你能说清开机显示链路的三个阶段（内核 logo、SF 绘制、开机动画）；能理解为什么早期画面必须由 SF 直接绘制；能判断黑屏窗口期该在哪一层解决。"
+      }
     },
     {
       "id": "s8-42",
@@ -11217,11 +12212,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：用 Skia 画 logo，与「建一个窗口显示」的取舍（两讲合并）。\n\nFramework 底层与显示，考的是「一次绘制从应用到上屏」的完整链路：Surface、BufferQueue、Gralloc、SurfaceFlinger、HWC。每一段都有自己的缓冲与同步语义，错一段就是花屏、撕裂或掉帧。\n\n一句话记住：两条路径的本质差异在「要用多少系统组件」。Skia 直绘只依赖合成引擎，几乎没有额外初始化；窗口方案要经过窗口创建、布局、事务提交、合成等多个环节，每一步都有固定开销。这就是 120ms 与 700ms 的差距来源。\n\n合上笔记自测：把时间要求量化 之后系统里多了什么？窗口路径注意首帧时序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：用 Skia 画 logo，与「建一个窗口显示」的取舍（两讲合并）。\n\n一句话记住：两条路径的本质差异在「要用多少系统组件」。Skia 直绘只依赖合成引擎，几乎没有额外初始化；窗口方案要经过窗口创建、布局、事务提交、合成等多个环节，每一步都有固定开销。这就是 120ms 与 700ms 的差距来源。\n\n合上笔记自测：把时间要求量化 之后系统里多了什么？窗口路径注意首帧时序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「开机 logo：SurfaceFlinger 自己…」，往下交这一阶段的收尾。\n\n真实场景：画一张开机 logo 有两条路：用 Skia 直接画到图层，或者建一个窗口把图片显示出来。前者快、可控，后者简单、复用现成能力。选错不是不能用，是慢了半秒。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「开机 logo：SurfaceFlinger 自己…」，往下交这一阶段的收尾。\n\n真实场景：画一张开机 logo 有两条路：用 Skia 直接画到图层，或者建一个窗口把图片显示出来。前者快、可控，后者简单、复用现成能力。选错不是不能用，是慢了半秒。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -11291,7 +12286,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两条路径的耗时对照」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 量首帧时间（逐帧录屏法）\nadb shell screenrecord --bit-rate 20000000 --time-limit 10 /sdcard/boot.mp4\n# 拉回本地拆帧：ffmpeg -i boot.mp4 -vf fps=60 f_%04d.png\n# 统计「无内容」帧数 × 帧间隔 = 黑屏时长\n\n# 2. 看窗口方案的首帧时序\nadb shell dumpsys window windows | grep -iE \"boot|logo|splash\"\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"boot|logo|splash\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2、3 步是理解两条路径差异的最快方式：看窗口方案要经过多少组件，再看 Skia 直绘只碰合成引擎，差距一目了然。"
+          "p": "这一段是「两条路径的耗时对照」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 量首帧时间（逐帧录屏法）\nadb shell screenrecord --bit-rate 20000000 --time-limit 10 /sdcard/boot.mp4\n# 拉回本地拆帧：ffmpeg -i boot.mp4 -vf fps=60 f_%04d.png\n# 统计「无内容」帧数 × 帧间隔 = 黑屏时长\n\n# 2. 看窗口方案的首帧时序\nadb shell dumpsys window windows | grep -iE \"boot|logo|splash\"\nadb shell dumpsys SurfaceFlinger --list | grep -iE \"boot|logo|splash\"\n```\n\n原书对这一段的提醒：第 2、3 步是理解两条路径差异的最快方式：看窗口方案要经过多少组件，再看 Skia 直绘只碰合成引擎，差距一目了然。"
         },
         {
           "h": "压成一张对照表",
@@ -11305,7 +12300,33 @@
           "h": "一句话带走",
           "p": "1. Skia 直绘只依赖合成引擎，窗口方案要经过多个系统组件。\n\n2. 选型只看「目标时刻框架是否就绪」，不是看代码量。\n\n3. 最常见的是组合方案：Skia 占位 + 窗口接管；验收必须逐帧实测。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/cmds/bootanimation/BootAnimation.cpp",
+          "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp",
+          "system/media/"
+        ],
+        "keys": [
+          "SurfaceFlinger",
+          "Surface",
+          "BufferQueue"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screenrecord --bit-rate 20000000 --time-limit 10 /sdcard/boot.mp4",
+          "adb shell dumpsys window windows | grep -iE \"boot|logo|splash\"",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"boot|logo|splash\""
+        ],
+        "expect": [
+          "Skia 直绘",
+          "窗口方案"
+        ],
+        "goal": "学完你能说清两条路径的实现差异与耗时差异来源；能根据场景选择合适方案；能在选 Skia 路径时避开常见的资源与时机问题。"
+      }
     }
   ]
 }

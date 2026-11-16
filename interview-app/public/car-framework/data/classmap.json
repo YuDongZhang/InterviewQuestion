@@ -76,34 +76,39 @@
   "s1-03": {
     "procs": [
       {
-        "k": "build_host",
-        "n": "编译主机（Linux x86）",
-        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "Soong",
-        "p": "build_host",
-        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
+        "n": "Failed",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Ninja",
-        "p": "build_host",
-        "r": "真正的构建执行器，Soong 把活交给它"
+        "n": "Jack",
+        "p": "any",
+        "r": "Android 8.0 及以前的 Java→dex 编译工具链，8.1 起被 D8 取代"
       },
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
+        "n": "Problem",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s1-04": {
     "procs": [
@@ -177,34 +182,39 @@
   "s1-06": {
     "procs": [
       {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "ActivityManagerService",
-        "p": "system_server",
-        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+        "n": "CarService",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "WindowManagerService",
-        "p": "system_server",
-        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
+        "n": "CarUxRestriction",
+        "p": "any",
+        "r": "驾驶限制服务，按车速/挡位限制界面交互，是「行驶中禁用」类需求的标准落点"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "Framework",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s1-07": {
     "procs": [
@@ -311,26 +321,31 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarLauncher",
-        "p": "app",
-        "r": "车载桌面应用：入口、卡片、分屏组合都在它这维护"
+        "n": "AndroidManifest",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "LauncherApps",
-        "p": "system_server",
-        "r": "系统给桌面用的应用查询接口（按用户、按 profile）"
+        "n": "PackageManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "ActivityStarter",
+        "p": "any",
+        "r": "ATMS 内部真正决定「启动哪个 Activity」的地方，系统侧拦截的常见改动点"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s1-10": {
     "procs": [
@@ -375,26 +390,31 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarLauncher",
-        "p": "app",
-        "r": "车载桌面应用：入口、卡片、分屏组合都在它这维护"
+        "n": "Settings",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "LauncherApps",
-        "p": "system_server",
-        "r": "系统给桌面用的应用查询接口（按用户、按 profile）"
+        "n": "Global",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "SecurityException",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s2-01": {
     "procs": [
@@ -584,14 +604,14 @@
         "r": "Binder 对象的统一接口；跨进程拿到的永远只是代理，不是真对象"
       },
       {
-        "n": "Binder",
-        "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
-      },
-      {
         "n": "Handler",
         "p": "app",
         "r": "往指定 Looper 投消息与 Runnable 的入口"
+      },
+      {
+        "n": "Binder",
+        "p": "any",
+        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
       }
     ],
     "guessed": false
@@ -720,14 +740,14 @@
   "s2-09": {
     "procs": [
       {
-        "k": "logd",
-        "n": "logd",
-        "r": "日志守护进程：logcat 背后真正写盘的一层"
-      },
-      {
         "k": "servicemanager",
         "n": "servicemanager",
         "r": "Binder 注册表进程：按名字查服务，谁都得先找它"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -737,19 +757,19 @@
     ],
     "klass": [
       {
-        "n": "Binder",
+        "n": "Socket",
         "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "logd",
-        "p": "logd",
-        "r": "日志守护：logcat 读到的日志就是它写下的"
+        "n": "Google",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PropertyService",
+        "n": "Java",
         "p": "any",
-        "r": "系统属性读写入口，跨进程要经 property service"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -779,14 +799,14 @@
         "r": "Unix domain socket 的封装：logd / property / installd 的客户端都走它"
       },
       {
-        "n": "Binder",
-        "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
-      },
-      {
         "n": "logd",
         "p": "logd",
         "r": "日志守护：logcat 读到的日志就是它写下的"
+      },
+      {
+        "n": "PropertyService",
+        "p": "any",
+        "r": "系统属性读写入口，跨进程要经 property service"
       }
     ],
     "guessed": false
@@ -831,14 +851,14 @@
   "s2-12": {
     "procs": [
       {
-        "k": "logd",
-        "n": "logd",
-        "r": "日志守护进程：logcat 背后真正写盘的一层"
-      },
-      {
         "k": "servicemanager",
         "n": "servicemanager",
         "r": "Binder 注册表进程：按名字查服务，谁都得先找它"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -848,19 +868,19 @@
     ],
     "klass": [
       {
-        "n": "Binder",
+        "n": "Zygote",
         "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "logd",
-        "p": "logd",
-        "r": "日志守护：logcat 读到的日志就是它写下的"
+        "n": "Java",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PropertyService",
+        "n": "Demo",
         "p": "any",
-        "r": "系统属性读写入口，跨进程要经 property service"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -1517,11 +1537,6 @@
         "k": "bootanimation",
         "n": "bootanimation",
         "r": "开机动画独立进程：自己开 GL 线程画帧，不走普通窗口"
-      },
-      {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       }
     ],
     "klass": [
@@ -1539,11 +1554,6 @@
         "n": "BootAnimation",
         "p": "bootanimation",
         "r": "开机动画：独立进程里用 GL 自己画帧，不走普通窗口流程"
-      },
-      {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
       }
     ],
     "guessed": false
@@ -1559,11 +1569,6 @@
         "k": "init",
         "n": "init（PID 1）",
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
-      },
-      {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -1586,11 +1591,6 @@
         "n": "Thread",
         "p": "any",
         "r": "AOSP native 线程封装（utils/Threads.h）：readyToRun 跑一次、threadLoop 循环、requestExit 收尾"
-      },
-      {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
       }
     ],
     "guessed": false
@@ -1611,11 +1611,6 @@
         "k": "init",
         "n": "init（PID 1）",
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
-      },
-      {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       }
     ],
     "klass": [
@@ -1633,11 +1628,6 @@
         "n": "init",
         "p": "init",
         "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
-      },
-      {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
       }
     ],
     "guessed": false
@@ -1650,14 +1640,14 @@
         "r": "开机动画独立进程：自己开 GL 线程画帧，不走普通窗口"
       },
       {
-        "k": "init",
-        "n": "init（PID 1）",
-        "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
-      },
-      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       }
     ],
     "klass": [
@@ -1667,14 +1657,14 @@
         "r": "开机动画：独立进程里用 GL 自己画帧，不走普通窗口流程"
       },
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
+        "n": "WindowManagerService",
+        "p": "system_server",
+        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
       },
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       }
     ],
     "guessed": false
@@ -1687,14 +1677,14 @@
         "r": "开机动画独立进程：自己开 GL 线程画帧，不走普通窗口"
       },
       {
-        "k": "init",
-        "n": "init（PID 1）",
-        "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
-      },
-      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       }
     ],
     "klass": [
@@ -1704,14 +1694,14 @@
         "r": "开机动画：独立进程里用 GL 自己画帧，不走普通窗口流程"
       },
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
+        "n": "WindowManagerService",
+        "p": "system_server",
+        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
       },
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       }
     ],
     "guessed": false
@@ -1729,9 +1719,9 @@
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "zygote",
+        "n": "zygote",
+        "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
       }
     ],
     "klass": [
@@ -1746,9 +1736,9 @@
         "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
       },
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "n": "ZygoteInit",
+        "p": "zygote",
+        "r": "孵化进程入口：预加载类与资源，之后 fork 出应用进程"
       }
     ],
     "guessed": false
@@ -1756,36 +1746,31 @@
   "s3-09": {
     "procs": [
       {
-        "k": "init",
-        "n": "init（PID 1）",
-        "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
+        "k": "bootanimation",
+        "n": "bootanimation",
+        "r": "开机动画独立进程：自己开 GL 线程画帧，不走普通窗口"
       },
       {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
-        "k": "bootanimation",
-        "n": "bootanimation",
-        "r": "开机动画独立进程：自己开 GL 线程画帧，不走普通窗口"
       }
     ],
     "klass": [
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
-      },
-      {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
-      },
-      {
         "n": "BootAnimation",
         "p": "bootanimation",
         "r": "开机动画：独立进程里用 GL 自己画帧，不走普通窗口流程"
+      },
+      {
+        "n": "TransitionController",
+        "p": "system_server",
+        "r": "转场（应用切换动画）的编排者：收集参与窗口、算动画、交给 SurfaceFlinger"
+      },
+      {
+        "n": "WindowManagerService",
+        "p": "system_server",
+        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
       }
     ],
     "guessed": false
@@ -1798,9 +1783,9 @@
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "zygote",
+        "n": "zygote",
+        "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
       },
       {
         "k": "any",
@@ -1810,14 +1795,14 @@
     ],
     "klass": [
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
+        "n": "Native",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "n": "Threads",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
         "n": "Thread",
@@ -1835,14 +1820,9 @@
         "r": "开机动画独立进程：自己开 GL 线程画帧，不走普通窗口"
       },
       {
-        "k": "init",
-        "n": "init（PID 1）",
-        "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
-      },
-      {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
         "k": "any",
@@ -1862,14 +1842,9 @@
         "r": "开机动画：独立进程里用 GL 自己画帧，不走普通窗口流程"
       },
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
-      },
-      {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "n": "Handler",
+        "p": "app",
+        "r": "往指定 Looper 投消息与 Runnable 的入口"
       }
     ],
     "guessed": false
@@ -1880,11 +1855,6 @@
         "k": "logd",
         "n": "logd",
         "r": "日志守护进程：logcat 背后真正写盘的一层"
-      },
-      {
-        "k": "init",
-        "n": "init（PID 1）",
-        "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
       },
       {
         "k": "system_server",
@@ -1899,14 +1869,14 @@
         "r": "日志读取器：从 logd 的缓冲区把各进程日志捞出来"
       },
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
+        "n": "dumpsys",
+        "p": "system_server",
+        "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
       },
       {
-        "n": "SystemServer",
+        "n": "ActivityManagerService",
         "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
       }
     ],
     "guessed": false
@@ -1927,11 +1897,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       }
     ],
     "klass": [
@@ -1949,11 +1914,6 @@
         "n": "HandlerThread",
         "p": "app",
         "r": "带 Looper 的后台线程，省掉自己 prepare / loop 的样板"
-      },
-      {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
       }
     ],
     "guessed": false
@@ -1971,9 +1931,9 @@
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "init",
-        "n": "init（PID 1）",
-        "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
+        "k": "zygote",
+        "n": "zygote",
+        "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
       }
     ],
     "klass": [
@@ -1993,9 +1953,9 @@
         "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
       },
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
+        "n": "ZygoteInit",
+        "p": "zygote",
+        "r": "孵化进程入口：预加载类与资源，之后 fork 出应用进程"
       }
     ],
     "guessed": false
@@ -2082,31 +2042,31 @@
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "zygote",
         "n": "zygote",
         "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "init",
-        "p": "init",
-        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
+        "n": "Zygote",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "n": "FallbackHome",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ZygoteInit",
-        "p": "zygote",
-        "r": "孵化进程入口：预加载类与资源，之后 fork 出应用进程"
+        "n": "Direct",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -2289,19 +2249,19 @@
     ],
     "klass": [
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
+        "n": "Input",
         "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "SELinux",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "InputManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -2336,9 +2296,9 @@
         "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
       },
       {
-        "n": "InputDispatcher",
+        "n": "InputManagerService",
         "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
       }
     ],
     "guessed": false
@@ -2368,19 +2328,14 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
         "n": "InputDevice",
         "p": "system_server",
         "r": "一个输入设备的描述（键盘、触摸屏、旋钮）"
+      },
+      {
+        "n": "InputManagerService",
+        "p": "system_server",
+        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
       }
     ],
     "guessed": false
@@ -2405,14 +2360,14 @@
         "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
       },
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
         "n": "EventHub",
         "p": "system_server",
         "r": "读 /dev/input，按设备拿原始按键与触摸"
+      },
+      {
+        "n": "InputDispatcher",
+        "p": "system_server",
+        "r": "native 线程：按焦点把事件派给目标窗口"
       },
       {
         "n": "InputManagerService",
@@ -2433,11 +2388,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -2455,11 +2405,6 @@
         "n": "InputDispatcher",
         "p": "system_server",
         "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
-        "p": "any",
-        "r": "触摸与鼠标事件对象"
       }
     ],
     "guessed": false
@@ -2499,9 +2444,9 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "InputDispatcher",
+        "n": "InputDevice",
         "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "r": "一个输入设备的描述（键盘、触摸屏、旋钮）"
       }
     ],
     "guessed": false
@@ -2517,11 +2462,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -2539,11 +2479,6 @@
         "n": "InputDispatcher",
         "p": "system_server",
         "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
-        "p": "any",
-        "r": "触摸与鼠标事件对象"
       }
     ],
     "guessed": false
@@ -2573,19 +2508,19 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
         "n": "InputDevice",
         "p": "system_server",
         "r": "一个输入设备的描述（键盘、触摸屏、旋钮）"
+      },
+      {
+        "n": "InputManagerService",
+        "p": "system_server",
+        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
+      },
+      {
+        "n": "InputReader",
+        "p": "system_server",
+        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
       }
     ],
     "guessed": false
@@ -2620,14 +2555,14 @@
         "r": "一对 socket 管道：系统与窗口之间靠它传事件"
       },
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
         "n": "ViewRootImpl",
         "p": "app",
         "r": "应用与 WMS 的桥梁：测量布局、把 Surface 交给系统、收输入"
+      },
+      {
+        "n": "InputDispatcher",
+        "p": "system_server",
+        "r": "native 线程：按焦点把事件派给目标窗口"
       }
     ],
     "guessed": false
@@ -2662,11 +2597,6 @@
         "r": "一对 socket 管道：系统与窗口之间靠它传事件"
       },
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
         "n": "ViewRootImpl",
         "p": "app",
         "r": "应用与 WMS 的桥梁：测量布局、把 Surface 交给系统、收输入"
@@ -2699,19 +2629,14 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
         "n": "InputChannel",
         "p": "any",
         "r": "一对 socket 管道：系统与窗口之间靠它传事件"
+      },
+      {
+        "n": "InputManagerService",
+        "p": "system_server",
+        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
       }
     ],
     "guessed": false
@@ -2724,14 +2649,9 @@
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+        "k": "logd",
+        "n": "logd",
+        "r": "日志守护进程：logcat 背后真正写盘的一层"
       }
     ],
     "klass": [
@@ -2741,19 +2661,14 @@
         "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
       },
       {
-        "n": "InputReader",
+        "n": "ActivityManagerService",
         "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
       },
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
-        "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "n": "logcat",
+        "p": "logd",
+        "r": "日志读取器：从 logd 的缓冲区把各进程日志捞出来"
       }
     ],
     "guessed": false
@@ -2778,14 +2693,14 @@
         "r": "日志读取器：从 logd 的缓冲区把各进程日志捞出来"
       },
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
         "n": "dumpsys",
         "p": "system_server",
         "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
+      },
+      {
+        "n": "InputDispatcher",
+        "p": "system_server",
+        "r": "native 线程：按焦点把事件派给目标窗口"
       },
       {
         "n": "InputManagerService",
@@ -2820,14 +2735,9 @@
         "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
       },
       {
-        "n": "InputReader",
+        "n": "ActivityManagerService",
         "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
       }
     ],
     "guessed": false
@@ -2862,14 +2772,9 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "n": "InputChannel",
+        "p": "any",
+        "r": "一对 socket 管道：系统与窗口之间靠它传事件"
       }
     ],
     "guessed": false
@@ -2894,19 +2799,19 @@
     ],
     "klass": [
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
+        "n": "Show",
         "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "DisplayContent",
+        "p": "any",
+        "r": "系统里代表一块显示区域的对象，决定叠加层画在哪块屏上"
+      },
+      {
+        "n": "SystemUI",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -2941,14 +2846,9 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "InputReader",
+        "n": "InputManagerService",
         "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
       }
     ],
     "guessed": false
@@ -3006,11 +2906,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -3028,11 +2923,6 @@
         "n": "InputDispatcher",
         "p": "system_server",
         "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
-        "p": "any",
-        "r": "触摸与鼠标事件对象"
       }
     ],
     "guessed": false
@@ -3057,19 +2947,19 @@
     ],
     "klass": [
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
+        "n": "AccessibilityService",
         "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "r": "无障碍服务，可观察部分交互，需用户显式授权，拿不到完整原始坐标流"
+      },
+      {
+        "n": "InputManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Dispatcher",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -3099,14 +2989,14 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
-      },
-      {
         "n": "InputDispatcher",
         "p": "system_server",
         "r": "native 线程：按焦点把事件派给目标窗口"
+      },
+      {
+        "n": "InputReader",
+        "p": "system_server",
+        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
       }
     ],
     "guessed": false
@@ -3432,9 +3322,9 @@
         "r": "日志守护进程：logcat 背后真正写盘的一层"
       },
       {
-        "k": "installd",
-        "n": "installd",
-        "r": "装包辅助进程：应用目录创建、权限设置由它动手"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -3444,22 +3334,22 @@
     ],
     "klass": [
       {
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "ReverseCamera",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
         "n": "logd",
         "p": "logd",
         "r": "日志守护：logcat 读到的日志就是它写下的"
-      },
-      {
-        "n": "PropertyService",
-        "p": "any",
-        "r": "系统属性读写入口，跨进程要经 property service"
-      },
-      {
-        "n": "installd",
-        "p": "installd",
-        "r": "装包时的文件操作与权限设置（进程名同为 installd）"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-11": {
     "procs": [
@@ -3654,9 +3544,9 @@
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "surfaceflinger",
-        "n": "surfaceflinger",
-        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
         "k": "any",
@@ -3666,22 +3556,22 @@
     ],
     "klass": [
       {
-        "n": "WindowManagerService",
-        "p": "system_server",
-        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
-      },
-      {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "SurfaceControl",
+        "n": "ViewTreeObserver",
         "p": "any",
-        "r": "图层句柄：跨进程操作 Surface 全靠它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "OnPreDrawListener",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Boolean",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-17": {
     "procs": [
@@ -3723,14 +3613,14 @@
   "s5-18": {
     "procs": [
       {
-        "k": "logd",
-        "n": "logd",
-        "r": "日志守护进程：logcat 背后真正写盘的一层"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "installd",
-        "n": "installd",
-        "r": "装包辅助进程：应用目录创建、权限设置由它动手"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
         "k": "any",
@@ -3740,22 +3630,22 @@
     ],
     "klass": [
       {
-        "n": "logd",
-        "p": "logd",
-        "r": "日志守护：logcat 读到的日志就是它写下的"
-      },
-      {
-        "n": "PropertyService",
+        "n": "SELinux",
         "p": "any",
-        "r": "系统属性读写入口，跨进程要经 property service"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "installd",
-        "p": "installd",
-        "r": "装包时的文件操作与权限设置（进程名同为 installd）"
+        "n": "WindowManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-19": {
     "procs": [
@@ -3869,26 +3759,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "ActivityTaskManagerService",
-        "p": "system_server",
-        "r": "任务与 Activity 启动总服务，startActivity 最后落到它这"
+        "n": "ApplicationThread",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityThread",
-        "p": "app",
-        "r": "应用进程的主线程入口：main() 里起 Looper，接 AMS 的生命周期调用"
+        "n": "ActivityTaskManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityRecord",
-        "p": "system_server",
-        "r": "一个 Activity 在系统侧的记录，真正挂在 Task 下面"
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-23": {
     "procs": [
@@ -3901,26 +3796,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "ActivityTaskManagerService",
-        "p": "system_server",
-        "r": "任务与 Activity 启动总服务，startActivity 最后落到它这"
+        "n": "Displayed",
+        "p": "any",
+        "r": "系统日志里的启动完成标记，代表首帧已经上屏。"
       },
       {
-        "n": "ActivityThread",
-        "p": "app",
-        "r": "应用进程的主线程入口：main() 里起 Looper，接 AMS 的生命周期调用"
+        "n": "SplashScreen",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityRecord",
-        "p": "system_server",
-        "r": "一个 Activity 在系统侧的记录，真正挂在 Task 下面"
+        "n": "ApplicationThread",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-24": {
     "procs": [
@@ -3930,29 +3830,34 @@
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "surfaceflinger",
-        "n": "surfaceflinger",
-        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "TransitionController",
-        "p": "system_server",
-        "r": "转场（应用切换动画）的编排者：收集参与窗口、算动画、交给 SurfaceFlinger"
+        "n": "SplashScreen",
+        "p": "any",
+        "r": "系统在应用首帧前显示的启动窗口，Android 12 起由系统统一管理。"
       },
       {
-        "n": "WindowManagerService",
-        "p": "system_server",
-        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
+        "n": "Displayed",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+        "n": "Splash",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-25": {
     "procs": [
@@ -3962,29 +3867,34 @@
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "surfaceflinger",
-        "n": "surfaceflinger",
-        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "TransitionController",
-        "p": "system_server",
-        "r": "转场（应用切换动画）的编排者：收集参与窗口、算动画、交给 SurfaceFlinger"
+        "n": "Transition",
+        "p": "any",
+        "r": "一次转场的完整描述，包含参与的窗口、动画、以及时序。"
       },
       {
-        "n": "WindowManagerService",
-        "p": "system_server",
-        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
+        "n": "Transitions",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+        "n": "Leash",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-26": {
     "procs": [
@@ -3994,29 +3904,34 @@
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "surfaceflinger",
-        "n": "surfaceflinger",
-        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "TransitionController",
-        "p": "system_server",
-        "r": "转场（应用切换动画）的编排者：收集参与窗口、算动画、交给 SurfaceFlinger"
+        "n": "RemoteAnimationRunner",
+        "p": "any",
+        "r": "应用侧实现的动画执行者，系统把转场信息交给它。"
       },
       {
-        "n": "WindowManagerService",
-        "p": "system_server",
-        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
+        "n": "Leash",
+        "p": "any",
+        "r": "系统交出的临时图层，应用可以对它做变换。"
       },
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+        "n": "RemoteAnimation",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s5-27": {
     "procs": [
@@ -4171,22 +4086,22 @@
     ],
     "klass": [
       {
-        "n": "InputManagerService",
-        "p": "system_server",
-        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
+        "n": "Display",
         "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "DisplayInfo",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "DisplayDeviceInfo",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s6-01": {
     "procs": [
@@ -4287,14 +4202,14 @@
         "r": "屏幕尺寸、密度、方向等配置；一变，应用就得重建"
       },
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "Stage",
         "p": "system_server",
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
+      },
+      {
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       }
     ],
     "guessed": false
@@ -4319,14 +4234,14 @@
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "Stage",
         "p": "system_server",
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
+      },
+      {
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       }
     ],
     "guessed": false
@@ -4351,11 +4266,6 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "MotionEvent",
         "p": "any",
         "r": "触摸与鼠标事件对象"
@@ -4364,6 +4274,11 @@
         "n": "Stage",
         "p": "system_server",
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
+      },
+      {
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       }
     ],
     "guessed": false
@@ -4388,19 +4303,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "RemoteView",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "跨进程传递的视图描述，宿主进程渲染它，不需要启动对方界面。"
+      },
+      {
+        "n": "PendingIntent",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "RemoteViews",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -4425,19 +4340,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "MenuView",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "系统侧渲染这些动作的视图，位置与样式由系统决定。"
+      },
+      {
+        "n": "RemoteAction",
+        "p": "any",
+        "r": "一个动作描述：图标、标题、内容描述、点击的 PendingIntent。"
+      },
+      {
+        "n": "PendingIntent",
+        "p": "any",
+        "r": "动作被点击时触发的意图，是跨进程回调的唯一方式。"
       }
     ],
     "guessed": false
@@ -4462,11 +4377,6 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "Configuration",
         "p": "any",
         "r": "屏幕尺寸、密度、方向等配置；一变，应用就得重建"
@@ -4475,6 +4385,11 @@
         "n": "Stage",
         "p": "system_server",
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
+      },
+      {
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       }
     ],
     "guessed": false
@@ -4499,19 +4414,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "Transaction",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "SurfaceFlinger 的状态提交单元，多个属性变更打包成一次原子操作。"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Layer",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -4687,14 +4602,14 @@
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
       },
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "InputManagerService",
         "p": "system_server",
         "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
+      },
+      {
+        "n": "InputDispatcher",
+        "p": "system_server",
+        "r": "native 线程：按焦点把事件派给目标窗口"
       }
     ],
     "guessed": false
@@ -4798,14 +4713,14 @@
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
       },
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "Configuration",
         "p": "any",
         "r": "屏幕尺寸、密度、方向等配置；一变，应用就得重建"
+      },
+      {
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       }
     ],
     "guessed": false
@@ -4830,19 +4745,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "WindowInsets",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Type",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "ViewCompat",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -4899,19 +4814,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "Leash",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "PathInterpolator",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "ValueAnimator",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -4936,19 +4851,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "Caption",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "窗口的标题栏，承载拖动、缩放、关闭等操作控件。"
+      },
+      {
+        "n": "MainActivity",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "CaptionView",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -4973,19 +4888,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "CaptionView",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Caption",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "DecorCaptionView",
+        "p": "any",
+        "r": "系统提供的标题栏实现，包含标题、关闭、最大化等控件。"
       }
     ],
     "guessed": false
@@ -5010,9 +4925,9 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
+        "n": "CaptionView",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
         "n": "Stage",
@@ -5020,9 +4935,9 @@
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
       },
       {
-        "n": "WindowContainerTransaction",
-        "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       }
     ],
     "guessed": false
@@ -5047,14 +4962,14 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "Stage",
         "p": "system_server",
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
+      },
+      {
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       },
       {
         "n": "WindowContainerTransaction",
@@ -5062,7 +4977,7 @@
         "r": "一批窗口容器改动的集合，apply 一次才整体生效"
       }
     ],
-    "guessed": false
+    "guessed": true
   },
   "s6-25": {
     "procs": [
@@ -5084,19 +4999,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
+        "n": "SystemUI",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "FocusedWindow",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
         "n": "Stage",
         "p": "system_server",
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
-        "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
       }
     ],
     "guessed": false
@@ -5121,9 +5036,9 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
+        "n": "DisplayFrames",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
         "n": "Stage",
@@ -5131,9 +5046,9 @@
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
       },
       {
-        "n": "WindowContainerTransaction",
-        "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "n": "Task",
+        "p": "system_server",
+        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
       }
     ],
     "guessed": false
@@ -5158,19 +5073,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
-        "n": "Stage",
-        "p": "system_server",
-        "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
+        "n": "WindowManager",
         "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "LayoutParams",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "PixelFormat",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5200,14 +5115,14 @@
         "r": "触摸与鼠标事件对象"
       },
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
-      },
-      {
         "n": "InputManagerService",
         "p": "system_server",
         "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
+      },
+      {
+        "n": "InputDispatcher",
+        "p": "system_server",
+        "r": "native 线程：按焦点把事件派给目标窗口"
       }
     ],
     "guessed": false
@@ -5247,7 +5162,7 @@
         "r": "一批窗口容器改动的集合，apply 一次才整体生效"
       }
     ],
-    "guessed": false
+    "guessed": true
   },
   "s6-30": {
     "procs": [
@@ -5269,19 +5184,19 @@
     ],
     "klass": [
       {
-        "n": "Task",
-        "p": "system_server",
-        "r": "任务容器：同一业务栈的 Activity 装在一个 Task 里"
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "RecentTask",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
         "n": "Stage",
         "p": "system_server",
         "r": "分屏父容器：一个 Stage 里可以并排放多个 Task"
-      },
-      {
-        "n": "WindowContainerTransaction",
-        "p": "any",
-        "r": "一批窗口容器改动的集合，apply 一次才整体生效"
       }
     ],
     "guessed": false
@@ -5417,22 +5332,22 @@
     ],
     "klass": [
       {
-        "n": "InputManagerService",
-        "p": "system_server",
-        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
+        "n": "InputReader",
         "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Transaction",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Touch",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s7-04": {
     "procs": [
@@ -5454,22 +5369,22 @@
     ],
     "klass": [
       {
-        "n": "DisplayManagerService",
-        "p": "system_server",
-        "r": "显示设备管理：多屏、虚拟屏都在这注册"
-      },
-      {
-        "n": "VirtualDisplay",
-        "p": "system_server",
-        "r": "虚拟屏对象：投屏、录屏都靠它"
-      },
-      {
-        "n": "SurfaceControl",
+        "n": "BufferQueue",
         "p": "any",
-        "r": "图层句柄：跨进程操作 Surface 全靠它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Display",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s7-05": {
     "procs": [
@@ -5528,22 +5443,22 @@
     ],
     "klass": [
       {
-        "n": "DisplayManagerService",
-        "p": "system_server",
-        "r": "显示设备管理：多屏、虚拟屏都在这注册"
-      },
-      {
-        "n": "VirtualDisplay",
-        "p": "system_server",
-        "r": "虚拟屏对象：投屏、录屏都靠它"
-      },
-      {
-        "n": "SurfaceControl",
+        "n": "ValueAnimator",
         "p": "any",
-        "r": "图层句柄：跨进程操作 Surface 全靠它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Animator",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s8-01": {
     "procs": [
@@ -5565,6 +5480,11 @@
     ],
     "klass": [
       {
+        "n": "Layer",
+        "p": "surfaceflinger",
+        "r": "合成侧的一个图层"
+      },
+      {
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
@@ -5573,16 +5493,6 @@
         "n": "BufferQueue",
         "p": "any",
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Layer",
-        "p": "surfaceflinger",
-        "r": "合成侧的一个图层"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
       }
     ],
     "guessed": false
@@ -5607,19 +5517,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "Mini",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "Tier1",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Treble",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5644,19 +5554,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "InputReader",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "Mapper",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Devices",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5681,19 +5591,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "Interface",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "Definition",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Language",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5718,19 +5628,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "BpFoo",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "Binder Proxy，客户端侧代理，把方法调用序列化后发给服务端。"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "Stub",
+        "p": "any",
+        "r": "BnFoo 的默认实现骨架，未实现的方法会返回错误而不是崩溃，方便分阶段开发。"
+      },
+      {
+        "n": "Proxy",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5755,19 +5665,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "SELinux",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "BnFoo",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "IFoo",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5775,14 +5685,14 @@
   "s8-07": {
     "procs": [
       {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
         "k": "surfaceflinger",
         "n": "surfaceflinger",
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
-      },
-      {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
         "k": "any",
@@ -5792,19 +5702,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "Treble",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "LegacySupport",
+        "p": "any",
+        "r": "一组辅助函数，简化 passthrough 或 binderized 服务的注册与线程池管理。"
+      },
+      {
+        "n": "TransitionController",
+        "p": "system_server",
+        "r": "转场（应用切换动画）的编排者：收集参与窗口、算动画、交给 SurfaceFlinger"
       }
     ],
     "guessed": false
@@ -5829,19 +5739,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "Vendor",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "Native",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Development",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5849,14 +5759,14 @@
   "s8-09": {
     "procs": [
       {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
         "k": "surfaceflinger",
         "n": "surfaceflinger",
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
-      },
-      {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
         "k": "any",
@@ -5866,19 +5776,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "Lite",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "dumpsys",
+        "p": "system_server",
+        "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
       }
     ],
     "guessed": false
@@ -5903,19 +5813,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "VintfStability",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "AServiceManager",
+        "p": "any",
+        "r": "AIDL 服务的注册与查找入口，替代 HIDL 时代的 hwservicemanager。"
+      },
+      {
+        "n": "IFoo",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5940,19 +5850,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "SELinux",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "VintfStability",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "BnFoo",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -5977,24 +5887,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
-      },
-      {
         "n": "Binder",
         "p": "any",
         "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+      },
+      {
+        "n": "Stub",
+        "p": "any",
+        "r": "AIDL 生成的服务端骨架，把 transact 转成你的接口实现"
+      },
+      {
+        "n": "Proxy",
+        "p": "any",
+        "r": "AIDL 生成的客户端代理，一次方法调用就是一次跨进程 transact"
       }
     ],
     "guessed": false
@@ -6007,19 +5912,14 @@
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
       },
       {
-        "k": "surfaceflinger",
-        "n": "surfaceflinger",
-        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+        "k": "zygote",
+        "n": "zygote",
+        "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       }
     ],
     "klass": [
@@ -6029,19 +5929,14 @@
         "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
       },
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+        "n": "ZygoteInit",
+        "p": "zygote",
+        "r": "孵化进程入口：预加载类与资源，之后 fork 出应用进程"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "SystemServer",
+        "p": "system_server",
+        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
       }
     ],
     "guessed": false
@@ -6076,9 +5971,9 @@
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "HWComposer",
+        "p": "surfaceflinger",
+        "r": "HWC 的客户端：把图层合成交给硬件"
       }
     ],
     "guessed": false
@@ -6103,6 +5998,11 @@
     ],
     "klass": [
       {
+        "n": "SurfaceControl",
+        "p": "any",
+        "r": "图层句柄：跨进程操作 Surface 全靠它"
+      },
+      {
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
@@ -6111,16 +6011,6 @@
         "n": "BufferQueue",
         "p": "any",
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
-      },
-      {
-        "n": "SurfaceControl",
-        "p": "any",
-        "r": "图层句柄：跨进程操作 Surface 全靠它"
       }
     ],
     "guessed": false
@@ -6200,11 +6090,6 @@
         "n": "BufferQueue",
         "p": "any",
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
       }
     ],
     "guessed": false
@@ -6242,11 +6127,6 @@
         "n": "BufferQueue",
         "p": "any",
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
       }
     ],
     "guessed": false
@@ -6262,11 +6142,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -6284,11 +6159,6 @@
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       }
     ],
     "guessed": false
@@ -6313,19 +6183,19 @@
     ],
     "klass": [
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
+        "n": "VsyncPredictor",
         "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "r": "基于历史 VSYNC 间隔做线性拟合，预测下一次 VSYNC 的时刻，供调度提前决策。"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "FrameTimeline",
+        "p": "any",
+        "r": "帧时间轴，记录每帧的预期与实际时间，并给出掉帧原因分类。"
+      },
+      {
+        "n": "AppDeadlineMissed",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -6360,9 +6230,9 @@
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "HWComposer",
+        "p": "surfaceflinger",
+        "r": "HWC 的客户端：把图层合成交给硬件"
       }
     ],
     "guessed": false
@@ -6375,9 +6245,9 @@
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
       },
       {
         "k": "any",
@@ -6397,9 +6267,9 @@
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "GrallocMapper",
+        "p": "hal",
+        "r": "Gralloc HAL 的映射接口：把句柄映射成可访问内存"
       }
     ],
     "guessed": false
@@ -6424,19 +6294,19 @@
     ],
     "klass": [
       {
+        "n": "Perfetto",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "None",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
       }
     ],
     "guessed": false
@@ -6449,9 +6319,9 @@
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
       },
       {
         "k": "any",
@@ -6471,9 +6341,9 @@
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "GrallocMapper",
+        "p": "hal",
+        "r": "Gralloc HAL 的映射接口：把句柄映射成可访问内存"
       }
     ],
     "guessed": false
@@ -6511,11 +6381,6 @@
         "n": "BufferQueue",
         "p": "any",
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
       }
     ],
     "guessed": false
@@ -6540,14 +6405,14 @@
     ],
     "klass": [
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "BufferQueue",
+        "p": "any",
+        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
         "n": "Fence",
@@ -6712,14 +6577,14 @@
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
         "n": "BLASTBufferQueue",
         "p": "app",
         "r": "应用侧事务化队列：把一帧和 SurfaceControl 事务绑在一起提交"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       }
     ],
     "guessed": false
@@ -6754,14 +6619,14 @@
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
         "n": "BLASTBufferQueue",
         "p": "app",
         "r": "应用侧事务化队列：把一帧和 SurfaceControl 事务绑在一起提交"
+      },
+      {
+        "n": "SurfaceControl",
+        "p": "any",
+        "r": "图层句柄：跨进程操作 Surface 全靠它"
       }
     ],
     "guessed": false
@@ -6777,11 +6642,6 @@
         "k": "surfaceflinger",
         "n": "surfaceflinger",
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -6789,11 +6649,6 @@
         "n": "Surface",
         "p": "app",
         "r": "应用能往里画的缓冲队列入口"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
         "n": "SurfaceFlinger",
@@ -6819,11 +6674,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -6831,11 +6681,6 @@
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
         "n": "Layer",
@@ -6858,9 +6703,9 @@
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
       },
       {
         "k": "any",
@@ -6870,19 +6715,19 @@
     ],
     "klass": [
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "BufferQueue",
+        "p": "any",
+        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+      },
+      {
+        "n": "GrallocMapper",
+        "p": "hal",
+        "r": "Gralloc HAL 的映射接口：把句柄映射成可访问内存"
       }
     ],
     "guessed": false
@@ -6917,9 +6762,9 @@
         "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "HWComposer",
+        "p": "surfaceflinger",
+        "r": "HWC 的客户端：把图层合成交给硬件"
       }
     ],
     "guessed": false
@@ -6935,11 +6780,6 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -6947,11 +6787,6 @@
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
         "n": "dumpsys",
@@ -6977,11 +6812,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -6994,11 +6824,6 @@
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
         "n": "Surface",
@@ -7016,9 +6841,9 @@
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -7033,19 +6858,19 @@
         "r": "GPU 合成后端（GL / Vulkan）"
       },
       {
+        "n": "Fence",
+        "p": "any",
+        "r": "跨硬件的完成信号：GPU 画完才允许上屏"
+      },
+      {
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
-        "n": "Fence",
-        "p": "any",
-        "r": "跨硬件的完成信号：GPU 画完才允许上屏"
+        "n": "dumpsys",
+        "p": "system_server",
+        "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
       }
     ],
     "guessed": false
@@ -7053,14 +6878,14 @@
   "s8-39": {
     "procs": [
       {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
         "k": "surfaceflinger",
         "n": "surfaceflinger",
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
-      },
-      {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
         "k": "any",
@@ -7075,19 +6900,14 @@
         "r": "跨硬件的完成信号：GPU 画完才允许上屏"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "n": "AppOpsService",
+        "p": "system_server",
+        "r": "按 op 记录与校验权限使用情况"
       },
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
+        "n": "PackageManagerService",
+        "p": "system_server",
+        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
       }
     ],
     "guessed": false
@@ -7122,11 +6942,6 @@
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
         "n": "Fence",
         "p": "any",
         "r": "跨硬件的完成信号：GPU 画完才允许上屏"
@@ -7142,19 +6957,14 @@
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
         "k": "bootanimation",
         "n": "bootanimation",
         "r": "开机动画独立进程：自己开 GL 线程画帧，不走普通窗口"
       },
       {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       }
     ],
     "klass": [
@@ -7164,19 +6974,19 @@
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "Surface",
-        "p": "app",
-        "r": "应用能往里画的缓冲队列入口"
-      },
-      {
         "n": "BootAnimation",
         "p": "bootanimation",
         "r": "开机动画：独立进程里用 GL 自己画帧，不走普通窗口流程"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "n": "Surface",
+        "p": "app",
+        "r": "应用能往里画的缓冲队列入口"
+      },
+      {
+        "n": "RenderEngine",
+        "p": "surfaceflinger",
+        "r": "GPU 合成后端（GL / Vulkan）"
       }
     ],
     "guessed": false
@@ -7571,34 +7381,39 @@
   "s9-11": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "mediaserver",
+        "n": "mediaserver / audioserver",
+        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "MediaProjectionManagerService",
-        "p": "system_server",
-        "r": "录屏 / 投屏授权与虚拟屏创建"
+        "n": "Nagle",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "VirtualDisplay",
-        "p": "system_server",
-        "r": "虚拟屏对象：投屏、录屏都靠它"
+        "n": "Socket",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MediaCodec",
-        "p": "app",
-        "r": "编解码客户端：投屏转码、录屏压帧都靠它"
+        "n": "InetSocketAddress",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s9-12": {
     "procs": [
@@ -7709,14 +7524,14 @@
   "s9-15": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "mediaserver",
+        "n": "mediaserver / audioserver",
+        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
       },
       {
         "k": "any",
@@ -7726,22 +7541,22 @@
     ],
     "klass": [
       {
-        "n": "InputManagerService",
-        "p": "system_server",
-        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
+        "n": "InputManager",
         "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "SELinux",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Enforcing",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s9-16": {
     "procs": [
@@ -8113,34 +7928,39 @@
   "s9-27": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "mediaserver",
+        "n": "mediaserver / audioserver",
+        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "MediaProjectionManagerService",
-        "p": "system_server",
-        "r": "录屏 / 投屏授权与虚拟屏创建"
+        "n": "MediaDrm",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MediaCodec",
-        "p": "app",
-        "r": "编解码客户端：投屏转码、录屏压帧都靠它"
+        "n": "DisplayManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "VirtualDisplay",
-        "p": "system_server",
-        "r": "虚拟屏对象：投屏、录屏都靠它"
+        "n": "Widevine",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s9-28": {
     "procs": [
@@ -8452,76 +8272,76 @@
   "s10-02": {
     "procs": [
       {
-        "k": "lmkd",
-        "n": "lmkd",
-        "r": "低内存查杀进程：监听 PSI 压力，直接决定杀谁"
-      },
-      {
-        "k": "kernel",
-        "n": "内核",
-        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
       },
       {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "lmkd",
-        "p": "lmkd",
-        "r": "低内存查杀守护进程（进程名同为 lmkd）"
+        "n": "Swap",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PSI",
-        "p": "kernel",
-        "r": "内核压力指标（/proc/pressure），lmkd 靠它判断内存吃紧"
+        "n": "Ctrl",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ProcessList",
-        "p": "system_server",
-        "r": "进程清单与优先级维护"
+        "n": "Android12",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s10-03": {
     "procs": [
       {
-        "k": "lmkd",
-        "n": "lmkd",
-        "r": "低内存查杀进程：监听 PSI 压力，直接决定杀谁"
-      },
-      {
-        "k": "kernel",
-        "n": "内核",
-        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
       },
       {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "lmkd",
-        "p": "lmkd",
-        "r": "低内存查杀守护进程（进程名同为 lmkd）"
+        "n": "Swap",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PSI",
-        "p": "kernel",
-        "r": "内核压力指标（/proc/pressure），lmkd 靠它判断内存吃紧"
+        "n": "Killed",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ProcessList",
-        "p": "system_server",
-        "r": "进程清单与优先级维护"
+        "n": "Killer",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s10-04": {
     "procs": [
@@ -8590,66 +8410,76 @@
   "s10-06": {
     "procs": [
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
       },
       {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarLauncher",
-        "p": "app",
-        "r": "车载桌面应用：入口、卡片、分屏组合都在它这维护"
+        "n": "Signature",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "LauncherApps",
-        "p": "system_server",
-        "r": "系统给桌面用的应用查询接口（按用户、按 profile）"
+        "n": "PackageManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "HomeWork",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s10-07": {
     "procs": [
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
       },
       {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarLauncher",
-        "p": "app",
-        "r": "车载桌面应用：入口、卡片、分屏组合都在它这维护"
+        "n": "UnsatisfiedLinkError",
+        "p": "any",
+        "r": "Java 层加载 native 库失败的异常。dlopen failed: library xxx not found 说明路径或架构不对；invalid ELF class 说明架构装错了（32 位库放进 lib64）。"
       },
       {
-        "n": "LauncherApps",
-        "p": "system_server",
-        "r": "系统给桌面用的应用查询接口（按用户、按 profile）"
+        "n": "Java",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "Class",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s10-08": {
     "procs": [
@@ -8662,26 +8492,31 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "Soong",
-        "p": "build_host",
-        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
+        "n": "Studio",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "Ninja",
-        "p": "build_host",
-        "r": "真正的构建执行器，Soong 把活交给它"
+        "n": "Java",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
+        "n": "CarService",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s10-09": {
     "procs": [
@@ -9000,26 +8835,31 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarLauncher",
-        "p": "app",
-        "r": "车载桌面应用：入口、卡片、分屏组合都在它这维护"
+        "n": "Framework",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "LauncherApps",
-        "p": "system_server",
-        "r": "系统给桌面用的应用查询接口（按用户、按 profile）"
+        "n": "Launcher",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityTaskManagerService",
-        "p": "system_server",
-        "r": "任务与 Activity 启动总服务，startActivity 最后落到它这"
+        "n": "Settings",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s11-02": {
     "procs": [
@@ -9066,9 +8906,9 @@
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "zygote",
+        "n": "zygote",
+        "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
       }
     ],
     "klass": [
@@ -9083,9 +8923,9 @@
         "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
       },
       {
-        "n": "CarService",
-        "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+        "n": "ZygoteInit",
+        "p": "zygote",
+        "r": "孵化进程入口：预加载类与资源，之后 fork 出应用进程"
       }
     ],
     "guessed": false
@@ -9373,34 +9213,39 @@
   "s11-12": {
     "procs": [
       {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "ActivityTaskManagerService",
-        "p": "system_server",
-        "r": "任务与 Activity 启动总服务，startActivity 最后落到它这"
+        "n": "AppGridActivity",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityThread",
-        "p": "app",
-        "r": "应用进程的主线程入口：main() 里起 Looper，接 AMS 的生命周期调用"
+        "n": "RecyclerView",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityRecord",
-        "p": "system_server",
-        "r": "一个 Activity 在系统侧的记录，真正挂在 Task 下面"
+        "n": "Mode",
+        "p": "any",
+        "r": "枚举三个值：ALL_APPS（全部应用）、MEDIA_ONLY（只有媒体源）、MEDIA_POPUP（媒体弹窗，选完即关）。由 Intent extra com.android.car.carlauncher.mode 传入。"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s11-13": {
     "procs": [
@@ -9437,34 +9282,39 @@
   "s11-14": {
     "procs": [
       {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "ShellTaskOrganizer",
-        "p": "system_server",
-        "r": "SystemUI 侧的任务组织者：接收任务变化，给每个 Task 建一个 TaskView"
+        "n": "RecentApps",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "TaskViewManager",
-        "p": "system_server",
-        "r": "TaskView 的登记处：TaskViewFactoryController 建出 TaskView 后挂在这里"
+        "n": "UsageStats",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "TaskOrganizerController",
-        "p": "system_server",
-        "r": "任务组织者的注册与回调分发：谁想管任务变化就来登记"
+        "n": "SpanSizeLookup",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s11-15": {
     "procs": [
@@ -9706,26 +9556,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "UsbService",
-        "p": "system_server",
-        "r": "USB 总服务：host / device 模式切换与权限授予"
+        "n": "Chirp",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "UsbHostManager",
-        "p": "system_server",
-        "r": "主机模式下的设备枚举与节点监听"
+        "n": "UsbDevice",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "UsbDeviceConnection",
-        "p": "app",
-        "r": "打开的 USB 连接，bulkTransfer 就在它上面跑"
+        "n": "Integer",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s12-07": {
     "procs": [
@@ -9898,26 +9753,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "UsbService",
-        "p": "system_server",
-        "r": "USB 总服务：host / device 模式切换与权限授予"
+        "n": "Bulk",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "UsbHostManager",
-        "p": "system_server",
-        "r": "主机模式下的设备枚举与节点监听"
+        "n": "Only",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "UsbDeviceConnection",
-        "p": "app",
-        "r": "打开的 USB 连接，bulkTransfer 就在它上面跑"
+        "n": "Command",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s12-13": {
     "procs": [
@@ -10003,22 +9863,22 @@
     ],
     "klass": [
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
-      },
-      {
-        "n": "Binder",
+        "n": "FAT32",
         "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityManagerService",
-        "p": "system_server",
-        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+        "n": "FAT1",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "FAT2",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s12-16": {
     "procs": [
@@ -10063,26 +9923,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "UsbService",
-        "p": "system_server",
-        "r": "USB 总服务：host / device 模式切换与权限授予"
+        "n": "FAT32",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "UsbHostManager",
-        "p": "system_server",
-        "r": "主机模式下的设备枚举与节点监听"
+        "n": "Collections",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "UsbDeviceConnection",
-        "p": "app",
-        "r": "打开的 USB 连接，bulkTransfer 就在它上面跑"
+        "n": "LongDirctoryEntry",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s12-18": {
     "procs": [
@@ -10136,54 +10001,59 @@
     ],
     "klass": [
       {
-        "n": "CFdbSession",
+        "n": "Electronic",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbServer",
+        "n": "Control",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "vsomeip",
+        "n": "Unit",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-02": {
     "procs": [
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "Real",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgReceive",
-        "p": "qnx",
-        "r": "收消息，没有消息就阻塞"
+        "n": "Time",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SIGEV_PULSE",
-        "p": "qnx",
-        "r": "把事件变成 pulse 投进 channel：非阻塞通知的关键"
+        "n": "Hypervisor",
+        "p": "any",
+        "r": "虚拟机监控器。让一个 SoC 同时跑多个 OS（QNX + Android），彼此隔离、互不影响。跨系统通信的物理基础。"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-03": {
     "procs": [
@@ -10380,22 +10250,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbSession",
+        "n": "SEAndroid",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "NSA 针对 Android 的用户空间特性在 SELinux 上做的扩展。Android 实际用的就是它。"
       },
       {
-        "n": "CFdbServer",
+        "n": "SELinux",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "NSA 主导设计的 Linux MAC 实现。进程只能访问「其任务所必需」的资源，最小权限原则。"
       },
       {
-        "n": "vsomeip",
+        "n": "Mandatory",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-09": {
     "procs": [
@@ -10523,22 +10393,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "FDBus",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Java",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "vsomeip",
+        "n": "Framework",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-13": {
     "procs": [
@@ -10560,54 +10430,59 @@
     ],
     "klass": [
       {
-        "n": "CFdbSession",
+        "n": "Server",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbServer",
+        "n": "Client",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "vsomeip",
+        "n": "FDBus",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-14": {
     "procs": [
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "FDBus",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgReceive",
-        "p": "qnx",
-        "r": "收消息，没有消息就阻塞"
+        "n": "Ubuntu",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SIGEV_PULSE",
-        "p": "qnx",
-        "r": "把事件变成 pulse 投进 channel：非阻塞通知的关键"
+        "n": "Host",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-15": {
     "procs": [
@@ -10629,22 +10504,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Server",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Client",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "vsomeip",
+        "n": "FDBus",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-16": {
     "procs": [
@@ -10666,22 +10541,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Infotainment",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Server",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "vsomeip",
+        "n": "Client",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s13-17": {
     "procs": [
@@ -10750,39 +10625,39 @@
   "s14-02": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "bluetooth",
         "n": "com.android.bluetooth",
         "r": "蓝牙协议栈进程：扫描、连接、GATT 都在这个独立进程里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "BluetoothManagerService",
-        "p": "system_server",
-        "r": "蓝牙开关与绑定管理，桥接到协议栈进程"
+        "n": "Major",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "AdapterService",
-        "p": "bluetooth",
-        "r": "蓝牙协议栈主服务：扫描、配对、连接都在它这"
+        "n": "Minor",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "BluetoothGatt",
-        "p": "app",
-        "r": "应用侧 GATT 客户端（连车钥匙、胎压计就用它）"
+        "n": "AdvA",
+        "p": "any",
+        "r": "Advertising Address，广播方地址，6 字节。可以是 Public（固定）或 Random（随机，保护隐私）。"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s14-03": {
     "procs": [
@@ -11285,29 +11160,34 @@
         "r": "蓝牙协议栈进程：扫描、连接、GATT 都在这个独立进程里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AdapterService",
-        "p": "bluetooth",
-        "r": "蓝牙协议栈主服务：扫描、配对、连接都在它这"
+        "n": "L2CAP",
+        "p": "any",
+        "r": "逻辑链路控制与适配协议。给上层多路复用：加 2 字节长度 + 2 字节通道号（CID）。"
       },
       {
-        "n": "BluetoothGatt",
-        "p": "app",
-        "r": "应用侧 GATT 客户端（连车钥匙、胎压计就用它）"
+        "n": "Host",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "BluetoothLeScanner",
-        "p": "app",
-        "r": "BLE 扫描入口"
+        "n": "Controller",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s14-18": {
     "procs": [
@@ -11317,29 +11197,34 @@
         "r": "蓝牙协议栈进程：扫描、连接、GATT 都在这个独立进程里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AdapterService",
-        "p": "bluetooth",
-        "r": "蓝牙协议栈主服务：扫描、配对、连接都在它这"
+        "n": "Meta",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "BluetoothGatt",
-        "p": "app",
-        "r": "应用侧 GATT 客户端（连车钥匙、胎压计就用它）"
+        "n": "Encryption",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "BluetoothLeScanner",
-        "p": "app",
-        "r": "BLE 扫描入口"
+        "n": "Change",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s15-01": {
     "procs": [
@@ -11450,14 +11335,14 @@
   "s15-04": {
     "procs": [
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
         "k": "surfaceflinger",
         "n": "surfaceflinger",
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -11467,22 +11352,22 @@
     ],
     "klass": [
       {
-        "n": "SurfaceTexture",
-        "p": "app",
-        "r": "把 Surface 收到的帧当成 GL 纹理来用（TextureView 的地基）"
-      },
-      {
-        "n": "SurfaceControl",
+        "n": "SurfaceView",
         "p": "any",
-        "r": "图层句柄：跨进程操作 Surface 全靠它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "RenderThread",
-        "p": "app",
-        "r": "应用侧渲染线程：真正把绘制编成 GPU 命令"
+        "n": "TextureView",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "GLSurfaceView",
+        "p": "any",
+        "r": "SurfaceView 的子类，封装了 EGL 环境管理与独立 Render 线程，专用于 OpenGL 渲染。"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s15-05": {
     "procs": [
@@ -12101,34 +11986,39 @@
   "s15-22": {
     "procs": [
       {
-        "k": "hal",
-        "n": "vendor HAL 进程 / 服务",
-        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
-      },
-      {
         "k": "surfaceflinger",
         "n": "surfaceflinger",
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "GrallocAllocator",
-        "p": "hal",
-        "r": "Gralloc HAL 的分配接口：真正分配图形内存"
+        "n": "Gralloc",
+        "p": "any",
+        "r": "Graphics Memory Allocator，图形内存分配器。HAL 层模块，通常由 SoC 厂商实现（如 Mali gralloc）。"
       },
       {
-        "n": "GrallocMapper",
-        "p": "hal",
-        "r": "Gralloc HAL 的映射接口：把句柄映射成可访问内存"
+        "n": "GraphicBufferAllocator",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SurfaceFlinger",
-        "p": "surfaceflinger",
-        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+        "n": "AHardwareBuffer_allocate",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s15-23": {
     "procs": [
@@ -12207,34 +12097,39 @@
   "s16-01": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "hypervisor",
+        "n": "Hypervisor 层",
+        "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "DisplayManagerService",
-        "p": "system_server",
-        "r": "显示设备管理：多屏、虚拟屏都在这注册"
+        "n": "Neutrino",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "n": "Automotive",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ViewRootImpl",
-        "p": "app",
-        "r": "应用与 WMS 的桥梁：测量布局、把 Surface 交给系统、收输入"
+        "n": "Safety",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s16-02": {
     "procs": [
@@ -12482,162 +12377,187 @@
   "s16-09": {
     "procs": [
       {
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+      },
+      {
         "k": "hypervisor",
         "n": "Hypervisor 层",
         "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
       },
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "qvm",
-        "p": "hypervisor",
-        "r": "QNX Hypervisor 的虚拟机管理进程"
+        "n": "Hypervisor",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "procnto",
-        "p": "qnx",
-        "r": "QNX 微内核与进程管理器合一的可执行（整个系统的根）"
+        "n": "Bill",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "Materials",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s16-10": {
     "procs": [
       {
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+      },
+      {
         "k": "hypervisor",
         "n": "Hypervisor 层",
         "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
       },
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "qvm",
-        "p": "hypervisor",
-        "r": "QNX Hypervisor 的虚拟机管理进程"
+        "n": "Hypervisor",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "procnto",
-        "p": "qnx",
-        "r": "QNX 微内核与进程管理器合一的可执行（整个系统的根）"
+        "n": "Type",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "ARMv8",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s16-11": {
     "procs": [
       {
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+      },
+      {
         "k": "hypervisor",
         "n": "Hypervisor 层",
         "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
       },
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "qvm",
-        "p": "hypervisor",
-        "r": "QNX Hypervisor 的虚拟机管理进程"
+        "n": "Hypervisor",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "procnto",
-        "p": "qnx",
-        "r": "QNX 微内核与进程管理器合一的可执行（整个系统的根）"
+        "n": "Infrastructure",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "Driver",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s16-12": {
     "procs": [
       {
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+      },
+      {
         "k": "hypervisor",
         "n": "Hypervisor 层",
         "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
       },
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "qvm",
-        "p": "hypervisor",
-        "r": "QNX Hypervisor 的虚拟机管理进程"
+        "n": "Emulation",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "procnto",
-        "p": "qnx",
-        "r": "QNX 微内核与进程管理器合一的可执行（整个系统的根）"
+        "n": "Hypervisor",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "Passthrough",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s16-13": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
       },
       {
-        "k": "mediaserver",
-        "n": "mediaserver / audioserver",
-        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
+        "k": "hypervisor",
+        "n": "Hypervisor 层",
+        "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarAudioService",
-        "p": "system_server",
-        "r": "车载音频：多音区、焦点矩阵、音量组管理"
+        "n": "Plane",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarAudioFocus",
-        "p": "system_server",
-        "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
+        "n": "Layer",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
+        "n": "Display",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s16-14": {
     "procs": [
@@ -12706,34 +12626,39 @@
   "s16-16": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
       },
       {
-        "k": "kernel",
-        "n": "内核",
-        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+        "k": "hypervisor",
+        "n": "Hypervisor 层",
+        "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AppOpsService",
-        "p": "system_server",
-        "r": "按 op 记录与校验权限使用情况"
+        "n": "Quality",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "Management",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SELinux",
-        "p": "kernel",
-        "r": "强制访问控制：service 在哪个域，决定它能碰什么"
+        "n": "Freedom",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s16-17": {
     "procs": [
@@ -12819,22 +12744,22 @@
     ],
     "klass": [
       {
-        "n": "vsomeip",
+        "n": "Model",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "DDS",
-        "p": "ecu",
-        "r": "数据分发服务：按主题发布 / 订阅，整车常用"
+        "n": "Electrical",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "RoutingManager",
+        "n": "Electronic",
         "p": "any",
-        "r": "vsomeip 的路由管理：跨进程消息都要过它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-02": {
     "procs": [
@@ -12876,66 +12801,66 @@
   "s17-03": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "ecu",
+        "n": "ECU / 域控制器",
+        "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
       },
       {
-        "k": "kernel",
-        "n": "内核",
-        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AppOpsService",
-        "p": "system_server",
-        "r": "按 op 记录与校验权限使用情况"
+        "n": "Classic",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "Basic",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SELinux",
-        "p": "kernel",
-        "r": "强制访问控制：service 在哪个域，决定它能碰什么"
+        "n": "Software",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-04": {
     "procs": [
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
-      },
-      {
         "k": "ecu",
         "n": "ECU / 域控制器",
         "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "Royalty",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgReceive",
-        "p": "qnx",
-        "r": "收消息，没有消息就阻塞"
+        "n": "Adaptive",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SIGEV_PULSE",
-        "p": "qnx",
-        "r": "把事件变成 pulse 投进 channel：非阻塞通知的关键"
+        "n": "FreeRTOS",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-05": {
     "procs": [
@@ -12989,30 +12914,25 @@
     ],
     "klass": [
       {
-        "n": "vsomeip",
+        "n": "Ubuntu",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "DDS",
-        "p": "ecu",
-        "r": "数据分发服务：按主题发布 / 订阅，整车常用"
+        "n": "Dojo",
+        "p": "any",
+        "r": "特斯拉自研的训练计算集群，用于模型训练与数据处理，与车端 FSD 推理芯片形成分工。"
       },
       {
-        "n": "RoutingManager",
+        "n": "Webkit",
         "p": "any",
-        "r": "vsomeip 的路由管理：跨进程消息都要过它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-07": {
     "procs": [
-      {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
       {
         "k": "ecu",
         "n": "ECU / 域控制器",
@@ -13026,22 +12946,22 @@
     ],
     "klass": [
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
-      },
-      {
-        "n": "Binder",
+        "n": "Communication",
         "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityManagerService",
-        "p": "system_server",
-        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+        "n": "DriveWorks",
+        "p": "any",
+        "r": "NVIDIA 的算法库层，含 Drive Networks（DNN 加速库）、Drive Calibration（自动标定）、Drive Core（感知/车辆 IO/图像/点云/DNN 框架）。"
+      },
+      {
+        "n": "Apollo",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-08": {
     "procs": [
@@ -13078,66 +12998,66 @@
   "s17-09": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "ecu",
+        "n": "ECU / 域控制器",
+        "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "DisplayManagerService",
-        "p": "system_server",
-        "r": "显示设备管理：多屏、虚拟屏都在这注册"
+        "n": "Neutrino",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "n": "Platform",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ViewRootImpl",
-        "p": "app",
-        "r": "应用与 WMS 的桥梁：测量布局、把 Surface 交给系统、收输入"
+        "n": "Digital",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-10": {
     "procs": [
       {
-        "k": "hypervisor",
-        "n": "Hypervisor 层",
-        "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
+        "k": "ecu",
+        "n": "ECU / 域控制器",
+        "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
       },
       {
-        "k": "qnx",
-        "n": "QNX 侧进程",
-        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "qvm",
-        "p": "hypervisor",
-        "r": "QNX Hypervisor 的虚拟机管理进程"
+        "n": "HiCar",
+        "p": "any",
+        "r": "华为的手机-车机互联方案，纯软件合作模式的核心交付物，配合 HMS 套件让车机可安装应用。"
       },
       {
-        "n": "procnto",
-        "p": "qnx",
-        "r": "QNX 微内核与进程管理器合一的可执行（整个系统的根）"
+        "n": "Inside",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MsgSend",
-        "p": "qnx",
-        "r": "同步发送并等回复（会阻塞）"
+        "n": "Tier1",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-11": {
     "procs": [
@@ -13154,86 +13074,86 @@
     ],
     "klass": [
       {
-        "n": "vsomeip",
+        "n": "AliOS",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "阿里/斑马的整车智能操作系统，基于自主可控的 SOA 框架，可跨多 OS、多域、多端提供服务框架。"
       },
       {
-        "n": "DDS",
-        "p": "ecu",
-        "r": "数据分发服务：按主题发布 / 订阅，整车常用"
+        "n": "Core",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "RoutingManager",
+        "n": "Fusion",
         "p": "any",
-        "r": "vsomeip 的路由管理：跨进程消息都要过它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-12": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "ecu",
+        "n": "ECU / 域控制器",
+        "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
       },
       {
-        "k": "hal",
-        "n": "vendor HAL 进程 / 服务",
-        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarService",
-        "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+        "n": "CarPlay",
+        "p": "any",
+        "r": "苹果的手机-车机映射方案。2022 年 WWDC 公布：美国市场支持 CarPlay 的车型达 98%，79% 的美国消费者表示只买支持 CarPlay 的车。"
       },
       {
-        "n": "CarPropertyService",
-        "p": "system_server",
-        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+        "n": "Automotive",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "VehicleHal",
-        "p": "hal",
-        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+        "n": "Grade",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-13": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "ecu",
+        "n": "ECU / 域控制器",
+        "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
       },
       {
-        "k": "hal",
-        "n": "vendor HAL 进程 / 服务",
-        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarService",
-        "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+        "n": "Hypervisor",
+        "p": "any",
+        "r": "虚拟机监视器，运行在硬件与 OS 之间的中间软件层，调度 CPU、外设、内存并为每个 VM 分配资源；一个 OS 崩溃不影响其他 OS。"
       },
       {
-        "n": "CarPropertyService",
-        "p": "system_server",
-        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+        "n": "Type",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "VehicleHal",
-        "p": "hal",
-        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+        "n": "Hardware",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-14": {
     "procs": [
@@ -13250,22 +13170,22 @@
     ],
     "klass": [
       {
-        "n": "vsomeip",
+        "n": "Native",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "DDS",
-        "p": "ecu",
-        "r": "数据分发服务：按主题发布 / 订阅，整车常用"
+        "n": "Kernel",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "RoutingManager",
+        "n": "Framework",
         "p": "any",
-        "r": "vsomeip 的路由管理：跨进程消息都要过它"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s17-15": {
     "procs": [
@@ -13287,22 +13207,22 @@
     ],
     "klass": [
       {
+        "n": "Touch",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Panel",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
         "n": "InputManagerService",
         "p": "system_server",
         "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
-        "p": "any",
-        "r": "触摸与鼠标事件对象"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s18-01": {
     "procs": [
@@ -13433,11 +13353,6 @@
         "n": "dm-verity",
         "p": "kernel",
         "r": "启动时校验分区完整性，被改就拒绝启动"
-      },
-      {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
       }
     ],
     "guessed": false
@@ -13494,14 +13409,14 @@
         "r": "刷机工具：走 bootloader 通道写分区"
       },
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
-      },
-      {
         "n": "Soong",
         "p": "build_host",
         "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
+      },
+      {
+        "n": "Ninja",
+        "p": "build_host",
+        "r": "真正的构建执行器，Soong 把活交给它"
       }
     ],
     "guessed": false
@@ -13531,9 +13446,9 @@
         "r": "主机侧调试桥：装包、抓日志、端口转发、执行 shell"
       },
       {
-        "n": "repo",
+        "n": "Soong",
         "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
+        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
       }
     ],
     "guessed": false
@@ -13558,14 +13473,14 @@
         "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
       },
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
-      },
-      {
         "n": "Ninja",
         "p": "build_host",
         "r": "真正的构建执行器，Soong 把活交给它"
+      },
+      {
+        "n": "repo",
+        "p": "build_host",
+        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
       }
     ],
     "guessed": false
@@ -13573,14 +13488,14 @@
   "s18-09": {
     "procs": [
       {
-        "k": "build_host",
-        "n": "编译主机（Linux x86）",
-        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
-      },
-      {
         "k": "logd",
         "n": "logd",
         "r": "日志守护进程：logcat 背后真正写盘的一层"
+      },
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
       },
       {
         "k": "any",
@@ -13590,19 +13505,19 @@
     ],
     "klass": [
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
+        "n": "Debug",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Framework",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
         "n": "logd",
         "p": "logd",
         "r": "日志守护：logcat 读到的日志就是它写下的"
-      },
-      {
-        "n": "PropertyService",
-        "p": "any",
-        "r": "系统属性读写入口，跨进程要经 property service"
       }
     ],
     "guessed": false
@@ -13627,14 +13542,14 @@
         "r": "启动时校验分区完整性，被改就拒绝启动"
       },
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
-      },
-      {
         "n": "SELinux",
         "p": "kernel",
         "r": "强制访问控制：service 在哪个域，决定它能碰什么"
+      },
+      {
+        "n": "Soong",
+        "p": "build_host",
+        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
       }
     ],
     "guessed": false
@@ -13647,26 +13562,31 @@
         "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "device_bootloader",
+        "n": "设备 bootloader",
+        "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
+        "n": "RuntimeInit",
+        "p": "any",
+        "r": "Android 应用进程的启动入口类，由 Zygote fork 后调用；它的 native 注册失败，意味着新进程无法建立。"
       },
       {
-        "n": "TransitionController",
-        "p": "system_server",
-        "r": "转场（应用切换动画）的编排者：收集参与窗口、算动画、交给 SurfaceFlinger"
+        "n": "Native",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "WindowManagerService",
-        "p": "system_server",
-        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
+        "n": "Zygote",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -13682,23 +13602,28 @@
         "k": "device_bootloader",
         "n": "设备 bootloader",
         "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "repo",
-        "p": "build_host",
-        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
+        "n": "PointerLocation",
+        "p": "any",
+        "r": "开发者选项里的触摸坐标悬浮层，用于显示触点轨迹与坐标。"
       },
       {
-        "n": "Soong",
-        "p": "build_host",
-        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
+        "n": "WindowState",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "avbtool",
-        "p": "build_host",
-        "r": "给镜像加校验与签名（Verified Boot 的底）"
+        "n": "WindowManagerDebugConfig",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -13714,6 +13639,11 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "zygote",
+        "n": "zygote",
+        "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
       }
     ],
     "klass": [
@@ -13728,9 +13658,9 @@
         "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
       },
       {
-        "n": "CarServiceHelperService",
-        "p": "system_server",
-        "r": "系统与 CarService 之间的桥，把车相关服务与属性接起来"
+        "n": "ZygoteInit",
+        "p": "zygote",
+        "r": "孵化进程入口：预加载类与资源，之后 fork 出应用进程"
       }
     ],
     "guessed": false
@@ -13765,14 +13695,9 @@
         "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
       },
       {
-        "n": "CarService",
+        "n": "PackageManagerService",
         "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
-      },
-      {
-        "n": "CarServiceHelperService",
-        "p": "system_server",
-        "r": "系统与 CarService 之间的桥，把车相关服务与属性接起来"
+        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
       }
     ],
     "guessed": false
@@ -13802,9 +13727,9 @@
         "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
       },
       {
-        "n": "CarServiceHelperService",
+        "n": "CarPropertyService",
         "p": "system_server",
-        "r": "系统与 CarService 之间的桥，把车相关服务与属性接起来"
+        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
       }
     ],
     "guessed": false
@@ -13842,11 +13767,6 @@
         "n": "CarService",
         "p": "system_server",
         "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
-      },
-      {
-        "n": "CarServiceHelperService",
-        "p": "system_server",
-        "r": "系统与 CarService 之间的桥，把车相关服务与属性接起来"
       }
     ],
     "guessed": false
@@ -13876,14 +13796,9 @@
         "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
       },
       {
-        "n": "CarService",
+        "n": "MediaProjectionManagerService",
         "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
-      },
-      {
-        "n": "CarServiceHelperService",
-        "p": "system_server",
-        "r": "系统与 CarService 之间的桥，把车相关服务与属性接起来"
+        "r": "录屏 / 投屏授权与虚拟屏创建"
       }
     ],
     "guessed": false
@@ -14000,6 +13915,11 @@
         "k": "init",
         "n": "init（PID 1）",
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
+      },
+      {
+        "k": "zygote",
+        "n": "zygote",
+        "r": "孵化进程：预加载类和资源，应用进程都是它 fork 出来的"
       }
     ],
     "klass": [
@@ -14014,9 +13934,9 @@
         "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
       },
       {
-        "n": "CarServiceHelperService",
-        "p": "system_server",
-        "r": "系统与 CarService 之间的桥，把车相关服务与属性接起来"
+        "n": "ZygoteInit",
+        "p": "zygote",
+        "r": "孵化进程入口：预加载类与资源，之后 fork 出应用进程"
       }
     ],
     "guessed": false
@@ -14049,11 +13969,6 @@
         "n": "ActivityTaskManagerService",
         "p": "system_server",
         "r": "任务与 Activity 启动总服务，startActivity 最后落到它这"
-      },
-      {
-        "n": "CarService",
-        "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
       }
     ],
     "guessed": false
@@ -14083,9 +13998,9 @@
         "r": "显示设备管理：多屏、虚拟屏都在这注册"
       },
       {
-        "n": "CarServiceHelperService",
+        "n": "InputDispatcher",
         "p": "system_server",
-        "r": "系统与 CarService 之间的桥，把车相关服务与属性接起来"
+        "r": "native 线程：按焦点把事件派给目标窗口"
       }
     ],
     "guessed": false
@@ -14211,14 +14126,14 @@
         "r": "车载音频：多音区、焦点矩阵、音量组管理"
       },
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
-      },
-      {
         "n": "CarAudioFocus",
         "p": "system_server",
         "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
+      },
+      {
+        "n": "AudioFlinger",
+        "p": "mediaserver",
+        "r": "音频混音与输出：所有音轨最后在这里混"
       }
     ],
     "guessed": false
@@ -14243,14 +14158,14 @@
         "r": "车载音频：多音区、焦点矩阵、音量组管理"
       },
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
-      },
-      {
         "n": "CarAudioFocus",
         "p": "system_server",
         "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
+      },
+      {
+        "n": "AudioFlinger",
+        "p": "mediaserver",
+        "r": "音频混音与输出：所有音轨最后在这里混"
       }
     ],
     "guessed": false
@@ -14258,31 +14173,36 @@
   "s20-05": {
     "procs": [
       {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
         "k": "mediaserver",
         "n": "mediaserver / audioserver",
         "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
+        "n": "CarAudioManager",
+        "p": "any",
+        "r": "车载音频管理接口，提供音量组、音区、焦点、外部音源等车载特有能力。"
       },
       {
-        "n": "CarAudioService",
-        "p": "system_server",
-        "r": "车载音频：多音区、焦点矩阵、音量组管理"
+        "n": "HwAudioSource",
+        "p": "any",
+        "r": "一种播放器，把音频来源设备直接连到 Android 混音器，从而能收到媒体键事件并被混音与路由。"
       },
       {
-        "n": "CarAudioFocus",
-        "p": "system_server",
-        "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
+        "n": "AudioManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
@@ -14322,22 +14242,17 @@
   "s20-07": {
     "procs": [
       {
-        "k": "mediaserver",
-        "n": "mediaserver / audioserver",
-        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
-      },
-      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "mediaserver",
+        "n": "mediaserver / audioserver",
+        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
       }
     ],
     "klass": [
-      {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
-      },
       {
         "n": "CarAudioService",
         "p": "system_server",
@@ -14347,9 +14262,14 @@
         "n": "CarAudioFocus",
         "p": "system_server",
         "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
+      },
+      {
+        "n": "AudioFlinger",
+        "p": "mediaserver",
+        "r": "音频混音与输出：所有音轨最后在这里混"
       }
     ],
-    "guessed": false
+    "guessed": true
   },
   "s20-08": {
     "procs": [
@@ -14359,9 +14279,9 @@
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "mediaserver",
-        "n": "mediaserver / audioserver",
-        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
+        "k": "installd",
+        "n": "installd",
+        "r": "装包辅助进程：应用目录创建、权限设置由它动手"
       }
     ],
     "klass": [
@@ -14371,14 +14291,14 @@
         "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
       },
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
-      },
-      {
         "n": "PackageManagerService",
         "p": "system_server",
         "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+      },
+      {
+        "n": "installd",
+        "p": "installd",
+        "r": "装包时的文件操作与权限设置（进程名同为 installd）"
       }
     ],
     "guessed": false
@@ -14435,14 +14355,14 @@
         "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
       },
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
-      },
-      {
         "n": "CarAudioService",
         "p": "system_server",
         "r": "车载音频：多音区、焦点矩阵、音量组管理"
+      },
+      {
+        "n": "AudioFlinger",
+        "p": "mediaserver",
+        "r": "音频混音与输出：所有音轨最后在这里混"
       }
     ],
     "guessed": false
@@ -14450,42 +14370,42 @@
   "s20-11": {
     "procs": [
       {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
         "k": "mediaserver",
         "n": "mediaserver / audioserver",
         "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
+        "n": "A2DP",
+        "p": "any",
+        "r": "Advanced Audio Distribution Profile，高质量音乐单向传输，用于媒体播放。"
       },
       {
-        "n": "CarAudioService",
-        "p": "system_server",
-        "r": "车载音频：多音区、焦点矩阵、音量组管理"
+        "n": "Hands",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarAudioFocus",
-        "p": "system_server",
-        "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
+        "n": "Free",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
     "guessed": false
   },
   "s20-12": {
     "procs": [
-      {
-        "k": "mediaserver",
-        "n": "mediaserver / audioserver",
-        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
-      },
       {
         "k": "bluetooth",
         "n": "com.android.bluetooth",
@@ -14495,13 +14415,18 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
+        "n": "A2DP",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
         "n": "AdapterService",
@@ -14536,14 +14461,14 @@
         "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
       },
       {
-        "n": "AudioFlinger",
-        "p": "mediaserver",
-        "r": "音频混音与输出：所有音轨最后在这里混"
-      },
-      {
         "n": "CarAudioService",
         "p": "system_server",
         "r": "车载音频：多音区、焦点矩阵、音量组管理"
+      },
+      {
+        "n": "CarAudioFocus",
+        "p": "system_server",
+        "r": "车载音频焦点规则（谁该压谁、导航 ducking 等）"
       }
     ],
     "guessed": false
@@ -15108,14 +15033,14 @@
     ],
     "klass": [
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
         "n": "Fence",
         "p": "any",
         "r": "跨硬件的完成信号：GPU 画完才允许上屏"
+      },
+      {
+        "n": "BufferQueue",
+        "p": "any",
+        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
         "n": "BLASTBufferQueue",
@@ -15217,9 +15142,9 @@
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "lmkd",
+        "n": "lmkd",
+        "r": "低内存查杀进程：监听 PSI 压力，直接决定杀谁"
       },
       {
         "k": "any",
@@ -15239,9 +15164,9 @@
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+        "n": "lmkd",
+        "p": "lmkd",
+        "r": "低内存查杀守护进程（进程名同为 lmkd）"
       }
     ],
     "guessed": false
@@ -15279,11 +15204,6 @@
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       }
     ],
     "guessed": false
@@ -15407,9 +15327,9 @@
         "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
       },
       {
-        "k": "surfaceflinger",
-        "n": "surfaceflinger",
-        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+        "k": "hypervisor",
+        "n": "Hypervisor 层",
+        "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
       },
       {
         "k": "any",
@@ -15424,14 +15344,14 @@
         "r": "Gralloc HAL 的映射接口：把句柄映射成可访问内存"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
         "n": "GraphicBuffer",
         "p": "any",
         "r": "一块跨进程共享的图形内存"
+      },
+      {
+        "n": "qvm",
+        "p": "hypervisor",
+        "r": "QNX Hypervisor 的虚拟机管理进程"
       }
     ],
     "guessed": false
@@ -15447,11 +15367,6 @@
         "k": "init",
         "n": "init（PID 1）",
         "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -15469,11 +15384,6 @@
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       }
     ],
     "guessed": false
@@ -15489,11 +15399,6 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
@@ -15501,11 +15406,6 @@
         "n": "VSyncDispatch",
         "p": "surfaceflinger",
         "r": "把硬件 VSync 分发给各个回调"
-      },
-      {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
       },
       {
         "n": "EventThread",
@@ -15528,14 +15428,9 @@
         "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
-      },
-      {
-        "k": "any",
-        "n": "跨进程通用",
-        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       }
     ],
     "klass": [
@@ -15545,14 +15440,14 @@
         "r": "按 VSync 把帧信号发给应用端与合成端"
       },
       {
-        "n": "BufferQueue",
-        "p": "any",
-        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
-      },
-      {
         "n": "SurfaceFlinger",
         "p": "surfaceflinger",
         "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "WindowManagerService",
+        "p": "system_server",
+        "r": "窗口系统总服务：容器的增删、层级、焦点、事务提交都在它这"
       }
     ],
     "guessed": false
@@ -15760,26 +15655,31 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarAppService",
-        "p": "app",
-        "r": "Car App Library 的应用入口，UI 用模板而不是自由布局"
+        "n": "MediaItem",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ScreenManager",
-        "p": "app",
-        "r": "Car App Library 里管理模板栈的类"
+        "n": "Auto",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarPackageManagerService",
-        "p": "system_server",
-        "r": "车载包管理：驾驶限制、白名单、应用可见性"
+        "n": "P431",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s23-08": {
     "procs": [
@@ -15792,38 +15692,43 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarAppService",
-        "p": "app",
-        "r": "Car App Library 的应用入口，UI 用模板而不是自由布局"
+        "n": "MediaItem",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ScreenManager",
-        "p": "app",
-        "r": "Car App Library 里管理模板栈的类"
+        "n": "MediaMetadata",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarPackageManagerService",
-        "p": "system_server",
-        "r": "车载包管理：驾驶限制、白名单、应用可见性"
+        "n": "PlaybackState",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s23-09": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -15833,34 +15738,34 @@
     ],
     "klass": [
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
-      },
-      {
-        "n": "Binder",
+        "n": "NavigationTemplate",
         "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+        "r": "有效导航期间显示地图，可选显示信息性消息、路线方向与出行估计数据。是导航的主界面。"
       },
       {
-        "n": "ActivityManagerService",
-        "p": "system_server",
-        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+        "n": "PlaceListNavigationTemplate",
+        "p": "any",
+        "r": "显示地点列表，可在地图上为这些地点绘制标记。"
+      },
+      {
+        "n": "RoutePreviewNavigationTemplate",
+        "p": "any",
+        "r": "显示路线列表，可选其中一条并在地图上突出显示。"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s23-10": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -15870,22 +15775,22 @@
     ],
     "klass": [
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
-      },
-      {
-        "n": "Binder",
+        "n": "SurfaceCallback",
         "p": "any",
-        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityManagerService",
-        "p": "system_server",
-        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+        "n": "Action",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Rect",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s23-11": {
     "procs": [
@@ -15922,66 +15827,76 @@
   "s23-12": {
     "procs": [
       {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "hal",
-        "n": "vendor HAL 进程 / 服务",
-        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarService",
-        "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+        "n": "SignInTemplate",
+        "p": "any",
+        "r": "车载登录模板，需要汽车应用 API 2 及以上。必须搭配一个 SignInMethod 使用。"
       },
       {
-        "n": "CarPropertyService",
-        "p": "system_server",
-        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+        "n": "CarText",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "VehicleHal",
-        "p": "hal",
-        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+        "n": "SignInMethod",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s23-13": {
     "procs": [
       {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
-        "k": "app",
-        "n": "app 进程",
-        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
+        "n": "RemoteInput",
+        "p": "any",
+        "r": "远程输入容器，让助理把语音转成的文字塞进回复动作，应用无需自己弹输入框。"
       },
       {
-        "n": "InputReader",
-        "p": "system_server",
-        "r": "native 线程：从 EventHub 读原始事件并转成输入事件"
+        "n": "MessagingStyle",
+        "p": "any",
+        "r": "消息样式。车上只显示对话中的最后一条消息，且应只包含未读消息。"
       },
       {
-        "n": "InputEventReceiver",
-        "p": "app",
-        "r": "应用侧事件接收器，收完交给 View 树分发"
+        "n": "Action",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s23-14": {
     "procs": [
@@ -16018,14 +15933,14 @@
   "s23-15": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
       },
       {
         "k": "any",
@@ -16035,22 +15950,22 @@
     ],
     "klass": [
       {
-        "n": "InputManagerService",
-        "p": "system_server",
-        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
-      },
-      {
-        "n": "InputDispatcher",
-        "p": "system_server",
-        "r": "native 线程：按焦点把事件派给目标窗口"
-      },
-      {
-        "n": "MotionEvent",
+        "n": "Desktop",
         "p": "any",
-        "r": "触摸与鼠标事件对象"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Head",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Unit",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-01": {
     "procs": [
@@ -16067,54 +15982,54 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Registry",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Domain",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "vsomeip",
+        "n": "Controller",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-02": {
     "procs": [
       {
-        "k": "bluetooth",
-        "n": "com.android.bluetooth",
-        "r": "蓝牙协议栈进程：扫描、连接、GATT 都在这个独立进程里"
-      },
-      {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "AdapterService",
-        "p": "bluetooth",
-        "r": "蓝牙协议栈主服务：扫描、配对、连接都在它这"
+        "n": "FDBus",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "BluetoothGatt",
-        "p": "app",
-        "r": "应用侧 GATT 客户端（连车钥匙、胎压计就用它）"
+        "n": "Node",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "BluetoothLeScanner",
-        "p": "app",
-        "r": "BLE 扫描入口"
+        "n": "Windows",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-03": {
     "procs": [
@@ -16131,22 +16046,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Name",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Server",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbNameServer",
+        "n": "Unix",
         "p": "any",
-        "r": "FDBus 名称服务：按名字查地址"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-04": {
     "procs": [
@@ -16163,22 +16078,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Windows",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Port",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbNameServer",
+        "n": "P531",
         "p": "any",
-        "r": "FDBus 名称服务：按名字查地址"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-05": {
     "procs": [
@@ -16195,22 +16110,22 @@
     ],
     "klass": [
       {
+        "n": "P532",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "P533",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
         "n": "CFdbServer",
         "p": "any",
         "r": "FDBus 服务端对象：注册服务名、收请求"
-      },
-      {
-        "n": "CFdbSession",
-        "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
-      },
-      {
-        "n": "CFdbNameServer",
-        "p": "any",
-        "r": "FDBus 名称服务：按名字查地址"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-06": {
     "procs": [
@@ -16227,22 +16142,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Identity",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Access",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbNameServer",
+        "n": "Management",
         "p": "any",
-        "r": "FDBus 名称服务：按名字查地址"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-07": {
     "procs": [
@@ -16259,54 +16174,54 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Domain",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Host",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbNameServer",
+        "n": "Server",
         "p": "any",
-        "r": "FDBus 名称服务：按名字查地址"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-08": {
     "procs": [
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
-        "k": "hal",
-        "n": "vendor HAL 进程 / 服务",
-        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "CarService",
-        "p": "system_server",
-        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+        "n": "Vehicle",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarPropertyService",
-        "p": "system_server",
-        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+        "n": "Host",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "VehicleHal",
-        "p": "hal",
-        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+        "n": "Server",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-09": {
     "procs": [
@@ -16323,22 +16238,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "Cloud",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "Host",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbNameServer",
+        "n": "Server",
         "p": "any",
-        "r": "FDBus 名称服务：按名字查地址"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s24-10": {
     "procs": [
@@ -16355,22 +16270,22 @@
     ],
     "klass": [
       {
-        "n": "CFdbServer",
+        "n": "FDBus",
         "p": "any",
-        "r": "FDBus 服务端对象：注册服务名、收请求"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CFdbSession",
+        "n": "P537",
         "p": "any",
-        "r": "FDBus 的一条会话：连接上的消息通道"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "vsomeip",
+        "n": "Cloud",
         "p": "any",
-        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-01": {
     "procs": [
@@ -16383,26 +16298,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "NotificationManagerService",
-        "p": "system_server",
-        "r": "通知总服务：发布、排序、拦截都在它这"
+        "n": "RemoteViews",
+        "p": "any",
+        "r": "自定义通知布局机制。AAOS 不支持，因此所有自定义内容视图 API 都是空操作。"
       },
       {
-        "n": "CarNotificationManager",
-        "p": "app",
-        "r": "车载通知入口，行为受驾驶限制约束"
+        "n": "BigPictureStyle",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "NotificationListenerService",
-        "p": "app",
-        "r": "应用侧监听系统通知的服务"
+        "n": "BigTextStyle",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-02": {
     "procs": [
@@ -16415,26 +16335,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "NotificationManagerService",
-        "p": "system_server",
-        "r": "通知总服务：发布、排序、拦截都在它这"
+        "n": "P521",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarNotificationManager",
-        "p": "app",
-        "r": "车载通知入口，行为受驾驶限制约束"
+        "n": "P522",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "AppOpsService",
-        "p": "system_server",
-        "r": "按 op 记录与校验权限使用情况"
+        "n": "CarService",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-03": {
     "procs": [
@@ -16447,26 +16372,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "NotificationManagerService",
-        "p": "system_server",
-        "r": "通知总服务：发布、排序、拦截都在它这"
+        "n": "Action",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarNotificationManager",
-        "p": "app",
-        "r": "车载通知入口，行为受驾驶限制约束"
+        "n": "MessagingStyle",
+        "p": "any",
+        "r": "消息样式。车上只显示对话中最后一条消息，且应只包含未读消息。"
       },
       {
-        "n": "NotificationListenerService",
-        "p": "app",
-        "r": "应用侧监听系统通知的服务"
+        "n": "RemoteInput",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-04": {
     "procs": [
@@ -16479,26 +16409,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "NotificationManagerService",
-        "p": "system_server",
-        "r": "通知总服务：发布、排序、拦截都在它这"
+        "n": "Notification",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarNotificationManager",
-        "p": "app",
-        "r": "车载通知入口，行为受驾驶限制约束"
+        "n": "Builder",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "NotificationListenerService",
-        "p": "app",
-        "r": "应用侧监听系统通知的服务"
+        "n": "RemoteViews",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-05": {
     "procs": [
@@ -16511,26 +16446,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "NotificationManagerService",
-        "p": "system_server",
-        "r": "通知总服务：发布、排序、拦截都在它这"
+        "n": "Heads",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarNotificationManager",
-        "p": "app",
-        "r": "车载通知入口，行为受驾驶限制约束"
+        "n": "Notification",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "NotificationListenerService",
-        "p": "app",
-        "r": "应用侧监听系统通知的服务"
+        "n": "P523",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-06": {
     "procs": [
@@ -16543,26 +16483,31 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "NotificationManagerService",
-        "p": "system_server",
-        "r": "通知总服务：发布、排序、拦截都在它这"
+        "n": "PendingIntent",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarNotificationManager",
-        "p": "app",
-        "r": "车载通知入口，行为受驾驶限制约束"
+        "n": "P522",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "NotificationListenerService",
-        "p": "app",
-        "r": "应用侧监听系统通知的服务"
+        "n": "P523",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-07": {
     "procs": [
@@ -16575,90 +16520,105 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "NotificationManagerService",
-        "p": "system_server",
-        "r": "通知总服务：发布、排序、拦截都在它这"
+        "n": "Auto",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "CarNotificationManager",
-        "p": "app",
-        "r": "车载通知入口，行为受驾驶限制约束"
+        "n": "Play",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "AppOpsService",
-        "p": "system_server",
-        "r": "按 op 记录与校验权限使用情况"
+        "n": "Automotive",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-08": {
     "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
       {
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
       },
       {
-        "k": "system_server",
-        "n": "system_server",
-        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "Instrumentation",
-        "p": "app",
-        "r": "测试框架的核心：启动 Activity、注入事件都在它这"
+        "n": "Play",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "ActivityScenario",
-        "p": "app",
-        "r": "应用测试里启动与操纵 Activity 的 API"
+        "n": "Cars",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "UiDevice",
-        "p": "app",
-        "r": "UIAutomator 的设备门面：点按、滑动、找控件"
+        "n": "Auto",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-09": {
     "procs": [
       {
-        "k": "build_host",
-        "n": "编译主机（Linux x86）",
-        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
-      },
-      {
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "adb",
-        "p": "build_host",
-        "r": "主机侧调试桥：装包、抓日志、端口转发、执行 shell"
+        "n": "Launch",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "PackageManagerService",
-        "p": "system_server",
-        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+        "n": "Nothing",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "SystemServer",
-        "p": "system_server",
-        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+        "n": "Studio",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   },
   "s25-10": {
     "procs": [
@@ -16671,25 +16631,30 @@
         "k": "app",
         "n": "app 进程",
         "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
       }
     ],
     "klass": [
       {
-        "n": "MediaProjectionManagerService",
-        "p": "system_server",
-        "r": "录屏 / 投屏授权与虚拟屏创建"
+        "n": "Studio",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "VirtualDisplay",
-        "p": "system_server",
-        "r": "虚拟屏对象：投屏、录屏都靠它"
+        "n": "MediaBrowserService",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       },
       {
-        "n": "MediaCodec",
-        "p": "app",
-        "r": "编解码客户端：投屏转码、录屏压帧都靠它"
+        "n": "Auto",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
       }
     ],
-    "guessed": true
+    "guessed": false
   }
 }

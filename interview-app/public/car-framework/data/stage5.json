@@ -434,11 +434,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一个 Window 从哪来。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：窗口不是一个类，而是一份契约。App 侧说「我要一个这么大的矩形」，WMS 侧说「批准，位置在这」，SurfaceFlinger 侧说「我把它合成上屏」。三方都点头，你才看得见东西。少任何一方，就是黑屏。\n\n合上笔记自测：App 调 addView 之后系统里多了什么？WMS.addWindow 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一个 Window 从哪来。\n\n一句话记住：窗口不是一个类，而是一份契约。App 侧说「我要一个这么大的矩形」，WMS 侧说「批准，位置在这」，SurfaceFlinger 侧说「我把它合成上屏」。三方都点头，你才看得见东西。少任何一方，就是黑屏。\n\n合上笔记自测：App 调 addView 之后系统里多了什么？WMS.addWindow 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「窗口层级树：一棵树管住所有窗口（两讲合并）」。\n\n真实场景：你在屏幕上看到的每一个矩形——中控的地图、副驾的视频、仪表弹出来的倒车影像——在系统里都叫一个 Window。决定它能不能出来、出现在哪、多大、谁压在谁上面的，只有一个地方：system_server 里的 WMS。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「窗口层级树：一棵树管住所有窗口（两讲合并）」。\n\n真实场景：你在屏幕上看到的每一个矩形——中控的地图、副驾的视频、仪表弹出来的倒车影像——在系统里都叫一个 Window。决定它能不能出来、出现在哪、多大、谁压在谁上面的，只有一个地方：system_server 里的 WMS。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -508,7 +508,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一眼看清「现在屏幕上有哪些窗口」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 列出所有窗口及其层级顺序（越靠后越在上面）\nadb shell dumpsys window windows | grep -E \"Window #|mCurrentFocus|mFocusedApp\"\n\n# 只看当前焦点窗口（判断「点不动」时第一条命令）\nadb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\"\n\n# 看某块屏的层级树（车机多屏必用，0 通常是中控）\nadb shell dumpsys window displays | grep -A40 \"Display: mDisplayId=0\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第一条命令里的「Window #0」是 WMS 的内部序号，不等于 z 序；真正的顺序要看 displays 输出里的层级缩进。"
+          "p": "这一段是「一眼看清「现在屏幕上有哪些窗口」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 列出所有窗口及其层级顺序（越靠后越在上面）\nadb shell dumpsys window windows | grep -E \"Window #|mCurrentFocus|mFocusedApp\"\n\n# 只看当前焦点窗口（判断「点不动」时第一条命令）\nadb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\"\n\n# 看某块屏的层级树（车机多屏必用，0 通常是中控）\nadb shell dumpsys window displays | grep -A40 \"Display: mDisplayId=0\"\n```\n\n原书对这一段的提醒：第一条命令里的「Window #0」是 WMS 的内部序号，不等于 z 序；真正的顺序要看 displays 输出里的层级缩进。"
         },
         {
           "h": "压成一张对照表",
@@ -522,7 +522,30 @@
           "h": "一句话带走",
           "p": "1. 窗口是三方的契约：App 提请求，WMS 定结果，SurfaceFlinger 负责上屏。\n\n2. WMS 是唯一裁判，LayoutParams 只是申请，最终值由 WMS 算。\n\n3. 排查顺序固定：先看有没有 WindowState，再看有没有 Surface，最后看可不可见。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ViewRootImpl",
+          "WindowState",
+          "Session",
+          "DisplayContent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -E \"Window #|mCurrentFocus|mFocusedApp\"",
+          "adb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\"",
+          "adb shell dumpsys window displays | grep -A40 \"Display: mDisplayId=0\""
+        ],
+        "expect": [
+          "WMS",
+          "Surface"
+        ],
+        "goal": "学完这一课，你能说清一次 addView 到屏幕出图之间跨了哪几个进程、每个进程交付了什么；并且能用一条 dumpsys 命令，判断问题出在「窗口没加进去」还是「加进去了但没画」。"
+      }
     },
     {
       "id": "s5-02",
@@ -713,11 +736,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一棵树管住所有窗口（两讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：层级从粗到细是：DisplayContent → DisplayArea/Task → WindowToken → WindowState。读 dumpsys 时看缩进层级就能对上。你平时说的「这个窗口在哪个栈里」，说的就是它在 Task 这一层挂在哪。\n\n合上笔记自测：找到目标 Display 之后系统里多了什么？看同层兄弟顺序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一棵树管住所有窗口（两讲合并）。\n\n一句话记住：层级从粗到细是：DisplayContent → DisplayArea/Task → WindowToken → WindowState。读 dumpsys 时看缩进层级就能对上。你平时说的「这个窗口在哪个栈里」，说的就是它在 Task 这一层挂在哪。\n\n合上笔记自测：找到目标 Display 之后系统里多了什么？看同层兄弟顺序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「窗口系统全景：一个 Window 从哪来」，往下交「窗口层级树绘制实战：把黑盒变成一张图（四讲合并）」。\n\n真实场景：WMS 内部没有「窗口列表」这种东西，只有一棵树。所有窗口问题——顺序错、位置错、该显示的被盖住——本质都是树挂错了位置。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「窗口系统全景：一个 Window 从哪来」，往下交「窗口层级树绘制实战：把黑盒变成一张图（四讲合并）」。\n\n真实场景：WMS 内部没有「窗口列表」这种东西，只有一棵树。所有窗口问题——顺序错、位置错、该显示的被盖住——本质都是树挂错了位置。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -781,7 +804,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把层级树读成缩进结构」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 完整层级树（输出较长，建议重定向到文件）\nadb shell dumpsys window displays > /data/local/tmp/tree.txt\n\n# 只看 0 号屏那一段\nadb shell dumpsys window displays | sed -n \"/Display: mDisplayId=0/,/Display: mDisplayId=1/p\"\n\n# 抓窗口的关键状态标记\nadb shell dumpsys window windows | grep -E \"Window #|mHasSurface|isVisible|mViewVisibility|mAttrs\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第二行里的 sed 区间写法在部分精简版 toybox 上不可用，可以先整份导出再到电脑上过滤。"
+          "p": "这一段是「把层级树读成缩进结构」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 完整层级树（输出较长，建议重定向到文件）\nadb shell dumpsys window displays > /data/local/tmp/tree.txt\n\n# 只看 0 号屏那一段\nadb shell dumpsys window displays | sed -n \"/Display: mDisplayId=0/,/Display: mDisplayId=1/p\"\n\n# 抓窗口的关键状态标记\nadb shell dumpsys window windows | grep -E \"Window #|mHasSurface|isVisible|mViewVisibility|mAttrs\"\n```\n\n原书对这一段的提醒：第二行里的 sed 区间写法在部分精简版 toybox 上不可用，可以先整份导出再到电脑上过滤。"
         },
         {
           "h": "压成一张对照表",
@@ -795,7 +818,30 @@
           "h": "一句话带走",
           "p": "1. WMS 里只有树，没有列表；窗口的一切相对关系都来自它在树上的位置。\n\n2. z 序是后序遍历：父节点优先，其次才是兄弟顺序。\n\n3. 排查窗口问题先看树：在不在树上、挂在哪个父节点、同层第几个。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Task",
+          "WindowState",
+          "DisplayContent",
+          "DisplayArea"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window displays > /data/local/tmp/tree.txt",
+          "adb shell dumpsys window displays | sed -n \"/Display: mDisplayId=0/,/Display: mDisplayId=1/p\"",
+          "adb shell dumpsys window windows | grep -E \"Window #|mHasSurface|isVisible|mViewVisibility|mAttrs\""
+        ],
+        "expect": [
+          "DisplayContent",
+          "RootDisplayArea / TaskDisplayArea"
+        ],
+        "goal": "学完你能看懂 dumpsys window displays 输出的那棵缩进树，说清一个窗口从根到叶挂了哪几层；能判断「窗口不见了」是没加、加错树、还是被同层覆盖。"
+      }
     },
     {
       "id": "s5-03",
@@ -952,11 +998,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把黑盒变成一张图（四讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：绘制的前提是稳定解析。dumpsys 输出会随版本变化，所以解析要基于「缩进 + 关键字」而不是固定行号，否则换台机器就崩。\n\n合上笔记自测：固定抓取口径 之后系统里多了什么？给每个窗口算层级序号 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把黑盒变成一张图（四讲合并）。\n\n一句话记住：绘制的前提是稳定解析。dumpsys 输出会随版本变化，所以解析要基于「缩进 + 关键字」而不是固定行号，否则换台机器就崩。\n\n合上笔记自测：固定抓取口径 之后系统里多了什么？给每个窗口算层级序号 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「窗口层级树：一棵树管住所有窗口（两讲合并）」，往下交「层级树对上 SurfaceFlinger 图层」。\n\n真实场景：看 dumpsys 的文字输出，你永远要在大脑里做缩进解析。把它转成一张可视化的图，窗口问题会从「猜」变成「看」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「窗口层级树：一棵树管住所有窗口（两讲合并）」，往下交「层级树对上 SurfaceFlinger 图层」。\n\n真实场景：看 dumpsys 的文字输出，你永远要在大脑里做缩进解析。把它转成一张可视化的图，窗口问题会从「猜」变成「看」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1020,7 +1066,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把层级树转成「窗口 → 路径 + 序号」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 抓两份快照（正常 / 异常）\nadb shell dumpsys window displays > normal.txt\nadb shell dumpsys window displays > bad.txt\n\n# 2) 用 node 做缩进解析（关键：按行首空格算深度，不依赖行号）\nnode -e \"\nconst fs=require('fs');\nconst lines=fs.readFileSync('bad.txt','utf8').split('\\n');\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：缩进解析的假设是 dumpsys 用空格缩进且层级单调。若某版本混用 tab，先把 tab 统一替换成 4 个空格再跑。"
+          "p": "这一段是「把层级树转成「窗口 → 路径 + 序号」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 抓两份快照（正常 / 异常）\nadb shell dumpsys window displays > normal.txt\nadb shell dumpsys window displays > bad.txt\n\n# 2) 用 node 做缩进解析（关键：按行首空格算深度，不依赖行号）\nnode -e \"\nconst fs=require('fs');\nconst lines=fs.readFileSync('bad.txt','utf8').split('\\n');\n```\n\n原书对这一段的提醒：缩进解析的假设是 dumpsys 用空格缩进且层级单调。若某版本混用 tab，先把 tab 统一替换成 4 个空格再跑。"
         },
         {
           "h": "压成一张对照表",
@@ -1034,7 +1080,29 @@
           "h": "一句话带走",
           "p": "1. 层级树的价值在于可比对，路径化之后 diff 比人眼快得多。\n\n2. 解析要基于缩进和关键字，不能依赖行号。\n\n3. 单张图看现状，两张图 diff 才看得到问题。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Task",
+          "DisplayContent",
+          "WindowState",
+          "SurfaceFlinger"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window displays > normal.txt",
+          "adb shell dumpsys window displays > bad.txt"
+        ],
+        "expect": [
+          "缩进解析",
+          "路径化"
+        ],
+        "goal": "学完你能写一个脚本：输入 dumpsys 文本，输出每个窗口的完整路径和层级序号；并且能用这张图定位「两个窗口不在同一父节点下」这类结构问题。"
+      }
     },
     {
       "id": "s5-04",
@@ -1192,11 +1260,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：层级树对上 SurfaceFlinger 图层。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：WMS 决定「应该怎么叠」，SurfaceFlinger 执行「实际怎么叠」。WMS 通过 Layer 的 z 值下发顺序，但如果 Layer 还没创建，这个顺序就是空头支票。\n\n合上笔记自测：从 WindowState 拿窗口… 之后系统里多了什么？比对 z 值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：层级树对上 SurfaceFlinger 图层。\n\n一句话记住：WMS 决定「应该怎么叠」，SurfaceFlinger 执行「实际怎么叠」。WMS 通过 Layer 的 z 值下发顺序，但如果 Layer 还没创建，这个顺序就是空头支票。\n\n合上笔记自测：从 WindowState 拿窗口… 之后系统里多了什么？比对 z 值 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「窗口层级树绘制实战：把黑盒变成一张图（四讲合并）」，往下交「窗口添加（App 层）：一份请求是怎么发出去的」。\n\n真实场景：WMS 的树是逻辑结构，SurfaceFlinger 的 Layer 列表才是真实的合成顺序。两边对不上，你就永远找不到「为什么显示顺序不对」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「窗口层级树绘制实战：把黑盒变成一张图（四讲合并）」，往下交「窗口添加（App 层）：一份请求是怎么发出去的」。\n\n真实场景：WMS 的树是逻辑结构，SurfaceFlinger 的 Layer 列表才是真实的合成顺序。两边对不上，你就永远找不到「为什么显示顺序不对」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1260,7 +1328,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「在 SurfaceFlinger 里定位一个窗口」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 列出所有 Layer（含层级标记）\nadb shell dumpsys SurfaceFlinger --list | grep -i 你的包名\n\n# 看合成详情：每层的 z、可见区域、合成方式\nadb shell dumpsys SurfaceFlinger | grep -E \"layer|Layer|z=|composition\" | head -60\n\n# 确认窗口是否已获得 Surface\nadb shell dumpsys window windows | grep -E \"Window #|mHasSurface|Surface:\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：不同版本 SurfaceFlinger 的 dump 格式差异较大，grep 关键字要按版本调整；以 --list 的结果为主更稳。"
+          "p": "这一段是「在 SurfaceFlinger 里定位一个窗口」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 列出所有 Layer（含层级标记）\nadb shell dumpsys SurfaceFlinger --list | grep -i 你的包名\n\n# 看合成详情：每层的 z、可见区域、合成方式\nadb shell dumpsys SurfaceFlinger | grep -E \"layer|Layer|z=|composition\" | head -60\n\n# 确认窗口是否已获得 Surface\nadb shell dumpsys window windows | grep -E \"Window #|mHasSurface|Surface:\"\n```\n\n原书对这一段的提醒：不同版本 SurfaceFlinger 的 dump 格式差异较大，grep 关键字要按版本调整；以 --list 的结果为主更稳。"
         },
         {
           "h": "压成一张对照表",
@@ -1274,7 +1342,29 @@
           "h": "一句话带走",
           "p": "1. WMS 排片，SurfaceFlinger 放片，两者必须对上。\n\n2. mHasSurface 是两边是否打通的判定标记。\n\n3. 图层找不到先怀疑屏，z 不一致先怀疑合成策略。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "WindowState",
+          "BufferQueue",
+          "GrallocMapper"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list | grep -i 你的包名",
+          "adb shell dumpsys SurfaceFlinger | grep -E \"layer|Layer|z=|composition\" | head -60",
+          "adb shell dumpsys window windows | grep -E \"Window #|mHasSurface|Surface:\""
+        ],
+        "expect": [
+          "Layer",
+          "BufferQueue"
+        ],
+        "goal": "学完你能把 WMS 的 WindowState 与 SurfaceFlinger 的 Layer 一一对应起来，判断问题出在「WMS 没排」还是「合成器没收」；能用 Surface"
+      }
     },
     {
       "id": "s5-05",
@@ -1432,11 +1522,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一份请求是怎么发出去的。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：窗口类型决定了三件事：能不能加、加在哪一层、需不需要特殊权限。用错类型，通常不是报错就是被静默拒绝，日志在 WMS 侧。\n\n合上笔记自测：拿 WindowManager 之后系统里多了什么？交给 WindowManagerG… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一份请求是怎么发出去的。\n\n一句话记住：窗口类型决定了三件事：能不能加、加在哪一层、需不需要特殊权限。用错类型，通常不是报错就是被静默拒绝，日志在 WMS 侧。\n\n合上笔记自测：拿 WindowManager 之后系统里多了什么？交给 WindowManagerG… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「层级树对上 SurfaceFlinger 图层」，往下交「窗口添加（Server 层）：WMS 收到申请之后」。\n\n真实场景：addView 不是把 View 插进某个列表，而是构造一份「窗口申请单」，通过 Binder 递给 system_server。这份单子里写错了任何一项，窗口都出不来。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「层级树对上 SurfaceFlinger 图层」，往下交「窗口添加（Server 层）：WMS 收到申请之后」。\n\n真实场景：addView 不是把 View 插进某个列表，而是构造一份「窗口申请单」，通过 Binder 递给 system_server。这份单子里写错了任何一项，窗口都出不来。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1500,7 +1590,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一个最小可用的系统浮窗（车机常用来做常驻表盘）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 关键四项：type 决定层级与权限，flags 决定不抢焦点，token 决定归属\nval lp = WindowManager.LayoutParams(\n    480, 480,\n    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,\n    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,\n    PixelFormat.TRANSLUCENT\n).apply {\n    gravity = Gravity.TOP or Gravity.START\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：TYPE_APPLICATION_OVERLAY 需要悬浮窗权限。若在系统应用里做常驻浮层，通常是平台签名 + 系统窗口类型，具体类型按项目规范选。"
+          "p": "这一段是「一个最小可用的系统浮窗（车机常用来做常驻表盘）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 关键四项：type 决定层级与权限，flags 决定不抢焦点，token 决定归属\nval lp = WindowManager.LayoutParams(\n    480, 480,\n    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,\n    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,\n    PixelFormat.TRANSLUCENT\n).apply {\n    gravity = Gravity.TOP or Gravity.START\n```\n\n原书对这一段的提醒：TYPE_APPLICATION_OVERLAY 需要悬浮窗权限。若在系统应用里做常驻浮层，通常是平台签名 + 系统窗口类型，具体类型按项目规范选。"
         },
         {
           "h": "压成一张对照表",
@@ -1514,7 +1604,17 @@
           "h": "一句话带走",
           "p": "1. addView 是递申请单，不是插列表：type、token、display 三项错了就出不来。\n\n2. Token 是身份凭证，类型与 Token 必须匹配。\n\n3. LayoutParams 是请求，最终 frame 由 WMS 算。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ViewRootImpl",
+          "WindowManagerGlobal",
+          "Session"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s5-06",
@@ -1672,11 +1772,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：WMS 收到申请之后。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：权限校验发生在最前面，且大部分拒绝只写日志不回传异常。这是「App 无感失败」的根源，所以排查必须两边一起看：App 侧没异常不代表 WMS 没拒绝。\n\n合上笔记自测：检查调用者身份 之后系统里多了什么？创建 WindowState 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：WMS 收到申请之后。\n\n一句话记住：权限校验发生在最前面，且大部分拒绝只写日志不回传异常。这是「App 无感失败」的根源，所以排查必须两边一起看：App 侧没异常不代表 WMS 没拒绝。\n\n合上笔记自测：检查调用者身份 之后系统里多了什么？创建 WindowState 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「窗口添加（App 层）：一份请求是怎么发出去的」，往下交「relayout：窗口的位置和大小到底是谁算的」。\n\n真实场景：App 递过来的申请单到了 WMS，并不会直接创建窗口。WMS 要先查你有没资格、找你属于谁、再决定放哪一层——这三步任何一步失败，窗口都停在「已提交、未生效」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「窗口添加（App 层）：一份请求是怎么发出去的」，往下交「relayout：窗口的位置和大小到底是谁算的」。\n\n真实场景：App 递过来的申请单到了 WMS，并不会直接创建窗口。WMS 要先查你有没资格、找你属于谁、再决定放哪一层——这三步任何一步失败，窗口都停在「已提交、未生效」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1740,7 +1840,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看 WMS 有没有拒绝你的窗口」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# WMS 的拒绝通常在这两类日志里\nadb logcat -d -b system | grep -iE \"WindowManager|addWindow|Permission denial|BadToken\"\n\n# 看窗口是否真的建出了 WindowState\nadb shell dumpsys window windows | grep -A12 \"你的包名\"\n\n# 看 Token 归属（判断是否挂错 Activity）\nadb shell dumpsys window tokens | grep -B3 -A6 \"你的包名\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：system 分区的日志在部分车机上受 selinux 限制，需要 root 或工程版才能完整读到。"
+          "p": "这一段是「看 WMS 有没有拒绝你的窗口」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# WMS 的拒绝通常在这两类日志里\nadb logcat -d -b system | grep -iE \"WindowManager|addWindow|Permission denial|BadToken\"\n\n# 看窗口是否真的建出了 WindowState\nadb shell dumpsys window windows | grep -A12 \"你的包名\"\n\n# 看 Token 归属（判断是否挂错 Activity）\nadb shell dumpsys window tokens | grep -B3 -A6 \"你的包名\"\n```\n\n原书对这一段的提醒：system 分区的日志在部分车机上受 selinux 限制，需要 root 或工程版才能完整读到。"
         },
         {
           "h": "压成一张对照表",
@@ -1754,7 +1854,29 @@
           "h": "一句话带走",
           "p": "1. WMS 收单后过三关：权限、Token、层级，任何一关不过窗口就停在门外。\n\n2. 大多数拒绝只写日志不回传，排查必须看 system 日志和 dumpsys。\n\n3. Token 决定归属与生命周期，常驻浮层必须用自建系统 Token。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "WindowState",
+          "DisplayContent",
+          "WindowManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d -b system | grep -iE \"WindowManager|addWindow|Permission denial|BadToken\"",
+          "adb shell dumpsys window windows | grep -A12 \"你的包名\"",
+          "adb shell dumpsys window tokens | grep -B3 -A6 \"你的包名\""
+        ],
+        "expect": [
+          "addWindow",
+          "WindowToken"
+        ],
+        "goal": "学完你能说清 WMS.addWindow 内部的三道关：权限、Token、层级；能根据 WMS 侧的拒绝日志反推是哪一个条件不满足；并且知道为什么 App 侧看不到这个异常。"
+      }
     },
     {
       "id": "s5-07",
@@ -1912,11 +2034,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：窗口的位置和大小到底是谁算的。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：relayout 不是加窗口时才做一次，而是窗口每次需要重新布局都可能触发。App 的 performTraversals 里就会调 relayoutWindow，所以日志里它出现得非常频繁。\n\n合上笔记自测：App 触发遍历 之后系统里多了什么？WMS 计算可用区域 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：窗口的位置和大小到底是谁算的。\n\n一句话记住：relayout 不是加窗口时才做一次，而是窗口每次需要重新布局都可能触发。App 的 performTraversals 里就会调 relayoutWindow，所以日志里它出现得非常频繁。\n\n合上笔记自测：App 触发遍历 之后系统里多了什么？WMS 计算可用区域 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「窗口添加（Server 层）：WMS 收到申请之后」，往下交「finishDraw：这一帧什么时候才算画完」。\n\n真实场景：你写的 wrap_content、你设的 800x480，在 WMS 眼里都只是「建议」。真正的 frame 是 WMS 在 relayout 里算完再回给你的——这就是改了尺寸却没变的根本原因。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「窗口添加（Server 层）：WMS 收到申请之后」，往下交「finishDraw：这一帧什么时候才算画完」。\n\n真实场景：你写的 wrap_content、你设的 800x480，在 WMS 眼里都只是「建议」。真正的 frame 是 WMS 在 relayout 里算完再回给你的——这就是改了尺寸却没变的根本原因。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -1980,7 +2102,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「对比「请求的」和「批准的」frame」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 关键：同时看 requested frame 与 frame\nadb shell dumpsys window windows | grep -E \"Window #|mRequestedWidth|mRequestedHeight|frame=|requestedFrame\"\n\n# 看 insets 与可用区域（超宽屏/分屏时必查）\nadb shell dumpsys window displays | grep -E \"DisplayFrames|mDisplayCutout|insets|stable\"\n\n# 单窗口详情（含 attrs 与 flags）\nadb shell dumpsys window windows | grep -A25 \"你的窗口标题\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：字段名随版本有变化（frame vs mFrame），grep 时用宽松匹配，两个都试。"
+          "p": "这一段是「对比「请求的」和「批准的」frame」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 关键：同时看 requested frame 与 frame\nadb shell dumpsys window windows | grep -E \"Window #|mRequestedWidth|mRequestedHeight|frame=|requestedFrame\"\n\n# 看 insets 与可用区域（超宽屏/分屏时必查）\nadb shell dumpsys window displays | grep -E \"DisplayFrames|mDisplayCutout|insets|stable\"\n\n# 单窗口详情（含 attrs 与 flags）\nadb shell dumpsys window windows | grep -A25 \"你的窗口标题\"\n```\n\n原书对这一段的提醒：字段名随版本有变化（frame vs mFrame），grep 时用宽松匹配，两个都试。"
         },
         {
           "h": "压成一张对照表",
@@ -1994,7 +2116,29 @@
           "h": "一句话带走",
           "p": "1. App 提请求，WMS 定 frame，两者不一定相等。\n\n2. 对比 requested frame 与最终 frame，能一秒分清责任方。\n\n3. 车机异形屏先看 insets，再谈布局适配。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ViewRootImpl",
+          "WindowManagerService",
+          "WindowState"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -E \"Window #|mRequestedWidth|mRequestedHeight|frame=|requestedFrame\"",
+          "adb shell dumpsys window displays | grep -E \"DisplayFrames|mDisplayCutout|insets|stable\"",
+          "adb shell dumpsys window windows | grep -A25 \"你的窗口标题\""
+        ],
+        "expect": [
+          "relayout",
+          "requestedFrame"
+        ],
+        "goal": "学完你能说清 relayout 触发时机、WMS 计算 frame 的输入有哪些；能判断「尺寸不对」是 App 请求问题还是 WMS 计算问题；会用 dumpsys 里的 requ"
+      }
     },
     {
       "id": "s5-08",
@@ -2152,11 +2296,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：这一帧什么时候才算画完。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：绘制与合成是两条流水线。App 画完只代表生产者这边完成，消费者（SurfaceFlinger）还要按 vsync 取帧、合成、送显。两边任何一边慢，用户看到的就是卡。\n\n合上笔记自测：View 树绘制完成 之后系统里多了什么？等待 vsync 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：这一帧什么时候才算画完。\n\n一句话记住：绘制与合成是两条流水线。App 画完只代表生产者这边完成，消费者（SurfaceFlinger）还要按 vsync 取帧、合成、送显。两边任何一边慢，用户看到的就是卡。\n\n合上笔记自测：View 树绘制完成 之后系统里多了什么？等待 vsync 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「relayout：窗口的位置和大小到底是谁算的」，往下交「prepareSurface：窗口的第一块画布从哪来」。\n\n真实场景：App 把 View 画进缓冲区，并不等于屏幕上出现了。要等 finishDraw 通知 WMS，WMS 再安排合成，这一帧才真正上屏。中间任何一环卡住，你看到的就是上一帧。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「relayout：窗口的位置和大小到底是谁算的」，往下交「prepareSurface：窗口的第一块画布从哪来」。\n\n真实场景：App 把 View 画进缓冲区，并不等于屏幕上出现了。要等 finishDraw 通知 WMS，WMS 再安排合成，这一帧才真正上屏。中间任何一环卡住，你看到的就是上一帧。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2220,7 +2364,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「定位卡在绘制还是合成」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 每帧耗时分解（Draw / Prepare / Process）\nadb shell dumpsys gfxinfo 你的包名\n\n# 重置统计后再操作，噪声更小\nadb shell dumpsys gfxinfo 你的包名 reset\n\n# 看合成侧是否掉帧\nadb shell dumpsys SurfaceFlinger --latency 你的Layer名\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：gfxinfo 只统计 App 侧。若三项都很快但画面还是卡，问题在合成或送显，要换 SurfaceFlinger 的工具。"
+          "p": "这一段是「定位卡在绘制还是合成」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 每帧耗时分解（Draw / Prepare / Process）\nadb shell dumpsys gfxinfo 你的包名\n\n# 重置统计后再操作，噪声更小\nadb shell dumpsys gfxinfo 你的包名 reset\n\n# 看合成侧是否掉帧\nadb shell dumpsys SurfaceFlinger --latency 你的Layer名\n```\n\n原书对这一段的提醒：gfxinfo 只统计 App 侧。若三项都很快但画面还是卡，问题在合成或送显，要换 SurfaceFlinger 的工具。"
         },
         {
           "h": "压成一张对照表",
@@ -2234,7 +2378,29 @@
           "h": "一句话带走",
           "p": "1. 画完 ≠ 上屏，中间还有提交、合成、送显。\n\n2. gfxinfo 分 Draw/Prepare/Process，用来区分是 App 慢还是合成慢。\n\n3. 车机多屏要按系统总算力评估，别只看单路。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Session",
+          "ViewRootImpl",
+          "WindowManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys gfxinfo 你的包名",
+          "adb shell dumpsys gfxinfo 你的包名 reset",
+          "adb shell dumpsys SurfaceFlinger --latency 你的Layer名"
+        ],
+        "expect": [
+          "finishDraw",
+          "Transaction"
+        ],
+        "goal": "学完你能说清「画完」到「上屏」之间还有哪几步；能判断卡顿是 App 绘制慢、还是合成被推迟；会用帧统计与 SF 工具验证一帧到底走到哪一步。"
+      }
     },
     {
       "id": "s5-09",
@@ -2392,11 +2558,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：窗口的第一块画布从哪来。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：Surface 在 relayout 过程中按需创建。第一次 relayout 时窗口还没有画布，WMS 会创建；后续 relayout 复用已有的。所以「第一次特别慢」有一部分就是这个开销。\n\n合上笔记自测：relayout 中判断是否需要画布 之后系统里多了什么？回传 handle 给 App 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：窗口的第一块画布从哪来。\n\n一句话记住：Surface 在 relayout 过程中按需创建。第一次 relayout 时窗口还没有画布，WMS 会创建；后续 relayout 复用已有的。所以「第一次特别慢」有一部分就是这个开销。\n\n合上笔记自测：relayout 中判断是否需要画布 之后系统里多了什么？回传 handle 给 App 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「finishDraw：这一帧什么时候才算画完」，往下交「实战：做一个偶现问题日志抓取平台（四讲合并）」。\n\n真实场景：窗口没有画布就是一块黑。画布（Surface）不是 App 自己 new 出来的，而是 WMS 在 relayout 过程中向 SurfaceFlinger 申请、再回传给 App 的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「finishDraw：这一帧什么时候才算画完」，往下交「实战：做一个偶现问题日志抓取平台（四讲合并）」。\n\n真实场景：窗口没有画布就是一块黑。画布（Surface）不是 App 自己 new 出来的，而是 WMS 在 relayout 过程中向 SurfaceFlinger 申请、再回传给 App 的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2460,7 +2626,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三秒区分「没画布 / 没画 / 不可见」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) WMS 侧：有没有 Surface\nadb shell dumpsys window windows | grep -E \"Window #|mHasSurface|isVisible|mDrawState\"\n\n# 2) SF 侧：有没有对应图层\nadb shell dumpsys SurfaceFlinger --list | grep -i 你的包名\n\n# 3) 有图层但没内容？看缓冲区状态\nadb shell dumpsys SurfaceFlinger | grep -A6 \"你的Layer名\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：mDrawState 能反映「已请求布局/已绘制」等阶段，配合 mHasSurface 能快速定位卡在哪一步。"
+          "p": "这一段是「三秒区分「没画布 / 没画 / 不可见」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) WMS 侧：有没有 Surface\nadb shell dumpsys window windows | grep -E \"Window #|mHasSurface|isVisible|mDrawState\"\n\n# 2) SF 侧：有没有对应图层\nadb shell dumpsys SurfaceFlinger --list | grep -i 你的包名\n\n# 3) 有图层但没内容？看缓冲区状态\nadb shell dumpsys SurfaceFlinger | grep -A6 \"你的Layer名\"\n```\n\n原书对这一段的提醒：mDrawState 能反映「已请求布局/已绘制」等阶段，配合 mHasSurface 能快速定位卡在哪一步。"
         },
         {
           "h": "压成一张对照表",
@@ -2474,7 +2640,29 @@
           "h": "一句话带走",
           "p": "1. 画布由 WMS 协调创建，App 只是使用者。\n\n2. 黑屏三分法：没 Surface、没提交帧、被判定不可见。\n\n3. mHasSurface 是区分这三类的第一个开关。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceControl",
+          "BufferQueue",
+          "WindowState"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -E \"Window #|mHasSurface|isVisible|mDrawState\"",
+          "adb shell dumpsys SurfaceFlinger --list | grep -i 你的包名",
+          "adb shell dumpsys SurfaceFlinger | grep -A6 \"你的Layer名\""
+        ],
+        "expect": [
+          "Surface",
+          "SurfaceControl"
+        ],
+        "goal": "学完你能说清 Surface 的创建时机与归属；能判断黑屏/白屏是「没画布」「有画布没画」还是「画了没合成」；会用 dumpsys 的三个标记快速区分这三种情况。"
+      }
     },
     {
       "id": "s5-10",
@@ -2635,11 +2823,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：做一个偶现问题日志抓取平台（四讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：触发条件是整个方案的核心。抓得太频繁会淹没信息且拖慢系统，抓得太少又抓不到。经验做法是「多条件与」：既是倒挡、又是 WMS 状态异常、又出现了特定日志，才抓。\n\n合上笔记自测：先定义「异常长什么样」 之后系统里多了什么？命中时抓快照集 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：做一个偶现问题日志抓取平台（四讲合并）。\n\n一句话记住：触发条件是整个方案的核心。抓得太频繁会淹没信息且拖慢系统，抓得太少又抓不到。经验做法是「多条件与」：既是倒挡、又是 WMS 状态异常、又出现了特定日志，才抓。\n\n合上笔记自测：先定义「异常长什么样」 之后系统里多了什么？命中时抓快照集 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「prepareSurface：窗口的第一块画布从哪来」，往下交「冻屏：整块屏幕不动了，从哪一层查起」。\n\n真实场景：偶现窗口问题的最大难点不是分析，是「抓不到现场」。等你接到反馈、连上设备、敲完命令，那个状态已经过去了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「prepareSurface：窗口的第一块画布从哪来」，往下交「冻屏：整块屏幕不动了，从哪一层查起」。\n\n真实场景：偶现窗口问题的最大难点不是分析，是「抓不到现场」。等你接到反馈、连上设备、敲完命令，那个状态已经过去了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2703,7 +2891,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「最小可用抓取脚本（设备内执行）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#!/system/bin/sh\n# 命中条件后抓一次完整快照\nOUT=/data/local/tmp/wmsnap/$(date +%Y%m%d_%H%M%S)\nmkdir -p $OUT\n\ndumpsys window displays      > $OUT/window.txt\ndumpsys SurfaceFlinger       > $OUT/sf.txt\ndumpsys SurfaceFlinger --list> $OUT/sf_list.txt\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：脚本里的属性名与窗口标题必须按你的项目实际值替换。轮询间隔不要小于 1 秒，否则本身就成负载。"
+          "p": "这一段是「最小可用抓取脚本（设备内执行）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#!/system/bin/sh\n# 命中条件后抓一次完整快照\nOUT=/data/local/tmp/wmsnap/$(date +%Y%m%d_%H%M%S)\nmkdir -p $OUT\n\ndumpsys window displays      > $OUT/window.txt\ndumpsys SurfaceFlinger       > $OUT/sf.txt\ndumpsys SurfaceFlinger --list> $OUT/sf_list.txt\n```\n\n原书对这一段的提醒：脚本里的属性名与窗口标题必须按你的项目实际值替换。轮询间隔不要小于 1 秒，否则本身就成负载。"
         },
         {
           "h": "压成一张对照表",
@@ -2717,7 +2905,31 @@
           "h": "一句话带走",
           "p": "1. 偶现问题的瓶颈在抓现场，不在分析。\n\n2. 触发条件 + 成套快照 + 环形缓冲，是三个必备件。\n\n3. 抓取工具必须轻，否则问题会被你自己的工具赶跑。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/bin/sh"
+        ],
+        "keys": [
+          "logd",
+          "PropertyService",
+          "installd"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "dumpsys window displays      > $OUT/window.txt",
+          "dumpsys SurfaceFlinger       > $OUT/sf.txt",
+          "dumpsys SurfaceFlinger --list> $OUT/sf_list.txt"
+        ],
+        "expect": [
+          "触发条件",
+          "环形缓冲"
+        ],
+        "goal": "学完你能设计一个可行的偶现问题抓取方案：确定触发条件、要抓哪些数据、怎么控制体积、怎么保证不干扰主流程；并且能写出最小可用的抓取脚本。"
+      }
     },
     {
       "id": "s5-11",
@@ -2876,11 +3088,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：整块屏幕不动了，从哪一层查起。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：先分清「冻屏」和「无响应」。能听到声音、能唤醒语音助手，说明系统还在跑，问题在画面链路；如果连按键都没反应，那是系统级卡死，排查路径完全不同。\n\n合上笔记自测：确认系统是否存活 之后系统里多了什么？看合成是否还在跑 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：整块屏幕不动了，从哪一层查起。\n\n一句话记住：先分清「冻屏」和「无响应」。能听到声音、能唤醒语音助手，说明系统还在跑，问题在画面链路；如果连按键都没反应，那是系统级卡死，排查路径完全不同。\n\n合上笔记自测：确认系统是否存活 之后系统里多了什么？看合成是否还在跑 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「实战：做一个偶现问题日志抓取平台（四讲合并）」，往下交「闪黑：一瞬间的黑，藏着整条链路的时序问题（两讲合并）」。\n\n真实场景：冻屏不是「界面卡了」，而是「画面停止更新」。系统可能还活着、日志还在刷、Binder 还在跑，但屏幕上那一帧永远停在那里。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「实战：做一个偶现问题日志抓取平台（四讲合并）」，往下交「闪黑：一瞬间的黑，藏着整条链路的时序问题（两讲合并）」。\n\n真实场景：冻屏不是「界面卡了」，而是「画面停止更新」。系统可能还活着、日志还在刷、Binder 还在跑，但屏幕上那一帧永远停在那里。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -2944,7 +3156,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「冻屏的三条快命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 系统是否还活着：时间在走、日志在刷\nadb shell date; adb shell date\nadb logcat -d -t 50 | tail -5\n\n# 2) 合成是否停摆：连续两次抓帧计数，看是否增长\nadb shell dumpsys SurfaceFlinger --latency 你的Layer名\nadb shell dumpsys SurfaceFlinger | grep -iE \"frames|present|vsync\"\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 条会在系统里留下大量堆栈，正式版设备慎用；优先用 WMS 自带日志判断锁等待。"
+          "p": "这一段是「冻屏的三条快命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 系统是否还活着：时间在走、日志在刷\nadb shell date; adb shell date\nadb logcat -d -t 50 | tail -5\n\n# 2) 合成是否停摆：连续两次抓帧计数，看是否增长\nadb shell dumpsys SurfaceFlinger --latency 你的Layer名\nadb shell dumpsys SurfaceFlinger | grep -iE \"frames|present|vsync\"\n\n```\n\n原书对这一段的提醒：第 4 条会在系统里留下大量堆栈，正式版设备慎用；优先用 WMS 自带日志判断锁等待。"
         },
         {
           "h": "压成一张对照表",
@@ -2958,7 +3170,29 @@
           "h": "一句话带走",
           "p": "1. 冻屏先分清是画面停还是系统死，这是两个问题。\n\n2. 帧计数是最快的合成停摆判据。\n\n3. 上层正常而画面冻结，一定要下沉到 dmesg。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "WindowManagerService",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell date; adb shell date",
+          "adb logcat -d -t 50 | tail -5",
+          "adb shell dumpsys SurfaceFlinger --latency 你的Layer名"
+        ],
+        "expect": [
+          "冻屏",
+          "合成停摆"
+        ],
+        "goal": "学完你能把冻屏拆成四层排查：应用是否还在画、WMS 是否还在调度、SurfaceFlinger 是否还在合成、显示驱动是否正常；能用最少的三条命令判断卡在哪一层。"
+      }
     },
     {
       "id": "s5-12",
@@ -3118,11 +3352,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一瞬间的黑，藏着整条链路的时序问题（两讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：闪黑的本质是「某一帧所有图层都不可见」。所以排查思路是：找到那一帧，看当时各图层的可见性和内容状态。\n\n合上笔记自测：先量化，别靠肉眼 之后系统里多了什么？查图层可见性变化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一瞬间的黑，藏着整条链路的时序问题（两讲合并）。\n\n一句话记住：闪黑的本质是「某一帧所有图层都不可见」。所以排查思路是：找到那一帧，看当时各图层的可见性和内容状态。\n\n合上笔记自测：先量化，别靠肉眼 之后系统里多了什么？查图层可见性变化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「冻屏：整块屏幕不动了，从哪一层查起」，往下交「壁纸窗口：它也是一个窗口」。\n\n真实场景：闪黑不是「黑了一下」，而是「在某个瞬间，屏幕上没有任何一帧有效内容」。它的成因永远与时序有关，而不是与某段代码有关。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「冻屏：整块屏幕不动了，从哪一层查起」，往下交「壁纸窗口：它也是一个窗口」。\n\n真实场景：闪黑不是「黑了一下」，而是「在某个瞬间，屏幕上没有任何一帧有效内容」。它的成因永远与时序有关，而不是与某段代码有关。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3186,7 +3420,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「抓住闪黑那一瞬间」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 高帧率录屏（设备支持的话）\nadb shell screenrecord --time-limit 10 --bit-rate 20000000 /data/local/tmp/flash.mp4\n\n# 2) 闪黑前后各抓一次图层快照，对比差异\nadb shell dumpsys SurfaceFlinger > sf_before.txt\n# （触发切换）\nadb shell dumpsys SurfaceFlinger > sf_after.txt\ndiff sf_before.txt sf_after.txt | head -40\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：screenrecord 在高版本上可能被权限限制；工程版设备可用外接采集卡获得更精确的逐帧数据。"
+          "p": "这一段是「抓住闪黑那一瞬间」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 高帧率录屏（设备支持的话）\nadb shell screenrecord --time-limit 10 --bit-rate 20000000 /data/local/tmp/flash.mp4\n\n# 2) 闪黑前后各抓一次图层快照，对比差异\nadb shell dumpsys SurfaceFlinger > sf_before.txt\n# （触发切换）\nadb shell dumpsys SurfaceFlinger > sf_after.txt\ndiff sf_before.txt sf_after.txt | head -40\n```\n\n原书对这一段的提醒：screenrecord 在高版本上可能被权限限制；工程版设备可用外接采集卡获得更精确的逐帧数据。"
         },
         {
           "h": "压成一张对照表",
@@ -3200,7 +3434,29 @@
           "h": "一句话带走",
           "p": "1. 闪黑是某一帧没有有效内容，本质是时序问题。\n\n2. 三类成因：转场空窗、Surface 重建、模式切换。\n\n3. 先量化再定位，肉眼判断会被严重误导。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "WindowManagerService",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screenrecord --time-limit 10 --bit-rate 20000000 /data/local/tmp/flash.mp4",
+          "adb shell dumpsys SurfaceFlinger > sf_before.txt",
+          "adb shell dumpsys SurfaceFlinger > sf_after.txt"
+        ],
+        "expect": [
+          "转场空窗",
+          "Surface 重建"
+        ],
+        "goal": "学完你能解释闪黑的三种典型成因（转场空窗、Surface 重建、分辨率/模式切换）；能判断一次闪黑属于哪一类；知道对应的修复方向分别是重叠、复用、还是预热。"
+      }
     },
     {
       "id": "s5-13",
@@ -3359,11 +3615,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：它也是一个窗口。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：壁纸窗口的层级固定在应用窗口之下。所以任何全屏不透明界面都会让它「消失」，这不是壁纸挂了，是被盖住了。\n\n合上笔记自测：确认壁纸窗口是否存在 之后系统里多了什么？确认可见性与裁剪 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：它也是一个窗口。\n\n一句话记住：壁纸窗口的层级固定在应用窗口之下。所以任何全屏不透明界面都会让它「消失」，这不是壁纸挂了，是被盖住了。\n\n合上笔记自测：确认壁纸窗口是否存在 之后系统里多了什么？确认可见性与裁剪 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「闪黑：一瞬间的黑，藏着整条链路的时序问题（两讲合并）」，往下交「壁纸窗口的移除：为什么会「留一块黑」」。\n\n真实场景：很多人以为壁纸是桌面的一部分，其实它是一个独立的系统窗口，有自己的 Token、自己的 Surface、自己的层级位置——比所有应用窗口都低。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「闪黑：一瞬间的黑，藏着整条链路的时序问题（两讲合并）」，往下交「壁纸窗口的移除：为什么会「留一块黑」」。\n\n真实场景：很多人以为壁纸是桌面的一部分，其实它是一个独立的系统窗口，有自己的 Token、自己的 Surface、自己的层级位置——比所有应用窗口都低。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3427,7 +3683,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「定位壁纸窗口」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 找壁纸窗口及其层级\nadb shell dumpsys window windows | grep -B3 -A12 -i wallpaper\n\n# 看壁纸的可见区域与偏移（WallpaperController 的计算结果）\nadb shell dumpsys window | grep -iA10 \"mWallpaperController\"\n\n# SF 侧确认壁纸图层有没有内容\nadb shell dumpsys SurfaceFlinger --list | grep -i wallpaper\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：不同版本对壁纸的 dump 支持差异较大，dumpsys wallpaper 不一定存在，找不到就退回看层级树。"
+          "p": "这一段是「定位壁纸窗口」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 找壁纸窗口及其层级\nadb shell dumpsys window windows | grep -B3 -A12 -i wallpaper\n\n# 看壁纸的可见区域与偏移（WallpaperController 的计算结果）\nadb shell dumpsys window | grep -iA10 \"mWallpaperController\"\n\n# SF 侧确认壁纸图层有没有内容\nadb shell dumpsys SurfaceFlinger --list | grep -i wallpaper\n```\n\n原书对这一段的提醒：不同版本对壁纸的 dump 支持差异较大，dumpsys wallpaper 不一定存在，找不到就退回看层级树。"
         },
         {
           "h": "压成一张对照表",
@@ -3441,7 +3697,29 @@
           "h": "一句话带走",
           "p": "1. 壁纸是独立窗口，层级在所有应用之下。\n\n2. 位置问题归 WMS，内容问题归 WallpaperService。\n\n3. 背景要不要跨界面常驻，决定你用不用壁纸窗口。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "WindowManagerService",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -B3 -A12 -i wallpaper",
+          "adb shell dumpsys window | grep -iA10 \"mWallpaperController\"",
+          "adb shell dumpsys SurfaceFlinger --list | grep -i wallpaper"
+        ],
+        "expect": [
+          "TYPE_WALLPAPER",
+          "WallpaperService"
+        ],
+        "goal": "学完你能说清壁纸窗口的归属与层级位置；能判断「背景不动了」是壁纸窗口没加、被裁剪、还是被上层不透明窗口盖住；知道壁纸的 add 与 relayout 与普通窗口的差异。"
+      }
     },
     {
       "id": "s5-14",
@@ -3595,11 +3873,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么会「留一块黑」。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：黑块的根源是「背景层空了」。屏幕上任何半透明或透明的区域，最终合成时都要有个底色，没有壁纸时底色就是黑。\n\n合上笔记自测：确认黑块范围 之后系统里多了什么？对齐移除与新加的时间 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么会「留一块黑」。\n\n一句话记住：黑块的根源是「背景层空了」。屏幕上任何半透明或透明的区域，最终合成时都要有个底色，没有壁纸时底色就是黑。\n\n合上笔记自测：确认黑块范围 之后系统里多了什么？对齐移除与新加的时间 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「壁纸窗口：它也是一个窗口」，往下交「闪黑分析工具：从猜变成测（两讲合并）」。\n\n真实场景：壁纸窗口被移除时，如果上层还没准备好不透明内容，屏幕上就会露出「没有背景」的那一层——车机上通常表现为一块纯黑。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「壁纸窗口：它也是一个窗口」，往下交「闪黑分析工具：从猜变成测（两讲合并）」。\n\n真实场景：壁纸窗口被移除时，如果上层还没准备好不透明内容，屏幕上就会露出「没有背景」的那一层——车机上通常表现为一块纯黑。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3663,7 +3941,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认壁纸是「被移除」还是「被遮挡」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 壁纸窗口还在不在\nadb shell dumpsys window windows | grep -i wallpaper\n\n# 被遮挡？看上层窗口是否声明不透明\nadb shell dumpsys window windows | grep -E \"Window #|mAttrs|opaque|format\" | grep -B2 -A2 你的包名\n\n# 壁纸服务状态\nadb shell dumpsys wallpaper | head -30\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：若 grep 不到任何 wallpaper 记录，通常说明该项目根本没有启用壁纸服务，背景由桌面自己绘制。"
+          "p": "这一段是「确认壁纸是「被移除」还是「被遮挡」」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 壁纸窗口还在不在\nadb shell dumpsys window windows | grep -i wallpaper\n\n# 被遮挡？看上层窗口是否声明不透明\nadb shell dumpsys window windows | grep -E \"Window #|mAttrs|opaque|format\" | grep -B2 -A2 你的包名\n\n# 壁纸服务状态\nadb shell dumpsys wallpaper | head -30\n```\n\n原书对这一段的提醒：若 grep 不到任何 wallpaper 记录，通常说明该项目根本没有启用壁纸服务，背景由桌面自己绘制。"
         },
         {
           "h": "压成一张对照表",
@@ -3677,7 +3955,29 @@
           "h": "一句话带走",
           "p": "1. 黑块的根源是背景层空了，不是合成出错。\n\n2. 壁纸替换必须「先加后删」。\n\n3. 看到黑块说明上层有透明区域，这本身值得检查。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "WindowManagerService",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -i wallpaper",
+          "adb shell dumpsys window windows | grep -E \"Window #|mAttrs|opaque|format\" | grep -B2 -A2 你的包名",
+          "adb shell dumpsys wallpaper | head -30"
+        ],
+        "expect": [
+          "移除时序",
+          "背景缺失"
+        ],
+        "goal": "学完你能解释「移除壁纸后出现黑块」的机制；能判断黑块是背景缺失还是图层未合成；知道正确的替换顺序（先加后删）。"
+      }
     },
     {
       "id": "s5-15",
@@ -3837,11 +4137,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从猜变成测（两讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：量化的第一原则是「指标固定」。黑帧阈值、采样帧率、判断区域一旦定下就不能改，否则前后数据没有可比性。\n\n合上笔记自测：固定采集条件 之后系统里多了什么？逐帧判定 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从猜变成测（两讲合并）。\n\n一句话记住：量化的第一原则是「指标固定」。黑帧阈值、采样帧率、判断区域一旦定下就不能改，否则前后数据没有可比性。\n\n合上笔记自测：固定采集条件 之后系统里多了什么？逐帧判定 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「壁纸窗口的移除：为什么会「留一块黑」」，往下交「闪黑修复：三条真正有效的改法（两讲合并）」。\n\n真实场景：分析闪黑最怕的是「凭感觉」。感觉这次比上次好一点，感觉这个改动有效——这些都不能作为结论。工具的意义是把 200ms 的黑屏量成 6 帧，把修复效果量成 2 帧。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「壁纸窗口的移除：为什么会「留一块黑」」，往下交「闪黑修复：三条真正有效的改法（两讲合并）」。\n\n真实场景：分析闪黑最怕的是「凭感觉」。感觉这次比上次好一点，感觉这个改动有效——这些都不能作为结论。工具的意义是把 200ms 的黑屏量成 6 帧，把修复效果量成 2 帧。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -3905,7 +4205,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「录屏 + 逐帧亮度判定（最小实现）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 录屏（帧率越高越准，设备支持的话用 120fps）\nadb shell screenrecord --time-limit 8 --bit-rate 30000000 /data/local/tmp/flash.mp4\nadb pull /data/local/tmp/flash.mp4 .\n\n# 2) 拆帧（需要 ffmpeg）\nffmpeg -i flash.mp4 -vsync 0 frames/f_%04d.png\n\n# 3) 统计每帧平均亮度，标出黑帧（阈值按你的屏幕固定，比如 12）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 3 步需要真实像素亮度，可用 ffmpeg 的 signalstats 或先在电脑上批量算好写进 luma.json；上面的脚本只做区间合并部分。"
+          "p": "这一段是「录屏 + 逐帧亮度判定（最小实现）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 录屏（帧率越高越准，设备支持的话用 120fps）\nadb shell screenrecord --time-limit 8 --bit-rate 30000000 /data/local/tmp/flash.mp4\nadb pull /data/local/tmp/flash.mp4 .\n\n# 2) 拆帧（需要 ffmpeg）\nffmpeg -i flash.mp4 -vsync 0 frames/f_%04d.png\n\n# 3) 统计每帧平均亮度，标出黑帧（阈值按你的屏幕固定，比如 12）\n```\n\n原书对这一段的提醒：第 3 步需要真实像素亮度，可用 ffmpeg 的 signalstats 或先在电脑上批量算好写进 luma.json；上面的脚本只做区间合并部分。"
         },
         {
           "h": "压成一张对照表",
@@ -3919,7 +4219,28 @@
           "h": "一句话带走",
           "p": "1. 闪黑要量化成「帧数 + 毫秒」，感觉不算数。\n\n2. 阈值、帧率、区域必须固定，否则数据不可比。\n\n3. 量化之后还要对齐日志，否则找不到根因。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "WindowManagerService",
+          "SurfaceFlinger",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screenrecord --time-limit 8 --bit-rate 30000000 /data/local/tmp/flash.mp4",
+          "adb pull /data/local/tmp/flash.mp4 ."
+        ],
+        "expect": [
+          "逐帧分析",
+          "时间对齐"
+        ],
+        "goal": "学完你能搭建一套最小可用的闪黑量化流程：录屏、逐帧判定黑帧、对齐日志时间轴；能给出「黑帧数 / 持续毫秒」这两个可比较的指标，并据此判断改动是否真的有效。"
+      }
     },
     {
       "id": "s5-16",
@@ -4079,11 +4400,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：三条真正有效的改法（两讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：三条改法的优先级是：重叠 > 预热 > 兜底。重叠最直接、代价可控；预热效果好但要提前准备资源；兜底只是掩盖，不解决根因。\n\n合上笔记自测：先确定空窗在哪 之后系统里多了什么？重叠不够时上预热 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：三条真正有效的改法（两讲合并）。\n\n一句话记住：三条改法的优先级是：重叠 > 预热 > 兜底。重叠最直接、代价可控；预热效果好但要提前准备资源；兜底只是掩盖，不解决根因。\n\n合上笔记自测：先确定空窗在哪 之后系统里多了什么？重叠不够时上预热 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「闪黑分析工具：从猜变成测（两讲合并）」，往下交「闪黑经验总结：能复用的判断与套路」。\n\n真实场景：修闪黑不是让黑的那一帧变短，而是让那个间隙根本不存在。方向错了，改十版也白改。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「闪黑分析工具：从猜变成测（两讲合并）」，往下交「闪黑经验总结：能复用的判断与套路」。\n\n真实场景：修闪黑不是让黑的那一帧变短，而是让那个间隙根本不存在。方向错了，改十版也白改。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -4161,7 +4482,17 @@
           "h": "一句话带走",
           "p": "1. 改法优先级：重叠 > 预热 > 兜底。\n\n2. 控制旧窗口的消失时机，比控制新窗口的出现时机更容易。\n\n3. 任何修复都必须用同一套指标复测。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "WindowManagerService",
+          "SurfaceFlinger",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s5-17",
@@ -4316,11 +4647,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：能复用的判断与套路。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：按「触发场景」分类是最有效的第一步。切换界面时闪、进出倒车时闪、开机第一次闪、随机闪——这四类对应的成因几乎没有重叠。\n\n合上笔记自测：先问触发场景 之后系统里多了什么？再问黑的是哪块 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：能复用的判断与套路。\n\n一句话记住：按「触发场景」分类是最有效的第一步。切换界面时闪、进出倒车时闪、开机第一次闪、随机闪——这四类对应的成因几乎没有重叠。\n\n合上笔记自测：先问触发场景 之后系统里多了什么？再问黑的是哪块 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「闪黑修复：三条真正有效的改法（两讲合并）」，往下交「车机开发中的日志方法：抓得准比抓得多重要」。\n\n真实场景：同一个问题修过三次之后，你该沉淀的不是那三次的代码，而是「下次遇到同类现象，三步内能判断出方向」的判断力。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「闪黑修复：三条真正有效的改法（两讲合并）」，往下交「车机开发中的日志方法：抓得准比抓得多重要」。\n\n真实场景：同一个问题修过三次之后，你该沉淀的不是那三次的代码，而是「下次遇到同类现象，三步内能判断出方向」的判断力。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -4384,7 +4715,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把判断表写成可查的清单」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 闪黑判断表（按现象快速定位）\n\n## 一、切换界面时闪\n#  1~2 帧   → 可见性切换抖动，查旧窗口隐藏时机\n#  5~10 帧  → 转场空窗，查新窗口首帧是否已就绪\n#  >200ms   → Surface 重建，查是否有尺寸/格式变化\n\n## 二、进出倒车闪\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这张表要按自己项目的实际成因调整。表格的价值在于「先分类再验证」，而不是照抄结论。"
+          "p": "这一段是「把判断表写成可查的清单」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 闪黑判断表（按现象快速定位）\n\n## 一、切换界面时闪\n#  1~2 帧   → 可见性切换抖动，查旧窗口隐藏时机\n#  5~10 帧  → 转场空窗，查新窗口首帧是否已就绪\n#  >200ms   → Surface 重建，查是否有尺寸/格式变化\n\n## 二、进出倒车闪\n```\n\n原书对这一段的提醒：这张表要按自己项目的实际成因调整。表格的价值在于「先分类再验证」，而不是照抄结论。"
         },
         {
           "h": "压成一张对照表",
@@ -4398,7 +4729,17 @@
           "h": "一句话带走",
           "p": "1. 闪黑分诊三维度：场景、时长、范围。\n\n2. 场景是最快的分诊维度，能砍掉大部分排查范围。\n\n3. 判断表要写下来，否则团队会重复踩坑。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceFlinger",
+          "WindowManagerService",
+          "SurfaceControl"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s5-18",
@@ -4557,11 +4898,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：抓得准比抓得多重要。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：先有假设再抓日志。没有假设时抓全量，等于把问题丢给未来的自己。假设可以错，但必须有，它决定了过滤条件。\n\n合上笔记自测：把现象转成时间点 之后系统里多了什么？抓窄时间窗 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：抓得准比抓得多重要。\n\n一句话记住：先有假设再抓日志。没有假设时抓全量，等于把问题丢给未来的自己。假设可以错，但必须有，它决定了过滤条件。\n\n合上笔记自测：把现象转成时间点 之后系统里多了什么？抓窄时间窗 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「闪黑经验总结：能复用的判断与套路」，往下交「窗口动画源码：一个窗口是怎么动起来的（五讲合并）」。\n\n真实场景：车机日志动辄几十万行，关键信息淹没在里面。真正的能力不是抓到全部日志，而是知道「这个问题只需要看哪三行」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「闪黑经验总结：能复用的判断与套路」，往下交「窗口动画源码：一个窗口是怎么动起来的（五讲合并）」。\n\n真实场景：车机日志动辄几十万行，关键信息淹没在里面。真正的能力不是抓到全部日志，而是知道「这个问题只需要看哪三行」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -4625,7 +4966,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「按问题类型选择抓法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 窗口加不上 / 层级不对\nadb logcat -d -b system -t 2000 | grep -iE \"WindowManager|addWindow|BadToken\"\n\n# 合成 / 闪黑 / 卡顿\nadb logcat -d -t 3000 | grep -iE \"SurfaceFlinger|BufferQueue|vsync\"\n\n# 输入无响应 / ANR\nadb logcat -d -t 3000 | grep -iE \"ANR in|Input dispatching timed out\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：awk 的时间比较依赖 logcat -v time 的格式，不同版本字段位置可能有差异，先看一眼输出再调。"
+          "p": "这一段是「按问题类型选择抓法」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 窗口加不上 / 层级不对\nadb logcat -d -b system -t 2000 | grep -iE \"WindowManager|addWindow|BadToken\"\n\n# 合成 / 闪黑 / 卡顿\nadb logcat -d -t 3000 | grep -iE \"SurfaceFlinger|BufferQueue|vsync\"\n\n# 输入无响应 / ANR\nadb logcat -d -t 3000 | grep -iE \"ANR in|Input dispatching timed out\"\n```\n\n原书对这一段的提醒：awk 的时间比较依赖 logcat -v time 的格式，不同版本字段位置可能有差异，先看一眼输出再调。"
         },
         {
           "h": "压成一张对照表",
@@ -4639,7 +4980,29 @@
           "h": "一句话带走",
           "p": "1. 先有假设再抓日志，假设决定过滤条件。\n\n2. WMS 相关的问题优先看 system 缓冲区。\n\n3. 时间窗围绕现象发生时刻，越窄越好用。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "logd",
+          "PropertyService",
+          "installd"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d -b system -t 2000 | grep -iE \"WindowManager|addWindow|BadToken\"",
+          "adb logcat -d -t 3000 | grep -iE \"SurfaceFlinger|BufferQueue|vsync\"",
+          "adb logcat -d -t 3000 | grep -iE \"ANR in|Input dispatching timed out\""
+        ],
+        "expect": [
+          "日志缓冲区",
+          "时间窗"
+        ],
+        "goal": "学完你能根据问题类型选择正确的日志缓冲区与过滤条件；能估算「这个问题需要多宽的时间窗」；知道车机上哪些日志受权限限制、怎么绕过。"
+      }
     },
     {
       "id": "s5-19",
@@ -4802,11 +5165,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一个窗口是怎么动起来的（五讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：窗口动画的本质是「每帧改一次图层属性」。位置、缩放、透明度都是 SurfaceControl 的属性，由 Transaction 提交给 SF。\n\n合上笔记自测：动画从哪来 之后系统里多了什么？每帧推进 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一个窗口是怎么动起来的（五讲合并）。\n\n一句话记住：窗口动画的本质是「每帧改一次图层属性」。位置、缩放、透明度都是 SurfaceControl 的属性，由 Transaction 提交给 SF。\n\n合上笔记自测：动画从哪来 之后系统里多了什么？每帧推进 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「车机开发中的日志方法：抓得准比抓得多重要」，往下交「Activity 启动：App 层是怎么跨进程发起…」。\n\n真实场景：窗口动画不是「View 在动」，而是「WMS 每帧给 SurfaceFlinger 发一次新的位置与变换」。View 完全没变，动的是图层。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「车机开发中的日志方法：抓得准比抓得多重要」，往下交「Activity 启动：App 层是怎么跨进程发起…」。\n\n真实场景：窗口动画不是「View 在动」，而是「WMS 每帧给 SurfaceFlinger 发一次新的位置与变换」。View 完全没变，动的是图层。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -4870,7 +5233,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看动画有没有在跑、跑得顺不顺」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 看当前正在进行的窗口动画\nadb shell dumpsys window animations\n\n# 看动画相关的 SurfaceControl 与 Transaction\nadb shell dumpsys SurfaceFlinger | grep -iE \"animation|leash|transaction\" | head -30\n\n# 关掉所有动画（对比问题是否由动画引起，最快的判定手段）\nadb shell settings put global window_animation_scale 0\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：把三个 scale 设为 0 是判断「问题是否与动画有关」最快的开关，比读源码快得多。"
+          "p": "这一段是「看动画有没有在跑、跑得顺不顺」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 看当前正在进行的窗口动画\nadb shell dumpsys window animations\n\n# 看动画相关的 SurfaceControl 与 Transaction\nadb shell dumpsys SurfaceFlinger | grep -iE \"animation|leash|transaction\" | head -30\n\n# 关掉所有动画（对比问题是否由动画引起，最快的判定手段）\nadb shell settings put global window_animation_scale 0\n```\n\n原书对这一段的提醒：把三个 scale 设为 0 是判断「问题是否与动画有关」最快的开关，比读源码快得多。"
         },
         {
           "h": "压成一张对照表",
@@ -4884,7 +5247,29 @@
           "h": "一句话带走",
           "p": "1. 窗口动画是图层在动，不是 View 在动。\n\n2. 驱动在 WMS，每个 vsync 一次 Transaction 提交。\n\n3. Leash 让动画期间无需重新布局，结束后必须正确合并。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SurfaceControl",
+          "SurfaceFlinger",
+          "TransitionController"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window animations",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"animation|leash|transaction\" | head -30",
+          "adb shell settings put global window_animation_scale 0"
+        ],
+        "expect": [
+          "WindowAnimator",
+          "SurfaceAnimator"
+        ],
+        "goal": "学完你能说清窗口动画的驱动链路：动画对象怎么创建、谁在每帧推进、变换怎么下发到 SurfaceFlinger；能判断一个动画问题出在动画定义、驱动时机、还是合成阶段。"
+      }
     },
     {
       "id": "s5-20",
@@ -5043,11 +5428,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：App 层是怎么跨进程发起请求的。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：startActivity 的第一段是「申请」：App 通过 Binder 把 Intent、调用者信息交给 ATMS。这一段是同步调用，App 会阻塞等待结果。\n\n合上笔记自测：App 侧发起 之后系统里多了什么？决定进程 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：App 层是怎么跨进程发起请求的。\n\n一句话记住：startActivity 的第一段是「申请」：App 通过 Binder 把 Intent、调用者信息交给 ATMS。这一段是同步调用，App 会阻塞等待结果。\n\n合上笔记自测：App 侧发起 之后系统里多了什么？决定进程 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「窗口动画源码：一个窗口是怎么动起来的（五讲合并）」，往下交「Activity 启动源码：ATMS 里的三道决策…」。\n\n真实场景：startActivity 看起来是一行代码，实际是两次跨进程：先进 system_server 审批，再被 system_server 反向调用回 App 进程去真正启动。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「窗口动画源码：一个窗口是怎么动起来的（五讲合并）」，往下交「Activity 启动源码：ATMS 里的三道决策…」。\n\n真实场景：startActivity 看起来是一行代码，实际是两次跨进程：先进 system_server 审批，再被 system_server 反向调用回 App 进程去真正启动。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -5111,7 +5496,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「定位启动耗时分在哪一段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 系统侧的启动耗时（关键：看 TotalTime 与 WaitTime）\nadb logcat -d | grep -E \"Displayed|ActivityTaskManager.*START|Start proc\"\n\n# 应用侧各阶段耗时\nadb logcat -d | grep -E \"ActivityManager: Start proc|onCreate|onResume\"\n\n# 冷启动 vs 热启动对比：先杀掉进程再启动\nadb shell am force-stop 你的包名\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：am start -W 是最省事的启动耗时测量方式，但只测到首帧，不含用户感知的完整可见时间。"
+          "p": "这一段是「定位启动耗时分在哪一段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 系统侧的启动耗时（关键：看 TotalTime 与 WaitTime）\nadb logcat -d | grep -E \"Displayed|ActivityTaskManager.*START|Start proc\"\n\n# 应用侧各阶段耗时\nadb logcat -d | grep -E \"ActivityManager: Start proc|onCreate|onResume\"\n\n# 冷启动 vs 热启动对比：先杀掉进程再启动\nadb shell am force-stop 你的包名\n```\n\n原书对这一段的提醒：am start -W 是最省事的启动耗时测量方式，但只测到首帧，不含用户感知的完整可见时间。"
         },
         {
           "h": "压成一张对照表",
@@ -5125,7 +5510,29 @@
           "h": "一句话带走",
           "p": "1. 启动是两次跨进程：先进系统审批，再被系统反向调度回来。\n\n2. 冷热启动的差异主要来自进程是否需要新建。\n\n3. TotalTime 看启动，WaitTime 看调用方，两者差值有信息量。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Instrumentation",
+          "Task",
+          "ActivityTaskManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -E \"Displayed|ActivityTaskManager.*START|Start proc\"",
+          "adb logcat -d | grep -E \"ActivityManager: Start proc|onCreate|onResume\"",
+          "adb shell am force-stop 你的包名"
+        ],
+        "expect": [
+          "Instrumentation",
+          "ATMS"
+        ],
+        "goal": "学完你能画出 startActivity 的完整调用链：App → Binder → ATMS → 反向 Binder → App；能说清每一段的责任方；能判断启动慢卡在哪一段。"
+      }
     },
     {
       "id": "s5-21",
@@ -5286,11 +5693,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：ATMS 里的三道决策（三讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：任务栈的选择优先于实例复用。ATMS 先根据调用者、Intent flags、Activity 的 taskAffinity 决定目标 Task，再在这个 Task 里找有没有可复用的实例。顺序反了就会得出错误结论。\n\n合上笔记自测：校验与解析 之后系统里多了什么？判断实例复用 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：ATMS 里的三道决策（三讲合并）。\n\n一句话记住：任务栈的选择优先于实例复用。ATMS 先根据调用者、Intent flags、Activity 的 taskAffinity 决定目标 Task，再在这个 Task 里找有没有可复用的实例。顺序反了就会得出错误结论。\n\n合上笔记自测：校验与解析 之后系统里多了什么？判断实例复用 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Activity 启动：App 层是怎么跨进程发起…」，往下交「Activity 暂停：窗口从可见到不可见的那一步」。\n\n真实场景：启动请求进了 system_server 之后，ATMS 要回答三个问题：放在哪个任务栈、要不要新建实例、先暂停谁。三个问题的答案决定了你看到的一切启动行为。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Activity 启动：App 层是怎么跨进程发起…」，往下交「Activity 暂停：窗口从可见到不可见的那一步」。\n\n真实场景：启动请求进了 system_server 之后，ATMS 要回答三个问题：放在哪个任务栈、要不要新建实例、先暂停谁。三个问题的答案决定了你看到的一切启动行为。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -5354,7 +5761,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看 ATMS 的决策过程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 启动链路的系统日志（含任务栈与复用判断）\nadb logcat -d | grep -E \"ActivityTaskManager|ActivityStarter|START u0\" | tail -40\n\n# 看当前所有任务栈\nadb shell dumpsys activity activities | grep -E \"Task\\{|Hist #|mResumedActivity\"\n\n# 看某个 Activity 的 launchMode 配置\nadb shell dumpsys package 你的包名 | grep -A3 \"Activity\"  | head -30\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：dumpsys activity activities 输出很长，先 grep Task 与 Hist 两级，能快速看清栈结构。"
+          "p": "这一段是「看 ATMS 的决策过程」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 启动链路的系统日志（含任务栈与复用判断）\nadb logcat -d | grep -E \"ActivityTaskManager|ActivityStarter|START u0\" | tail -40\n\n# 看当前所有任务栈\nadb shell dumpsys activity activities | grep -E \"Task\\{|Hist #|mResumedActivity\"\n\n# 看某个 Activity 的 launchMode 配置\nadb shell dumpsys package 你的包名 | grep -A3 \"Activity\"  | head -30\n```\n\n原书对这一段的提醒：dumpsys activity activities 输出很长，先 grep Task 与 Hist 两级，能快速看清栈结构。"
         },
         {
           "h": "压成一张对照表",
@@ -5368,7 +5775,29 @@
           "h": "一句话带走",
           "p": "1. ATMS 三个决策：放哪个栈、是否复用、先暂停谁。\n\n2. 栈优先于复用，flags 与 launchMode 会互相覆盖。\n\n3. pause 是串行阻塞点，它慢整个启动就慢。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Task",
+          "ActivityTaskManagerService",
+          "ActivityThread"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -E \"ActivityTaskManager|ActivityStarter|START u0\" | tail -40",
+          "adb shell dumpsys activity activities | grep -E \"Task\\{|Hist #|mResumedActivity\"",
+          "adb shell dumpsys package 你的包名 | grep -A3 \"Activity\"  | head -30"
+        ],
+        "expect": [
+          "ActivityStarter",
+          "Task"
+        ],
+        "goal": "学完你能说清 ATMS 在启动过程中的三个关键决策点及其依据；能根据 launchMode、Intent flags、任务栈状态预测最终行为；能解释「为什么返回时回到了首页」。"
+      }
     },
     {
       "id": "s5-22",
@@ -5527,11 +5956,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：窗口从可见到不可见的那一步。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：onPause 期间窗口通常仍然可见。所以主线程被阻塞时，用户看到的是「画面冻住」，而不是「界面已经走了所以无所谓」。这是 onPause 里不能做重活的根本原因。\n\n合上笔记自测：ATMS 发出 pause 指令 之后系统里多了什么？窗口状态调整 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：窗口从可见到不可见的那一步。\n\n一句话记住：onPause 期间窗口通常仍然可见。所以主线程被阻塞时，用户看到的是「画面冻住」，而不是「界面已经走了所以无所谓」。这是 onPause 里不能做重活的根本原因。\n\n合上笔记自测：ATMS 发出 pause 指令 之后系统里多了什么？窗口状态调整 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Activity 启动源码：ATMS 里的三道决策…」，往下交「resume：新窗口什么时候真正出现在用户面前」。\n\n真实场景：onPause 不只是个生命周期回调，它同时是窗口可见性的转折点。新旧界面的视觉衔接、输入焦点的转移，都发生在这个阶段。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Activity 启动源码：ATMS 里的三道决策…」，往下交「resume：新窗口什么时候真正出现在用户面前」。\n\n真实场景：onPause 不只是个生命周期回调，它同时是窗口可见性的转折点。新旧界面的视觉衔接、输入焦点的转移，都发生在这个阶段。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -5595,7 +6024,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认卡顿是否发生在 onPause」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 在应用里打点：onPause 前后各一条日志\n# Log.d(\"PAUSE\", \"enter ${System.currentTimeMillis()}\")\n# Log.d(\"PAUSE\", \"exit  ${System.currentTimeMillis()}\")\n\n# 抓系统侧的 pause 调度\nadb logcat -d | grep -E \"ActivityTaskManager.*pause|onPause|PAUSE\" | tail -20\n\n# 看窗口在这段时间的可见性\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：atrace 需要 root 或工程版；普通设备可以用 Systrace/Perfetto 的抓取代替。"
+          "p": "这一段是「确认卡顿是否发生在 onPause」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 在应用里打点：onPause 前后各一条日志\n# Log.d(\"PAUSE\", \"enter ${System.currentTimeMillis()}\")\n# Log.d(\"PAUSE\", \"exit  ${System.currentTimeMillis()}\")\n\n# 抓系统侧的 pause 调度\nadb logcat -d | grep -E \"ActivityTaskManager.*pause|onPause|PAUSE\" | tail -20\n\n# 看窗口在这段时间的可见性\n```\n\n原书对这一段的提醒：atrace 需要 root 或工程版；普通设备可以用 Systrace/Perfetto 的抓取代替。"
         },
         {
           "h": "压成一张对照表",
@@ -5609,7 +6038,29 @@
           "h": "一句话带走",
           "p": "1. onPause 期间窗口仍然可见，不能在这里做重活。\n\n2. pause 是启动链路的串行阻塞点。\n\n3. 持久化放 onStop，硬件释放要非阻塞。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ActivityTaskManagerService",
+          "ActivityThread",
+          "ActivityRecord"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -E \"ActivityTaskManager.*pause|onPause|PAUSE\" | tail -20",
+          "adb logcat -d | grep -iE \"SurfaceFlinger.*visible|WindowManager.*visibility\" | tail -20",
+          "adb shell atrace -t 5 view wm am > /data/local/tmp/trace.txt"
+        ],
+        "expect": [
+          "onPause",
+          "onStop"
+        ],
+        "goal": "学完你能说清 pause 期间窗口状态的变化；能判断卡顿是发生在「还可见」的阶段还是「已不可见」的阶段；知道哪些工作该放在 onPause、哪些必须推迟到 onStop。"
+      }
     },
     {
       "id": "s5-23",
@@ -5768,11 +6219,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：新窗口什么时候真正出现在用户面前。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：onResume 与首帧之间有一段真空。系统为了填补它，会显示启动窗口（SplashScreen）。所以用户看到的第一眼往往是占位图，不是你的界面。\n\n合上笔记自测：ATMS 调度 resume 之后系统里多了什么？窗口添加与布局 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：新窗口什么时候真正出现在用户面前。\n\n一句话记住：onResume 与首帧之间有一段真空。系统为了填补它，会显示启动窗口（SplashScreen）。所以用户看到的第一眼往往是占位图，不是你的界面。\n\n合上笔记自测：ATMS 调度 resume 之后系统里多了什么？窗口添加与布局 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Activity 暂停：窗口从可见到不可见的那一步」，往下交「SplashScreen：冷启动那块占位画面（五讲…」。\n\n真实场景：onResume 返回不代表用户已经看到界面。真正决定「什么时候看到」的是首帧绘制完成并合成上屏的那一刻，两者之间可能差好几百毫秒。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Activity 暂停：窗口从可见到不可见的那一步」，往下交「SplashScreen：冷启动那块占位画面（五讲…」。\n\n真实场景：onResume 返回不代表用户已经看到界面。真正决定「什么时候看到」的是首帧绘制完成并合成上屏的那一刻，两者之间可能差好几百毫秒。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -5836,7 +6287,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「区分 onResume 与首帧时刻」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 系统的启动完成标记（真正上屏的时刻）\nadb logcat -d | grep -E \"Displayed\" | tail -10\n\n# 应用侧生命周期时间点\nadb logcat -d | grep -E \"onCreate|onStart|onResume\" | tail -20\n\n# 精确测量（含 TotalTime / WaitTime）\nadb shell am start -W 你的包名/.MainActivity\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：Displayed 日志里的 TotalTime 与 am start -W 的 TotalTime 口径基本一致，可互相印证。"
+          "p": "这一段是「区分 onResume 与首帧时刻」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 系统的启动完成标记（真正上屏的时刻）\nadb logcat -d | grep -E \"Displayed\" | tail -10\n\n# 应用侧生命周期时间点\nadb logcat -d | grep -E \"onCreate|onStart|onResume\" | tail -20\n\n# 精确测量（含 TotalTime / WaitTime）\nadb shell am start -W 你的包名/.MainActivity\n```\n\n原书对这一段的提醒：Displayed 日志里的 TotalTime 与 am start -W 的 TotalTime 口径基本一致，可互相印证。"
         },
         {
           "h": "压成一张对照表",
@@ -5850,7 +6301,29 @@
           "h": "一句话带走",
           "p": "1. onResume ≠ 用户看到，中间还有绘制与合成。\n\n2. Displayed 才是启动完成的判定点。\n\n3. 首帧优化看布局层级、首屏计算、主线程解码。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ActivityTaskManagerService",
+          "ActivityThread",
+          "ActivityRecord"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -E \"Displayed\" | tail -10",
+          "adb logcat -d | grep -E \"onCreate|onStart|onResume\" | tail -20",
+          "adb shell am start -W 你的包名/.MainActivity"
+        ],
+        "expect": [
+          "onResume",
+          "首帧"
+        ],
+        "goal": "学完你能区分「生命周期到哪」与「画面到哪」；能判断启动慢是卡在 onResume 逻辑还是卡在首帧绘制；知道如何用系统日志确认首帧时刻。"
+      }
     },
     {
       "id": "s5-24",
@@ -6013,11 +6486,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：冷启动那块占位画面（五讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：启动窗口的显示时长完全取决于首帧何时就绪。它不会「多停留」，只会「等太久」。所以抱怨启动画面久，本质是抱怨首帧慢。\n\n合上笔记自测：确定启动画面的视觉来源 之后系统里多了什么？测量真实停留时长 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：冷启动那块占位画面（五讲合并）。\n\n一句话记住：启动窗口的显示时长完全取决于首帧何时就绪。它不会「多停留」，只会「等太久」。所以抱怨启动画面久，本质是抱怨首帧慢。\n\n合上笔记自测：确定启动画面的视觉来源 之后系统里多了什么？测量真实停留时长 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「resume：新窗口什么时候真正出现在用户面前」，往下交「应用切换动画：转场是谁在编排（四讲合并）」。\n\n真实场景：冷启动时那块带图标的画面，不是你的应用画的，是系统在你还没准备好之前替你撑场面的。它的存在感越强，说明你的首帧越慢。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「resume：新窗口什么时候真正出现在用户面前」，往下交「应用切换动画：转场是谁在编排（四讲合并）」。\n\n真实场景：冷启动时那块带图标的画面，不是你的应用画的，是系统在你还没准备好之前替你撑场面的。它的存在感越强，说明你的首帧越慢。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -6081,7 +6554,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「测量与定制启动画面」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 测启动画面停留时长\nadb logcat -d | grep -E \"Displayed|SplashScreen\"\n\n# 2) 看启动窗口的存在与退出\nadb shell dumpsys window windows | grep -iE \"Splash|starting|StartingWindow\"\n\n# 3) 定制启动画面视觉（主题里设 windowBackground）\n# <style name=\"AppTheme\" parent=\"...\">\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：Android 12+ 的 windowSplashScreenBackground 属性需要对应 API 版本；低版本仍用 windowBackground。"
+          "p": "这一段是「测量与定制启动画面」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 测启动画面停留时长\nadb logcat -d | grep -E \"Displayed|SplashScreen\"\n\n# 2) 看启动窗口的存在与退出\nadb shell dumpsys window windows | grep -iE \"Splash|starting|StartingWindow\"\n\n# 3) 定制启动画面视觉（主题里设 windowBackground）\n# <style name=\"AppTheme\" parent=\"...\">\n```\n\n原书对这一段的提醒：Android 12+ 的 windowSplashScreenBackground 属性需要对应 API 版本；低版本仍用 windowBackground。"
         },
         {
           "h": "压成一张对照表",
@@ -6095,7 +6568,29 @@
           "h": "一句话带走",
           "p": "1. 启动画面由首帧驱动，它久说明首帧慢。\n\n2. 定制目标是衔接，不是好看。\n\n3. 要它多停留，代价是用户真的多等。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "TransitionController",
+          "WindowManagerService",
+          "SurfaceFlinger"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -E \"Displayed|SplashScreen\"",
+          "adb shell dumpsys window windows | grep -iE \"Splash|starting|StartingWindow\"",
+          "adb shell am start -W 你的包名/.MainActivity"
+        ],
+        "expect": [
+          "SplashScreen",
+          "windowBackground"
+        ],
+        "goal": "学完你能说清 SplashScreen 的显示时机与退出条件；能定制启动画面让它与首屏衔接；能判断「启动画面停留过久」是首帧慢还是启动窗口没有正确退出。"
+      }
     },
     {
       "id": "s5-25",
@@ -6257,11 +6752,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：转场是谁在编排（四讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：转场的核心是「一起提交，一起动画」。多个窗口的状态变化被收集成一个事务，统一做动画，这样才不会出现一个已经到位另一个还在动的错位。\n\n合上笔记自测：收集变更 之后系统里多了什么？创建 Leash 并下发 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：转场是谁在编排（四讲合并）。\n\n一句话记住：转场的核心是「一起提交，一起动画」。多个窗口的状态变化被收集成一个事务，统一做动画，这样才不会出现一个已经到位另一个还在动的错位。\n\n合上笔记自测：收集变更 之后系统里多了什么？创建 Leash 并下发 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SplashScreen：冷启动那块占位画面（五讲…」，往下交「远程动画：把转场执行权交给应用（三讲合并）」。\n\n真实场景：从 A 应用到 B 应用的切换动画，不是两个应用各自动画，而是 WMS 把它们放进同一个转场里统一编排——谁先动、谁后动、怎么叠，都由转场决定。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SplashScreen：冷启动那块占位画面（五讲…」，往下交「远程动画：把转场执行权交给应用（三讲合并）」。\n\n真实场景：从 A 应用到 B 应用的切换动画，不是两个应用各自动画，而是 WMS 把它们放进同一个转场里统一编排——谁先动、谁后动、怎么叠，都由转场决定。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -6325,7 +6820,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「观察一次转场」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 转场相关日志\nadb logcat -d | grep -iE \"Transition|ShellTransition|transit\" | tail -40\n\n# 关掉转场动画，判断视觉问题是否来自转场\nadb shell settings put global transition_animation_scale 0\n\n# 恢复\nadb shell settings put global transition_animation_scale 1\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：Android 12 之后转场由 Shell Transition 接管，旧版本的 AppTransition 相关日志会消失，grep 关键字要跟着变。"
+          "p": "这一段是「观察一次转场」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 转场相关日志\nadb logcat -d | grep -iE \"Transition|ShellTransition|transit\" | tail -40\n\n# 关掉转场动画，判断视觉问题是否来自转场\nadb shell settings put global transition_animation_scale 0\n\n# 恢复\nadb shell settings put global transition_animation_scale 1\n```\n\n原书对这一段的提醒：Android 12 之后转场由 Shell Transition 接管，旧版本的 AppTransition 相关日志会消失，grep 关键字要跟着变。"
         },
         {
           "h": "压成一张对照表",
@@ -6339,7 +6834,29 @@
           "h": "一句话带走",
           "p": "1. 转场是系统级统一编排，不是各应用自己动。\n\n2. 应用内动画管不到窗口之间的关系。\n\n3. 收尾做不好，动画再顺也会跳一下。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "TransitionController",
+          "WindowManagerService",
+          "SurfaceFlinger"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -iE \"Transition|ShellTransition|transit\" | tail -40",
+          "adb shell settings put global transition_animation_scale 0",
+          "adb shell settings put global transition_animation_scale 1"
+        ],
+        "expect": [
+          "Transition",
+          "Transitions 类"
+        ],
+        "goal": "学完你能说清一次应用切换转场的参与者与编排逻辑；能解释「应用内动画为什么管不到转场」；知道车机上定制转场该在哪一层下手。"
+      }
     },
     {
       "id": "s5-26",
@@ -6500,11 +7017,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把转场执行权交给应用（三讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：远程动画的本质是「系统交出图层控制权」。系统仍然决定谁参与，应用只决定怎么动。这个边界要清楚，否则会以为能改流程。\n\n合上笔记自测：系统决定需要转场 之后系统里多了什么？应用执行动画 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把转场执行权交给应用（三讲合并）。\n\n一句话记住：远程动画的本质是「系统交出图层控制权」。系统仍然决定谁参与，应用只决定怎么动。这个边界要清楚，否则会以为能改流程。\n\n合上笔记自测：系统决定需要转场 之后系统里多了什么？应用执行动画 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「应用切换动画：转场是谁在编排（四讲合并）」，往下交「Activity 的窗口是怎么加进去的」。\n\n真实场景：系统默认转场样式固定，改不了怎么办？远程动画机制把「怎么动」的执行权交给一个指定应用，系统只负责告诉它「谁进场、谁退场」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「应用切换动画：转场是谁在编排（四讲合并）」，往下交「Activity 的窗口是怎么加进去的」。\n\n真实场景：系统默认转场样式固定，改不了怎么办？远程动画机制把「怎么动」的执行权交给一个指定应用，系统只负责告诉它「谁进场、谁退场」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -6568,7 +7085,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「确认转场是否被接管」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 看是否有远程动画接管\nadb logcat -d | grep -iE \"RemoteAnimation|remote animation|runner\" | tail -30\n\n# 看转场当前状态与参与者\nadb shell dumpsys window | grep -iA12 \"transition\"\n\n# 关闭接管方后对比默认转场\nadb shell am force-stop 接管方包名\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：远程动画接口在不同版本上有调整（RemoteAnimationRunner → RemoteTransition），具体类名按项目版本确认。"
+          "p": "这一段是「确认转场是否被接管」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 看是否有远程动画接管\nadb logcat -d | grep -iE \"RemoteAnimation|remote animation|runner\" | tail -30\n\n# 看转场当前状态与参与者\nadb shell dumpsys window | grep -iA12 \"transition\"\n\n# 关闭接管方后对比默认转场\nadb shell am force-stop 接管方包名\n```\n\n原书对这一段的提醒：远程动画接口在不同版本上有调整（RemoteAnimationRunner → RemoteTransition），具体类名按项目版本确认。"
         },
         {
           "h": "压成一张对照表",
@@ -6582,7 +7099,29 @@
           "h": "一句话带走",
           "p": "1. 远程动画是「交出图层控制权」，不是「交出流程控制权」。\n\n2. 接管方必须很轻很稳，否则转场会失效。\n\n3. 只在需要跨应用统一风格时才用它。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "TransitionController",
+          "WindowManagerService",
+          "SurfaceFlinger"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -iE \"RemoteAnimation|remote animation|runner\" | tail -30",
+          "adb shell dumpsys window | grep -iA12 \"transition\"",
+          "adb shell am force-stop 接管方包名"
+        ],
+        "expect": [
+          "RemoteAnimationRunner",
+          "参与者信息"
+        ],
+        "goal": "学完你能说清远程动画的授权与回调机制；能判断一个转场定制需求该用远程动画还是改系统配置；知道这套机制的代价与失效场景。"
+      }
     },
     {
       "id": "s5-27",
@@ -6741,11 +7280,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Activity 的窗口是怎么加进去的。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：Activity 与窗口是一对一。setContentView 只是替换内容，不会产生新窗口。所以 Activity 里的一切都受同一个 frame 约束。\n\n合上笔记自测：Activity 创建窗口 之后系统里多了什么？ViewRootImpl 发起 a… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Activity 的窗口是怎么加进去的。\n\n一句话记住：Activity 与窗口是一对一。setContentView 只是替换内容，不会产生新窗口。所以 Activity 里的一切都受同一个 frame 约束。\n\n合上笔记自测：Activity 创建窗口 之后系统里多了什么？ViewRootImpl 发起 a… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「远程动画：把转场执行权交给应用（三讲合并）」，往下交「焦点窗口：输入到底给了谁（五讲合并）」。\n\n真实场景：Activity 不是你写的界面，它只是一份「窗口的说明书」。真正显示出来的那块矩形，是 WindowManager 按这份说明书加进去的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「远程动画：把转场执行权交给应用（三讲合并）」，往下交「焦点窗口：输入到底给了谁（五讲合并）」。\n\n真实场景：Activity 不是你写的界面，它只是一份「窗口的说明书」。真正显示出来的那块矩形，是 WindowManager 按这份说明书加进去的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -6809,7 +7348,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「看清 Activity 的窗口结构」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 一个 Activity 对应几个窗口\nadb shell dumpsys window windows | grep -c \"Window #\"\n\n# 看某个 Activity 的窗口与其 frame\nadb shell dumpsys window windows | grep -A12 \"你的Activity名\"\n\n# 确认 DecorView 与内容区的关系\nadb shell dumpsys activity top | head -40\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：dumpsys activity top 会打印当前 Activity 的 View 树，能直观看到 DecorView 下面挂了几层。"
+          "p": "这一段是「看清 Activity 的窗口结构」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 一个 Activity 对应几个窗口\nadb shell dumpsys window windows | grep -c \"Window #\"\n\n# 看某个 Activity 的窗口与其 frame\nadb shell dumpsys window windows | grep -A12 \"你的Activity名\"\n\n# 确认 DecorView 与内容区的关系\nadb shell dumpsys activity top | head -40\n```\n\n原书对这一段的提醒：dumpsys activity top 会打印当前 Activity 的 View 树，能直观看到 DecorView 下面挂了几层。"
         },
         {
           "h": "压成一张对照表",
@@ -6823,7 +7362,29 @@
           "h": "一句话带走",
           "p": "1. Activity 与窗口一对一，setContentView 只换内容。\n\n2. DecorView 决定内容区的边界，它受 WMS 的 frame 约束。\n\n3. 要出界就另加窗口，别套布局。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "ViewRootImpl",
+          "ActivityTaskManagerService",
+          "ActivityThread"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -c \"Window #\"",
+          "adb shell dumpsys window windows | grep -A12 \"你的Activity名\"",
+          "adb shell dumpsys activity top | head -40"
+        ],
+        "expect": [
+          "DecorView",
+          "PhoneWindow"
+        ],
+        "goal": "学完你能说清 Activity 与窗口的一对一关系；能解释为什么 Activity 里加的东西出不了它的边界；知道要「出界」该怎么做（新窗口而不是套布局）。"
+      }
     },
     {
       "id": "s5-28",
@@ -6986,11 +7547,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：输入到底给了谁（五讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：焦点的确定有优先级：可获焦的窗口类型、是否可见、是否在顶层、应用是否允许。不是简单的「最上面那个」。\n\n合上笔记自测：窗口显示时更新候选 之后系统里多了什么？通知窗口焦点变化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：输入到底给了谁（五讲合并）。\n\n一句话记住：焦点的确定有优先级：可获焦的窗口类型、是否可见、是否在顶层、应用是否允许。不是简单的「最上面那个」。\n\n合上笔记自测：窗口显示时更新候选 之后系统里多了什么？通知窗口焦点变化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Activity 的窗口是怎么加进去的」，往下交「横竖屏旋转：一次旋转背后发生了什么（六讲合并）」。\n\n真实场景：屏幕上有一堆窗口，但键盘、触摸、语音按键的事件只会送给其中一个——焦点窗口。焦点错了，一切输入都会「失灵」，而画面看起来完全正常。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Activity 的窗口是怎么加进去的」，往下交「横竖屏旋转：一次旋转背后发生了什么（六讲合并）」。\n\n真实场景：屏幕上有一堆窗口，但键盘、触摸、语音按键的事件只会送给其中一个——焦点窗口。焦点错了，一切输入都会「失灵」，而画面看起来完全正常。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -7054,7 +7615,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条命令锁定焦点问题」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 当前焦点窗口与焦点应用\nadb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\"\n\n# 看窗口是否可获焦（flags 里有没有 NOT_FOCUSABLE）\nadb shell dumpsys window windows | grep -A6 \"你的窗口\" | grep -iE \"flags|focusable\"\n\n# 输入分发状态（焦点窗口是谁、有没有卡住）\nadb shell dumpsys input | grep -A20 \"FocusedWindow\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：mCurrentFocus 与 mFocusedApp 不一致时说明焦点在系统窗口或正在切换，这种状态下的输入行为要特别小心。"
+          "p": "这一段是「三条命令锁定焦点问题」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 当前焦点窗口与焦点应用\nadb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\"\n\n# 看窗口是否可获焦（flags 里有没有 NOT_FOCUSABLE）\nadb shell dumpsys window windows | grep -A6 \"你的窗口\" | grep -iE \"flags|focusable\"\n\n# 输入分发状态（焦点窗口是谁、有没有卡住）\nadb shell dumpsys input | grep -A20 \"FocusedWindow\"\n```\n\n原书对这一段的提醒：mCurrentFocus 与 mFocusedApp 不一致时说明焦点在系统窗口或正在切换，这种状态下的输入行为要特别小心。"
         },
         {
           "h": "压成一张对照表",
@@ -7068,7 +7629,29 @@
           "h": "一句话带走",
           "p": "1. 输入只投给焦点窗口，焦点错了画面正常但操作全废。\n\n2. 浮层必须 NOT_FOCUSABLE，这是车机铁律。\n\n3. 触摸靠命中测试，按键看焦点，别混为一谈。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputDispatcher",
+          "InputReader",
+          "InputEventReceiver"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window | grep -E \"mCurrentFocus|mFocusedApp\"",
+          "adb shell dumpsys window windows | grep -A6 \"你的窗口\" | grep -iE \"flags|focusable\"",
+          "adb shell dumpsys input | grep -A20 \"FocusedWindow\""
+        ],
+        "expect": [
+          "焦点窗口",
+          "可获焦"
+        ],
+        "goal": "学完你能说清焦点窗口如何确定、什么时候会变化；能判断「按键没反应」是不是焦点问题；知道浮层为什么必须设成不可获焦。"
+      }
     },
     {
       "id": "s5-29",
@@ -7232,11 +7815,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一次旋转背后发生了什么（六讲合并）。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：旋转的第一步是「谁决定的」。系统设置、传感器、应用请求（setRequestedOrientation）都可能触发，来源不同，后续行为也不同。\n\n合上笔记自测：确定新方向 之后系统里多了什么？重算窗口 frame 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一次旋转背后发生了什么（六讲合并）。\n\n一句话记住：旋转的第一步是「谁决定的」。系统设置、传感器、应用请求（setRequestedOrientation）都可能触发，来源不同，后续行为也不同。\n\n合上笔记自测：确定新方向 之后系统里多了什么？重算窗口 frame 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「焦点窗口：输入到底给了谁（五讲合并）」，往下交「非 Launcher 场景下的横竖屏」。\n\n真实场景：旋转屏幕不是「把画面转 90 度」，而是整个系统重新算一遍：配置变了、所有窗口重新布局、应用可能重建、显示链路重新配置。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「焦点窗口：输入到底给了谁（五讲合并）」，往下交「非 Launcher 场景下的横竖屏」。\n\n真实场景：旋转屏幕不是「把画面转 90 度」，而是整个系统重新算一遍：配置变了、所有窗口重新布局、应用可能重建、显示链路重新配置。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -7300,7 +7883,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「跟踪一次旋转」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 旋转相关日志\nadb logcat -d | grep -iE \"onConfigurationChanged|relayout|orientation|rotation\" | tail -40\n\n# 强制旋转（验证特定方向下的表现）\nadb shell settings put system accelerometer_rotation 0\nadb shell settings put system user_rotation 1   # 0/1/2/3 对应四个方向\n\n# 看当前 Display 的方向与尺寸\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：user_rotation 需要系统权限或工程版；普通设备用开发者选项里的强制旋转也行。"
+          "p": "这一段是「跟踪一次旋转」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 旋转相关日志\nadb logcat -d | grep -iE \"onConfigurationChanged|relayout|orientation|rotation\" | tail -40\n\n# 强制旋转（验证特定方向下的表现）\nadb shell settings put system accelerometer_rotation 0\nadb shell settings put system user_rotation 1   # 0/1/2/3 对应四个方向\n\n# 看当前 Display 的方向与尺寸\n```\n\n原书对这一段的提醒：user_rotation 需要系统权限或工程版；普通设备用开发者选项里的强制旋转也行。"
         },
         {
           "h": "压成一张对照表",
@@ -7314,7 +7897,29 @@
           "h": "一句话带走",
           "p": "1. 旋转是全局重算，不是画面转向。\n\n2. 闪一下来自应用重建，闪黑来自显示链路重配。\n\n3. 多屏各有方向，要分开处理。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "DisplayContent",
+          "Configuration",
+          "WindowManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -iE \"onConfigurationChanged|relayout|orientation|rotation\" | tail -40",
+          "adb shell settings put system accelerometer_rotation 0",
+          "adb shell settings put system user_rotation 1   # 0/1/2/3 对应四个方向"
+        ],
+        "expect": [
+          "配置变化",
+          "configChanges"
+        ],
+        "goal": "学完你能说清旋转的完整链路：谁发起、配置怎么变、窗口如何重算、应用何时重建；能判断「旋转后布局错乱」是配置问题、窗口重算问题、还是应用没处理配置变化。"
+      }
     },
     {
       "id": "s5-30",
@@ -7473,11 +8078,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：非 Launcher 场景下的横竖屏。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：旋转时界面必然有一段时间不可用（正在重算或重建）。系统会用截图或下层界面填补这段空窗，填补得怎么样取决于当时有没有可用的内容。\n\n合上笔记自测：判断是否需要过渡 之后系统里多了什么？显示过渡内容 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：非 Launcher 场景下的横竖屏。\n\n一句话记住：旋转时界面必然有一段时间不可用（正在重算或重建）。系统会用截图或下层界面填补这段空窗，填补得怎么样取决于当时有没有可用的内容。\n\n合上笔记自测：判断是否需要过渡 之后系统里多了什么？显示过渡内容 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「横竖屏旋转：一次旋转背后发生了什么（六讲合并）」，往下交「实战：车机双屏互动拖动」。\n\n真实场景：大多数旋转逻辑都默认「有个桌面在下面接着」。可当当前界面不是桌面时，旋转的处理路径完全不同——尤其是没有可回退界面的时候。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「横竖屏旋转：一次旋转背后发生了什么（六讲合并）」，往下交「实战：车机双屏互动拖动」。\n\n真实场景：大多数旋转逻辑都默认「有个桌面在下面接着」。可当当前界面不是桌面时，旋转的处理路径完全不同——尤其是没有可回退界面的时候。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -7541,7 +8146,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「观察旋转过渡期」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 旋转期间是否有截图过渡\nadb logcat -d | grep -iE \"screenshot|starting window|transition\" | tail -30\n\n# 当前栈是否有可回退界面\nadb shell dumpsys activity activities | grep -E \"Task\\{|Hist #|mResumedActivity\"\n\n# 全屏应用下旋转，观察 WMS 的过渡处理\nadb shell dumpsys window | grep -iA10 \"rotation|transition\"\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：截图过渡在部分定制系统里被关闭，此时只能靠应用自己处理旋转期间的显示。"
+          "p": "这一段是「观察旋转过渡期」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 旋转期间是否有截图过渡\nadb logcat -d | grep -iE \"screenshot|starting window|transition\" | tail -30\n\n# 当前栈是否有可回退界面\nadb shell dumpsys activity activities | grep -E \"Task\\{|Hist #|mResumedActivity\"\n\n# 全屏应用下旋转，观察 WMS 的过渡处理\nadb shell dumpsys window | grep -iA10 \"rotation|transition\"\n```\n\n原书对这一段的提醒：截图过渡在部分定制系统里被关闭，此时只能靠应用自己处理旋转期间的显示。"
         },
         {
           "h": "压成一张对照表",
@@ -7555,7 +8160,29 @@
           "h": "一句话带走",
           "p": "1. 旋转过渡期要有内容顶着，桌面上天然有，全屏应用没有。\n\n2. 截图过渡是常见填补手段，但不一定所有项目都开启。\n\n3. 车机全屏场景多，规避旋转比优化旋转更有效。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Task",
+          "CarLauncher",
+          "LauncherApps"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -d | grep -iE \"screenshot|starting window|transition\" | tail -30",
+          "adb shell dumpsys activity activities | grep -E \"Task\\{|Hist #|mResumedActivity\"",
+          "adb shell dumpsys window | grep -iA10 \"rotation|transition\""
+        ],
+        "expect": [
+          "Launcher",
+          "过渡界面"
+        ],
+        "goal": "学完你能说清「当前界面是不是桌面」为什么会改变旋转行为；能解释旋转过渡期出现空白或黑屏的机制；知道这类场景该怎么规避。"
+      }
     },
     {
       "id": "s5-31",
@@ -7714,11 +8341,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：车机双屏互动拖动。\n\nWMS 管的是「谁能看见、能点多大的区域」：窗口树、Z 序、焦点、转场、尺寸计算。它的行为全部由容器层级与 bounds 推出，所以窗口类问题第一件事永远是 dump 窗口树，而不是猜。\n\n一句话记住：跨屏拖动的第一道坎是 Display 归属。窗口的坐标是相对于它所属 Display 的，硬把它移动到超出该 Display 范围的位置，结果是被裁剪而不是显示在另一块屏上。\n\n合上笔记自测：识别拖动起点与目标 Display 之后系统里多了什么？按目标 Display 转换坐标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：车机双屏互动拖动。\n\n一句话记住：跨屏拖动的第一道坎是 Display 归属。窗口的坐标是相对于它所属 Display 的，硬把它移动到超出该 Display 范围的位置，结果是被裁剪而不是显示在另一块屏上。\n\n合上笔记自测：识别拖动起点与目标 Display 之后系统里多了什么？按目标 Display 转换坐标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「非 Launcher 场景下的横竖屏」，往下交这一阶段的收尾。\n\n真实场景：把一块屏上的内容拖到另一块屏上，看起来只是「换个位置」，实际要跨越两个 Display 的窗口树、两套输入通道、以及一次所有权转移。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「非 Launcher 场景下的横竖屏」，往下交这一阶段的收尾。\n\n真实场景：把一块屏上的内容拖到另一块屏上，看起来只是「换个位置」，实际要跨越两个 Display 的窗口树、两套输入通道、以及一次所有权转移。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -7782,7 +8409,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「跨屏拖动的关键数据」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 确认有几块屏及其参数\nadb shell dumpsys display | grep -E \"mDisplayId|DisplayDeviceInfo|real|density\" | head -30\n\n# 2) 确认输入设备属于哪块屏\nadb shell dumpsys input | grep -iE \"displayId|Touch|device\" | head -40\n\n# 3) 窗口挂在哪个 Display\nadb shell dumpsys window displays | grep -E \"Display: mDisplayId|Window #\" | head -40\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：多屏的逻辑坐标可能不是简单拼接，存在偏移与旋转，必须以 DisplayDeviceInfo 为准，不能假设屏 1 在屏 0 右边。"
+          "p": "这一段是「跨屏拖动的关键数据」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 确认有几块屏及其参数\nadb shell dumpsys display | grep -E \"mDisplayId|DisplayDeviceInfo|real|density\" | head -30\n\n# 2) 确认输入设备属于哪块屏\nadb shell dumpsys input | grep -iE \"displayId|Touch|device\" | head -40\n\n# 3) 窗口挂在哪个 Display\nadb shell dumpsys window displays | grep -E \"Display: mDisplayId|Window #\" | head -40\n```\n\n原书对这一段的提醒：多屏的逻辑坐标可能不是简单拼接，存在偏移与旋转，必须以 DisplayDeviceInfo 为准，不能假设屏 1 在屏 0 右边。"
         },
         {
           "h": "压成一张对照表",
@@ -7796,7 +8423,29 @@
           "h": "一句话带走",
           "p": "1. 跨屏拖动的核心是 Display 归属，不是位置移动。\n\n2. 坐标必须按各 Display 的实际参数算，不能猜排列。\n\n3. 输入通道切换是容易被忽略的第三道坎。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputManagerService",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -E \"mDisplayId|DisplayDeviceInfo|real|density\" | head -30",
+          "adb shell dumpsys input | grep -iE \"displayId|Touch|device\" | head -40",
+          "adb shell dumpsys window displays | grep -E \"Display: mDisplayId|Window #\" | head -40"
+        ],
+        "expect": [
+          "Display 归属",
+          "坐标转换"
+        ],
+        "goal": "学完你能说清跨屏拖动的三个技术难点：Display 归属、输入通道、坐标转换；能设计一个可行的实现方案；知道哪些做法会失败以及为什么。"
+      }
     }
   ]
 }

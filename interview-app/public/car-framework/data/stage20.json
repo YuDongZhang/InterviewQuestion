@@ -229,11 +229,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从 AudioTrack 到 AUDIO_DEVICE_OUT_BUS。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：基本链路没变：应用 AudioTrack 写 PCM，AudioFlinger 按输出设备混音，HAL 把数据交给硬件。变化发生在「输出设备」这一层——手机是 SPEAKER，车上是若干条 BUS。\n\n合上笔记自测：从应用侧开始 之后系统里多了什么？功放层再合并 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从 AudioTrack 到 AUDIO_DEVICE_OUT_BUS。\n\n一句话记住：基本链路没变：应用 AudioTrack 写 PCM，AudioFlinger 按输出设备混音，HAL 把数据交给硬件。变化发生在「输出设备」这一层——手机是 SPEAKER，车上是若干条 BUS。\n\n合上笔记自测：从应用侧开始 之后系统里多了什么？功放层再合并 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「audio_policy_configuratio…」。\n\n真实场景：手机上音频只有一条输出；车上有十几条「总线」，导航声、通话声、提示音各走各的路，最后才在功放里合起来。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「audio_policy_configuratio…」。\n\n真实场景：手机上音频只有一条输出；车上有十几条「总线」，导航声、通话声、提示音各走各的路，最后才在功放里合起来。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -303,7 +303,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从应用到总线的链路（原书 P69–P70）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nApp\n  AudioTrack(AudioAttributes{ usage=USAGE_MEDIA, ... })\n     |\nAudioFlinger\n  按「输出设备」混音：同一 bus 上的多条流在这里混合\n     |\nAudio HAL (audio_hw.c)\n  按 device address 写入对应总线：bus0_media_out / bus1_navigation_out ...\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：记住「同一 bus 在 AudioFlinger 混、不同 bus 在功放合」这一句，很多音频问题的责任边界就清楚了：同一 bus 上的互相影响是软件混音问题，不同 bus 之间的问题多半在 HAL 或功放。"
+          "p": "这一段是「从应用到总线的链路（原书 P69–P70）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nApp\n  AudioTrack(AudioAttributes{ usage=USAGE_MEDIA, ... })\n     |\nAudioFlinger\n  按「输出设备」混音：同一 bus 上的多条流在这里混合\n     |\nAudio HAL (audio_hw.c)\n  按 device address 写入对应总线：bus0_media_out / bus1_navigation_out ...\n```\n\n原书对这一段的提醒：记住「同一 bus 在 AudioFlinger 混、不同 bus 在功放合」这一句，很多音频问题的责任边界就清楚了：同一 bus 上的互相影响是软件混音问题，不同 bus 之间的问题多半在 HAL 或功放。"
         },
         {
           "h": "压成一张对照表",
@@ -317,7 +317,17 @@
           "h": "一句话带走",
           "p": "1. 车机音频的核心是「多条独立总线」，不是「多个喇叭」。\n\n2. 同一 bus 在 AudioFlinger 混，不同 bus 在功放合。\n\n3. usage → 上下文 → bus，这条映射决定了所有路由。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioFlinger",
+          "CarAudioService",
+          "CarAudioFocus"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s20-02",
@@ -488,11 +498,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：mixPort、devicePort、route 与动态路由开关。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：四段结构缺一不可：先声明 devicePort（有这条总线），再声明 mixPort（混音能力），再用 route 把两者连起来，最后在策略里给默认输出设备。\n\n合上笔记自测：先声明输出设备 之后系统里多了什么？设默认输出 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：mixPort、devicePort、route 与动态路由开关。\n\n一句话记住：四段结构缺一不可：先声明 devicePort（有这条总线），再声明 mixPort（混音能力），再用 route 把两者连起来，最后在策略里给默认输出设备。\n\n合上笔记自测：先声明输出设备 之后系统里多了什么？设默认输出 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「车上的声音不是一条线：从 AudioTrack 到…」，往下交「AudioControl HAL：三个接口决定声音…」。\n\n真实场景：一个 bus0_phone_out 要写四段 XML：设备声明、混音端口、路由连接、以及一个必须打开的开关。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「车上的声音不是一条线：从 AudioTrack 到…」，往下交「AudioControl HAL：三个接口决定声音…」。\n\n真实场景：一个 bus0_phone_out 要写四段 XML：设备声明、混音端口、路由连接、以及一个必须打开的开关。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -562,7 +572,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一个 bus 输出的完整四段配置（原书 P74–P77）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- 1) 设备声明 -->\n<devicePort tagName=\"bus0_phone_out\"\n            type=\"AUDIO_DEVICE_OUT_BUS\"\n            role=\"sink\"\n            address=\"bus0\">\n  <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n           samplingRates=\"48000\" channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n</devicePort>\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：读这份配置的顺序是「设备 → 能力 → 连接 → 默认」。漏 route 的典型症状是设备能枚举、播放却静音；漏动态路由开关的典型症状是多区配置完全不生效。"
+          "p": "这一段是「一个 bus 输出的完整四段配置（原书 P74–P77）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- 1) 设备声明 -->\n<devicePort tagName=\"bus0_phone_out\"\n            type=\"AUDIO_DEVICE_OUT_BUS\"\n            role=\"sink\"\n            address=\"bus0\">\n  <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n           samplingRates=\"48000\" channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n</devicePort>\n```\n\n原书对这一段的提醒：读这份配置的顺序是「设备 → 能力 → 连接 → 默认」。漏 route 的典型症状是设备能枚举、播放却静音；漏动态路由开关的典型症状是多区配置完全不生效。"
         },
         {
           "h": "压成一张对照表",
@@ -576,7 +586,19 @@
           "h": "一句话带走",
           "p": "1. 四段：devicePort → mixPort → route → 默认输出与动态路由开关。\n\n2. 漏 route 会「设备可见但静音」，漏开关会「多区全部失效」。\n\n3. address 是 HAL 索引身份，必须与硬件实现对齐。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/etc/audio_policy_configuration.xml"
+        ],
+        "keys": [
+          "AudioFlinger",
+          "CarAudioService",
+          "CarAudioFocus"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s20-03",
@@ -747,11 +769,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：三个接口决定声音去哪条总线。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：AudioControl HAL 只有三件事：告诉系统「上下文 → bus」的映射、设置左右平衡、设置前后衰减。它是车载音频里最小的一个 HAL。\n\n合上笔记自测：先认接口边界 之后系统里多了什么？看平衡与衰减 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：三个接口决定声音去哪条总线。\n\n一句话记住：AudioControl HAL 只有三件事：告诉系统「上下文 → bus」的映射、设置左右平衡、设置前后衰减。它是车载音频里最小的一个 HAL。\n\n合上笔记自测：先认接口边界 之后系统里多了什么？看平衡与衰减 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「audio_policy_configuratio…」，往下交「音量组：为什么导航音量和媒体音量必须分开调」。\n\n真实场景：Android 10 之前，上下文到总线的映射靠 HAL 的一个接口；之后被 XML 取代，但那个接口还在—接口没删，只是不再是主路。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「audio_policy_configuratio…」，往下交「音量组：为什么导航音量和媒体音量必须分开调」。\n\n真实场景：Android 10 之前，上下文到总线的映射靠 HAL 的一个接口；之后被 XML 取代，但那个接口还在—接口没删，只是不再是主路。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -821,7 +843,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「AudioControl HAL 三接口（原书 P78）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\ninterface IAudioControl {\n    // 启动时每上下文调用一次，返回 bus 地址\n    getBusForContext(ContextNumber contextNumber) generates (uint32_t busAddress);\n\n    // 左右平衡\n    setBalanceTowardRight(float value);\n\n    // 前后衰减\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这三个接口是「最小车载 HAL」的典型代表：能力少、语义清楚、由方案商实现。面试里能把「它为什么被 XML 取代」讲清（配置化、支持多区、可声明音量组），比背方法名有价值。"
+          "p": "这一段是「AudioControl HAL 三接口（原书 P78）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\ninterface IAudioControl {\n    // 启动时每上下文调用一次，返回 bus 地址\n    getBusForContext(ContextNumber contextNumber) generates (uint32_t busAddress);\n\n    // 左右平衡\n    setBalanceTowardRight(float value);\n\n    // 前后衰减\n```\n\n原书对这一段的提醒：这三个接口是「最小车载 HAL」的典型代表：能力少、语义清楚、由方案商实现。面试里能把「它为什么被 XML 取代」讲清（配置化、支持多区、可声明音量组），比背方法名有价值。"
         },
         {
           "h": "压成一张对照表",
@@ -835,7 +857,27 @@
           "h": "一句话带走",
           "p": "1. AudioControl HAL 只干三件事：上下文映射、左右平衡、前后衰减。\n\n2. 映射的调用是「启动一次、缓存」，改路由要重启。\n\n3. Android 10 起 XML 接管映射，旧接口保留兼容。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAudioService",
+          "AudioFlinger",
+          "CarAudioFocus"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "dumpsys media.audio_policy | grep -i -A5 \"context\""
+        ],
+        "expect": [
+          "getBusForContext",
+          "setBalanceTowardRight"
+        ],
+        "goal": "能说出 AudioControl HAL 的三个接口及各自作用；能解释 getBusForContext 与 XML 方案的关系与取代原因；能判断当前项目走的是哪条路径。"
+      }
     },
     {
       "id": "s20-04",
@@ -1006,11 +1048,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：为什么导航音量和媒体音量必须分开调。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：音量组是「共享音量级别」的集合：组内多个上下文（如 music 与 voice_command）一起被调，组间互不影响。这是「导航音量」与「媒体音量」能分开的根本原因。\n\n合上笔记自测：先理解为什么要分组 之后系统里多了什么？看下发路径 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：为什么导航音量和媒体音量必须分开调。\n\n一句话记住：音量组是「共享音量级别」的集合：组内多个上下文（如 music 与 voice_command）一起被调，组间互不影响。这是「导航音量」与「媒体音量」能分开的根本原因。\n\n合上笔记自测：先理解为什么要分组 之后系统里多了什么？看下发路径 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AudioControl HAL：三个接口决定声音…」，往下交「CarAudioManager…」。\n\n真实场景：车上不能只有一个音量条：导航要听得清、音乐要能调小、通话音量又是另一回事。音量组就是为此存在的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AudioControl HAL：三个接口决定声音…」，往下交「CarAudioManager…」。\n\n真实场景：车上不能只有一个音量条：导航要听得清、音乐要能调小、通话音量又是另一回事。音量组就是为此存在的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1080,7 +1122,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「音量组配置与固定音量（原书 P78–P83）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- packages/services/Car/service/res/xml/car_volume_group.xml -->\n<volumeGroups xmlns:car=\"http://schemas.android.com/apk/res-auto\"\n              car:isDeprecated=\"false\">\n  <group>\n    <context car:context=\"music\"/>\n    <context car:context=\"voice_command\"/>\n  </group>\n  <group>\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：这份文件的隐含契约是「顺序即 ID」。团队协作时改分组顺序属于破坏性变更，必须同步检查所有按 ID 设置音量的调用点，否则会出现「调错通道」。"
+          "p": "这一段是「音量组配置与固定音量（原书 P78–P83）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<!-- packages/services/Car/service/res/xml/car_volume_group.xml -->\n<volumeGroups xmlns:car=\"http://schemas.android.com/apk/res-auto\"\n              car:isDeprecated=\"false\">\n  <group>\n    <context car:context=\"music\"/>\n    <context car:context=\"voice_command\"/>\n  </group>\n  <group>\n```\n\n原书对这一段的提醒：这份文件的隐含契约是「顺序即 ID」。团队协作时改分组顺序属于破坏性变更，必须同步检查所有按 ID 设置音量的调用点，否则会出现「调错通道」。"
         },
         {
           "h": "压成一张对照表",
@@ -1094,7 +1136,19 @@
           "h": "一句话带走",
           "p": "1. 音量组是「共享音量级别」的集合，组内共享、组间独立。\n\n2. 顺序即 ID，改顺序是破坏性变更。\n\n3. 固定音量模式把音量交给 HAL，软件衰减不再生效。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/services/Car/service/res/xml/car_volume_group.xml"
+        ],
+        "keys": [
+          "CarAudioService",
+          "AudioFlinger",
+          "CarAudioFocus"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s20-05",
@@ -1265,11 +1319,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：让外部音源也能被混音。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：CarAudioManager 是车载音频的总入口：音量组、音区、焦点、外部音源都在它这层暴露。应用用它与车域音频能力打交道，而不是直接用 AudioManager。\n\n合上笔记自测：先看外部音源的困境 之后系统里多了什么？HAL 侧配合 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：让外部音源也能被混音。\n\n一句话记住：CarAudioManager 是车载音频的总入口：音量组、音区、焦点、外部音源都在它这层暴露。应用用它与车域音频能力打交道，而不是直接用 AudioManager。\n\n合上笔记自测：先看外部音源的困境 之后系统里多了什么？HAL 侧配合 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音量组：为什么导航音量和媒体音量必须分开调」，往下交「音频多可用区：一个座舱为什么需要好几个「音区」」。\n\n真实场景：FM 收音机的声音如果绕过 Android 直接进功放，导航播报就没法压低它——HwAudioSource 就是为了把它们拉回混音器。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音量组：为什么导航音量和媒体音量必须分开调」，往下交「音频多可用区：一个座舱为什么需要好几个「音区」」。\n\n真实场景：FM 收音机的声音如果绕过 Android 直接进功放，导航播报就没法压低它——HwAudioSource 就是为了把它们拉回混音器。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1339,7 +1393,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「HwAudioSource 用法与 HAL 要求（原书 P92–P93）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 创建（软件补丁播放器）\nmHwAudioSource = new HwAudioSource.Builder()\n        .setAudioDeviceInfo(info)                     // 来源设备\n        .setAudioAttributes(new AudioAttributes.Builder()\n                .setUsage(AudioAttributes.USAGE_MEDIA)\n                .build())\n        .build();\nmHwAudioSource.play();\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：这个机制的价值是「把不可控的外部音源变成可控的软件流」。判断要不要用 HwAudioSource 的标准很简单：这个音源是否需要被闪避、是否需要按音区分配、是否需要响应媒体键——有一条是，就必须走混音器。"
+          "p": "这一段是「HwAudioSource 用法与 HAL 要求（原书 P92–P93）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 创建（软件补丁播放器）\nmHwAudioSource = new HwAudioSource.Builder()\n        .setAudioDeviceInfo(info)                     // 来源设备\n        .setAudioAttributes(new AudioAttributes.Builder()\n                .setUsage(AudioAttributes.USAGE_MEDIA)\n                .build())\n        .build();\nmHwAudioSource.play();\n```\n\n原书对这一段的提醒：这个机制的价值是「把不可控的外部音源变成可控的软件流」。判断要不要用 HwAudioSource 的标准很简单：这个音源是否需要被闪避、是否需要按音区分配、是否需要响应媒体键——有一条是，就必须走混音器。"
         },
         {
           "h": "压成一张对照表",
@@ -1353,7 +1407,17 @@
           "h": "一句话带走",
           "p": "1. 外部音源的问题是不经 Android，于是不可控。\n\n2. HwAudioSource 用音频补丁把它接进混音器，代价是 HAL 要配合。\n\n3. 判断标准：是否要闪避、是否要分音区、是否要响应媒体键。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioFlinger",
+          "CarAudioService",
+          "CarAudioFocus"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s20-06",
@@ -1524,11 +1588,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一个座舱为什么需要好几个「音区」。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：音区是「一套完整的声音环境」：它自己带音量组、自己的设备与上下文映射、可关联显示屏，焦点也独立。缺任何一项都不算真正的音区。\n\n合上笔记自测：先明确「谁在听」 之后系统里多了什么？拆焦点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一个座舱为什么需要好几个「音区」。\n\n一句话记住：音区是「一套完整的声音环境」：它自己带音量组、自己的设备与上下文映射、可关联显示屏，焦点也独立。缺任何一项都不算真正的音区。\n\n合上笔记自测：先明确「谁在听」 之后系统里多了什么？拆焦点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「CarAudioManager…」，往下交「多区配置实例：primary zone 与 rea…」。\n\n真实场景：主驾在听导航，后排在看电影戴耳机——同一个系统里，两拨人不该互相打断。这就是音区。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「CarAudioManager…」，往下交「多区配置实例：primary zone 与 rea…」。\n\n真实场景：主驾在听导航，后排在看电影戴耳机——同一个系统里，两拨人不该互相打断。这就是音区。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1598,7 +1662,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「多音区的结构与焦点隔离（原书 P87–P89）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nCarAudioService\n  ├─ CarAudioZones -> List<CarAudioZone>\n  │     zone: volumeGroups + devices(context) + displays\n  └─ CarZonesAudioFocus -> Map<int, CarAudioFocus>\n        每个音区一份焦点栈，互不干扰\n\n音区三要素\n  1 音量组（该音区独立音量）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「焦点也要按音区分」这一点最容易被忽略：很多人以为分音区只是分设备，结果后排一播放就把前排导航打断了——因为焦点栈还共享着。"
+          "p": "这一段是「多音区的结构与焦点隔离（原书 P87–P89）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nCarAudioService\n  ├─ CarAudioZones -> List<CarAudioZone>\n  │     zone: volumeGroups + devices(context) + displays\n  └─ CarZonesAudioFocus -> Map<int, CarAudioFocus>\n        每个音区一份焦点栈，互不干扰\n\n音区三要素\n  1 音量组（该音区独立音量）\n```\n\n原书对这一段的提醒：「焦点也要按音区分」这一点最容易被忽略：很多人以为分音区只是分设备，结果后排一播放就把前排导航打断了——因为焦点栈还共享着。"
         },
         {
           "h": "压成一张对照表",
@@ -1612,7 +1676,31 @@
           "h": "一句话带走",
           "p": "1. 音区是一套完整声音环境：音量组 + 设备映射 + 显示屏 + 独立焦点。\n\n2. 主音区唯一，未标记时默认取第一个。\n\n3. 不分焦点栈，就不算真正分音区。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/etc/car_audio_configuration.xml",
+          "system/etc/car_audio_configuration.xml"
+        ],
+        "keys": [
+          "CarAudioFocus",
+          "CarAudioService",
+          "AudioFlinger"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service | grep -i zone",
+          "adb shell cat /vendor/etc/car_audio_configuration.xml"
+        ],
+        "expect": [
+          "音频可用区（audio zone）",
+          "主可用区"
+        ],
+        "goal": "能说清音区的定义与它包含的三要素（音量组、设备上下文映射、显示屏）；能解释主音区的唯一性与默认规则；能说出音区与音量组、焦点的关系。"
+      }
     },
     {
       "id": "s20-07",
@@ -1783,11 +1871,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：primary zone 与 rear seat zone 怎么写。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：结构是三层：zone → volumeGroups → group → device → context。写配置就是「先定几个音区，再定每个音区的组，再定每组有哪些设备与上下文」。\n\n合上笔记自测：先写主音区骨架 之后系统里多了什么？关联显示屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：primary zone 与 rear seat zone 怎么写。\n\n一句话记住：结构是三层：zone → volumeGroups → group → device → context。写配置就是「先定几个音区，再定每个音区的组，再定每组有哪些设备与上下文」。\n\n合上笔记自测：先写主音区骨架 之后系统里多了什么？关联显示屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频多可用区：一个座舱为什么需要好几个「音区」」，往下交「多区的接口边界：隐藏 API、UID 归属与「切换…」。\n\n真实场景：主音区四个音量组、后排一个设备八个上下文——这份 XML 把「谁听什么」写得清清楚楚。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频多可用区：一个座舱为什么需要好几个「音区」」，往下交「多区的接口边界：隐藏 API、UID 归属与「切换…」。\n\n真实场景：主音区四个音量组、后排一个设备八个上下文——这份 XML 把「谁听什么」写得清清楚楚。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1857,7 +1945,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两个音区的完整配置（原书 P88–P89）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<audioZoneConfiguration version=\"1.0\">\n  <zone name=\"primary zone\" isPrimary=\"true\">\n    <volumeGroups>\n      <group>\n        <device address=\"bus0_media_out\"><context context=\"music\"/></device>\n        <device address=\"bus3_call_ring_out\"><context context=\"call_ring\"/></device>\n        <device address=\"bus6_notification_out\"><context context=\"notification\"/></device>\n        <device address=\"bus7_system_sound_out\"><context context=\"system_sound\"/></device>\n```\n\n配置按段读：先看「声明」（有没有这个设备/能力），再看「连接」（谁连到谁），最后看「开关与默认值」（不打开就等于没有）。三段缺一段，现象都是「能查到、不工作」。\n\n原书对这一段的提醒：这份配置最值得学的是「取舍」：主音区细分四个组（因为前排用户需要分别调媒体、导航、通话、闹钟），后排只用一个组（因为后排只有一路耳机，细分没有意义）。配置的复杂度应该跟着产品需求走。"
+          "p": "这一段是「两个音区的完整配置（原书 P88–P89）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n<audioZoneConfiguration version=\"1.0\">\n  <zone name=\"primary zone\" isPrimary=\"true\">\n    <volumeGroups>\n      <group>\n        <device address=\"bus0_media_out\"><context context=\"music\"/></device>\n        <device address=\"bus3_call_ring_out\"><context context=\"call_ring\"/></device>\n        <device address=\"bus6_notification_out\"><context context=\"notification\"/></device>\n        <device address=\"bus7_system_sound_out\"><context context=\"system_sound\"/></device>\n```\n\n原书对这一段的提醒：这份配置最值得学的是「取舍」：主音区细分四个组（因为前排用户需要分别调媒体、导航、通话、闹钟），后排只用一个组（因为后排只有一路耳机，细分没有意义）。配置的复杂度应该跟着产品需求走。"
         },
         {
           "h": "压成一张对照表",
@@ -1871,7 +1959,17 @@
           "h": "一句话带走",
           "p": "1. 三层结构：zone → group → device → context。\n\n2. 分组跟着产品需求走，不是越细越好。\n\n3. address 必须与 audio_policy 的设备一致，否则映射落空。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioFlinger",
+          "CarAudioService",
+          "CarAudioFocus"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s20-08",
@@ -2042,11 +2140,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：隐藏 API、UID 归属与「切换必须停止播放」。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：这些 API 都是隐藏 API，只对 OEM 与系统应用开放：普通应用既拿不到也不该改音区归属，否则会破坏产品定义好的声音分区。\n\n合上笔记自测：先枚举音区 之后系统里多了什么？改归属 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：隐藏 API、UID 归属与「切换必须停止播放」。\n\n一句话记住：这些 API 都是隐藏 API，只对 OEM 与系统应用开放：普通应用既拿不到也不该改音区归属，否则会破坏产品定义好的声音分区。\n\n合上笔记自测：先枚举音区 之后系统里多了什么？改归属 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「多区配置实例：primary zone 与 rea…」，往下交「CarAudioFocus 交互矩阵：拒绝、独占…」。\n\n真实场景：数据流不能动态切换可用区——想换音区，必须先停止播放，再重新开始。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「多区配置实例：primary zone 与 rea…」，往下交「CarAudioFocus 交互矩阵：拒绝、独占…」。\n\n真实场景：数据流不能动态切换可用区——想换音区，必须先停止播放，再重新开始。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2116,7 +2214,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「多区隐藏 API 与切换顺序（原书 P89–P90）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 隐藏 API（仅 OEM / 系统应用）\nint[] getAudioZoneIds();\nint   getZoneIdForUid(int uid);\nboolean setZoneIdForUid(int zoneId, int uid);\nvoid  clearZoneIdForUid(int uid);\nint   getZoneIdForDisplay(Display display);\n\n// 正确顺序（原文：数据流无法动态切换可用区）\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：把「停播 → 改归属 → 重播」当铁律记。很多团队踩的坑是「改了 setZoneIdForUid 但声音没动」，原因就是流还在播，系统没有迁移通道。"
+          "p": "这一段是「多区隐藏 API 与切换顺序（原书 P89–P90）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 隐藏 API（仅 OEM / 系统应用）\nint[] getAudioZoneIds();\nint   getZoneIdForUid(int uid);\nboolean setZoneIdForUid(int zoneId, int uid);\nvoid  clearZoneIdForUid(int uid);\nint   getZoneIdForDisplay(Display display);\n\n// 正确顺序（原文：数据流无法动态切换可用区）\n```\n\n原书对这一段的提醒：把「停播 → 改归属 → 重播」当铁律记。很多团队踩的坑是「改了 setZoneIdForUid 但声音没动」，原因就是流还在播，系统没有迁移通道。"
         },
         {
           "h": "压成一张对照表",
@@ -2130,7 +2228,17 @@
           "h": "一句话带走",
           "p": "1. 音区 API 是隐藏 API，只有 OEM 与系统应用能用。\n\n2. 默认按 UID 归属，切换必须先停播。\n\n3. 按 Display 找音区，是界面与声音同步的基础。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAudioFocus",
+          "AudioFlinger",
+          "PackageManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s20-09",
@@ -2301,11 +2409,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：拒绝、独占、并发三种裁决。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：三种交互语义完全不同：REJ 不打扰旧持有者；EXC 让旧持有者收到 LOSS 并停止；CON 允许共存，通常不派丢失事件。\n\n合上笔记自测：先分清谁在持有 之后系统里多了什么？看请求类型 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：拒绝、独占、并发三种裁决。\n\n一句话记住：三种交互语义完全不同：REJ 不打扰旧持有者；EXC 让旧持有者收到 LOSS 并停止；CON 允许共存，通常不派丢失事件。\n\n合上笔记自测：先分清谁在持有 之后系统里多了什么？看请求类型 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「多区的接口边界：隐藏 API、UID 归属与「切换…」，往下交「闪避与夺取：收音机怎么给导航让路…」。\n\n真实场景：同样是一次焦点请求，结果可能是「直接拒绝」「把别人踢掉」「大家一起来」——区别写在 9×9 的矩阵里。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「多区的接口边界：隐藏 API、UID 归属与「切换…」，往下交「闪避与夺取：收音机怎么给导航让路…」。\n\n真实场景：同样是一次焦点请求，结果可能是「直接拒绝」「把别人踢掉」「大家一起来」——区别写在 9×9 的矩阵里。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2375,7 +2483,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「CarAudioFocus 交互矩阵（原书 P90–P91 表 1）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 行 = 当前持有者，列 = 请求者；REJ 拒绝 / EXC 独占 / CON 并发\n\n             请求: 无效  音乐  导航  语音  铃声  通话  闹钟  通知  系统\n持有\n无效             REJ   REJ   REJ   REJ   REJ   REJ   REJ   REJ   REJ\n音乐             REJ   EXC   CON   EXC   EXC   EXC   EXC   CON   CON\n导航             REJ   CON   CON   CON   EXC   EXC   CON   CON   CON\n语音             REJ   CON   REJ   CON   EXC   EXC   REJ   REJ   REJ\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：背矩阵不现实，但要记住规律：音乐对大多数请求是 CON（可共存），对语音与通话是 EXC（让路）；通知与系统几乎总是 CON（不打断别人）。理解规律比死记表格有用。"
+          "p": "这一段是「CarAudioFocus 交互矩阵（原书 P90–P91 表 1）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 行 = 当前持有者，列 = 请求者；REJ 拒绝 / EXC 独占 / CON 并发\n\n             请求: 无效  音乐  导航  语音  铃声  通话  闹钟  通知  系统\n持有\n无效             REJ   REJ   REJ   REJ   REJ   REJ   REJ   REJ   REJ\n音乐             REJ   EXC   CON   EXC   EXC   EXC   EXC   CON   CON\n导航             REJ   CON   CON   CON   EXC   EXC   CON   CON   CON\n语音             REJ   CON   REJ   CON   EXC   EXC   REJ   REJ   REJ\n```\n\n原书对这一段的提醒：背矩阵不现实，但要记住规律：音乐对大多数请求是 CON（可共存），对语音与通话是 EXC（让路）；通知与系统几乎总是 CON（不打断别人）。理解规律比死记表格有用。"
         },
         {
           "h": "压成一张对照表",
@@ -2389,7 +2497,19 @@
           "h": "一句话带走",
           "p": "1. 三种裁决：拒绝、独占、并发，后果完全不同。\n\n2. 并发有门槛：请求类型必须带 MAY_DUCK。\n\n3. 规律：音乐可共存但给语音通话让路，通知与系统几乎总不打断。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/services/Car/service/src/com/android/car/audio/CarAudioFocus.java"
+        ],
+        "keys": [
+          "CarAudioFocus",
+          "AudioFlinger",
+          "CarService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s20-10",
@@ -2560,11 +2680,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：收音机怎么给导航让路，有声书为什么只能暂停。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：两条路径由请求类型决定：MAY_DUCK 走闪避（压低继续），AUDIOFOCUS_GAIN 走夺取（派 LOSS，停止或暂停）。\n\n合上笔记自测：先看请求类型 之后系统里多了什么？看外部音源 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：收音机怎么给导航让路，有声书为什么只能暂停。\n\n一句话记住：两条路径由请求类型决定：MAY_DUCK 走闪避（压低继续），AUDIOFOCUS_GAIN 走夺取（派 LOSS，停止或暂停）。\n\n合上笔记自测：先看请求类型 之后系统里多了什么？看外部音源 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「CarAudioFocus 交互矩阵：拒绝、独占…」，往下交「蓝牙音频链路：HFP 打电话、A2DP 放音乐…」。\n\n真实场景：导航播报时收音机音量自动压低——这不是 AudioManager 干的，是功放里的混音器被 HAL 指挥着闪避。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「CarAudioFocus 交互矩阵：拒绝、独占…」，往下交「蓝牙音频链路：HFP 打电话、A2DP 放音乐…」。\n\n真实场景：导航播报时收音机音量自动压低——这不是 AudioManager 干的，是功放里的混音器被 HAL 指挥着闪避。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2634,7 +2754,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「闪避与夺取的两条路径（原书 P84–P86、P689–P711）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 路径一：闪避（duck）\nrequest: AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK\n  -> 框架对音乐流施加 ducking 因子（音量降低，继续播放）\n  -> 若 config_applyInternalDucking = false，跳过框架闪避\n\n// 路径二：夺取（loss）\nrequest: AUDIOFOCUS_GAIN\n  -> 旧持有者收到 AUDIOFOCUS_LOSS，应停止播放\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这课的核心判断是「声源可控性」：能进混音栈的源可以软件闪避；进不来的只能靠硬件。做需求评审时先问「这个声音经不经过 Android」，答案决定了实现方案与工作量。"
+          "p": "这一段是「闪避与夺取的两条路径（原书 P84–P86、P689–P711）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 路径一：闪避（duck）\nrequest: AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK\n  -> 框架对音乐流施加 ducking 因子（音量降低，继续播放）\n  -> 若 config_applyInternalDucking = false，跳过框架闪避\n\n// 路径二：夺取（loss）\nrequest: AUDIOFOCUS_GAIN\n  -> 旧持有者收到 AUDIOFOCUS_LOSS，应停止播放\n```\n\n原书对这一段的提醒：这课的核心判断是「声源可控性」：能进混音栈的源可以软件闪避；进不来的只能靠硬件。做需求评审时先问「这个声音经不经过 Android」，答案决定了实现方案与工作量。"
         },
         {
           "h": "压成一张对照表",
@@ -2648,7 +2768,17 @@
           "h": "一句话带走",
           "p": "1. MAY_DUCK 走闪避，GAIN 走夺取，区别在请求类型。\n\n2. 不可闪避的应用会收到 LOSS_TRANSIENT 并被要求暂停。\n\n3. 声源可控性决定实现位置：软件闪避或 HAL 下游处理。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAudioFocus",
+          "AudioFlinger",
+          "CarAudioService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s20-11",
@@ -2819,11 +2949,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：HFP 打电话、A2DP 放音乐、AVRCP 控播放。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：三条 profile 分工明确：HFP 管通话音频（双向、窄带），A2DP 管媒体音频（单向、宽带），AVRCP 管控制指令（不传声音）。\n\n合上笔记自测：先看连接状态 之后系统里多了什么？看音频落点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：HFP 打电话、A2DP 放音乐、AVRCP 控播放。\n\n一句话记住：三条 profile 分工明确：HFP 管通话音频（双向、窄带），A2DP 管媒体音频（单向、宽带），AVRCP 管控制指令（不传声音）。\n\n合上笔记自测：先看连接状态 之后系统里多了什么？看音频落点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「闪避与夺取：收音机怎么给导航让路…」，往下交「蓝牙连接政策：谁的电话优先，谁的音乐可以让路」。\n\n真实场景：同一个蓝牙连接，打电话走 HFP，听歌走 A2DP，按方向盘切歌走 AVRCP——三条独立链路，各有各的坑。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「闪避与夺取：收音机怎么给导航让路…」，往下交「蓝牙连接政策：谁的电话优先，谁的音乐可以让路」。\n\n真实场景：同一个蓝牙连接，打电话走 HFP，听歌走 A2DP，按方向盘切歌走 AVRCP——三条独立链路，各有各的坑。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2893,7 +3023,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条 profile 的职责与排查入口（原书 P97–P101）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nProfile   用途            音频方向      典型故障\n--------  --------------  ------------  ----------------------------\nHFP       免提通话        双向（含麦）  对方听不到我 / 通话无声\nA2DP      音乐播放        单向手机->车  能打电话不能放歌\nAVRCP     播放控制        无音频        方向盘切歌无效\nPBAP/MAP  通讯录/短信     无音频        通讯录不同步\n\n# 排查命令\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这份对照表的价值是「按症状定位 profile」：三类投诉各指向一条 profile，先确认它连没连、再谈音质与音量。比从 audio 层一路往上猜快得多。"
+          "p": "这一段是「三条 profile 的职责与排查入口（原书 P97–P101）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nProfile   用途            音频方向      典型故障\n--------  --------------  ------------  ----------------------------\nHFP       免提通话        双向（含麦）  对方听不到我 / 通话无声\nA2DP      音乐播放        单向手机->车  能打电话不能放歌\nAVRCP     播放控制        无音频        方向盘切歌无效\nPBAP/MAP  通讯录/短信     无音频        通讯录不同步\n\n# 排查命令\n```\n\n原书对这一段的提醒：这份对照表的价值是「按症状定位 profile」：三类投诉各指向一条 profile，先确认它连没连、再谈音质与音量。比从 audio 层一路往上猜快得多。"
         },
         {
           "h": "压成一张对照表",
@@ -2907,7 +3037,29 @@
           "h": "一句话带走",
           "p": "1. HFP 管通话、A2DP 管音乐、AVRCP 管控制，三条独立链路。\n\n2. 按症状定位 profile，比从音频层猜快得多。\n\n3. 蓝牙音频经 Android 转换，所以可被闪避与分音区。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioFlinger",
+          "CarAudioService",
+          "CarAudioFocus"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -i profile",
+          "adb shell dumpsys media_session | grep -i -A3 bluetooth",
+          "adb shell cmd bluetooth_manager get-state"
+        ],
+        "expect": [
+          "HFP",
+          "A2DP"
+        ],
+        "goal": "能说清 HFP / A2DP / AVRCP 各自的职责与典型故障；能解释蓝牙音频在 Android 侧落到哪条 bus；能判断「能打电话不能放歌」这类问题该查哪条 profile"
+      }
     },
     {
       "id": "s20-12",
@@ -3078,11 +3230,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：谁的电话优先，谁的音乐可以让路。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：连接政策要回答三件事：哪些设备允许自动连接、多设备时谁优先、发生冲突（如来电）时怎么抢占。缺一条就会出现「行为不符合预期」的投诉。\n\n合上笔记自测：先定义设备角色 之后系统里多了什么？看音频如何让路 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：谁的电话优先，谁的音乐可以让路。\n\n一句话记住：连接政策要回答三件事：哪些设备允许自动连接、多设备时谁优先、发生冲突（如来电）时怎么抢占。缺一条就会出现「行为不符合预期」的投诉。\n\n合上笔记自测：先定义设备角色 之后系统里多了什么？看音频如何让路 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「蓝牙音频链路：HFP 打电话、A2DP 放音乐…」，往下交「从 CAN 到 VHAL：一个车窗信号是怎么被订阅的」。\n\n真实场景：两台手机同时连车机，谁的来电会响？这不是蓝牙栈决定的，是连接政策决定的。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「蓝牙音频链路：HFP 打电话、A2DP 放音乐…」，往下交「从 CAN 到 VHAL：一个车窗信号是怎么被订阅的」。\n\n真实场景：两台手机同时连车机，谁的来电会响？这不是蓝牙栈决定的，是连接政策决定的。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3152,7 +3304,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「连接政策的观测手段（原书 P98–P99）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 当前连接与 profile 状态\nadb shell dumpsys bluetooth_manager | grep -i -E \"profile|connected|state\"\n\n# 蓝牙开关与适配器状态\nadb shell cmd bluetooth_manager get-state\n\n# 音频是否真的走蓝牙\nadb shell dumpsys audio | grep -i -A5 bluetooth\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这类问题的核心不是「蓝牙坏了」，而是「策略没定义」。把三件事写成表格，开发、测试、产品三方对齐，比事后一通排查有效得多。"
+          "p": "这一段是「连接政策的观测手段（原书 P98–P99）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 当前连接与 profile 状态\nadb shell dumpsys bluetooth_manager | grep -i -E \"profile|connected|state\"\n\n# 蓝牙开关与适配器状态\nadb shell cmd bluetooth_manager get-state\n\n# 音频是否真的走蓝牙\nadb shell dumpsys audio | grep -i -A5 bluetooth\n```\n\n原书对这一段的提醒：这类问题的核心不是「蓝牙坏了」，而是「策略没定义」。把三件事写成表格，开发、测试、产品三方对齐，比事后一通排查有效得多。"
         },
         {
           "h": "压成一张对照表",
@@ -3166,7 +3318,29 @@
           "h": "一句话带走",
           "p": "1. 连接政策回答三件事：谁能连、谁优先、冲突谁抢谁。\n\n2. 常见分工是主设备占通话、副设备占媒体。\n\n3. 蓝牙问题靠 dumpsys 与 btsnoop 定位，不靠描述。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioFlinger",
+          "AdapterService",
+          "BluetoothGatt"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -i -E \"profile|connected|state\"",
+          "adb shell cmd bluetooth_manager get-state",
+          "adb shell dumpsys audio | grep -i -A5 bluetooth"
+        ],
+        "expect": [
+          "连接政策（connection policy）",
+          "主设备 / 副设备"
+        ],
+        "goal": "能说清连接政策要解决的三个问题（谁连、谁优先、冲突怎么办）；能说出车机常见的主副设备策略；能用 adb 命令查看当前连接与音频路由状态。"
+      }
     },
     {
       "id": "s20-13",
@@ -3341,11 +3515,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一个车窗信号是怎么被订阅的。\n\n车载音频的关键不是「喇叭多」，而是「通路多」：usage → 上下文 → bus 这条映射决定声音去哪，混音在 AudioFlinger 与功放两处分别发生，责任边界由此划分。\n\n一句话记住：物理层是可核对的事实：CAN 用差分电平传位，显性 0 覆盖隐性 1，所以「ID 小的先发」不是软件约定而是电气特性。\n\n合上笔记自测：物理层先传位 之后系统里多了什么？VHAL 抽象成属性 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一个车窗信号是怎么被订阅的。\n\n一句话记住：物理层是可核对的事实：CAN 用差分电平传位，显性 0 覆盖隐性 1，所以「ID 小的先发」不是软件约定而是电气特性。\n\n合上笔记自测：物理层先传位 之后系统里多了什么？VHAL 抽象成属性 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「蓝牙连接政策：谁的电话优先，谁的音乐可以让路」，往下交这一阶段的收尾。\n\n真实场景：CAN 总线上跑的是电压差：显性 0 是 3.5V，隐性 1 是 2.5V。你要读的车速，本质上是这些电平被翻译成的属性值。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「蓝牙连接政策：谁的电话优先，谁的音乐可以让路」，往下交这一阶段的收尾。\n\n真实场景：CAN 总线上跑的是电压差：显性 0 是 3.5V，隐性 1 是 2.5V。你要读的车速，本质上是这些电平被翻译成的属性值。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3415,7 +3589,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「CAN 物理层与 VHAL 订阅链路（原书 P103–P106）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) CAN 电气层（差分）\n显性 0：高速 CAN 压差约 3.5V（CAN_H 高 / CAN_L 低）\n隐性 1：压差约 2.5V（两线接近同电位）\n显性覆盖隐性 -> 仲裁的物理基础\n标准：Bosch 1986 发布，ISO-11898 于 1991 正式发布\n\n# 2) 仲裁：ID 越小优先级越高\nN1 ID=127 与 N2 ID=128 同时发送 -> 127 赢，128 退让\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这条链路要按「校验位置」记：权限在 CarPropertyService、属性与频率在 PropertyHalService、实现能力在 HAL。三层各有各的失败方式，报错信息也不同。"
+          "p": "这一段是「CAN 物理层与 VHAL 订阅链路（原书 P103–P106）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) CAN 电气层（差分）\n显性 0：高速 CAN 压差约 3.5V（CAN_H 高 / CAN_L 低）\n隐性 1：压差约 2.5V（两线接近同电位）\n显性覆盖隐性 -> 仲裁的物理基础\n标准：Bosch 1986 发布，ISO-11898 于 1991 正式发布\n\n# 2) 仲裁：ID 越小优先级越高\nN1 ID=127 与 N2 ID=128 同时发送 -> 127 赢，128 退让\n```\n\n原书对这一段的提醒：这条链路要按「校验位置」记：权限在 CarPropertyService、属性与频率在 PropertyHalService、实现能力在 HAL。三层各有各的失败方式，报错信息也不同。"
         },
         {
           "h": "压成一张对照表",
@@ -3429,7 +3603,19 @@
           "h": "一句话带走",
           "p": "1. CAN 靠差分电平与显性覆盖隐性完成仲裁，ID 越小越优先。\n\n2. VHAL 把信号抽象成带权限的属性，暴露 get/set/subscribe/unsubscribe。\n\n3. 订阅是七层异步链路，权限在 CarPropertyService，实现在 HAL。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "hardware/interfaces/automotive/vehicle/2.0/IVehicle.hal"
+        ],
+        "keys": [
+          "CarPropertyService",
+          "AudioFlinger",
+          "CarAudioService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     }
   ]
 }

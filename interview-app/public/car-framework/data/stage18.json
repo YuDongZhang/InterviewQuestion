@@ -225,11 +225,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：同一份代码库，多出来的是车载 HAL。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：定义先咬准：AAOS 是 AOSP 的一个分支形态，和手机 Android 共用同一份代码库，不是另起炉灶的分叉系统。\n\n合上笔记自测：先定位它是什么 之后系统里多了什么？认源码落点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：同一份代码库，多出来的是车载 HAL。\n\n一句话记住：定义先咬准：AAOS 是 AOSP 的一个分支形态，和手机 Android 共用同一份代码库，不是另起炉灶的分叉系统。\n\n合上笔记自测：先定位它是什么 之后系统里多了什么？认源码落点 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「把源码拉下来：repo init 的参数与驱动包为…」。\n\n真实场景：AAOS 不是 Android 的分叉，它和手机 Android 共用同一份 AOSP 代码库——多出来的那一层，叫 Vehicle HAL。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「把源码拉下来：repo init 的参数与驱动包为…」。\n\n真实场景：AAOS 不是 Android 的分叉，它和手机 Android 共用同一份 AOSP 代码库——多出来的那一层，叫 Vehicle HAL。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -299,7 +299,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「AAOS 与 AOSP 的关系与关键源码落点（原书 P39–P46）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n关系\n  AOSP（同一份代码库）\n    ├─ 手机配置（aosp_coral-userdebug 等）\n    └─ 车载配置（aosp_coral_car-userdebug）  <- AAOS 构建目标\n\n分层（与手机同构，差别在竖线）\n  Apps / OEM Apps\n  Car API  <->  Android Framework API\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：读白皮书别只记「AAOS 是车载 Android」，要记住两件事：同一代码库、差异集中在 CarService 与 Vehicle HAL。这两句话决定了你后面所有调试的落点。"
+          "p": "这一段是「AAOS 与 AOSP 的关系与关键源码落点（原书 P39–P46）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n关系\n  AOSP（同一份代码库）\n    ├─ 手机配置（aosp_coral-userdebug 等）\n    └─ 车载配置（aosp_coral_car-userdebug）  <- AAOS 构建目标\n\n分层（与手机同构，差别在竖线）\n  Apps / OEM Apps\n  Car API  <->  Android Framework API\n```\n\n原书对这一段的提醒：读白皮书别只记「AAOS 是车载 Android」，要记住两件事：同一代码库、差异集中在 CarService 与 Vehicle HAL。这两句话决定了你后面所有调试的落点。"
         },
         {
           "h": "压成一张对照表",
@@ -313,7 +313,23 @@
           "h": "一句话带走",
           "p": "1. AAOS 不是分叉，是同一代码库的另一个构建目标。\n\n2. 差异集中在 CarService 与 Vehicle HAL 这条竖线。\n\n3. AAOS 开源，GAS 商业，两者要分开谈。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/services/Car/",
+          "hardware/interfaces/automotive/vehicle/",
+          "packages/services/Car",
+          "hardware/interfaces/automotive",
+          "hardware/interface"
+        ],
+        "keys": [
+          "CarService",
+          "repo",
+          "CarPropertyService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s18-02",
@@ -484,11 +500,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：repo init 的参数与驱动包为什么要单独解压。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：repo init 的三个关键点：-u 指 manifest 仓库地址，-b 指分支（如 android-10.0.0_r40），--partial-clone 只拉需要的对象。分支选错，后面全是白干。\n\n合上笔记自测：先装环境 之后系统里多了什么？下载驱动包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：repo init 的参数与驱动包为什么要单独解压。\n\n一句话记住：repo init 的三个关键点：-u 指 manifest 仓库地址，-b 指分支（如 android-10.0.0_r40），--partial-clone 只拉需要的对象。分支选错，后面全是白干。\n\n合上笔记自测：先装环境 之后系统里多了什么？下载驱动包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AAOS 白皮书怎么读：同一份代码库…」，往下交「lunch 与编译：第 15 项 aosp_cor…」。\n\n真实场景：AOSP 不是 git clone 能拿的：几百个仓库要靠 repo 管，而 Pixel 的驱动是另一个压缩包，还得单独解压两次。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AAOS 白皮书怎么读：同一份代码库…」，往下交「lunch 与编译：第 15 项 aosp_cor…」。\n\n真实场景：AOSP 不是 git clone 能拿的：几百个仓库要靠 repo 管，而 Pixel 的驱动是另一个压缩包，还得单独解压两次。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -558,7 +574,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「拉取 coral_car 源码与解压驱动（原书 P47）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 初始化（只写清单，不下载）\nrepo init -u https://android.googlesource.com/platform/manifest \\\n          -b android-10.0.0_r40 --partial-clone\n\n# 2) 同步（真正下载几百个仓库）\nrepo sync -j4 -c -q\n\n# 3) 取驱动包（以 coral 为例）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：三条命令各有陷阱：-b 分支写错会导致后面 lunch 里根本没有车载目标；--partial-clone 在老版本 repo 上不支持；驱动包必须和设备、版本严格对应，版本错一位就可能在开机时黑屏。"
+          "p": "这一段是「拉取 coral_car 源码与解压驱动（原书 P47）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 初始化（只写清单，不下载）\nrepo init -u https://android.googlesource.com/platform/manifest \\\n          -b android-10.0.0_r40 --partial-clone\n\n# 2) 同步（真正下载几百个仓库）\nrepo sync -j4 -c -q\n\n# 3) 取驱动包（以 coral 为例）\n```\n\n原书对这一段的提醒：三条命令各有陷阱：-b 分支写错会导致后面 lunch 里根本没有车载目标；--partial-clone 在老版本 repo 上不支持；驱动包必须和设备、版本严格对应，版本错一位就可能在开机时黑屏。"
         },
         {
           "h": "压成一张对照表",
@@ -572,7 +588,17 @@
           "h": "一句话带走",
           "p": "1. repo init 只写清单，repo sync 才真正下载。\n\n2. 驱动包是闭源二进制，必须单独下载并分两层解压。\n\n3. 顺序是先 sync 再解驱动，反了会被覆盖。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "repo",
+          "init",
+          "Soong"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s18-03",
@@ -747,11 +773,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：第 15 项 aosp_coral_car-userdebug 是什么意思。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：名字三段：aosp_coral_car 是产品（AOSP + Pixel 4 + 车载配置），userdebug 是变体，用来控制调试能力与权限。\n\n合上笔记自测：先 source 环境 之后系统里多了什么？先编小目标验证链路 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：第 15 项 aosp_coral_car-userdebug 是什么意思。\n\n一句话记住：名字三段：aosp_coral_car 是产品（AOSP + Pixel 4 + 车载配置），userdebug 是变体，用来控制调试能力与权限。\n\n合上笔记自测：先 source 环境 之后系统里多了什么？先编小目标验证链路 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「把源码拉下来：repo init 的参数与驱动包为…」，往下交「刷机五步：unlock、flashall…」。\n\n真实场景：lunch 菜单有四十多项，第 15 项才是车载。选错一行，编出来的系统连 CarService 都没有。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「把源码拉下来：repo init 的参数与驱动包为…」，往下交「刷机五步：unlock、flashall…」。\n\n真实场景：lunch 菜单有四十多项，第 15 项才是车载。选错一行，编出来的系统连 CarService 都没有。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -821,7 +847,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「lunch 与编译的关键输出（原书 P50–P51）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n. build/envsetup.sh\nlunch                      # 44 项菜单，第 15 项为 aosp_coral_car-userdebug\n\n# 也可以直接指定\nlunch aosp_coral_car-userdebug\n\n# 单独编车载 HAL 服务（快速验证）\nm android.hardware.automotive.audiocontrol@1.0-service \\\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：看编译日志只盯两行：Target vbmeta image（进入打包）与 build completed successfully（成功）。前者出现但后者没有，通常卡在打包或签名；两者都没出现，多半是早期模块编译失败。"
+          "p": "这一段是「lunch 与编译的关键输出（原书 P50–P51）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n. build/envsetup.sh\nlunch                      # 44 项菜单，第 15 项为 aosp_coral_car-userdebug\n\n# 也可以直接指定\nlunch aosp_coral_car-userdebug\n\n# 单独编车载 HAL 服务（快速验证）\nm android.hardware.automotive.audiocontrol@1.0-service \\\n```\n\n原书对这一段的提醒：看编译日志只盯两行：Target vbmeta image（进入打包）与 build completed successfully（成功）。前者出现但后者没有，通常卡在打包或签名；两者都没出现，多半是早期模块编译失败。"
         },
         {
           "h": "压成一张对照表",
@@ -835,7 +861,17 @@
           "h": "一句话带走",
           "p": "1. lunch 选的是「产品 + 变体」，名字里每一段都有含义。\n\n2. 变体控制的是调试权限，不是功能多少。\n\n3. 成功看目标镜像与 build completed 两行，失败看 out/ 下的日志。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "repo",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s18-04",
@@ -1010,11 +1046,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：unlock、flashall、disable-verity、remount、sync 的顺序为什么不能乱。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：第一步必须是解锁：fastboot flashing unlock 之后才能刷非签名镜像。锁着的时候刷机直接失败，且报错往往只写权限不足。\n\n合上笔记自测：解锁 之后系统里多了什么？关验证 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：unlock、flashall、disable-verity、remount、sync 的顺序为什么不能乱。\n\n一句话记住：第一步必须是解锁：fastboot flashing unlock 之后才能刷非签名镜像。锁着的时候刷机直接失败，且报错往往只写权限不足。\n\n合上笔记自测：解锁 之后系统里多了什么？关验证 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「lunch 与编译：第 15 项 aosp_cor…」，往下交「构建报错第一类：m4、libncurses.so.…」。\n\n真实场景：刷机不是一条命令：先解锁，再整刷，然后关验证、重挂载，最后才是推文件。顺序错一步，后面全白费。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「lunch 与编译：第 15 项 aosp_cor…」，往下交「构建报错第一类：m4、libncurses.so.…」。\n\n真实场景：刷机不是一条命令：先解锁，再整刷，然后关验证、重挂载，最后才是推文件。顺序错一步，后面全白费。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1084,7 +1120,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「刷机五步与真实日志（原书 P52–P56）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 解锁\nfastboot flashing unlock\n#   OKAY [  0.099s]\n\n# 2) 指定产物目录并整刷（-w 清数据）\nexport ANDROID_PRODUCT_OUT=/home/bill/03_tools/01_Android/.../out/target/product/coral\nfastboot -w flashall\n#   Setting current slot to 'a'...\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：把这五步当口诀背：解锁 → 整刷 → 关验证 → 重挂载 → 同步。中间任何一步跳过，症状都会伪装成别的问题（例如未解锁表现为「权限不足」，未关验证表现为「只读文件系统」）。"
+          "p": "这一段是「刷机五步与真实日志（原书 P52–P56）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 解锁\nfastboot flashing unlock\n#   OKAY [  0.099s]\n\n# 2) 指定产物目录并整刷（-w 清数据）\nexport ANDROID_PRODUCT_OUT=/home/bill/03_tools/01_Android/.../out/target/product/coral\nfastboot -w flashall\n#   Setting current slot to 'a'...\n```\n\n原书对这一段的提醒：把这五步当口诀背：解锁 → 整刷 → 关验证 → 重挂载 → 同步。中间任何一步跳过，症状都会伪装成别的问题（例如未解锁表现为「权限不足」，未关验证表现为「只读文件系统」）。"
         },
         {
           "h": "压成一张对照表",
@@ -1098,7 +1134,32 @@
           "h": "一句话带走",
           "p": "1. 顺序是解锁 → 整刷 → 关验证 → 重挂载 → 同步，不能乱。\n\n2. dm-verity 开着时分区只读，这是 remount 失败的头号原因。\n\n3. 日常迭代靠单编 + adb sync，整包只留给分区级改动。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/vendor"
+        ],
+        "keys": [
+          "adb",
+          "fastboot",
+          "dm-verity",
+          "repo"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "fastboot flashing unlock",
+          "fastboot -w flashall",
+          "adb root && sleep 1 && adb disable-verity"
+        ],
+        "expect": [
+          "fastboot flashing unlock",
+          "fastboot -w flashall"
+        ],
+        "goal": "能按顺序说出五个动作与各自的作用；能解释为什么 disable-verity 必须在 remount 之前；能说清 adb sync 与 adb push 的区别以及为什么日常迭代"
+      }
     },
     {
       "id": "s18-05",
@@ -1269,11 +1330,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：m4、libncurses.so.5 与 repo 自己坏了。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：缺命令类：报错形如 /bin/bash: xxx: command not found，指向构建脚本调用的某个工具没装。m4 是最典型的一个，apt 装完即好。\n\n合上笔记自测：先看报错归属 之后系统里多了什么？工具坏了修工具 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：m4、libncurses.so.5 与 repo 自己坏了。\n\n一句话记住：缺命令类：报错形如 /bin/bash: xxx: command not found，指向构建脚本调用的某个工具没装。m4 是最典型的一个，apt 装完即好。\n\n合上笔记自测：先看报错归属 之后系统里多了什么？工具坏了修工具 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「刷机五步：unlock、flashall…」，往下交「设备权限报错：plugdev、udev 规则与 i…」。\n\n真实场景：编译到一半冒出一句 /bin/bash: m4: command not found——不是代码错，是这台机器少装了一个包。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「刷机五步：unlock、flashall…」，往下交「设备权限报错：plugdev、udev 规则与 i…」。\n\n真实场景：编译到一半冒出一句 /bin/bash: m4: command not found——不是代码错，是这台机器少装了一个包。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1343,7 +1404,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三类环境报错与修复命令（原书 P58、P61、P63）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 缺命令\n/bin/bash: m4: command not found\n  -> sudo apt-get install m4\n\n# 2) 缺共享库\nprebuilts/clang/host/linux-x86/clang-3289846/bin/clang.real: error while loading shared libraries:\n  libncurses.so.5: cannot open shared object file: No such file or directory\n  -> sudo apt-get install libncurses5        # Ubuntu 20.04 需单独装\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这三条的共同点是「重跑会前移」：修好一个，报错往下走一步。如果重跑后报错位置完全不动，才需要怀疑是自己改的代码或依赖配置。"
+          "p": "这一段是「三类环境报错与修复命令（原书 P58、P61、P63）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 缺命令\n/bin/bash: m4: command not found\n  -> sudo apt-get install m4\n\n# 2) 缺共享库\nprebuilts/clang/host/linux-x86/clang-3289846/bin/clang.real: error while loading shared libraries:\n  libncurses.so.5: cannot open shared object file: No such file or directory\n  -> sudo apt-get install libncurses5        # Ubuntu 20.04 需单独装\n```\n\n原书对这一段的提醒：这三条的共同点是「重跑会前移」：修好一个，报错往下走一步。如果重跑后报错位置完全不动，才需要怀疑是自己改的代码或依赖配置。"
         },
         {
           "h": "压成一张对照表",
@@ -1357,7 +1418,17 @@
           "h": "一句话带走",
           "p": "1. 报错里出现工具名，先怀疑环境；出现你的文件与行号，才怀疑代码。\n\n2. 缺命令装包，缺库按名装，工具坏了修工具。\n\n3. 修好一个报错会前移，位置不动才说明方向错了。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "repo",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s18-06",
@@ -1528,11 +1599,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：plugdev、udev 规则与 idVendor/idProduct。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：报错文案有两版：adb 侧是 error: insufficient permissions for device: user in plugdev group; are your udev rules wrong?…\n\n合上笔记自测：先确认设备被认到 之后系统里多了什么？写 udev 规则 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：plugdev、udev 规则与 idVendor/idProduct。\n\n一句话记住：报错文案有两版：adb 侧是 error: insufficient permissions for device: user in plugdev group; are your udev rules wrong?…\n\n合上笔记自测：先确认设备被认到 之后系统里多了什么？写 udev 规则 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「构建报错第一类：m4、libncurses.so.…」，往下交「刷机报错：PRODUCT_OUT 没设…」。\n\n真实场景：adb 说「user in plugdev group」，你把自己加进组还是不行——因为缺的不是组，是那条 udev 规则。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「构建报错第一类：m4、libncurses.so.…」，往下交「刷机报错：PRODUCT_OUT 没设…」。\n\n真实场景：adb 说「user in plugdev group」，你把自己加进组还是不行——因为缺的不是组，是那条 udev 规则。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1602,7 +1673,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「权限报错原文与 udev 规则（原书 P59–P60）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# adb 侧报错\nerror: insufficient permissions for device: user in plugdev group; are your udev rules wrong?\nSee [http://developer.android.com/tools/device.html] for more information\n\n# fastboot 侧报错\nno permissions (missing udev rules? user is in the plugdev group)\n\n# 认设备\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：两个 idProduct 必须都写：4ee7 是 adb 模式，4ee8 是 fastboot 模式。只写一个的典型症状是「能 adb 不能 fastboot」，很多人会误以为是 fastboot 版本问题。"
+          "p": "这一段是「权限报错原文与 udev 规则（原书 P59–P60）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# adb 侧报错\nerror: insufficient permissions for device: user in plugdev group; are your udev rules wrong?\nSee [http://developer.android.com/tools/device.html] for more information\n\n# fastboot 侧报错\nno permissions (missing udev rules? user is in the plugdev group)\n\n# 认设备\n```\n\n原书对这一段的提醒：两个 idProduct 必须都写：4ee7 是 adb 模式，4ee8 是 fastboot 模式。只写一个的典型症状是「能 adb 不能 fastboot」，很多人会误以为是 fastboot 版本问题。"
         },
         {
           "h": "压成一张对照表",
@@ -1616,7 +1687,17 @@
           "h": "一句话带走",
           "p": "1. 权限报错只有两类根因：用户不在组里，或缺设备专属 udev 规则。\n\n2. adb 与 fastboot 是两个 idProduct，规则要写两条。\n\n3. 改完必须 reload 规则并重新插拔。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "fastboot",
+          "repo",
+          "Soong"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s18-07",
@@ -1787,11 +1868,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：PRODUCT_OUT 没设、fastbootd 与 raw 文件系统。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：ANDROID_PRODUCT_OUT 没设是最常见的一步：fastboot 不知道产物目录，就无法把分区名映射到具体 img 文件。修法是在 ~/.bashrc 里 export 并 source。\n\n合上笔记自测：先看变量 之后系统里多了什么？看文件系统报错 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：PRODUCT_OUT 没设、fastbootd 与 raw 文件系统。\n\n一句话记住：ANDROID_PRODUCT_OUT 没设是最常见的一步：fastboot 不知道产物目录，就无法把分区名映射到具体 img 文件。修法是在 ~/.bashrc 里 export 并 source。\n\n合上笔记自测：先看变量 之后系统里多了什么？看文件系统报错 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「设备权限报错：plugdev、udev 规则与 i…」，往下交「API 变更与模块依赖：两句最像「代码错」的环境报错」。\n\n真实场景：fastboot 说 ANDROID_PRODUCT_OUT not set——它不是编译器，得你告诉它镜像在哪。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「设备权限报错：plugdev、udev 规则与 i…」，往下交「API 变更与模块依赖：两句最像「代码错」的环境报错」。\n\n真实场景：fastboot 说 ANDROID_PRODUCT_OUT not set——它不是编译器，得你告诉它镜像在哪。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1861,7 +1942,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三个典型刷机报错与修复（原书 P60–P62）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 变量没设\nfastboot: error: ANDROID_PRODUCT_OUT not set\n  -> export ANDROID_PRODUCT_OUT=/home/bill/.../out/target/product/coral\n  -> 写入 ~/.bashrc 后 source ~/.bashrc\n\n# 2) 分区要在 fastbootd 刷\nFAILED (remote: Partition should be flashed in fastbootd)\n  -> fastboot reboot fastboot        # 进入用户空间 fastboot\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 4 条最容易被误判成「fastboot 又坏了」。它的真实含义是「设备根本进不去 recovery 环境」，往往意味着 boot 或 vbmeta 已被刷坏——这时该做的是整刷救砖，不是反复重试 fastbootd。"
+          "p": "这一段是「三个典型刷机报错与修复（原书 P60–P62）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 变量没设\nfastboot: error: ANDROID_PRODUCT_OUT not set\n  -> export ANDROID_PRODUCT_OUT=/home/bill/.../out/target/product/coral\n  -> 写入 ~/.bashrc 后 source ~/.bashrc\n\n# 2) 分区要在 fastbootd 刷\nFAILED (remote: Partition should be flashed in fastbootd)\n  -> fastboot reboot fastboot        # 进入用户空间 fastboot\n```\n\n原书对这一段的提醒：第 4 条最容易被误判成「fastboot 又坏了」。它的真实含义是「设备根本进不去 recovery 环境」，往往意味着 boot 或 vbmeta 已被刷坏——这时该做的是整刷救砖，不是反复重试 fastbootd。"
         },
         {
           "h": "压成一张对照表",
@@ -1875,7 +1956,30 @@
           "h": "一句话带走",
           "p": "1. fastboot 只做两件事：找镜像、写分区，环境不对就立刻失败。\n\n2. 动态分区必须进 fastbootd，这是 Android 10 之后的新常态。\n\n3. raw not supported 是工具太旧，不是镜像坏了。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/vendor"
+        ],
+        "keys": [
+          "fastboot",
+          "adb",
+          "repo"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "fastboot: error: ANDROID_PRODUCT_OUT not set",
+          "fastboot: error: Failed to boot into userspace fastboot;"
+        ],
+        "expect": [
+          "ANDROID_PRODUCT_OUT",
+          "fastbootd"
+        ],
+        "goal": "能读懂三个典型报错并给出各自的修复动作；能解释 fastbootd 是什么、为什么某些分区必须在它里面刷；能说清 fastboot 版本过旧会以什么形式表现。"
+      }
     },
     {
       "id": "s18-08",
@@ -2046,11 +2150,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：两句最像「代码错」的环境报错。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：API 检查的本质是「公开接口必须被显式承认」：任何 public/protected 的增删改都会让快照对不上，编译因此中断。这是保护框架兼容性的机制，不是 bug。\n\n合上笔记自测：先读报错对象 之后系统里多了什么？依赖侧看变体 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：两句最像「代码错」的环境报错。\n\n一句话记住：API 检查的本质是「公开接口必须被显式承认」：任何 public/protected 的增删改都会让快照对不上，编译因此中断。这是保护框架兼容性的机制，不是 bug。\n\n合上笔记自测：先读报错对象 之后系统里多了什么？依赖侧看变体 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「刷机报错：PRODUCT_OUT 没设…」，往下交「构建失败的 Debug：m / mm / mmm …」。\n\n真实场景：「You have tried to change the API from what has been previously approved」——你没改 API，但系统认为你改了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「刷机报错：PRODUCT_OUT 没设…」，往下交「构建失败的 Debug：m / mm / mmm …」。\n\n真实场景：「You have tried to change the API from what has been previously approved」——你没改 API，但系统认为你改了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2120,7 +2224,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两条报错原文与解法（原书 P58、P66、P181）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) API 快照未更新\nYou have tried to change the API from what has been previously approved.\n  -> make api-stubs-docs-update-current-api\n  -> make test-api-stubs-docs-update-current-api\n\n# 2) 模块依赖缺失\nmodule \"xxx1\" missing dependencies:\"xxx2\"\n  -> Android.bp 中补：\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：API 这条报错最容易被「无脑跑更新命令」绕过：跑完是能编过，但你把一个不该公开的接口变成了长期兼容负担。先问「要不要公开」，再决定是否更新快照。"
+          "p": "这一段是「两条报错原文与解法（原书 P58、P66、P181）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) API 快照未更新\nYou have tried to change the API from what has been previously approved.\n  -> make api-stubs-docs-update-current-api\n  -> make test-api-stubs-docs-update-current-api\n\n# 2) 模块依赖缺失\nmodule \"xxx1\" missing dependencies:\"xxx2\"\n  -> Android.bp 中补：\n```\n\n原书对这一段的提醒：API 这条报错最容易被「无脑跑更新命令」绕过：跑完是能编过，但你把一个不该公开的接口变成了长期兼容负担。先问「要不要公开」，再决定是否更新快照。"
         },
         {
           "h": "压成一张对照表",
@@ -2134,7 +2238,17 @@
           "h": "一句话带走",
           "p": "1. API 报错是流程拦截：公开接口必须被显式承认。\n\n2. 先判断该不该公开，再决定更新快照还是改可见性。\n\n3. missing dependencies 是变体不匹配，补属性而不是补文件。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "Soong",
+          "repo",
+          "Ninja"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s18-09",
@@ -2305,11 +2419,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：m / mm / mmm 的差别与日志在哪。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：m 从树根构建，用于出整包镜像；日常改一个模块用它，等于把时间全花在无关模块上。\n\n合上笔记自测：先判断改动范围 之后系统里多了什么？依赖可疑就加 a 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：m / mm / mmm 的差别与日志在哪。\n\n一句话记住：m 从树根构建，用于出整包镜像；日常改一个模块用它，等于把时间全花在无关模块上。\n\n合上笔记自测：先判断改动范围 之后系统里多了什么？依赖可疑就加 a 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「API 变更与模块依赖：两句最像「代码错」的环境报错」，往下交「内核配置：android-base.config …」。\n\n真实场景：整包编译两小时，只为了验证一个模块——90% 的时间都浪费在「不知道 mm 可以只编当前目录」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「API 变更与模块依赖：两句最像「代码错」的环境报错」，往下交「内核配置：android-base.config …」。\n\n真实场景：整包编译两小时，只为了验证一个模块——90% 的时间都浪费在「不知道 mm 可以只编当前目录」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2379,7 +2493,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四个 m 命令的边界（原书 P64）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nm      从源码树根构建（一般用于版本编译打包）\nmm     构建当前目录下所有模块，但不含依赖\nmmm    构建指定目录下模块，不含依赖\n       用法：mmm dir/:target1,target2\nmma    同 mm，但连同依赖一起构建\nmmma   同 mmm，但连同依赖一起构建\n\n# 两个风险（原文语义）\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：「编译通过但不生效」是单编最阴的坑：产物旧、依赖新，跑起来行为对不上，还很难查。判断标准很简单——如果改了接口或资源，就一定用带 a 的版本。"
+          "p": "这一段是「四个 m 命令的边界（原书 P64）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nm      从源码树根构建（一般用于版本编译打包）\nmm     构建当前目录下所有模块，但不含依赖\nmmm    构建指定目录下模块，不含依赖\n       用法：mmm dir/:target1,target2\nmma    同 mm，但连同依赖一起构建\nmmma   同 mmm，但连同依赖一起构建\n\n# 两个风险（原文语义）\n```\n\n原书对这一段的提醒：「编译通过但不生效」是单编最阴的坑：产物旧、依赖新，跑起来行为对不上，还很难查。判断标准很简单——如果改了接口或资源，就一定用带 a 的版本。"
         },
         {
           "h": "压成一张对照表",
@@ -2393,7 +2507,19 @@
           "h": "一句话带走",
           "p": "1. m 出整包，mm/mmm 出模块，mma/mmma 连依赖一起出。\n\n2. 不带 a 的风险是「编过但不生效」，比报错更难查。\n\n3. 日志先看 error.log 第一个 error，再看 soong.log。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/"
+        ],
+        "keys": [
+          "repo",
+          "logd",
+          "PropertyService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s18-10",
@@ -2569,11 +2695,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：android-base.config 里哪些 CONFIG 一关就开不了机。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：Android 的三件套不能省：CONFIG_ANDROID 总开关、CONFIG_ANDROID_BINDER_DEVICES（binder/hwbinder/vndbinder）…\n\n合上笔记自测：先认文件 之后系统里多了什么？确认安全基线 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：android-base.config 里哪些 CONFIG 一关就开不了机。\n\n一句话记住：Android 的三件套不能省：CONFIG_ANDROID 总开关、CONFIG_ANDROID_BINDER_DEVICES（binder/hwbinder/vndbinder）…\n\n合上笔记自测：先认文件 之后系统里多了什么？确认安全基线 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「构建失败的 Debug：m / mm / mmm …」，往下交「事故复盘：RuntimeInit 找不到类…」。\n\n真实场景：CONFIG_ANDROID_BINDER_DEVICES=\"binder,hwbinder,vndbinder\"——这一行少了任何一个，系统起来也等于残废。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「构建失败的 Debug：m / mm / mmm …」，往下交「事故复盘：RuntimeInit 找不到类…」。\n\n真实场景：CONFIG_ANDROID_BINDER_DEVICES=\"binder,hwbinder,vndbinder\"——这一行少了任何一个，系统起来也等于残废。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2643,7 +2769,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「android-base.config 关键项（原书 P170–P172）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 文件：kernel/configs/q/android-4.19/android-base.config\n# 头部：KEEP ALPHABETICALLY SORTED\n\n# Android 必开\nCONFIG_ANDROID=y\nCONFIG_ANDROID_BINDER_IPC=y\nCONFIG_ANDROID_BINDER_DEVICES=\"binder,hwbinder,vndbinder\"\nCONFIG_ASHMEM=y\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：读这份文件的方法：把它当「Android 能力对照表」，每项注释都在说「没我系统会缺哪块能力」。裁内核时按能力删，不要按「看不懂就删」——那是最容易开机卡死的裁法。"
+          "p": "这一段是「android-base.config 关键项（原书 P170–P172）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 文件：kernel/configs/q/android-4.19/android-base.config\n# 头部：KEEP ALPHABETICALLY SORTED\n\n# Android 必开\nCONFIG_ANDROID=y\nCONFIG_ANDROID_BINDER_IPC=y\nCONFIG_ANDROID_BINDER_DEVICES=\"binder,hwbinder,vndbinder\"\nCONFIG_ASHMEM=y\n```\n\n原书对这一段的提醒：读这份文件的方法：把它当「Android 能力对照表」，每项注释都在说「没我系统会缺哪块能力」。裁内核时按能力删，不要按「看不懂就删」——那是最容易开机卡死的裁法。"
         },
         {
           "h": "压成一张对照表",
@@ -2657,7 +2783,19 @@
           "h": "一句话带走",
           "p": "1. Android 三件套（binder 三域、ashmem、cgroup）缺一项就残废。\n\n2. 显式 not set 的项是安全收缩，不要顺手打开。\n\n3. 裁内核前先 dump /proc/config.gz，看清厂商改了什么。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "kernel/configs/q/android-4.19/android-base.config"
+        ],
+        "keys": [
+          "dm-verity",
+          "repo",
+          "SELinux"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s18-11",
@@ -2828,11 +2966,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：RuntimeInit 找不到类，开机卡在动画。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：先读 abort message：Native registration unable to find class 'com/android/internal/os/RuntimeInit'，含义是 native 侧要注册方法的类在运行时找不到。\n\n合上笔记自测：先确认现象边界 之后系统里多了什么？怀疑产物完整性 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：RuntimeInit 找不到类，开机卡在动画。\n\n一句话记住：先读 abort message：Native registration unable to find class 'com/android/internal/os/RuntimeInit'，含义是 native 侧要注册方法的类在运行时找不到。\n\n合上笔记自测：先确认现象边界 之后系统里多了什么？怀疑产物完整性 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「内核配置：android-base.config …」，往下交「事故复盘：PointerLocation 悬浮框为…」。\n\n真实场景：system_server 崩溃日志里写着一句：Native registration unable to find class 'com/android/internal/os/RuntimeInit'。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「内核配置：android-base.config …」，往下交「事故复盘：PointerLocation 悬浮框为…」。\n\n真实场景：system_server 崩溃日志里写着一句：Native registration unable to find class 'com/android/internal/os/RuntimeInit'。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2902,7 +3040,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「tombstone 关键片段（原书 P181–P182）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 现象\npush frameworks/base 产物后无法开机，卡在开机动画\nlogcat 不可用，只能看 tombstone\n\n# tombstone 关键行\nAbort message: 'Native registration unable to find class\n  'com/android/internal/os/RuntimeInit'; aborting...'\npid: <zygote64>, signal 6 (SIGABRT), code -1 (SI_QUEUE)\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这条堆栈的教学价值在于「每一层都在注册」：main → start → startReg → register_com_...。看到连续的 register 调用，就该想到「类加载/产物完整性」，而不是去查业务逻辑。"
+          "p": "这一段是「tombstone 关键片段（原书 P181–P182）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 现象\npush frameworks/base 产物后无法开机，卡在开机动画\nlogcat 不可用，只能看 tombstone\n\n# tombstone 关键行\nAbort message: 'Native registration unable to find class\n  'com/android/internal/os/RuntimeInit'; aborting...'\npid: <zygote64>, signal 6 (SIGABRT), code -1 (SI_QUEUE)\n```\n\n原书对这一段的提醒：这条堆栈的教学价值在于「每一层都在注册」：main → start → startReg → register_com_...。看到连续的 register 调用，就该想到「类加载/产物完整性」，而不是去查业务逻辑。"
         },
         {
           "h": "压成一张对照表",
@@ -2916,7 +3054,30 @@
           "h": "一句话带走",
           "p": "1. signal 6 是主动断言，abort message 才是根因。\n\n2. 连续 register 调用失败，先怀疑类加载与产物完整性。\n\n3. framework 这类目录必须整体推送，手挑文件必然出错。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base",
+          "system/framework"
+        ],
+        "keys": [
+          "repo",
+          "TransitionController",
+          "WindowManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "logcat 不可用，只能看 tombstone"
+        ],
+        "expect": [
+          "RuntimeInit",
+          "jniRegisterNativeMethods"
+        ],
+        "goal": "能读懂这条 abort 消息与堆栈的每一层；能解释为什么「只 push 部分产物」会导致 native 注册失败；能给出正确的推送方式与验证方法。"
+      }
     },
     {
       "id": "s18-12",
@@ -3087,11 +3248,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：PointerLocation 悬浮框为什么不显示。\n\n构建与刷机，本质是「让自编译镜像真的跑在你的设备上」：repo 基线、驱动包、lunch 目标、分区与验证，顺序错一步就会得到一句看起来像代码错的报错。\n\n一句话记住：第一步不是改代码而是查状态：dumpsys window 里 mPolicyVisibility=false、isVisible=false、Surface: shown=false 三个字段同时为假，说明窗口在策略层就被否掉了。\n\n合上笔记自测：先确认「没显示」还是「没画」 之后系统里多了什么？回到代码找分支 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：PointerLocation 悬浮框为什么不显示。\n\n一句话记住：第一步不是改代码而是查状态：dumpsys window 里 mPolicyVisibility=false、isVisible=false、Surface: shown=false 三个字段同时为假，说明窗口在策略层就被否掉了。\n\n合上笔记自测：先确认「没显示」还是「没画」 之后系统里多了什么？回到代码找分支 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「事故复盘：RuntimeInit 找不到类…」，往下交这一阶段的收尾。\n\n真实场景：dumpsys window 里写着 mPolicyVisibility=false，代码却认为自己可见——三行日志就能定位到 WindowState。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「事故复盘：RuntimeInit 找不到类…」，往下交这一阶段的收尾。\n\n真实场景：dumpsys window 里写着 mPolicyVisibility=false，代码却认为自己可见——三行日志就能定位到 WindowState。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3161,7 +3322,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从 dumpsys 到代码分支（原书 P182–P184）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 状态：三个字段同时为假\ndumpsys window | grep -A5 PointerLocation\n  mPolicyVisibility=false\n  isVisible=false\n  Surface: shown=false\n\n# 2) 日志开关\nWindowManagerDebugConfig.DEBUG_VISIBILITY = true\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这个案例真正的价值是「三个字段一起看」：只看 isVisible 会误判为绘制问题，三个都为假才说明是策略层否决。字段之间的一致性，是快速缩小范围的关键。"
+          "p": "这一段是「从 dumpsys 到代码分支（原书 P182–P184）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1) 状态：三个字段同时为假\ndumpsys window | grep -A5 PointerLocation\n  mPolicyVisibility=false\n  isVisible=false\n  Surface: shown=false\n\n# 2) 日志开关\nWindowManagerDebugConfig.DEBUG_VISIBILITY = true\n```\n\n原书对这一段的提醒：这个案例真正的价值是「三个字段一起看」：只看 isVisible 会误判为绘制问题，三个都为假才说明是策略层否决。字段之间的一致性，是快速缩小范围的关键。"
         },
         {
           "h": "压成一张对照表",
@@ -3175,7 +3336,29 @@
           "h": "一句话带走",
           "p": "1. 先查状态再改代码：三个可见性字段一起看。\n\n2. 开 DEBUG_VISIBILITY 比通读源码快，日志会告诉你是谁隐藏的。\n\n3. 改 framework 的临时规避必须标注风险与后续方案。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/services/core/java/com/android/server/wm/WindowState.java"
+        ],
+        "keys": [
+          "repo",
+          "Soong",
+          "avbtool"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "dumpsys window | grep -A5 PointerLocation"
+        ],
+        "expect": [
+          "PointerLocation",
+          "mPolicyVisibility"
+        ],
+        "goal": "能用 dumpsys window 判断窗口可见性由谁决定；能打开对应的调试日志开关并读出关键日志行；能定位到 WindowState 里具体分支并理解为什么那样改是「临时规避」。"
+      }
     }
   ]
 }

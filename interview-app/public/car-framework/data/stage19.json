@@ -225,11 +225,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一个二进制，被执行三次。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：init 是内核启动的第一个用户态进程（PID 1），但它要跑三个阶段，靠 argv 区分：无参进 FirstStageMain，带 selinux_setup 进 SetupSelinux，带 second_stage 进 SecondStageMain。\n\n合上笔记自测：内核把控制权交给 init 之后系统里多了什么？第二段：装 SELinux 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一个二进制，被执行三次。\n\n一句话记住：init 是内核启动的第一个用户态进程（PID 1），但它要跑三个阶段，靠 argv 区分：无参进 FirstStageMain，带 selinux_setup 进 SetupSelinux，带 second_stage 进 SecondStageMain。\n\n合上笔记自测：内核把控制权交给 init 之后系统里多了什么？第二段：装 SELinux 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「first stage 与 SELinux：挂载清…」。\n\n真实场景：init 不是「启动一次」的进程：同一个 /system/bin/init 被 exec 了三次，靠 argv 决定自己这一次扮演谁。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「first stage 与 SELinux：挂载清…」。\n\n真实场景：init 不是「启动一次」的进程：同一个 /system/bin/init 被 exec 了三次，靠 argv 决定自己这一次扮演谁。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -299,7 +299,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「init 主函数的三段分派（原书 P107–P118 整理）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nint main(int argc, char** argv) {\n    if (!strcmp(basename(argv[0]), \"ueventd\"))  return ueventd_main(argc, argv);\n    if (!strcmp(basename(argv[0]), \"watchdogd\")) return watchdogd_main(argc, argv);\n\n    if (argc > 1 && !strcmp(argv[1], \"subcontext\")) { ... }\n    else if (argc > 1 && !strcmp(argv[1], \"selinux_setup\"))\n        return SetupSelinux(argv);          // 第二段：装载 SELinux 策略\n    else if (argc > 1 && !strcmp(argv[1], \"second_stage\"))\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：读这段代码要抓住「argv 决定身份」：同一个二进制，靠第二个参数切换阶段。所以你在 logcat/串口里看到 selinux_setup 或 second_stage 字样，就知道 init 走到了哪一段。"
+          "p": "这一段是「init 主函数的三段分派（原书 P107–P118 整理）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nint main(int argc, char** argv) {\n    if (!strcmp(basename(argv[0]), \"ueventd\"))  return ueventd_main(argc, argv);\n    if (!strcmp(basename(argv[0]), \"watchdogd\")) return watchdogd_main(argc, argv);\n\n    if (argc > 1 && !strcmp(argv[1], \"subcontext\")) { ... }\n    else if (argc > 1 && !strcmp(argv[1], \"selinux_setup\"))\n        return SetupSelinux(argv);          // 第二段：装载 SELinux 策略\n    else if (argc > 1 && !strcmp(argv[1], \"second_stage\"))\n```\n\n原书对这一段的提醒：读这段代码要抓住「argv 决定身份」：同一个二进制，靠第二个参数切换阶段。所以你在 logcat/串口里看到 selinux_setup 或 second_stage 字样，就知道 init 走到了哪一段。"
         },
         {
           "h": "压成一张对照表",
@@ -313,7 +313,21 @@
           "h": "一句话带走",
           "p": "1. init 是一个二进制执行三次：挂载、加载 SELinux、解析 rc。\n\n2. 用 exec 而不是 fork，是为了保住 PID 1 这个身份。\n\n3. 第三段之后 init 变成事件驱动调度员，服务由它拉起与重启。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/core/init/init.cpp",
+          "system/bin/init",
+          "system/etc/init"
+        ],
+        "keys": [
+          "init",
+          "CarService",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s19-02",
@@ -484,11 +498,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：挂载清单、split policy 与 enforce 的坑。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：first stage 的挂载清单是一张「最小可运行环境」表：/dev（tmpfs）、/dev/pts、/dev/socket、/proc（hidepid=2, gid=readproc）、/sys、/sys/fs/selinux、/dev/kmsg…\n\n合上笔记自测：先建最小文件系统 之后系统里多了什么？切到 SELinux 阶段 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：挂载清单、split policy 与 enforce 的坑。\n\n一句话记住：first stage 的挂载清单是一张「最小可运行环境」表：/dev（tmpfs）、/dev/pts、/dev/socket、/proc（hidepid=2, gid=readproc）、/sys、/sys/fs/selinux、/dev/kmsg…\n\n合上笔记自测：先建最小文件系统 之后系统里多了什么？切到 SELinux 阶段 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「init 的三段式：一个二进制，被执行三次」，往下交「second stage：解析 rc…」。\n\n真实场景：改了一行 SELinux 策略，设备直接进 fastboot——因为策略加载失败时，init 连报错的机会都没有。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「init 的三段式：一个二进制，被执行三次」，往下交「second stage：解析 rc…」。\n\n真实场景：改了一行 SELinux 策略，设备直接进 fastboot——因为策略加载失败时，init 连报错的机会都没有。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -558,7 +572,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「first stage 挂载与 SELinux 加载链（原书 P109–P114）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# first stage 挂载（顺序即依赖）\n/dev                 tmpfs\n/dev/pts             devpts\n/dev/socket          tmpfs\n/proc                proc  hidepid=2,gid=readproc\n/sys                 sysfs\n/sys/fs/selinux      selinuxfs\n/dev/kmsg            makedev(1, 11)\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：记住两件事：first stage 的挂载顺序就是依赖顺序（/dev 没挂好，/dev/kmsg 就打不开）；SELinux 策略是按目录优先级拼出来的，odm 覆盖 vendor。改策略前先确认自己改的是哪一层。"
+          "p": "这一段是「first stage 挂载与 SELinux 加载链（原书 P109–P114）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# first stage 挂载（顺序即依赖）\n/dev                 tmpfs\n/dev/pts             devpts\n/dev/socket          tmpfs\n/proc                proc  hidepid=2,gid=readproc\n/sys                 sysfs\n/sys/fs/selinux      selinuxfs\n/dev/kmsg            makedev(1, 11)\n```\n\n原书对这一段的提醒：记住两件事：first stage 的挂载顺序就是依赖顺序（/dev 没挂好，/dev/kmsg 就打不开）；SELinux 策略是按目录优先级拼出来的，odm 覆盖 vendor。改策略前先确认自己改的是哪一层。"
         },
         {
           "h": "压成一张对照表",
@@ -572,7 +586,21 @@
           "h": "一句话带走",
           "p": "1. first stage 只做一件事：把最小文件系统挂好。\n\n2. SELinux 策略按 odm → vendor 的优先级拼装，改错层等于白改。\n\n3. 关 enforce 不是修复：策略没装好时，设备可能直接进 fastboot。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/etc/selinux",
+          "system/bin/init"
+        ],
+        "keys": [
+          "SELinux",
+          "init",
+          "CarService",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s19-03",
@@ -743,11 +771,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：解析 rc、属性触发与两个 car 专属文件。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：third stage 的解析顺序是「先属性、再脚本、再触发」：property_init 建属性区 → LoadBootScripts 解析 rc → QueueEventTrigger 依次排队 early-init / init / late-init。\n\n合上笔记自测：先建属性区 之后系统里多了什么？进事件循环 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：解析 rc、属性触发与两个 car 专属文件。\n\n一句话记住：third stage 的解析顺序是「先属性、再脚本、再触发」：property_init 建属性区 → LoadBootScripts 解析 rc → QueueEventTrigger 依次排队 early-init / init / late-init。\n\n合上笔记自测：先建属性区 之后系统里多了什么？进事件循环 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「first stage 与 SELinux：挂载清…」，往下交「Zygote：app_main 到 ZygoteI…」。\n\n真实场景：除了 init.rc，init 还会解析 init.car.rc 与 init.bootstat.rc——车机与手机的差异，从这一行就开始了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「first stage 与 SELinux：挂载清…」，往下交「Zygote：app_main 到 ZygoteI…」。\n\n真实场景：除了 init.rc，init 还会解析 init.car.rc 与 init.bootstat.rc——车机与手机的差异，从这一行就开始了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -817,7 +845,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「car 专属 rc 与触发顺序（原书 P118、P665 段）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第三段主流程\nproperty_init();\nLoadBootScripts(am, sm);\nam.QueueEventTrigger(\"early-init\");\nam.QueueEventTrigger(\"init\");\nam.QueueEventTrigger(\"late-init\");\nwhile (true) { ExecuteOneCommand(); epoll.Wait(); }\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这两个文件是「车机与手机启动链差异」最容易被忽略、又最容易验证的部分：目录在不在、属性是不是 1，两条命令就能确认。面试时能说出这两个文件名，比背一堆函数名更有说服力。"
+          "p": "这一段是「car 专属 rc 与触发顺序（原书 P118、P665 段）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第三段主流程\nproperty_init();\nLoadBootScripts(am, sm);\nam.QueueEventTrigger(\"early-init\");\nam.QueueEventTrigger(\"init\");\nam.QueueEventTrigger(\"late-init\");\nwhile (true) { ExecuteOneCommand(); epoll.Wait(); }\n\n```\n\n原书对这一段的提醒：这两个文件是「车机与手机启动链差异」最容易被忽略、又最容易验证的部分：目录在不在、属性是不是 1，两条命令就能确认。面试时能说出这两个文件名，比背一堆函数名更有说服力。"
         },
         {
           "h": "压成一张对照表",
@@ -831,7 +859,35 @@
           "h": "一句话带走",
           "p": "1. third stage 顺序固定：属性 → rc → 触发 → 事件循环。\n\n2. rc 按分区目录叠加，车型差异常藏在 vendor/odm 的 rc 里。\n\n3. car 的两个增量：建目录（post-fs-data）与属性打点（bootstat）。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/car",
+          "system/bin/bootstat",
+          "system/etc/init",
+          "vendor/etc/init",
+          "vendor/odm"
+        ],
+        "keys": [
+          "init",
+          "CarService",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "am.QueueEventTrigger(\"early-init\");",
+          "am.QueueEventTrigger(\"init\");",
+          "am.QueueEventTrigger(\"late-init\");"
+        ],
+        "expect": [
+          "LoadBootScripts",
+          "QueueEventTrigger"
+        ],
+        "goal": "能说清 LoadBootScripts 的解析范围与 QueueEventTrigger 的触发顺序；能写出一个 on property: 触发块；能说出 init.car.rc "
+      }
     },
     {
       "id": "s19-04",
@@ -1002,11 +1058,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：app_main 到 ZygoteInit 的三段跳。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：init.rc 里的 zygote service 定义决定了它的启动方式：/system/bin/app_process64 -Xzygote /system/bin --zygote --start-system-server --socket-name…\n\n合上笔记自测：init 读 rc 起服务 之后系统里多了什么？进 Java 入口 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：app_main 到 ZygoteInit 的三段跳。\n\n一句话记住：init.rc 里的 zygote service 定义决定了它的启动方式：/system/bin/app_process64 -Xzygote /system/bin --zygote --start-system-server --socket-name…\n\n合上笔记自测：init 读 rc 起服务 之后系统里多了什么？进 Java 入口 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「second stage：解析 rc…」，往下交「preload 的四类资源与 forkSystem…」。\n\n真实场景：zygote 进程名不是天生的：app_process 启动后，靠 setArgv0 把自己改名成 zygote64。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「second stage：解析 rc…」，往下交「preload 的四类资源与 forkSystem…」。\n\n真实场景：zygote 进程名不是天生的：app_process 启动后，靠 setArgv0 把自己改名成 zygote64。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1076,7 +1132,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「zygote 的 rc 定义与三段跳（原书 P120–P131）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# init.zygote64_32.rc（节选）\nservice zygote /system/bin/app_process64 -Xzygote /system/bin --zygote \\\n        --start-system-server --socket-name=zygote\n    class_start_main\n    socket zygote stream 660 root system\n    onrestart restart audioserver\n    onrestart restart cameraserver\n    onrestart restart media\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这条链路里最值得记的是「改名 + 起 VM + 进 Java」三件套的顺序。很多「zygote 起不来」的问题，日志里会停在 startReg 阶段——那是 JNI 注册失败，不是 Java 代码错。"
+          "p": "这一段是「zygote 的 rc 定义与三段跳（原书 P120–P131）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# init.zygote64_32.rc（节选）\nservice zygote /system/bin/app_process64 -Xzygote /system/bin --zygote \\\n        --start-system-server --socket-name=zygote\n    class_start_main\n    socket zygote stream 660 root system\n    onrestart restart audioserver\n    onrestart restart cameraserver\n    onrestart restart media\n```\n\n原书对这一段的提醒：这条链路里最值得记的是「改名 + 起 VM + 进 Java」三件套的顺序。很多「zygote 起不来」的问题，日志里会停在 startReg 阶段——那是 JNI 注册失败，不是 Java 代码错。"
         },
         {
           "h": "压成一张对照表",
@@ -1090,7 +1146,21 @@
           "h": "一句话带走",
           "p": "1. zygote 是 native 进程起家：app_process → 改名 → 起 VM → 进 Java。\n\n2. startReg 失败会 abort，那是 JNI 注册问题不是业务代码问题。\n\n3. preload 的目的是共享，让 App fork 后启动更快。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/bin/app_process64",
+          "system/bin"
+        ],
+        "keys": [
+          "init",
+          "ZygoteInit",
+          "CarService",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s19-05",
@@ -1261,11 +1331,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：preload 的四类资源与 forkSystemServer 的硬编码参数。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：preload 分四类：预置类清单、图片与颜色资源、native 共享库、以及 webview 初始化。四类共同构成「App 出生时就带着的家当」。\n\n合上笔记自测：先看预置类 之后系统里多了什么？裁剪能力 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：preload 的四类资源与 forkSystemServer 的硬编码参数。\n\n一句话记住：preload 分四类：预置类清单、图片与颜色资源、native 共享库、以及 webview 初始化。四类共同构成「App 出生时就带着的家当」。\n\n合上笔记自测：先看预置类 之后系统里多了什么？裁剪能力 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Zygote：app_main 到 ZygoteI…」，往下交「SystemServer 的三座大山与 boot …」。\n\n真实场景：forkSystemServer 里写死了一串参数：--setuid=1000、--nice-name=system_server、还有一整套 capabilities。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Zygote：app_main 到 ZygoteI…」，往下交「SystemServer 的三座大山与 boot …」。\n\n真实场景：forkSystemServer 里写死了一串参数：--setuid=1000、--nice-name=system_server、还有一整套 capabilities。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1335,7 +1405,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「preload 四类资源与 forkSystemServer 参数（原书 P130–P133）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# preload 四类\n1 preloadClasses()         /system/etc/preloaded-classes\n2 preloadResources()       frameworks/base/core/res/res/values/arrays.xml（图片/颜色）\n3 preloadSharedLibraries() android / compiler_rt / jnigraphics ...\n4 WebViewFactory           webview 初始化\n\n# forkSystemServer 硬编码参数\n--setuid=1000\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：看这段要意识到「安全边界写在代码里」：uid、gid、补充组、capabilities、进程名全部固定。谁想改，就得改代码并重新编译——这正是设计意图。"
+          "p": "这一段是「preload 四类资源与 forkSystemServer 参数（原书 P130–P133）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# preload 四类\n1 preloadClasses()         /system/etc/preloaded-classes\n2 preloadResources()       frameworks/base/core/res/res/values/arrays.xml（图片/颜色）\n3 preloadSharedLibraries() android / compiler_rt / jnigraphics ...\n4 WebViewFactory           webview 初始化\n\n# forkSystemServer 硬编码参数\n--setuid=1000\n```\n\n原书对这一段的提醒：看这段要意识到「安全边界写在代码里」：uid、gid、补充组、capabilities、进程名全部固定。谁想改，就得改代码并重新编译——这正是设计意图。"
         },
         {
           "h": "压成一张对照表",
@@ -1349,7 +1419,21 @@
           "h": "一句话带走",
           "p": "1. preload 四类：类清单、资源、native 库、webview。\n\n2. forkSystemServer 的身份、组、能力全部硬编码，属于安全边界。\n\n3. capabilities 会与父进程实际能力做与运算，最小权限落地。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/etc/preloaded-classes",
+          "frameworks/base/core/res/res/values/arrays.xml"
+        ],
+        "keys": [
+          "ZygoteInit",
+          "SystemServer",
+          "CarService",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s19-06",
@@ -1520,11 +1604,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SystemServer 的三座大山与 boot phase 阶梯。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：三段的划分逻辑是依赖：bootstrap 里的 AMS/PMS 是几乎所有服务的前提；core 提供统计与监控类能力；other 才是业务服务，数量最多。\n\n合上笔记自测：先起 Watchdog 与基础设施 之后系统里多了什么？起 other 组 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SystemServer 的三座大山与 boot phase 阶梯。\n\n一句话记住：三段的划分逻辑是依赖：bootstrap 里的 AMS/PMS 是几乎所有服务的前提；core 提供统计与监控类能力；other 才是业务服务，数量最多。\n\n合上笔记自测：先起 Watchdog 与基础设施 之后系统里多了什么？起 other 组 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「preload 的四类资源与 forkSystem…」，往下交「CarServiceHelperService：s…」。\n\n真实场景：system_server 把上百个服务塞进三个函数：bootstrap、core、other。顺序错了，服务之间就互相找不到。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「preload 的四类资源与 forkSystem…」，往下交「CarServiceHelperService：s…」。\n\n真实场景：system_server 把上百个服务塞进三个函数：bootstrap、core、other。顺序错了，服务之间就互相找不到。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1594,7 +1678,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三段分工与 boot phase 阶梯（原书 P136–P154）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nstartBootstrapServices()\n  Watchdog / Installer / DeviceIdentifiersPolicy / UriGrants\n  ATMS + AMS / PowerManager / ThermalManager / RecoverySystem\n  Lights / DisplayManager / PackageManager / UserManager\n\nstartCoreServices()\n  Battery / UsageStats / WebView / CachedDeviceState\n  BinderCallsStats / LooperStats / Rollback / Bugreport / GPU\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这个阶梯最实用的地方是「给自己的服务选位置」：需要 AMS 就放 550 之后，需要第三方应用可用就放 THIRD_PARTY_APPS_CAN_START 之后。位置选错，症状永远是「拿到的对象是 null」。"
+          "p": "这一段是「三段分工与 boot phase 阶梯（原书 P136–P154）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nstartBootstrapServices()\n  Watchdog / Installer / DeviceIdentifiersPolicy / UriGrants\n  ATMS + AMS / PowerManager / ThermalManager / RecoverySystem\n  Lights / DisplayManager / PackageManager / UserManager\n\nstartCoreServices()\n  Battery / UsageStats / WebView / CachedDeviceState\n  BinderCallsStats / LooperStats / Rollback / Bugreport / GPU\n```\n\n原书对这一段的提醒：这个阶梯最实用的地方是「给自己的服务选位置」：需要 AMS 就放 550 之后，需要第三方应用可用就放 THIRD_PARTY_APPS_CAN_START 之后。位置选错，症状永远是「拿到的对象是 null」。"
         },
         {
           "h": "压成一张对照表",
@@ -1608,7 +1692,17 @@
           "h": "一句话带走",
           "p": "1. 三座大山按依赖分批：bootstrap → core → other。\n\n2. boot phase 是许可阶梯，位置错了就是拿到 null。\n\n3. SystemServer 常驻，任何泄漏都会随开机时长累积。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SystemServer",
+          "CarServiceHelperService",
+          "CarService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s19-07",
@@ -1779,11 +1873,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：system_server 里那座「车载桥」。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：它在 SystemServer.startOtherServices 里启动，位置很明确：AMS.systemReady 回调内、PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前。这个位置保证它能用 AMS…\n\n合上笔记自测：先看触发条件 之后系统里多了什么？看连接建立后做什么 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：system_server 里那座「车载桥」。\n\n一句话记住：它在 SystemServer.startOtherServices 里启动，位置很明确：AMS.systemReady 回调内、PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前。这个位置保证它能用 AMS…\n\n合上笔记自测：先看触发条件 之后系统里多了什么？看连接建立后做什么 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SystemServer 的三座大山与 boot …」，往下交「CarService 与 ICarImpl：一次构…」。\n\n真实场景：CarService 不在 system_server 里，它是个独立 APK 进程；把它拉起来并保持连通的，是 Helper 这个「桥」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SystemServer 的三座大山与 boot …」，往下交「CarService 与 ICarImpl：一次构…」。\n\n真实场景：CarService 不在 system_server 里，它是个独立 APK 进程；把它拉起来并保持连通的，是 Helper 这个「桥」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1853,7 +1947,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Helper 的启动与绑定（原书 P140、P151、P153–P154）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// SystemServer.startOtherServices()\nif (mPackageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {\n    traceBeginAndSlog(\"StartCarServiceHelperService\");\n    mSystemServiceManager.startService(CAR_SERVICE_HELPER_SERVICE_CLASS);\n}\n\n// 常量\nCAR_SERVICE_HELPER_SERVICE_CLASS =\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段代码是 AAOS 与手机启动链最核心的分叉点：一个 hasSystemFeature 判断 + 一次 bindService。记住它所在的位置（AMS ready 之后、SystemUI 之前），就能推导出「为什么 CarService 拿不到 UI 相关资源」。"
+          "p": "这一段是「Helper 的启动与绑定（原书 P140、P151、P153–P154）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// SystemServer.startOtherServices()\nif (mPackageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {\n    traceBeginAndSlog(\"StartCarServiceHelperService\");\n    mSystemServiceManager.startService(CAR_SERVICE_HELPER_SERVICE_CLASS);\n}\n\n// 常量\nCAR_SERVICE_HELPER_SERVICE_CLASS =\n```\n\n原书对这一段的提醒：这段代码是 AAOS 与手机启动链最核心的分叉点：一个 hasSystemFeature 判断 + 一次 bindService。记住它所在的位置（AMS ready 之后、SystemUI 之前），就能推导出「为什么 CarService 拿不到 UI 相关资源」。"
         },
         {
           "h": "压成一张对照表",
@@ -1867,7 +1961,19 @@
           "h": "一句话带走",
           "p": "1. Helper 在 system_server，CarService 在独立进程，中间靠 bindService 连接。\n\n2. 是否拉起由 FEATURE_AUTOMOTIVE 决定，同一镜像区分手机与车机。\n\n3. Helper 不止拉起，还负责守护、重连与 nativeForceSuspend。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/opt/car/services/src/com/android/internal/car/CarServiceHelperService.java"
+        ],
+        "keys": [
+          "CarService",
+          "SystemServer",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s19-08",
@@ -2042,11 +2148,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：一次构造 30 多个服务的「车载版 system_server」。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：ICarImpl 的角色是容器 + 编排：构造时 new 出 30 多个服务（用户、系统活动监控、电源、属性、行驶状态、UX 限制、包管理、蓝牙、输入、投影、车库模式、应用焦点、音频、夜间模式、固定 Activity、仪表、状态控制、统计、VMS、诊断…\n\n合上笔记自测：先看入口 之后系统里多了什么？看属性服务 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：一次构造 30 多个服务的「车载版 system_server」。\n\n一句话记住：ICarImpl 的角色是容器 + 编排：构造时 new 出 30 多个服务（用户、系统活动监控、电源、属性、行驶状态、UX 限制、包管理、蓝牙、输入、投影、车库模式、应用焦点、音频、夜间模式、固定 Activity、仪表、状态控制、统计、VMS、诊断…\n\n合上笔记自测：先看入口 之后系统里多了什么？看属性服务 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「CarServiceHelperService：s…」，往下交「Vehicle HAL 绑定：getService…」。\n\n真实场景：ICarImpl 的构造函数里排着 30 多个服务：从用户、电源、属性到音频、输入、投影、仪表——注释还特意写了「注意顺序」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「CarServiceHelperService：s…」，往下交「Vehicle HAL 绑定：getService…」。\n\n真实场景：ICarImpl 的构造函数里排着 30 多个服务：从用户、电源、属性到音频、输入、投影、仪表——注释还特意写了「注意顺序」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2116,7 +2222,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「CarService.onCreate 与 ICarImpl 的服务清单（原书 P155–P157）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// CarService.onCreate()\ngetVehicle()                        // 取 Vehicle HAL\nnew ICarImpl(context, mVehicle, ...)\n  -> for (CarServiceBase s : mAllServices) s.init();\nlinkToDeath(mVehicle, mVehicleDeathRecipient)\nServiceManager.addService(\"car_service\", mICarImpl)\nServiceManager.addService(\"car_stats\", ...)\nSystemProperties.set(\"boot.car_service_created\", \"1\")\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这份清单的用法是「按问题找服务」：读不到车速找 CarPropertyService，驾驶中按钮变灰找 CarUxRestrictionsManagerService，熄火流程有问题找 CarPowerManagementService。先定位服务，再看代码。"
+          "p": "这一段是「CarService.onCreate 与 ICarImpl 的服务清单（原书 P155–P157）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// CarService.onCreate()\ngetVehicle()                        // 取 Vehicle HAL\nnew ICarImpl(context, mVehicle, ...)\n  -> for (CarServiceBase s : mAllServices) s.init();\nlinkToDeath(mVehicle, mVehicleDeathRecipient)\nServiceManager.addService(\"car_service\", mICarImpl)\nServiceManager.addService(\"car_stats\", ...)\nSystemProperties.set(\"boot.car_service_created\", \"1\")\n```\n\n原书对这一段的提醒：这份清单的用法是「按问题找服务」：读不到车速找 CarPropertyService，驾驶中按钮变灰找 CarUxRestrictionsManagerService，熄火流程有问题找 CarPowerManagementService。先定位服务，再看代码。"
         },
         {
           "h": "压成一张对照表",
@@ -2130,7 +2236,18 @@
           "h": "一句话带走",
           "p": "1. CarService 不是单个服务，而是 30 多个车域服务的容器。\n\n2. init 顺序由依赖决定，颠倒就是空对象。\n\n3. 属性访问要过权限与 SELinux，addService 只解决「找得到」。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarService",
+          "CarPropertyService",
+          "init",
+          "CarServiceHelperService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s19-09",
@@ -2301,11 +2418,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：getService、linkToDeath 与那条启动属性。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：第一步是拿 HAL：android.hardware.automotive.vehicle.V2_0.IVehicle.getService()…\n\n合上笔记自测：取 HAL 代理 之后系统里多了什么？注册死亡监听 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：getService、linkToDeath 与那条启动属性。\n\n一句话记住：第一步是拿 HAL：android.hardware.automotive.vehicle.V2_0.IVehicle.getService()…\n\n合上笔记自测：取 HAL 代理 之后系统里多了什么？注册死亡监听 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「CarService 与 ICarImpl：一次构…」，往下交「CarLauncher 怎么被拉起来：从 AMS.…」。\n\n真实场景：取不到 Vehicle HAL 就直接抛 IllegalStateException：\"Vehicle HAL service is not available.\"\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「CarService 与 ICarImpl：一次构…」，往下交「CarLauncher 怎么被拉起来：从 AMS.…」。\n\n真实场景：取不到 Vehicle HAL 就直接抛 IllegalStateException：\"Vehicle HAL service is not available.\"",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2375,7 +2492,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「HAL 绑定与属性闭环（原书 P155）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 取 HAL\nmVehicle = android.hardware.automotive.vehicle.V2_0.IVehicle.getService();\nif (mVehicle == null) {\n    throw new IllegalStateException(\"Vehicle HAL service is not available.\");\n}\n\n// 2) 记录接口名\nLog.i(TAG, \"Connected to: \" + mVehicle.interfaceDescriptor());\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：这五步是一条闭环：HAL 拿到 → 自己注册 → 属性置位 → init 打点。任何一步断了，症状都不同：HAL 拿不到是开机失败，服务名没注册是上层拿不到 car_service，属性没置位是启动统计缺一段。"
+          "p": "这一段是「HAL 绑定与属性闭环（原书 P155）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// 1) 取 HAL\nmVehicle = android.hardware.automotive.vehicle.V2_0.IVehicle.getService();\nif (mVehicle == null) {\n    throw new IllegalStateException(\"Vehicle HAL service is not available.\");\n}\n\n// 2) 记录接口名\nLog.i(TAG, \"Connected to: \" + mVehicle.interfaceDescriptor());\n```\n\n原书对这一段的提醒：这五步是一条闭环：HAL 拿到 → 自己注册 → 属性置位 → init 打点。任何一步断了，症状都不同：HAL 拿不到是开机失败，服务名没注册是上层拿不到 car_service，属性没置位是启动统计缺一段。"
         },
         {
           "h": "压成一张对照表",
@@ -2389,7 +2506,19 @@
           "h": "一句话带走",
           "p": "1. 取 HAL 是硬失败：拿不到就抛异常，不降级。\n\n2. linkToDeath 是守护机制，HAL 崩溃后要能重连。\n\n3. boot.car_service_created 把「CarService 就绪」变成可观测的里程碑。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/bin/bootstat"
+        ],
+        "keys": [
+          "CarService",
+          "init",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s19-10",
@@ -2560,11 +2689,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从 AMS.systemReady 到 ActivityThread。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：起点是 AMS.systemReady 回调里的 startHomeOnAllDisplays(currentUserId, \"systemReady\")。注意是 AllDisplays——多屏是车机的默认形态。\n\n合上笔记自测：AMS 宣布就绪 之后系统里多了什么？启动进程 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从 AMS.systemReady 到 ActivityThread。\n\n一句话记住：起点是 AMS.systemReady 回调里的 startHomeOnAllDisplays(currentUserId, \"systemReady\")。注意是 AllDisplays——多屏是车机的默认形态。\n\n合上笔记自测：AMS 宣布就绪 之后系统里多了什么？启动进程 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Vehicle HAL 绑定：getService…」，往下交「多屏与仪表：reconfigureSecondar…」。\n\n真实场景：Home 的启动链和手机完全一样，唯一不同的是：解析出来的默认 Launcher 叫 CarLauncher。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Vehicle HAL 绑定：getService…」，往下交「多屏与仪表：reconfigureSecondar…」。\n\n真实场景：Home 的启动链和手机完全一样，唯一不同的是：解析出来的默认 Launcher 叫 CarLauncher。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2634,7 +2763,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Home 启动的完整调用栈（原书 P158–P168）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nAMS.systemReady()\n  -> startHomeOnAllDisplays(currentUserId, \"systemReady\")\n     -> ActivityTaskManagerService.startHomeActivity()\n        -> RootActivityContainer.startHomeOnDisplay()\n           -> getHomeIntent() / resolveHomeActivity()\n              -> PMS.resolveIntent() + chooseBestActivity()   // 默认 CarLauncher\n           -> ActivityStartController.startHomeActivity()\n              -> ActivityStarter.execute()\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这条栈的价值在于「每一段都能打断点」：怀疑 Launcher 没起，就从 resolveHomeActivity 的返回值开始看；怀疑进程没起，就看 startProcess；怀疑起了但没显示，就看 resumeFocusedStacksTopActivities 与 display 判定。"
+          "p": "这一段是「Home 启动的完整调用栈（原书 P158–P168）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nAMS.systemReady()\n  -> startHomeOnAllDisplays(currentUserId, \"systemReady\")\n     -> ActivityTaskManagerService.startHomeActivity()\n        -> RootActivityContainer.startHomeOnDisplay()\n           -> getHomeIntent() / resolveHomeActivity()\n              -> PMS.resolveIntent() + chooseBestActivity()   // 默认 CarLauncher\n           -> ActivityStartController.startHomeActivity()\n              -> ActivityStarter.execute()\n```\n\n原书对这一段的提醒：这条栈的价值在于「每一段都能打断点」：怀疑 Launcher 没起，就从 resolveHomeActivity 的返回值开始看；怀疑进程没起，就看 startProcess；怀疑起了但没显示，就看 resumeFocusedStacksTopActivities 与 display 判定。"
         },
         {
           "h": "压成一张对照表",
@@ -2648,7 +2777,18 @@
           "h": "一句话带走",
           "p": "1. Home 启动从 AMS.systemReady 开始，车机走 AllDisplays 分支。\n\n2. 解析、启动、fork 的链路与手机一致，只是默认命中 CarLauncher。\n\n3. 多屏差异在 display 判定，不在启动机制。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarLauncher",
+          "ActivityThread",
+          "ActivityTaskManagerService",
+          "CarService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s19-11",
@@ -2819,11 +2959,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：reconfigureSecondaryDisplays 做了什么。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：reconfigureSecondaryDisplays 是启动阶段主动做的配置：不等热插拔，CarService 起来时就把副屏纳入自己的显示管理，保证开机即有内容。\n\n合上笔记自测：DisplayManager 先发… 之后系统里多了什么？Home 落到各屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：reconfigureSecondaryDisplays 做了什么。\n\n一句话记住：reconfigureSecondaryDisplays 是启动阶段主动做的配置：不等热插拔，CarService 起来时就把副屏纳入自己的显示管理，保证开机即有内容。\n\n合上笔记自测：DisplayManager 先发… 之后系统里多了什么？Home 落到各屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「CarLauncher 怎么被拉起来：从 AMS.…」，往下交「AAOS 启动链的 13 处增量：把「车机与手机的…」。\n\n真实场景：车机开机时会主动「重配副屏」：reconfigureSecondaryDisplays() 不是被动等热插拔，而是启动阶段就摆好。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「CarLauncher 怎么被拉起来：从 AMS.…」，往下交「AAOS 启动链的 13 处增量：把「车机与手机的…」。\n\n真实场景：车机开机时会主动「重配副屏」：reconfigureSecondaryDisplays() 不是被动等热插拔，而是启动阶段就摆好。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2893,7 +3033,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「多屏启动的两个动作（原书 P157–P158）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// CarService 启动阶段\nmSystemInterface.reconfigureSecondaryDisplays();   // 主动重配副屏\nnew InstrumentClusterService(...)                  // 仪表独立服务\n\n// Home 启动（多屏）\nAMS.systemReady()\n  -> startHomeOnAllDisplays(currentUserId, \"systemReady\")\n     -> shouldPlaceSecondaryHomeOnDisplay(...)     // 决定副屏是否起 Home\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这课的判断价值在于「分清主动与被动」：开机时的多屏是主动配置（reconfigure），运行中的多屏是被动响应（hotplug）。两条路径共用策略，但排查入口不同。"
+          "p": "这一段是「多屏启动的两个动作（原书 P157–P158）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// CarService 启动阶段\nmSystemInterface.reconfigureSecondaryDisplays();   // 主动重配副屏\nnew InstrumentClusterService(...)                  // 仪表独立服务\n\n// Home 启动（多屏）\nAMS.systemReady()\n  -> startHomeOnAllDisplays(currentUserId, \"systemReady\")\n     -> shouldPlaceSecondaryHomeOnDisplay(...)     // 决定副屏是否起 Home\n```\n\n原书对这一段的提醒：这课的判断价值在于「分清主动与被动」：开机时的多屏是主动配置（reconfigure），运行中的多屏是被动响应（hotplug）。两条路径共用策略，但排查入口不同。"
         },
         {
           "h": "压成一张对照表",
@@ -2907,7 +3047,17 @@
           "h": "一句话带走",
           "p": "1. 开机多屏是主动重配，运行中多屏是被动热插拔。\n\n2. 仪表是独立服务，守护策略与中控不同。\n\n3. 排查顺序：display 存在 → CarService 重配 → Home 落点。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarService",
+          "DisplayManagerService",
+          "CarServiceHelperService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s19-12",
@@ -3078,11 +3228,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：把「车机与手机的不同」一次说清。\n\nAAOS 启动链在手机启动链上多了三段增量：CarServiceHelperService 这座桥、CarService 里三十多个服务、副屏与仪表的托管。看懂增量，就看清了车机为什么不是套壳手机。\n\n一句话记住：init 阶段两处：多解析 init.car.rc 与 init.bootstat.rc；前者建 /data/system/car，后者在 boot.car_service_created=1 时打启动里程碑。\n\n合上笔记自测：按阶段建立骨架 之后系统里多了什么？桥接与 CarService 段说… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：把「车机与手机的不同」一次说清。\n\n一句话记住：init 阶段两处：多解析 init.car.rc 与 init.bootstat.rc；前者建 /data/system/car，后者在 boot.car_service_created=1 时打启动里程碑。\n\n合上笔记自测：按阶段建立骨架 之后系统里多了什么？桥接与 CarService 段说… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「多屏与仪表：reconfigureSecondar…」，往下交这一阶段的收尾。\n\n真实场景：车机启动链与手机 90% 相同，剩下 10% 全在这 13 处——把这 13 条背下来，这类面试题就没有悬念了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「多屏与仪表：reconfigureSecondar…」，往下交这一阶段的收尾。\n\n真实场景：车机启动链与手机 90% 相同，剩下 10% 全在这 13 处——把这 13 条背下来，这类面试题就没有悬念了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3152,7 +3302,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「13 处增量速查表（原书 P107–P168 汇总）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n[init]\n 1 init.car.rc        on post-fs-data -> mkdir /data/system/car 0700 system system\n 2 init.bootstat.rc   on property:boot.car_service_created=1 -> bootstat -r car_service_created\n\n[SystemServer]\n 3 hasSystemFeature(FEATURE_AUTOMOTIVE) -> startService(CAR_SERVICE_HELPER_SERVICE_CLASS)\n 4 位置：AMS.systemReady 内、PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前\n 5 System.loadLibrary(\"car-framework-service-jni\") -> nativeForceSuspend\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：背这张表不要按序号背，按阶段背：init 两条、SystemServer 三条、桥接两条、CarService 五条、Launcher 一条。按阶段回忆，才不会在面试中途断掉。"
+          "p": "这一段是「13 处增量速查表（原书 P107–P168 汇总）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n[init]\n 1 init.car.rc        on post-fs-data -> mkdir /data/system/car 0700 system system\n 2 init.bootstat.rc   on property:boot.car_service_created=1 -> bootstat -r car_service_created\n\n[SystemServer]\n 3 hasSystemFeature(FEATURE_AUTOMOTIVE) -> startService(CAR_SERVICE_HELPER_SERVICE_CLASS)\n 4 位置：AMS.systemReady 内、PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前\n 5 System.loadLibrary(\"car-framework-service-jni\") -> nativeForceSuspend\n```\n\n原书对这一段的提醒：背这张表不要按序号背，按阶段背：init 两条、SystemServer 三条、桥接两条、CarService 五条、Launcher 一条。按阶段回忆，才不会在面试中途断掉。"
         },
         {
           "h": "压成一张对照表",
@@ -3166,7 +3316,20 @@
           "h": "一句话带走",
           "p": "1. AAOS 增量集中在「车控能力接入既有体系」，不是重写启动链。\n\n2. 按 init / SystemServer / 桥接 / CarService / Launcher 五段记忆。\n\n3. 每一处增量都对应一个可排查的日志或 dumpsys 入口。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/car"
+        ],
+        "keys": [
+          "init",
+          "CarService",
+          "SystemServer",
+          "CarServiceHelperService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     }
   ]
 }

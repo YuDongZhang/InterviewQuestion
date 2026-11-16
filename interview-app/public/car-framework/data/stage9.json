@@ -387,11 +387,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：投屏课程整体介绍。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：六段链路要背下来：采集（谁提供帧）→ 编码（压成 H.264）→ 封装与切片（切成能传的块）→ 传输（socket / adb forward）→ 解码（解回帧）→ 上屏（贴到一个 Surface 上）。再加上反向的触摸注入，就是完整闭环…\n\n合上笔记自测：手机侧拿到画面 之后系统里多了什么？切成能传的包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：投屏课程整体介绍。\n\n一句话记住：六段链路要背下来：采集（谁提供帧）→ 编码（压成 H.264）→ 封装与切片（切成能传的块）→ 传输（socket / adb forward）→ 解码（解回帧）→ 上屏（贴到一个 Surface 上）。再加上反向的触摸注入，就是完整闭环…\n\n合上笔记自测：手机侧拿到画面 之后系统里多了什么？切成能传的包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「scrcpy 的详细介绍」。\n\n真实场景：投屏不是「把屏幕截图发过去」，而是「采集 → 编码 → 传 → 解码 → 上屏 → 反控」六段接力，每一段都有自己的延迟和坑，任何一段错了表象都是「卡」或者「黑」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「scrcpy 的详细介绍」。\n\n真实场景：投屏不是「把屏幕截图发过去」，而是「采集 → 编码 → 传 → 解码 → 上屏 → 反控」六段接力，每一段都有自己的延迟和坑，任何一段错了表象都是「卡」或者「黑」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -467,7 +467,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「六段链路，每段一个可验证的动作」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 投屏链路六段，先确认每段都是通的，再谈优化\n\n# 0. 设备通不通\nadb devices\n\n# 1. 采集源：系统里到底有几块屏\nadb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|mBaseDisplayInfo\"\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第 2 步的 screenrecord 是「系统级验证」：它用同一套 MediaCodec，如果 screenrecord 也录不出画面，说明问题在采集或编码，跟你的投屏 App 无关。这个对照实验能省掉大量排查时间。"
+          "p": "这一段是「六段链路，每段一个可验证的动作」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 投屏链路六段，先确认每段都是通的，再谈优化\n\n# 0. 设备通不通\nadb devices\n\n# 1. 采集源：系统里到底有几块屏\nadb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|mBaseDisplayInfo\"\n\n```\n\n原书对这一段的提醒：第 2 步的 screenrecord 是「系统级验证」：它用同一套 MediaCodec，如果 screenrecord 也录不出画面，说明问题在采集或编码，跟你的投屏 App 无关。这个对照实验能省掉大量排查时间。"
         },
         {
           "h": "压成一张对照表",
@@ -481,7 +481,29 @@
           "h": "一句话带走",
           "p": "1. 投屏是六段接力：采集、编码、切片、传输、解码、上屏，加一条反向的触摸注入。\n\n2. 每段延迟量级不同，编码段通常是最大头，也最值得先优化。\n\n3. 黑屏查「有没有帧」，卡顿查「每帧多久」，这是两条完全不同的排查路径。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "MediaCodec",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb devices",
+          "adb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|mBaseDisplayInfo\"",
+          "adb shell screenrecord --time-limit 3 --size 1280x720 /sdcard/t.mp4"
+        ],
+        "expect": [
+          "采集源",
+          "MediaCodec"
+        ],
+        "goal": "学完你能画出投屏的完整六段链路，说清每一段的输入输出和责任边界；拿到一个「投屏卡 / 投屏黑 / 投屏没声音」的问题，能先判断出它在哪一段，而不是从头改到尾。"
+      }
     },
     {
       "id": "s9-02",
@@ -656,11 +678,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：scrcpy 的详细介绍。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：scrcpy 的架构是「瘦 server + 胖 client」。server 只做三件事：拿到 Surface、编码、注入触摸；解码、显示、坐标换算、快捷键全在 client。这个划分很关键，因为设备侧越轻，能省的 CPU 和内存越多…\n\n合上笔记自测：PC 侧启动 client 之后系统里多了什么？server 采集并编码 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：scrcpy 的详细介绍。\n\n一句话记住：scrcpy 的架构是「瘦 server + 胖 client」。server 只做三件事：拿到 Surface、编码、注入触摸；解码、显示、坐标换算、快捷键全在 client。这个划分很关键，因为设备侧越轻，能省的 CPU 和内存越多…\n\n合上笔记自测：PC 侧启动 client 之后系统里多了什么？server 采集并编码 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「投屏课程整体介绍」，往下交「scrcpy 的编译与运行调研（三讲合并）」。\n\n真实场景：scrcpy 不是「一个投屏软件」，它是「一份可以直接读的实现参考」：它把 Android 投屏需要的每一个动作都用最少的代码写出来了，所以它是这门课最好的教材。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「投屏课程整体介绍」，往下交「scrcpy 的编译与运行调研（三讲合并）」。\n\n真实场景：scrcpy 不是「一个投屏软件」，它是「一份可以直接读的实现参考」：它把 Android 投屏需要的每一个动作都用最少的代码写出来了，所以它是这门课最好的教材。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -730,7 +752,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「先把 scrcpy 用起来，再逐项观察参数的影响」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 基础：确认它能跑，并看清默认值\nscrcpy --version\nscrcpy --help | grep -E \"max-size|max-fps|bit-rate|display|buffer\"\n\n# ── 延迟优先：小分辨率 + 关缓冲\nscrcpy --max-size 1024 --max-fps 30 --video-bit-rate 4M\n\n# ── 画质优先：高码率 + 原生分辨率\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：最后一条命令很有价值：直接看 server 进程的启动参数，你就知道 client 实际上把哪些配置传下去了，比读文档可靠。"
+          "p": "这一段是「先把 scrcpy 用起来，再逐项观察参数的影响」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 基础：确认它能跑，并看清默认值\nscrcpy --version\nscrcpy --help | grep -E \"max-size|max-fps|bit-rate|display|buffer\"\n\n# ── 延迟优先：小分辨率 + 关缓冲\nscrcpy --max-size 1024 --max-fps 30 --video-bit-rate 4M\n\n# ── 画质优先：高码率 + 原生分辨率\n```\n\n原书对这一段的提醒：最后一条命令很有价值：直接看 server 进程的启动参数，你就知道 client 实际上把哪些配置传下去了，比读文档可靠。"
         },
         {
           "h": "压成一张对照表",
@@ -744,7 +766,28 @@
           "h": "一句话带走",
           "p": "1. scrcpy 是瘦 server + 胖 client：设备只管采集编码注入，解码显示在另一端。\n\n2. 它的低延迟来自流式传输、小缓冲、无 B 帧这三件事，这是可复用的配方。\n\n3. 它在车机上不能直接集成，卡点是 adb 依赖和桌面版 client，但 server 思路可以整套搬。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "MediaCodec",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep scrcpy",
+          "adb shell \"cat /proc/$(adb shell pidof com.genymobile.scrcpy)/cmdline\" 2>/dev/null | tr '\\0' ' '"
+        ],
+        "expect": [
+          "server",
+          "client"
+        ],
+        "goal": "学完你能说清 scrcpy 的 client/server 架构和数据走向，能列出 5 个常用参数并解释它们分别影响画质、延迟还是流量；能判断在车机项目里 scrcpy 哪些部分可"
+      }
     },
     {
       "id": "s9-03",
@@ -928,11 +971,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：scrcpy 的编译与运行调研（三讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：为什么要分两次编译？因为 server 要跑在 ARM 的 Android 上（需要 NDK、Android SDK、target API），client 要跑在 x86 的 Linux/Windows 上（需要 SDL2、FFmpeg）。两者的 ABI…\n\n合上笔记自测：确认要编哪一半 之后系统里多了什么？编 server 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：scrcpy 的编译与运行调研（三讲合并）。\n\n一句话记住：为什么要分两次编译？因为 server 要跑在 ARM 的 Android 上（需要 NDK、Android SDK、target API），client 要跑在 x86 的 Linux/Windows 上（需要 SDL2、FFmpeg）。两者的 ABI…\n\n合上笔记自测：确认要编哪一半 之后系统里多了什么？编 server 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「scrcpy 的详细介绍」，往下交「adb forward 的详细讲解」。\n\n真实场景：编译 scrcpy 的难点不在命令，而在「你要编的是哪一半」：server 是跑在设备上的 dex，client 是跑在 PC 上的二进制，两者的工具链、依赖、产物完全不同。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「scrcpy 的详细介绍」，往下交「adb forward 的详细讲解」。\n\n真实场景：编译 scrcpy 的难点不在命令，而在「你要编的是哪一半」：server 是跑在设备上的 dex，client 是跑在 PC 上的二进制，两者的工具链、依赖、产物完全不同。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -1008,7 +1051,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两半分别编，再跑一张能支撑决策的调研表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、编 client（跑在 PC/车机上）══\n# Ubuntu 依赖\nsudo apt install -y meson ninja-build libsdl2-dev libavcodec-dev libavformat-dev \\\n                    libavutil-dev libswscale-dev libusb-1.0-0-dev\n\nmeson setup build --buildtype=release\nninja -C build\nls -lh build/scrcpy                 # 产物：一个可执行文件\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：编 server 时 target_arch 写错会得到一个能 push 上去但一启动就 SIGILL 的 jar，日志里看不出原因。先用 adb shell getprop ro.product.cpu.abi 确认架构。"
+          "p": "这一段是「两半分别编，再跑一张能支撑决策的调研表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、编 client（跑在 PC/车机上）══\n# Ubuntu 依赖\nsudo apt install -y meson ninja-build libsdl2-dev libavcodec-dev libavformat-dev \\\n                    libavutil-dev libswscale-dev libusb-1.0-0-dev\n\nmeson setup build --buildtype=release\nninja -C build\nls -lh build/scrcpy                 # 产物：一个可执行文件\n```\n\n原书对这一段的提醒：编 server 时 target_arch 写错会得到一个能 push 上去但一启动就 SIGILL 的 jar，日志里看不出原因。先用 adb shell getprop ro.product.cpu.abi 确认架构。"
         },
         {
           "h": "压成一张对照表",
@@ -1022,7 +1065,29 @@
           "h": "一句话带走",
           "p": "1. scrcpy 要分两次编：client 用 meson+ninja 编原生程序，server 用 NDK 编成 dex+so 的 jar。\n\n2. server 靠 app_process 启动，不用装 APK，但也因此强依赖 adb 通道。\n\n3. 预研的价值在调研表：单变量、量化指标、P95、在目标硬件上测。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb push build-server/server/scrcpy-server /data/local/tmp/",
+          "adb shell CLASSPATH=/data/local/tmp/scrcpy-server app_process / com.genymobile.scrcpy.Server \\",
+          "adb shell dumpsys gfxinfo com.genymobile.scrcpy 2>/dev/null | head -3"
+        ],
+        "expect": [
+          "meson + ninja",
+          "NDK"
+        ],
+        "goal": "学完你能在两台机器（PC 与 Android 设备）上分别编译出 client 与 server 并成功联通；能解释编译产物为什么要这样打包；能设计一份「参数 × 指标」的调研表，"
+      }
     },
     {
       "id": "s9-04",
@@ -1194,11 +1259,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：adb forward 的详细讲解。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：为什么需要「反向」？因为设备在 adb 的世界里是被动方，它不知道自己被连在哪台 PC 上，也没有稳定的可达地址。而 PC 是主动方，知道设备的存在。所以「谁发起连接」这个决策，决定了通道能不能建起来。scrcpy 选「设备主动连 PC」…\n\n合上笔记自测：先搞清楚谁该监听 之后系统里多了什么？用 nc 验证单向 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：adb forward 的详细讲解。\n\n一句话记住：为什么需要「反向」？因为设备在 adb 的世界里是被动方，它不知道自己被连在哪台 PC 上，也没有稳定的可达地址。而 PC 是主动方，知道设备的存在。所以「谁发起连接」这个决策，决定了通道能不能建起来。scrcpy 选「设备主动连 PC」…\n\n合上笔记自测：先搞清楚谁该监听 之后系统里多了什么？用 nc 验证单向 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「scrcpy 的编译与运行调研（三讲合并）」，往下交「scrcpy 源码分析之编码部分」。\n\n真实场景：adb forward 不是「端口映射」这么简单，它是「谁主动连谁」的问题：它让设备侧的程序主动去连一个「看起来在本地」的端口，从而绕开「设备没有公网地址」这个死结。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「scrcpy 的编译与运行调研（三讲合并）」，往下交「scrcpy 源码分析之编码部分」。\n\n真实场景：adb forward 不是「端口映射」这么简单，它是「谁主动连谁」的问题：它让设备侧的程序主动去连一个「看起来在本地」的端口，从而绕开「设备没有公网地址」这个死结。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1268,7 +1333,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「手搓一条反向通道，并用 nc 逐层验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 一、先看现在的转发表\nadb forward --list\nadb reverse --list\n\n# ── 二、方向 A：PC 主动连设备（forward）\n# 设备上起一个监听（抽象 socket 名 mytest）\nadb shell \"toybox nc -l -p 9000\" &\n# PC 上把本地 18000 转到设备的 9000\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：第三步是理解的关键：先在 PC 上起 nc 监听，你会看到设备一发起连接，PC 立刻收到，这比读十遍文档更能理解「反向」是什么意思。"
+          "p": "这一段是「手搓一条反向通道，并用 nc 逐层验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 一、先看现在的转发表\nadb forward --list\nadb reverse --list\n\n# ── 二、方向 A：PC 主动连设备（forward）\n# 设备上起一个监听（抽象 socket 名 mytest）\nadb shell \"toybox nc -l -p 9000\" &\n# PC 上把本地 18000 转到设备的 9000\n```\n\n原书对这一段的提醒：第三步是理解的关键：先在 PC 上起 nc 监听，你会看到设备一发起连接，PC 立刻收到，这比读十遍文档更能理解「反向」是什么意思。"
         },
         {
           "h": "压成一张对照表",
@@ -1282,7 +1347,29 @@
           "h": "一句话带走",
           "p": "1. forward 是 PC 连设备，reverse 是设备连 PC；scrcpy 用 reverse，因为设备侧不可达。\n\n2. localabstract 是设备内部的抽象 socket，没有端口与防火墙的麻烦。\n\n3. 调试通道先上 nc，把传输层和业务层分开验证，能省掉大量时间。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "MediaProjectionManagerService",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb forward --list",
+          "adb reverse --list",
+          "adb shell \"toybox nc -l -p 9000\" &"
+        ],
+        "expect": [
+          "adb forward",
+          "adb reverse"
+        ],
+        "goal": "学完你能说清 forward / reverse 的区别与各自适用场景；能用 adb forward 手搓一个「设备主动连、PC 被动听」的通道并用 nc 验证；能解释为什么量产车"
+      }
     },
     {
       "id": "s9-05",
@@ -1464,11 +1551,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：scrcpy 源码分析之编码部分。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：整条编码链路的骨架是四步：createInputSurface 拿输入口 → configure 配参数 → start 进循环 → dequeueOutputBuffer 取码流。scrcpy 的 ScreenEncoder 就是这四步加一堆边界处理…\n\n合上笔记自测：创建编码器 之后系统里多了什么？启动并循环取输出 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：scrcpy 源码分析之编码部分。\n\n一句话记住：整条编码链路的骨架是四步：createInputSurface 拿输入口 → configure 配参数 → start 进循环 → dequeueOutputBuffer 取码流。scrcpy 的 ScreenEncoder 就是这四步加一堆边界处理…\n\n合上笔记自测：创建编码器 之后系统里多了什么？启动并循环取输出 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「adb forward 的详细讲解」，往下交「ByteBuffer 的详细讲解」。\n\n真实场景：投屏的延迟有七成死在编码器上，而编码器的延迟几乎全部由「你配的那几个参数」决定：关键帧间隔、码率模式、是否用 B 帧、有没有开低延迟标志。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「adb forward 的详细讲解」，往下交「ByteBuffer 的详细讲解」。\n\n真实场景：投屏的延迟有七成死在编码器上，而编码器的延迟几乎全部由「你配的那几个参数」决定：关键帧间隔、码率模式、是否用 B 帧、有没有开低延迟标志。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -1544,7 +1631,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「最小可用的「Surface 输入 + H.264 输出」编码器」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 建编码器并配置（低延迟配方）\nMediaFormat fmt = MediaFormat.createVideoFormat(\"video/avc\", width, height);\nfmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,\n        MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);\nfmt.setInteger(MediaFormat.KEY_BIT_RATE, 4 * 1024 * 1024);   // 4Mbps\nfmt.setInteger(MediaFormat.KEY_FRAME_RATE, 30);\nfmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);          // 1 秒一个 I 帧\nfmt.setInteger(MediaFormat.KEY_BITRATE_MODE,\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：KEY_LATENCY 和 KEY_PRIORITY 在不同芯片上的支持不一致，配了不一定生效。稳妥做法是同时把 I 帧间隔设小、并在接收端做丢帧，用「系统之外的手段」兜住不支持低延迟模式的编码器。"
+          "p": "这一段是「最小可用的「Surface 输入 + H.264 输出」编码器」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 建编码器并配置（低延迟配方）\nMediaFormat fmt = MediaFormat.createVideoFormat(\"video/avc\", width, height);\nfmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,\n        MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);\nfmt.setInteger(MediaFormat.KEY_BIT_RATE, 4 * 1024 * 1024);   // 4Mbps\nfmt.setInteger(MediaFormat.KEY_FRAME_RATE, 30);\nfmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);          // 1 秒一个 I 帧\nfmt.setInteger(MediaFormat.KEY_BITRATE_MODE,\n```\n\n原书对这一段的提醒：KEY_LATENCY 和 KEY_PRIORITY 在不同芯片上的支持不一致，配了不一定生效。稳妥做法是同时把 I 帧间隔设小、并在接收端做丢帧，用「系统之外的手段」兜住不支持低延迟模式的编码器。"
         },
         {
           "h": "压成一张对照表",
@@ -1558,7 +1645,18 @@
           "h": "一句话带走",
           "p": "1. 编码层就四步：createInputSurface、configure、start、循环取输出。\n\n2. 低延迟靠三件事：Surface 直取、关 B 帧、关键帧间隔短且支持按需请求 I 帧。\n\n3. 参数集必须单独发、单独缓存；发送队列必须有上限，宁丢帧不涨延迟。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MediaCodec",
+          "VirtualDisplay",
+          "Presentation",
+          "adb"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-06",
@@ -1734,11 +1832,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：ByteBuffer 的详细讲解。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：最常见的一类 bug 是「忘了 flip」。写完数据后 position 在末尾，此时直接 get 或 write 会读到空；直接传给 socket 会把整块 capacity 发出去（包含垃圾）。这两种现象看起来完全不同，根因却是同一个。\n\n合上笔记自测：分配对类型的 buffer 之后系统里多了什么？精确发送 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：ByteBuffer 的详细讲解。\n\n一句话记住：最常见的一类 bug 是「忘了 flip」。写完数据后 position 在末尾，此时直接 get 或 write 会读到空；直接传给 socket 会把整块 capacity 发出去（包含垃圾）。这两种现象看起来完全不同，根因却是同一个。\n\n合上笔记自测：分配对类型的 buffer 之后系统里多了什么？精确发送 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「scrcpy 源码分析之编码部分」，往下交「scrcpy 的触摸部分源码分析」。\n\n真实场景：投屏里所有的坑，最后都会落成一句「字节对齐了吗」：编码器吐出的 ByteBuffer 有三个游标（position / limit / capacity），你少挪一个，接收端就解不出画面。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「scrcpy 源码分析之编码部分」，往下交「scrcpy 的触摸部分源码分析」。\n\n真实场景：投屏里所有的坑，最后都会落成一句「字节对齐了吗」：编码器吐出的 ByteBuffer 有三个游标（position / limit / capacity），你少挪一个，接收端就解不出画面。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1808,7 +1906,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「正确读取编码器输出并发送，附三个诊断打印」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 坑 1：不按 offset/size 读，读到上一帧残留（花屏/色块）\n// 错：\nByteBuffer bad = codec.getOutputBuffer(idx);   // position=0, limit=capacity\nsocket.write(bad);                             // 把整块 capacity 都发了\n\n// 对：\nByteBuffer buf = codec.getOutputBuffer(idx);\nbuf.position(info.offset);\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：投屏最典型的「越用越花」是长度字段错位：某一帧多发或少发几个字节，接收端把下一帧的头当数据读，从此整条流全乱。所以包头要有 magic 或校验，能在错位时快速重同步。"
+          "p": "这一段是「正确读取编码器输出并发送，附三个诊断打印」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 坑 1：不按 offset/size 读，读到上一帧残留（花屏/色块）\n// 错：\nByteBuffer bad = codec.getOutputBuffer(idx);   // position=0, limit=capacity\nsocket.write(bad);                             // 把整块 capacity 都发了\n\n// 对：\nByteBuffer buf = codec.getOutputBuffer(idx);\nbuf.position(info.offset);\n```\n\n原书对这一段的提醒：投屏最典型的「越用越花」是长度字段错位：某一帧多发或少发几个字节，接收端把下一帧的头当数据读，从此整条流全乱。所以包头要有 magic 或校验，能在错位时快速重同步。"
         },
         {
           "h": "压成一张对照表",
@@ -1822,7 +1920,17 @@
           "h": "一句话带走",
           "p": "1. ByteBuffer 的四个游标必须同时理解，写转读靠 flip，复用靠 clear 或 compact。\n\n2. 读编码器输出必须用 offset + size，否则换设备就花屏。\n\n3. 跨语言传输约定大端，包头加 magic，才能在错位时重同步。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MediaCodec",
+          "BufferQueue",
+          "GrallocMapper"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-07",
@@ -1998,11 +2106,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：scrcpy 的触摸部分源码分析。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：scrcpy 的触摸链路是四段：client 把「窗口坐标 + 动作」编码成控制消息 → server 收到后换算成「设备屏幕坐标」→ 用 MotionEvent.obtain 造事件 → InputManager.injectInputEvent 注入…\n\n合上笔记自测：client 侧采集原始输入 之后系统里多了什么？构造 MotionEvent 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：scrcpy 的触摸部分源码分析。\n\n一句话记住：scrcpy 的触摸链路是四段：client 把「窗口坐标 + 动作」编码成控制消息 → server 收到后换算成「设备屏幕坐标」→ 用 MotionEvent.obtain 造事件 → InputManager.injectInputEvent 注入…\n\n合上笔记自测：client 侧采集原始输入 之后系统里多了什么？构造 MotionEvent 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「ByteBuffer 的详细讲解」，往下交「scrcpy 的声音部分源码分析（两讲合并）」。\n\n真实场景：反控的本质不是「模拟点击屏幕」，而是「在手机侧造一个合法的 MotionEvent，用系统给的注入接口塞进 InputDispatcher」——坐标、displayId、action、时间戳、压力，少一个字段事件就会被丢掉。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「ByteBuffer 的详细讲解」，往下交「scrcpy 的声音部分源码分析（两讲合并）」。\n\n真实场景：反控的本质不是「模拟点击屏幕」，而是「在手机侧造一个合法的 MotionEvent，用系统给的注入接口塞进 InputDispatcher」——坐标、displayId、action、时间戳、压力，少一个字段事件就会被丢掉。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2072,7 +2180,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从窗口坐标到屏幕坐标，完整注入一次点击与滑动」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 坐标换算：窗口坐标 -> 设备屏幕坐标\n// 已知：投屏画面在车机上的显示区域 dispRect（去黑边后的区域）\n//       设备侧屏幕的显示区域 srcRect（含状态栏偏移）\nstatic float[] mapToDevice(float wx, float wy, Rect dispRect, Rect srcRect) {\n    float rx = (wx - dispRect.left) / (float) dispRect.width();\n    float ry = (wy - dispRect.top)  / (float) dispRect.height();\n    return new float[]{\n        srcRect.left + rx * srcRect.width(),\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：injectInputEvent 的 ASYNC 模式不等待处理完成，适合投屏（不阻塞发送线程）；SYNC 会等事件被消费才返回，容易卡住。"
+          "p": "这一段是「从窗口坐标到屏幕坐标，完整注入一次点击与滑动」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 坐标换算：窗口坐标 -> 设备屏幕坐标\n// 已知：投屏画面在车机上的显示区域 dispRect（去黑边后的区域）\n//       设备侧屏幕的显示区域 srcRect（含状态栏偏移）\nstatic float[] mapToDevice(float wx, float wy, Rect dispRect, Rect srcRect) {\n    float rx = (wx - dispRect.left) / (float) dispRect.width();\n    float ry = (wy - dispRect.top)  / (float) dispRect.height();\n    return new float[]{\n        srcRect.left + rx * srcRect.width(),\n```\n\n原书对这一段的提醒：injectInputEvent 的 ASYNC 模式不等待处理完成，适合投屏（不阻塞发送线程）；SYNC 会等事件被消费才返回，容易卡住。"
         },
         {
           "h": "压成一张对照表",
@@ -2086,7 +2194,17 @@
           "h": "一句话带走",
           "p": "1. 反控是「换算坐标 + 造 MotionEvent + injectInputEvent」，四段链路任何一段错都表现为没反应。\n\n2. DOWN 和 UP 必须成对，时间戳要用 uptimeMillis，事件用完要 recycle。\n\n3. 权限是硬门槛：root、系统签名、无障碍三条路，方案选型要先确认能拿到哪一条。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputDispatcher",
+          "adb"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-08",
@@ -2259,11 +2377,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：scrcpy 的声音部分源码分析（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：三条录音路径的权限差异决定了方案形态。REMOTE_SUBMIX 需要 CAPTURE_AUDIO_OUTPUT（系统签名），适合车机这种「自己就是系统」的场景；AudioPlaybackCapture 只需要用户授权 MediaProjection…\n\n合上笔记自测：确认能拿到哪条音源 之后系统里多了什么？送入音频编码器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：scrcpy 的声音部分源码分析（两讲合并）。\n\n一句话记住：三条录音路径的权限差异决定了方案形态。REMOTE_SUBMIX 需要 CAPTURE_AUDIO_OUTPUT（系统签名），适合车机这种「自己就是系统」的场景；AudioPlaybackCapture 只需要用户授权 MediaProjection…\n\n合上笔记自测：确认能拿到哪条音源 之后系统里多了什么？送入音频编码器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「scrcpy 的触摸部分源码分析」，往下交「MediaProjection：从使用到移除（两讲…」。\n\n真实场景：Android 从 10 开始就不让普通应用随便录「系统内部声音」了：你要么拿到 AudioRecord 的 REMOTE_SUBMIX 源（需要系统权限），要么用 MediaProjection 附带的那条音频通道（Android 10+），要么只能录麦克风。选错源，代码写得再对也是静音。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「scrcpy 的触摸部分源码分析」，往下交「MediaProjection：从使用到移除（两讲…」。\n\n真实场景：Android 从 10 开始就不让普通应用随便录「系统内部声音」了：你要么拿到 AudioRecord 的 REMOTE_SUBMIX 源（需要系统权限），要么用 MediaProjection 附带的那条音频通道（Android 10+），要么只能录麦克风。选错源，代码写得再对也是静音。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2333,7 +2451,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两条录音路径的创建方式 + 采集循环」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 路径 A：普通应用（Android 10+，需要 MediaProjection 授权）══\nAudioPlaybackCaptureConfiguration cfg =\n    new AudioPlaybackCaptureConfiguration.Builder(mediaProjection)\n        .addMatchingUsage(AudioAttributes.USAGE_MEDIA)     // 只录媒体音\n        .addMatchingUsage(AudioAttributes.USAGE_GAME)\n        .build();\n\nAudioRecord rec = new AudioRecord.Builder()\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：「AudioRecord 初始化成功但读出来全是 0」是最典型的权限/音源问题。加一个 RMS 检查能在 30 秒内定位，比一路查编码器快得多。"
+          "p": "这一段是「两条录音路径的创建方式 + 采集循环」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 路径 A：普通应用（Android 10+，需要 MediaProjection 授权）══\nAudioPlaybackCaptureConfiguration cfg =\n    new AudioPlaybackCaptureConfiguration.Builder(mediaProjection)\n        .addMatchingUsage(AudioAttributes.USAGE_MEDIA)     // 只录媒体音\n        .addMatchingUsage(AudioAttributes.USAGE_GAME)\n        .build();\n\nAudioRecord rec = new AudioRecord.Builder()\n```\n\n原书对这一段的提醒：「AudioRecord 初始化成功但读出来全是 0」是最典型的权限/音源问题。加一个 RMS 检查能在 30 秒内定位，比一路查编码器快得多。"
         },
         {
           "h": "压成一张对照表",
@@ -2347,7 +2465,17 @@
           "h": "一句话带走",
           "p": "1. 录系统声音有三条路：REMOTE_SUBMIX（系统权限）、AudioPlaybackCapture（MediaProjection）、MIC（只能环境声）。\n\n2. 48kHz / 立体声 / 16bit / 2 倍 minBuffer 是稳妥的采集配方。\n\n3. 音画同步靠共用时钟 + 播放端按时间戳调度，不靠调参数。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioRecord",
+          "MediaCodec",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-09",
@@ -2534,11 +2662,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：从使用到移除（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：四个限制要记住，它们是「换方案」的完整理由：① 每次都要用户确认（token 与调用者绑定，不能持久化）；② 只能投整块屏（无法只投一个应用）；③ 用户可随时从通知栏停止；④ 不能在没有输入事件的情况下长期后台运行（前台服务要求）。这四条不是实现问题…\n\n合上笔记自测：申请授权 之后系统里多了什么？创建 VirtualDisplay… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：从使用到移除（两讲合并）。\n\n一句话记住：四个限制要记住，它们是「换方案」的完整理由：① 每次都要用户确认（token 与调用者绑定，不能持久化）；② 只能投整块屏（无法只投一个应用）；③ 用户可随时从通知栏停止；④ 不能在没有输入事件的情况下长期后台运行（前台服务要求）。这四条不是实现问题…\n\n合上笔记自测：申请授权 之后系统里多了什么？创建 VirtualDisplay… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「scrcpy 的声音部分源码分析（两讲合并）」，往下交「H.264 数据发送实战」。\n\n真实场景：MediaProjection 是普通应用拿到「屏幕内容」的唯一合法通道，但它有三个天生的限制：必须用户点确认、投的是整块屏、用户随时可以撤销。想突破这三条，就必须换成虚拟屏——这也是后面扩展投屏整段的起点。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「scrcpy 的声音部分源码分析（两讲合并）」，往下交「H.264 数据发送实战」。\n\n真实场景：MediaProjection 是普通应用拿到「屏幕内容」的唯一合法通道，但它有三个天生的限制：必须用户点确认、投的是整块屏、用户随时可以撤销。想突破这三条，就必须换成虚拟屏——这也是后面扩展投屏整段的起点。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -2614,7 +2742,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「MediaProjection 全流程 + 换成自建 VirtualDisplay」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ A. 申请与创建（Android 14+ 需前台服务）══\nMediaProjectionManager mgr =\n    (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);\nstartActivityForResult(mgr.createScreenCaptureIntent(), REQ_CAPTURE);\n\n@Override\nprotected void onActivityResult(int req, int resultCode, Intent data) {\n    if (req != REQ_CAPTURE || resultCode != RESULT_OK || data == null) return;\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：移除 MediaProjection 的真实收益是「控制权」：你能决定这块屏多大、跑什么、什么时候停。代价是要系统权限（CREATE_VIRTUAL_DISPLAY），这也是为什么这套方案多用在车机/定制设备上，而不是通用 App。"
+          "p": "这一段是「MediaProjection 全流程 + 换成自建 VirtualDisplay」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ A. 申请与创建（Android 14+ 需前台服务）══\nMediaProjectionManager mgr =\n    (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);\nstartActivityForResult(mgr.createScreenCaptureIntent(), REQ_CAPTURE);\n\n@Override\nprotected void onActivityResult(int req, int resultCode, Intent data) {\n    if (req != REQ_CAPTURE || resultCode != RESULT_OK || data == null) return;\n```\n\n原书对这一段的提醒：移除 MediaProjection 的真实收益是「控制权」：你能决定这块屏多大、跑什么、什么时候停。代价是要系统权限（CREATE_VIRTUAL_DISPLAY），这也是为什么这套方案多用在车机/定制设备上，而不是通用 App。"
         },
         {
           "h": "压成一张对照表",
@@ -2628,7 +2756,17 @@
           "h": "一句话带走",
           "p": "1. MediaProjection 的四个限制（授权、整屏、可撤销、前台服务）是设计如此，不是 bug。\n\n2. 换方案的实质是把采集源换成自建 VirtualDisplay，链路其余部分不变。\n\n3. 自建虚拟屏换来控制权，代价是系统权限，所以多见于车机而不是通用 App。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "VirtualDisplay",
+          "MediaCodec",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-10",
@@ -2813,11 +2951,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：H.264 数据发送实战。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：先分清两种格式，这是所有 H.264 传输问题的分水岭。Annex-B 是「起始码分隔」，适合存文件；AVCC 是「长度前缀」，适合传网络。MediaCodec 输出通常是 Annex-B（有起始码），而多数协议栈喜欢 AVCC…\n\n合上笔记自测：确认编码器输出的格式 之后系统里多了什么？构造数据包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：H.264 数据发送实战。\n\n一句话记住：先分清两种格式，这是所有 H.264 传输问题的分水岭。Annex-B 是「起始码分隔」，适合存文件；AVCC 是「长度前缀」，适合传网络。MediaCodec 输出通常是 Annex-B（有起始码），而多数协议栈喜欢 AVCC…\n\n合上笔记自测：确认编码器输出的格式 之后系统里多了什么？构造数据包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「MediaProjection：从使用到移除（两讲…」，往下交「H.264 的传递客户端与切片发送（两讲合并）」。\n\n真实场景：编码器给你的不是「一帧」，而是一串 NAL 单元：一帧画面可能被切成几十个 NAL，一个 NAL 也可能是参数集。你要传的不是「帧」，是「按正确顺序、带正确标记的 NAL 序列」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「MediaProjection：从使用到移除（两讲…」，往下交「H.264 的传递客户端与切片发送（两讲合并）」。\n\n真实场景：编码器给你的不是「一帧」，而是一串 NAL 单元：一帧画面可能被切成几十个 NAL，一个 NAL 也可能是参数集。你要传的不是「帧」，是「按正确顺序、带正确标记的 NAL 序列」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -2893,7 +3031,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「NAL 切分 + 自定义包头 + 分片发送」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 判断 Annex-B 还是 AVCC\nstatic boolean isAnnexB(ByteBuffer b, int off) {\n    return b.get(off) == 0 && b.get(off+1) == 0 &&\n           (b.get(off+2) == 1 || (b.get(off+2) == 0 && b.get(off+3) == 1));\n}\n\n// ── 2. Annex-B 扫描切 NAL（返回每个 NAL 的 [start,end) ）\nstatic List<int[]> splitAnnexB(byte[] d) {\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：包头里放「整帧长度 totalLen」而不是「本片长度 n」，接收端才能预分配缓冲并校验完整性；如果只放本片长度，一旦丢片就永远拼不出完整帧也无从得知。"
+          "p": "这一段是「NAL 切分 + 自定义包头 + 分片发送」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 判断 Annex-B 还是 AVCC\nstatic boolean isAnnexB(ByteBuffer b, int off) {\n    return b.get(off) == 0 && b.get(off+1) == 0 &&\n           (b.get(off+2) == 1 || (b.get(off+2) == 0 && b.get(off+3) == 1));\n}\n\n// ── 2. Annex-B 扫描切 NAL（返回每个 NAL 的 [start,end) ）\nstatic List<int[]> splitAnnexB(byte[] d) {\n```\n\n原书对这一段的提醒：包头里放「整帧长度 totalLen」而不是「本片长度 n」，接收端才能预分配缓冲并校验完整性；如果只放本片长度，一旦丢片就永远拼不出完整帧也无从得知。"
         },
         {
           "h": "压成一张对照表",
@@ -2907,7 +3045,17 @@
           "h": "一句话带走",
           "p": "1. 传输的单位是 NAL 不是帧，切分与标记错了就会出现「文件能播、网络花屏」。\n\n2. Annex-B 适合存文件，AVCC 适合传网络，两者转换时务必剥掉起始码。\n\n3. 包头要有 magic、整帧长度、分片序号；SPS/PPS 每个关键帧前重发一次。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MediaCodec",
+          "MediaProjectionManagerService",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-11",
@@ -3091,11 +3239,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：H.264 的传递客户端与切片发送（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：为什么必须切片而不能整帧写？三个原因：① 整帧写可能超过内核单次写的上限，被拆成多段，你不知道拆在哪；② 大块写会阻塞更久，影响采集线程的节奏；③ 无法在中途取消（比如这一帧已经过期了，你想丢掉剩下的部分）。切片后这三个问题都消失了。\n\n合上笔记自测：建立连接并调参 之后系统里多了什么？按帧顺序发送 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：H.264 的传递客户端与切片发送（两讲合并）。\n\n一句话记住：为什么必须切片而不能整帧写？三个原因：① 整帧写可能超过内核单次写的上限，被拆成多段，你不知道拆在哪；② 大块写会阻塞更久，影响采集线程的节奏；③ 无法在中途取消（比如这一帧已经过期了，你想丢掉剩下的部分）。切片后这三个问题都消失了。\n\n合上笔记自测：建立连接并调参 之后系统里多了什么？按帧顺序发送 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「H.264 数据发送实战」，往下交「H.264 数据接收及实时显示」。\n\n真实场景：把一帧 20KB 的数据一次性 write 到一个 TCP socket 上，看起来没问题，实际会因为 Nagle 算法和内核缓冲被拆成十几个包、延迟抖动几十毫秒；而切成固定大小的片主动控制节奏，延迟反而稳定。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「H.264 数据发送实战」，往下交「H.264 数据接收及实时显示」。\n\n真实场景：把一帧 20KB 的数据一次性 write 到一个 TCP socket 上，看起来没问题，实际会因为 Nagle 算法和内核缓冲被拆成十几个包、延迟抖动几十毫秒；而切成固定大小的片主动控制节奏，延迟反而稳定。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3171,7 +3319,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「客户端骨架 + 定长切片 + 接收端重组与过期丢弃」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 发送端 ══\nSocket s = new Socket();\ns.setTcpNoDelay(true);                    // 铁律：关 Nagle\ns.setSendBufferSize(128 * 1024);          // 别太大，否则积压在内核\ns.setSoTimeout(3000);\ns.connect(new InetSocketAddress(host, 27183), 3000);\n\nDataOutputStream out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 64*1024));\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：flush 的时机很关键：每片 flush 会催生大量小包（即使关了 Nagle 也会增加系统调用），每帧 flush 一次是兼顾吞吐与延迟的折中。"
+          "p": "这一段是「客户端骨架 + 定长切片 + 接收端重组与过期丢弃」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 发送端 ══\nSocket s = new Socket();\ns.setTcpNoDelay(true);                    // 铁律：关 Nagle\ns.setSendBufferSize(128 * 1024);          // 别太大，否则积压在内核\ns.setSoTimeout(3000);\ns.connect(new InetSocketAddress(host, 27183), 3000);\n\nDataOutputStream out = new DataOutputStream(new BufferedOutputStream(s.getOutputStream(), 64*1024));\n```\n\n原书对这一段的提醒：flush 的时机很关键：每片 flush 会催生大量小包（即使关了 Nagle 也会增加系统调用），每帧 flush 一次是兼顾吞吐与延迟的折中。"
         },
         {
           "h": "压成一张对照表",
@@ -3185,7 +3333,17 @@
           "h": "一句话带走",
           "p": "1. 切片发送让节奏可控、可取消、可监控；整帧一次写会把问题藏进内核缓冲。\n\n2. TCP_NODELAY 必开；内核缓冲要小，让背压真实传回应用层。\n\n3. 延迟随时间增长的根因永远是「某处队列无上限」，三处队列都要设上限并丢旧帧。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MediaProjectionManagerService",
+          "VirtualDisplay",
+          "MediaCodec"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-12",
@@ -3371,11 +3529,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：H.264 数据接收及实时显示。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：解码器的配置要点和编码器对称但有差异：输入是 ByteBuffer（不是 Surface），输出配 Surface（直接画）。这个「输入 CPU、输出 GPU」的方向不要搞反，否则会多一次全帧拷贝。\n\n合上笔记自测：等待第一组参数集 之后系统里多了什么？取输出并立即渲染 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：H.264 数据接收及实时显示。\n\n一句话记住：解码器的配置要点和编码器对称但有差异：输入是 ByteBuffer（不是 Surface），输出配 Surface（直接画）。这个「输入 CPU、输出 GPU」的方向不要搞反，否则会多一次全帧拷贝。\n\n合上笔记自测：等待第一组参数集 之后系统里多了什么？取输出并立即渲染 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「H.264 的传递客户端与切片发送（两讲合并）」，往下交「触摸数据的转换与发送（两讲合并）」。\n\n真实场景：接收端最容易被忽略的一件事：解码器需要「先看到 SPS/PPS」才能工作，而这两个参数集可能在你连接之前的某个包里。所以接收端必须自己缓存参数集，而不是等发送端再发一次。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「H.264 的传递客户端与切片发送（两讲合并）」，往下交「触摸数据的转换与发送（两讲合并）」。\n\n真实场景：接收端最容易被忽略的一件事：解码器需要「先看到 SPS/PPS」才能工作，而这两个参数集可能在你连接之前的某个包里。所以接收端必须自己缓存参数集，而不是等发送端再发一次。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3451,7 +3609,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「稳定的解码显示循环（含参数集缓存与重建）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 缓存参数集\nbyte[] sps = null, pps = null;\n\nvoid onNal(byte[] d, int type) {\n    if (type == 7) sps = d.clone();\n    else if (type == 8) pps = d.clone();\n    else if (type == 5 || type == 1) {\n        if (codec == null && sps != null && pps != null) buildDecoder(sps, pps, w, h);\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：releaseOutputBuffer(idx, true) 的第二个参数 true 表示「立刻渲染」。如果传 false，帧不会被画到 Surface 上，表现为「全是黑的但没有任何报错」——这是新手最常踩的一个坑。"
+          "p": "这一段是「稳定的解码显示循环（含参数集缓存与重建）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 缓存参数集\nbyte[] sps = null, pps = null;\n\nvoid onNal(byte[] d, int type) {\n    if (type == 7) sps = d.clone();\n    else if (type == 8) pps = d.clone();\n    else if (type == 5 || type == 1) {\n        if (codec == null && sps != null && pps != null) buildDecoder(sps, pps, w, h);\n```\n\n原书对这一段的提醒：releaseOutputBuffer(idx, true) 的第二个参数 true 表示「立刻渲染」。如果传 false，帧不会被画到 Surface 上，表现为「全是黑的但没有任何报错」——这是新手最常踩的一个坑。"
         },
         {
           "h": "压成一张对照表",
@@ -3465,7 +3623,17 @@
           "h": "一句话带走",
           "p": "1. 接收端要自己缓存 SPS/PPS，解码器的输出配 Surface，输入是 ByteBuffer。\n\n2. releaseOutputBuffer 必须传 true 才会显示；分辨率变化必须重建解码器而不是原地改。\n\n3. 实时显示的原则是「有帧就渲染、过期就丢」，绝不按 PTS 排队。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MediaCodec",
+          "MediaProjectionManagerService",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-13",
@@ -3647,11 +3815,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：触摸数据的转换与发送（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：三层变换必须按顺序做：① 车机屏坐标 → 显示区域内坐标（减偏移）；② 显示区域内坐标 → 归一化（除显示宽高）；③ 归一化 → 手机源坐标（乘源宽高，再加源偏移）。写成一行就是 `srcX = normX * srcW + srcLeft`…\n\n合上笔记自测：拿到车机侧坐标 之后系统里多了什么？乘到源分辨率 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：触摸数据的转换与发送（两讲合并）。\n\n一句话记住：三层变换必须按顺序做：① 车机屏坐标 → 显示区域内坐标（减偏移）；② 显示区域内坐标 → 归一化（除显示宽高）；③ 归一化 → 手机源坐标（乘源宽高，再加源偏移）。写成一行就是 `srcX = normX * srcW + srcLeft`…\n\n合上笔记自测：拿到车机侧坐标 之后系统里多了什么？乘到源分辨率 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「H.264 数据接收及实时显示」，往下交「触摸实现的 bug 修复」。\n\n真实场景：投屏反控里 90% 的「点偏了」不是注入的错，是坐标换算的错：你的车机屏幕是 1920x720、手机是 1080x2400，中间还隔着「等比缩放 + 居中留黑边」，三层变换只要顺序错一次，偏差就会随位置线性放大。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「H.264 数据接收及实时显示」，往下交「触摸实现的 bug 修复」。\n\n真实场景：投屏反控里 90% 的「点偏了」不是注入的错，是坐标换算的错：你的车机屏幕是 1920x720、手机是 1080x2400，中间还隔着「等比缩放 + 居中留黑边」，三层变换只要顺序错一次，偏差就会随位置线性放大。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -3727,7 +3895,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「坐标换算四角对拍 + 控制消息协议」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 换算（三层，顺序不能反）══\n// carRect: 投屏画面在车机屏幕上的矩形（已去掉黑边）\n// srcRect: 手机侧被投区域的矩形\nstatic float[] carToSrc(float cx, float cy, Rect carRect, Rect srcRect) {\n    // ① 车机坐标 -> 显示区内坐标（减偏移）\n    float inX = cx - carRect.left;\n    float inY = cy - carRect.top;\n    // ② 归一化（除显示宽高）\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：四角对拍比「看起来对不对」可靠得多：它把「偏移错」和「缩放错」区分开了——如果左上角就对不上，是偏移错；四个角误差随位置增大，是缩放比错。"
+          "p": "这一段是「坐标换算四角对拍 + 控制消息协议」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 换算（三层，顺序不能反）══\n// carRect: 投屏画面在车机屏幕上的矩形（已去掉黑边）\n// srcRect: 手机侧被投区域的矩形\nstatic float[] carToSrc(float cx, float cy, Rect carRect, Rect srcRect) {\n    // ① 车机坐标 -> 显示区内坐标（减偏移）\n    float inX = cx - carRect.left;\n    float inY = cy - carRect.top;\n    // ② 归一化（除显示宽高）\n```\n\n原书对这一段的提醒：四角对拍比「看起来对不对」可靠得多：它把「偏移错」和「缩放错」区分开了——如果左上角就对不上，是偏移错；四个角误差随位置增大，是缩放比错。"
         },
         {
           "h": "压成一张对照表",
@@ -3741,7 +3909,17 @@
           "h": "一句话带走",
           "p": "1. 三层变换顺序固定：减偏移、归一化、乘源尺寸加源偏移。\n\n2. 四角对拍能区分「偏移错」和「缩放比错」，比肉眼可靠。\n\n3. 协议传归一化坐标，MOVE 按 16ms 节流，DOWN/UP 必须立即发。\n\n把这三句按顺序讲给同事听，讲不顺的那一句，就是还没吃透的地方。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputManagerService",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-14",
@@ -3913,11 +4091,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：触摸实现的 bug 修复。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：六类高频 bug 要记成「现象 → 原因」的对照表：① 点击变长按（UP 丢失或延迟）→ 检查 UP 是否发送、是否被节流；② 滑动变点击（MOVE 太少或时间戳跨度太小）→ 检查节流与时间戳；③ 每 N 次失灵（MotionEvent 没 recycle…\n\n合上笔记自测：先建立状态机 之后系统里多了什么？修时间戳 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：触摸实现的 bug 修复。\n\n一句话记住：六类高频 bug 要记成「现象 → 原因」的对照表：① 点击变长按（UP 丢失或延迟）→ 检查 UP 是否发送、是否被节流；② 滑动变点击（MOVE 太少或时间戳跨度太小）→ 检查节流与时间戳；③ 每 N 次失灵（MotionEvent 没 recycle…\n\n合上笔记自测：先建立状态机 之后系统里多了什么？修时间戳 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「触摸数据的转换与发送（两讲合并）」，往下交「服务端的触摸事件注入」。\n\n真实场景：触摸注入的 bug 有一个共同特征：它们不会报错，只会在「某些机型、某些场景」下表现异常。所以修这类 bug 的关键不是读代码，而是「构造能复现的场景」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「触摸数据的转换与发送（两讲合并）」，往下交「服务端的触摸事件注入」。\n\n真实场景：触摸注入的 bug 有一个共同特征：它们不会报错，只会在「某些机型、某些场景」下表现异常。所以修这类 bug 的关键不是读代码，而是「构造能复现的场景」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3987,7 +4165,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「防串味的注入器：状态机 + 序列号 + 超时」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 状态机版注入器\nclass TouchInjector {\n    private final InputManager im;\n    private final int displayId;\n    private boolean isDown = false;\n    private int currentId = -1;\n    private long downTime = 0;\n    private long lastEventTime = 0;\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：注入失败时 injectInputEvent 返回 false 而不抛异常，所以必须检查返回值并打日志。没有这条日志，你永远分不清「没注入成功」和「注入了但系统忽略了」。"
+          "p": "这一段是「防串味的注入器：状态机 + 序列号 + 超时」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 状态机版注入器\nclass TouchInjector {\n    private final InputManager im;\n    private final int displayId;\n    private boolean isDown = false;\n    private int currentId = -1;\n    private long downTime = 0;\n    private long lastEventTime = 0;\n```\n\n原书对这一段的提醒：注入失败时 injectInputEvent 返回 false 而不抛异常，所以必须检查返回值并打日志。没有这条日志，你永远分不清「没注入成功」和「注入了但系统忽略了」。"
         },
         {
           "h": "压成一张对照表",
@@ -4001,7 +4179,17 @@
           "h": "一句话带走",
           "p": "1. 触摸 bug 不报错，只能靠「构造场景 + 双向日志对齐」定位。\n\n2. 手势串味的根因永远是「上一次手势没结束」，三道保险（状态机、序列号、超时）能自愈。\n\n3. 时间戳必须真实递增，downTime 与 eventTime 语义不同，不能混用。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputDispatcher",
+          "InputManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-15",
@@ -4173,11 +4361,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：服务端的触摸事件注入。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：四条通道的延迟差了两个数量级：InputManager 微秒级、uinput 毫秒级、shell input 几百毫秒、sendevent 几十到几百毫秒且随事件数线性增长。这个差异决定了它们能做什么：流体手势只能用前两条，点按钮可以忍受后两条。\n\n合上笔记自测：先探测权限 之后系统里多了什么？实现 uinput 通道 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：服务端的触摸事件注入。\n\n一句话记住：四条通道的延迟差了两个数量级：InputManager 微秒级、uinput 毫秒级、shell input 几百毫秒、sendevent 几十到几百毫秒且随事件数线性增长。这个差异决定了它们能做什么：流体手势只能用前两条，点按钮可以忍受后两条。\n\n合上笔记自测：先探测权限 之后系统里多了什么？实现 uinput 通道 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「触摸实现的 bug 修复」，往下交「多指触摸实战」。\n\n真实场景：注入有四条通道（InputManager、adb shell input、uinput、sendevent），选哪条不取决于技术好坏，取决于「你在设备上有什么权限」——这是方案设计的第一约束。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「触摸实现的 bug 修复」，往下交「多指触摸实战」。\n\n真实场景：注入有四条通道（InputManager、adb shell input、uinput、sendevent），选哪条不取决于技术好坏，取决于「你在设备上有什么权限」——这是方案设计的第一约束。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4247,7 +4435,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四条通道的探测与实现骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、探测设备能力 ══\n# 1) 有没有系统签名 / INJECT_EVENTS\nadb shell dumpsys package com.your.app | grep -i permission\n\n# 2) 能不能访问 uinput\nadb shell ls -l /dev/uinput\nadb shell getenforce          # Enforcing 时多半被 SELinux 拦\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「input tap 没反应但 input touchscreen tap 有反应」是定制系统上非常常见的现象，两者走的不是同一条路径，排查时先试这个切换能省大量时间。"
+          "p": "这一段是「四条通道的探测与实现骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、探测设备能力 ══\n# 1) 有没有系统签名 / INJECT_EVENTS\nadb shell dumpsys package com.your.app | grep -i permission\n\n# 2) 能不能访问 uinput\nadb shell ls -l /dev/uinput\nadb shell getenforce          # Enforcing 时多半被 SELinux 拦\n\n```\n\n原书对这一段的提醒：「input tap 没反应但 input touchscreen tap 有反应」是定制系统上非常常见的现象，两者走的不是同一条路径，排查时先试这个切换能省大量时间。"
         },
         {
           "h": "压成一张对照表",
@@ -4261,7 +4449,29 @@
           "h": "一句话带走",
           "p": "1. 四条通道的差别是权限与延迟：InputManager 最快但要签名，uinput 最灵活但要设备权限，shell 与 sendevent 只适合应急。\n\n2. uinput 的本质是「造一个假触摸屏」，绕开应用权限但受 SELinux 约束。\n\n3. 验证走哪条通道：getevent 看硬件/虚拟设备，dumpsys input 看派发。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "InputManagerService",
+          "InputDispatcher",
+          "MotionEvent"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys package com.your.app | grep -i permission",
+          "adb shell ls -l /dev/uinput",
+          "adb shell getenforce          # Enforcing 时多半被 SELinux 拦"
+        ],
+        "expect": [
+          "INJECT_EVENTS",
+          "adb shell input"
+        ],
+        "goal": "学完你能对比四条注入通道的权限要求、延迟量级、能力边界；能在「有 root / 有系统签名 / 只有 shell」三种环境下分别给出可行方案；能解释 sendevent 为什么慢、"
+      }
     },
     {
       "id": "s9-16",
@@ -4437,11 +4647,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：多指触摸实战。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：多指事件的核心四要素：action（POINTER_DOWN/POINTER_UP/MOVE/UP）、actionIndex（哪一根变了）、pointerCount（这次有几个）…\n\n合上笔记自测：单指 DOWN 建立手势 之后系统里多了什么？抬指用 POINTER_UP 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：多指触摸实战。\n\n一句话记住：多指事件的核心四要素：action（POINTER_DOWN/POINTER_UP/MOVE/UP）、actionIndex（哪一根变了）、pointerCount（这次有几个）…\n\n合上笔记自测：单指 DOWN 建立手势 之后系统里多了什么？抬指用 POINTER_UP 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「服务端的触摸事件注入」，往下交「音频 PCM 与手机声音内录（两讲合并）」。\n\n真实场景：多指不是「发多个单指事件」，而是一次事件里带 N 个指针：ACTION_POINTER_DOWN 的参数是「第几个指针变了」，不是 id；把 index 和 id 搞混，双指缩放就会变成「两根手指打架」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「服务端的触摸事件注入」，往下交「音频 PCM 与手机声音内录（两讲合并）」。\n\n真实场景：多指不是「发多个单指事件」，而是一次事件里带 N 个指针：ACTION_POINTER_DOWN 的参数是「第几个指针变了」，不是 id；把 index 和 id 搞混，双指缩放就会变成「两根手指打架」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4511,7 +4721,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「双指缩放 + 三指手势的完整事件序列」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 构造多指事件的核心方法\nstatic MotionEvent build(long downTime, long eventTime, int action,\n                         int actionIndex,\n                         int[] ids, float[][] xy) {\n    int n = ids.length;\n    MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[n];\n    MotionEvent.PointerCoords[]   coords = new MotionEvent.PointerCoords[n];\n    for (int i = 0; i < n; i++) {\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：id 和 index 可以不同：比如 id=0 抬起后，剩下的 id=1 在数组里的 index 会变成 0。构造事件时 ids[] 按「当前数组顺序」给，actionIndex 是「这次变化的那根在数组里的下标」。"
+          "p": "这一段是「双指缩放 + 三指手势的完整事件序列」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 构造多指事件的核心方法\nstatic MotionEvent build(long downTime, long eventTime, int action,\n                         int actionIndex,\n                         int[] ids, float[][] xy) {\n    int n = ids.length;\n    MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[n];\n    MotionEvent.PointerCoords[]   coords = new MotionEvent.PointerCoords[n];\n    for (int i = 0; i < n; i++) {\n```\n\n原书对这一段的提醒：id 和 index 可以不同：比如 id=0 抬起后，剩下的 id=1 在数组里的 index 会变成 0。构造事件时 ids[] 按「当前数组顺序」给，actionIndex 是「这次变化的那根在数组里的下标」。"
         },
         {
           "h": "压成一张对照表",
@@ -4525,7 +4735,17 @@
           "h": "一句话带走",
           "p": "1. 多指是「一次事件带 N 个指针」，靠 PointerProperties 与 PointerCoords 两个等长数组描述。\n\n2. index 会重排用于定位本次事件里的位置，id 固定用于跨事件追踪同一根手指。\n\n3. 最后一根手指抬起必须用 ACTION_UP，否则手势永远不结束。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "InputManagerService",
+          "InputDispatcher"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-17",
@@ -4702,11 +4922,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频 PCM 与手机声音内录（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：算一遍带宽就知道为什么必须编码：48000 采样 × 2 声道 × 2 字节 = 192KB/s，一分钟 11.5MB。投屏视频 4Mbps 才 500KB/s，音频不压缩就占了三分之一，所以必须编成 AAC/Opus（128kbps 就够听）。\n\n合上笔记自测：确认权限与音源 之后系统里多了什么？采集并做 RMS 检查 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频 PCM 与手机声音内录（两讲合并）。\n\n一句话记住：算一遍带宽就知道为什么必须编码：48000 采样 × 2 声道 × 2 字节 = 192KB/s，一分钟 11.5MB。投屏视频 4Mbps 才 500KB/s，音频不压缩就占了三分之一，所以必须编成 AAC/Opus（128kbps 就够听）。\n\n合上笔记自测：确认权限与音源 之后系统里多了什么？采集并做 RMS 检查 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「多指触摸实战」，往下交「音频数据实时传递」。\n\n真实场景：声音投不过去，90% 不是编码问题，而是「音源根本没拿到」：Android 把「录系统内部声音」这件事锁在系统权限后面，你写对了代码也只能录到一片静音。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「多指触摸实战」，往下交「音频数据实时传递」。\n\n真实场景：声音投不过去，90% 不是编码问题，而是「音源根本没拿到」：Android 把「录系统内部声音」这件事锁在系统权限后面，你写对了代码也只能录到一片静音。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4776,7 +4996,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条音源路径 + RMS 自检 + 原始 PCM 落盘」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 一、算清楚带宽（先想清楚再写代码）══\n// 48000 × 2ch × 2byte = 192000 B/s = 187.5 KB/s ≈ 1.5 Mbps\n// 编成 AAC 128kbps 后只有 16 KB/s，压缩比 12:1\n\n// ══ 二、三条音源 ══\n// A) 系统签名（车机常见）\nAudioRecord a = new AudioRecord(\n    MediaRecorder.AudioSource.REMOTE_SUBMIX,   // 不是 MIC\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：PCM 是小端序（Little Endian）。用 ByteBuffer 的 asShortBuffer 之前一定要设置 order，否则 16bit 采样的高低字节会互换，听感是「噪声」而不是「静音」——这是另一个容易误判的现象。"
+          "p": "这一段是「三条音源路径 + RMS 自检 + 原始 PCM 落盘」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 一、算清楚带宽（先想清楚再写代码）══\n// 48000 × 2ch × 2byte = 192000 B/s = 187.5 KB/s ≈ 1.5 Mbps\n// 编成 AAC 128kbps 后只有 16 KB/s，压缩比 12:1\n\n// ══ 二、三条音源 ══\n// A) 系统签名（车机常见）\nAudioRecord a = new AudioRecord(\n    MediaRecorder.AudioSource.REMOTE_SUBMIX,   // 不是 MIC\n```\n\n原书对这一段的提醒：PCM 是小端序（Little Endian）。用 ByteBuffer 的 asShortBuffer 之前一定要设置 order，否则 16bit 采样的高低字节会互换，听感是「噪声」而不是「静音」——这是另一个容易误判的现象。"
         },
         {
           "h": "压成一张对照表",
@@ -4790,7 +5010,17 @@
           "h": "一句话带走",
           "p": "1. PCM 未压缩是 192KB/s，必须编码；48000/立体声/16bit 是稳妥配方。\n\n2. 内录有三条路，选哪条取决于权限：REMOTE_SUBMIX、AudioPlaybackCapture、MIC。\n\n3. 声音链路会静默失败，RMS 检查是必备的自检手段。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioRecord",
+          "MediaCodec",
+          "CarAudioService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-18",
@@ -4966,11 +5196,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频数据实时传递。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：underrun 和 overrun 是一对矛盾，抖动缓冲就是在两者之间找一个点。缓冲太小 → 网络一抖就断粮（underrun，咔哒声）；缓冲太大 → 数据积压，声音越来越落后于画面（延迟累积）。经验值：局域网 40~60ms，WiFi 60~100ms…\n\n合上笔记自测：接收并解包 之后系统里多了什么？解码并写入 AudioTrack 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频数据实时传递。\n\n一句话记住：underrun 和 overrun 是一对矛盾，抖动缓冲就是在两者之间找一个点。缓冲太小 → 网络一抖就断粮（underrun，咔哒声）；缓冲太大 → 数据积压，声音越来越落后于画面（延迟累积）。经验值：局域网 40~60ms，WiFi 60~100ms…\n\n合上笔记自测：接收并解包 之后系统里多了什么？解码并写入 AudioTrack 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频 PCM 与手机声音内录（两讲合并）」，往下交「音视频相关的 bug 修改」。\n\n真实场景：音频比视频更怕抖动：视频丢一帧用户看不出来，音频抖一下就是「咔哒」的爆音。所以音频链路的关键不是「传得快」，而是「喂得匀」——用抖动缓冲把不均匀的到达变成均匀的播放。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频 PCM 与手机声音内录（两讲合并）」，往下交「音视频相关的 bug 修改」。\n\n真实场景：音频比视频更怕抖动：视频丢一帧用户看不出来，音频抖一下就是「咔哒」的爆音。所以音频链路的关键不是「传得快」，而是「喂得匀」——用抖动缓冲把不均匀的到达变成均匀的播放。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -5040,7 +5270,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「抖动缓冲 + AudioTrack 播放 + 音画同步骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. AudioTrack（流模式）══\nint minBuf = AudioTrack.getMinBufferSize(48000,\n        AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);\nAudioTrack track = new AudioTrack.Builder()\n    .setAudioAttributes(new AudioAttributes.Builder()\n        .setUsage(AudioAttributes.USAGE_MEDIA)\n        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)\n        .build())\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：音频播放线程要提升到 THREAD_PRIORITY_URGENT_AUDIO，否则系统调度抖动会直接造成 underrun。这条设置比调缓冲深度更有效，且几乎没人注意。"
+          "p": "这一段是「抖动缓冲 + AudioTrack 播放 + 音画同步骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. AudioTrack（流模式）══\nint minBuf = AudioTrack.getMinBufferSize(48000,\n        AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);\nAudioTrack track = new AudioTrack.Builder()\n    .setAudioAttributes(new AudioAttributes.Builder()\n        .setUsage(AudioAttributes.USAGE_MEDIA)\n        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)\n        .build())\n```\n\n原书对这一段的提醒：音频播放线程要提升到 THREAD_PRIORITY_URGENT_AUDIO，否则系统调度抖动会直接造成 underrun。这条设置比调缓冲深度更有效，且几乎没人注意。"
         },
         {
           "h": "压成一张对照表",
@@ -5054,7 +5284,17 @@
           "h": "一句话带走",
           "p": "1. 音频的关键是「喂得匀」而不是「传得快」，抖动缓冲吸收到达时间的不均匀。\n\n2. 缓冲深度是延迟与稳定的权衡，局域网 60ms 是常见起点；线程优先级比调缓冲更有效。\n\n3. 音画同步以音频为主时钟，固定延迟（蓝牙/功放）要实测后补偿。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MediaCodec",
+          "AudioFlinger",
+          "CarAudioService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-19",
@@ -5226,11 +5466,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音视频相关的 bug 修改。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：六类高频 bug 的现象指纹要背下来：① 局部彩带/绿边 → stride 或尺寸对齐；② 整屏花屏 → 字节流错位（长度算错、起始码没剥）；③ 周期性咔哒 → 音频 underrun；④ 越用越卡 → 某处队列无上限…\n\n合上笔记自测：先归类 之后系统里多了什么？查累积量 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音视频相关的 bug 修改。\n\n一句话记住：六类高频 bug 的现象指纹要背下来：① 局部彩带/绿边 → stride 或尺寸对齐；② 整屏花屏 → 字节流错位（长度算错、起始码没剥）；③ 周期性咔哒 → 音频 underrun；④ 越用越卡 → 某处队列无上限…\n\n合上笔记自测：先归类 之后系统里多了什么？查累积量 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频数据实时传递」，往下交「虚拟屏幕的背景场景与 flag 详解（两讲合并）」。\n\n真实场景：音视频的 bug 分成两类：一类是「数据不对」（花屏、噪声、静音），一类是「时序不对」（卡顿、不同步、延迟累积）。前者的排查靠打印内容，后者的排查靠打印时间——用错工具就永远查不出来。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频数据实时传递」，往下交「虚拟屏幕的背景场景与 flag 详解（两讲合并）」。\n\n真实场景：音视频的 bug 分成两类：一类是「数据不对」（花屏、噪声、静音），一类是「时序不对」（卡顿、不同步、延迟累积）。前者的排查靠打印内容，后者的排查靠打印时间——用错工具就永远查不出来。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -5300,7 +5540,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「六类 bug 的第一检查命令 + 双端对拍」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 1. 局部彩带/绿边：查 stride 与实际尺寸 ══\n// 编码器配置后读回真实值，不要相信自己传的值\nMediaFormat of = codec.getOutputFormat();\nint w      = of.getInteger(MediaFormat.KEY_WIDTH);\nint h      = of.getInteger(MediaFormat.KEY_HEIGHT);\nint stride = of.containsKey(\"stride\") ? of.getInteger(\"stride\") : w;\nint sliceH = of.containsKey(\"slice-height\") ? of.getInteger(\"slice-height\") : h;\nLog.d(TAG, \"w=\" + w + \" h=\" + h + \" stride=\" + stride + \" sliceH=\" + sliceH);\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「双端对拍」是内容类 bug 最快的分界手段：md5 一致说明数据没坏，问题在处理；不一致说明在传输。这一步能省掉一半排查时间。"
+          "p": "这一段是「六类 bug 的第一检查命令 + 双端对拍」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 1. 局部彩带/绿边：查 stride 与实际尺寸 ══\n// 编码器配置后读回真实值，不要相信自己传的值\nMediaFormat of = codec.getOutputFormat();\nint w      = of.getInteger(MediaFormat.KEY_WIDTH);\nint h      = of.getInteger(MediaFormat.KEY_HEIGHT);\nint stride = of.containsKey(\"stride\") ? of.getInteger(\"stride\") : w;\nint sliceH = of.containsKey(\"slice-height\") ? of.getInteger(\"slice-height\") : h;\nLog.d(TAG, \"w=\" + w + \" h=\" + h + \" stride=\" + stride + \" sliceH=\" + sliceH);\n```\n\n原书对这一段的提醒：「双端对拍」是内容类 bug 最快的分界手段：md5 一致说明数据没坏，问题在处理；不一致说明在传输。这一步能省掉一半排查时间。"
         },
         {
           "h": "压成一张对照表",
@@ -5314,7 +5554,29 @@
           "h": "一句话带走",
           "p": "1. 音视频 bug 先分「数据不对」还是「时序不对」，用错工具永远查不出来。\n\n2. 六类现象指纹能让你直接跳到对应层；「跑一段时间才出问题」几乎都是累积型错误。\n\n3. 双端对拍分界「数据坏了」和「处理错了」，是最省时间的一步。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "MediaProjectionManagerService",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell top -H -p $(adb shell pidof com.yourapp) -n 1 | head -20",
+          "adb logcat -v threadtime | grep -E \"Codec|Surface|AudioTrack|inject\" > timeline.txt",
+          "adb shell dumpsys media.codec | grep -E \"codec|instance\" | head -30"
+        ],
+        "expect": [
+          "stride",
+          "累积型错误"
+        ],
+        "goal": "学完你能列出音视频六类高频 bug 及其「现象指纹」与「第一检查点」；能用「双端对拍」定位内容类问题；能用「时间戳差值」定位时序类问题；能解释「跑一段时间才出问题」为什么几乎总是「"
+      }
     },
     {
       "id": "s9-20",
@@ -5501,11 +5763,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：虚拟屏幕的背景场景与 flag 详解（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：flag 不是「功能开关」而是「这块屏的身份声明」，系统据此决定谁能发现它、谁能镜像它、它显示什么。所以正确做法是先用一句话描述你的屏（比如「一块只有我自己能看到、只跑我指定应用、不被系统镜像的 1280x720 屏」），再挑 flag 组合…\n\n合上笔记自测：先写一句话描述需求 之后系统里多了什么？确定用途语义 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：虚拟屏幕的背景场景与 flag 详解（两讲合并）。\n\n一句话记住：flag 不是「功能开关」而是「这块屏的身份声明」，系统据此决定谁能发现它、谁能镜像它、它显示什么。所以正确做法是先用一句话描述你的屏（比如「一块只有我自己能看到、只跑我指定应用、不被系统镜像的 1280x720 屏」），再挑 flag 组合…\n\n合上笔记自测：先写一句话描述需求 之后系统里多了什么？确定用途语义 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音视频相关的 bug 修改」，往下交「虚拟屏幕 flag 实战（两讲合并）」。\n\n真实场景：虚拟屏的 flag 决定它能干什么：能不能被投屏、能不能被别人看到、要不要独占内容、能不能录到 secure 内容。选错一个 flag，就会出现「投出来是黑的」「只能看到自己」「系统 UI 也跑上去了」这类怪现象。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音视频相关的 bug 修改」，往下交「虚拟屏幕 flag 实战（两讲合并）」。\n\n真实场景：虚拟屏的 flag 决定它能干什么：能不能被投屏、能不能被别人看到、要不要独占内容、能不能录到 secure 内容。选错一个 flag，就会出现「投出来是黑的」「只能看到自己」「系统 UI 也跑上去了」这类怪现象。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -5581,7 +5843,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「flag 组合对照 + 创建与验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、常用 flag 的组合语义 ══\n# MediaProjection 镜像主屏（最简）\n#   AUTO_MIRROR\n# 扩展投屏：一块独立的、能跑自己应用的副屏\n#   PUBLIC | PRESENTATION | OWN_CONTENT_ONLY\n# 车载「副驾娱乐屏」：同上 + 不被录屏\n#   PUBLIC | PRESENTATION | OWN_CONTENT_ONLY | SECURE\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：dpi 参数经常被随手填 160。它决定应用怎么布局：填小了应用会以为屏幕很大、元素挤在一起；填大了元素会变得巨大。车载屏常见按实际物理 dpi 或按「与主屏一致」来填。"
+          "p": "这一段是「flag 组合对照 + 创建与验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、常用 flag 的组合语义 ══\n# MediaProjection 镜像主屏（最简）\n#   AUTO_MIRROR\n# 扩展投屏：一块独立的、能跑自己应用的副屏\n#   PUBLIC | PRESENTATION | OWN_CONTENT_ONLY\n# 车载「副驾娱乐屏」：同上 + 不被录屏\n#   PUBLIC | PRESENTATION | OWN_CONTENT_ONLY | SECURE\n\n```\n\n原书对这一段的提醒：dpi 参数经常被随手填 160。它决定应用怎么布局：填小了应用会以为屏幕很大、元素挤在一起；填大了元素会变得巨大。车载屏常见按实际物理 dpi 或按「与主屏一致」来填。"
         },
         {
           "h": "压成一张对照表",
@@ -5595,7 +5857,29 @@
           "h": "一句话带走",
           "p": "1. flag 是「这块屏的身份声明」，先写一句话描述需求，再推导组合。\n\n2. 扩展投屏的最小正确组合是 PUBLIC | PRESENTATION | OWN_CONTENT_ONLY，缺一个就出怪现象。\n\n3. 黑屏先查「有没有窗口」，再查「内容是否 SECURE/DRM」，方向完全不同。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "VirtualDisplay",
+          "MediaProjectionManagerService",
+          "MediaCodec"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -E \"mDisplayId|VirtualDisplay|1280x720\"",
+          "adb shell dumpsys window displays | grep -A6 \"Display: mDisplayId=\\$\"",
+          "adb shell dumpsys SurfaceFlinger --list | grep -i ext-display"
+        ],
+        "expect": [
+          "VIRTUAL_DISPLAY_FLAG_PUBLIC",
+          "VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY"
+        ],
+        "goal": "学完你能说出每个常用 VirtualDisplay flag 的准确含义与副作用；能根据「要投什么、谁能看见、能不能录」三个问题组合出正确的 flag；能解释「投出来是黑的」在 f"
+      }
     },
     {
       "id": "s9-21",
@@ -5777,11 +6061,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：虚拟屏幕 flag 实战（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：为什么 inputListener 形同虚设？因为它只是「声明这块屏的输入由谁处理」，而真正的输入路由要靠 InputDispatcher 里的 DisplayContent。虚拟屏如果没有对应的输入设备（或注入通道），事件根本到不了它…\n\n合上笔记自测：建屏并记住 DisplayId 之后系统里多了什么？校验窗口落在正确的屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：虚拟屏幕 flag 实战（两讲合并）。\n\n一句话记住：为什么 inputListener 形同虚设？因为它只是「声明这块屏的输入由谁处理」，而真正的输入路由要靠 InputDispatcher 里的 DisplayContent。虚拟屏如果没有对应的输入设备（或注入通道），事件根本到不了它…\n\n合上笔记自测：建屏并记住 DisplayId 之后系统里多了什么？校验窗口落在正确的屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「虚拟屏幕的背景场景与 flag 详解（两讲合并）」，往下交「Mirror 模式的详细介绍」。\n\n真实场景：虚拟屏「建起来」只用一行代码，「跑起来」却要解决三个问题：DisplayId 会不会变、Activity 怎么落上去、触摸怎么送进去。实战里 90% 的时间花在这三件事上，而不是创建本身。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「虚拟屏幕的背景场景与 flag 详解（两讲合并）」，往下交「Mirror 模式的详细介绍」。\n\n真实场景：虚拟屏「建起来」只用一行代码，「跑起来」却要解决三个问题：DisplayId 会不会变、Activity 怎么落上去、触摸怎么送进去。实战里 90% 的时间花在这三件事上，而不是创建本身。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 7 步",
@@ -5857,7 +6141,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「四步走通：建屏、落应用、送触摸、处理生命周期」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 建屏 ══\nDisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);\nSurface encoderInput = codec.createInputSurface();\n\nint flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY;\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「有画面但点不动」几乎只有两个原因：displayId 没设，或坐标按错误的屏尺寸算。把这两条做成断言，能在开发阶段就拦住。"
+          "p": "这一段是「四步走通：建屏、落应用、送触摸、处理生命周期」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 建屏 ══\nDisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);\nSurface encoderInput = codec.createInputSurface();\n\nint flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY;\n\n```\n\n原书对这一段的提醒：「有画面但点不动」几乎只有两个原因：displayId 没设，或坐标按错误的屏尺寸算。把这两条做成断言，能在开发阶段就拦住。"
         },
         {
           "h": "压成一张对照表",
@@ -5871,7 +6155,17 @@
           "h": "一句话带走",
           "p": "1. 虚拟屏要四步才「跑起来」：建屏、落应用、送触摸、处理生命周期。\n\n2. DisplayId 必须创建后取用不能写死；注入必须带 displayId 且按目标屏尺寸算坐标。\n\n3. inputListener 基本不自动工作，实战靠自己注入。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "VirtualDisplay",
+          "MediaProjectionManagerService",
+          "MediaCodec"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-22",
@@ -6043,11 +6337,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Mirror 模式的详细介绍。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：架构上的本质差别只有一个：内容源是「共享」还是「独立」。镜像模式下物理屏与虚拟屏共享同一个 Layer 树，所以内容天然一致、开销只有一路合成；扩展模式下虚拟屏有自己的 Layer 树，应用要在它上面跑，开销是两套合成。理解这一条，后面所有行为差异都能推出来。\n\n合上笔记自测：确认要镜像哪块屏 之后系统里多了什么？触摸注入到主屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Mirror 模式的详细介绍。\n\n一句话记住：架构上的本质差别只有一个：内容源是「共享」还是「独立」。镜像模式下物理屏与虚拟屏共享同一个 Layer 树，所以内容天然一致、开销只有一路合成；扩展模式下虚拟屏有自己的 Layer 树，应用要在它上面跑，开销是两套合成。理解这一条，后面所有行为差异都能推出来。\n\n合上笔记自测：确认要镜像哪块屏 之后系统里多了什么？触摸注入到主屏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「虚拟屏幕 flag 实战（两讲合并）」，往下交「Mirror 模式在 aosp14 上的更新」。\n\n真实场景：Mirror（镜像）不是「把画面复制过去」，而是「让两块屏共享同一个内容源」：物理屏和虚拟屏都从同一个 Layer 取内容，所以你在手机上滑动，车机上立刻跟着动——这不是两路采集，是一路内容两个出口。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「虚拟屏幕 flag 实战（两讲合并）」，往下交「Mirror 模式在 aosp14 上的更新」。\n\n真实场景：Mirror（镜像）不是「把画面复制过去」，而是「让两块屏共享同一个内容源」：物理屏和虚拟屏都从同一个 Layer 取内容，所以你在手机上滑动，车机上立刻跟着动——这不是两路采集，是一路内容两个出口。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6117,7 +6411,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Mirror 模式的创建与触摸目标」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 建镜像虚拟屏 ══\nDisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);\n\n// 注意：AUTO_MIRROR 与 OWN_CONTENT_ONLY 互斥，不能同时加\nint flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC;\n\nVirtualDisplay vd = dm.createVirtualDisplay(\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：镜像模式的虚拟屏分辨率要跟着主屏走。自己硬编一个 1280x720 会在手机上旋转或换分辨率时造成画面被裁剪，而且用户很难理解为「为什么车上只显示了一半」。"
+          "p": "这一段是「Mirror 模式的创建与触摸目标」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 建镜像虚拟屏 ══\nDisplayManager dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);\n\n// 注意：AUTO_MIRROR 与 OWN_CONTENT_ONLY 互斥，不能同时加\nint flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC;\n\nVirtualDisplay vd = dm.createVirtualDisplay(\n```\n\n原书对这一段的提醒：镜像模式的虚拟屏分辨率要跟着主屏走。自己硬编一个 1280x720 会在手机上旋转或换分辨率时造成画面被裁剪，而且用户很难理解为「为什么车上只显示了一半」。"
         },
         {
           "h": "压成一张对照表",
@@ -6131,7 +6425,17 @@
           "h": "一句话带走",
           "p": "1. 镜像与扩展的本质差别是「内容源共享还是独立」，不是采集方式不同。\n\n2. 镜像模式触摸注入主屏；扩展模式注入虚拟屏，这是最容易搞反的一点。\n\n3. 镜像简单兼容但无法独立；扩展灵活但要处理应用落屏与权限。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "VirtualDisplay",
+          "MediaProjectionManagerService",
+          "MediaCodec"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-23",
@@ -6303,11 +6607,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Mirror 模式在 aosp14 上的更新。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：三处关键变化要记住：① 创建接口从「参数列表」变成「VirtualDisplayConfig 构建器」；② 镜像目标要显式指定（mirrorDisplayId），不再依赖隐式默认；③ 新增 OWN_DISPLAY_GROUP，让虚拟屏能有独立的输入与焦点栈…\n\n合上笔记自测：确认目标版本范围 之后系统里多了什么？14 以下用旧重载 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Mirror 模式在 aosp14 上的更新。\n\n一句话记住：三处关键变化要记住：① 创建接口从「参数列表」变成「VirtualDisplayConfig 构建器」；② 镜像目标要显式指定（mirrorDisplayId），不再依赖隐式默认；③ 新增 OWN_DISPLAY_GROUP，让虚拟屏能有独立的输入与焦点栈…\n\n合上笔记自测：确认目标版本范围 之后系统里多了什么？14 以下用旧重载 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Mirror 模式的详细介绍」，往下交「扩展投屏实战内容展示」。\n\n真实场景：Android 14 把「创建虚拟屏」从一堆散装参数改成了 VirtualDisplayConfig 构建器，同时收紧了镜像相关权限。原来能跑的代码在新系统上要么编译不过，要么静默失效——这类「版本迁移」问题只能靠读懂系统变更来解决。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Mirror 模式的详细介绍」，往下交「扩展投屏实战内容展示」。\n\n真实场景：Android 14 把「创建虚拟屏」从一堆散装参数改成了 VirtualDisplayConfig 构建器，同时收紧了镜像相关权限。原来能跑的代码在新系统上要么编译不过，要么静默失效——这类「版本迁移」问题只能靠读懂系统变更来解决。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6377,7 +6681,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「版本兼容的虚拟屏创建」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 统一内部模型 ══\nstatic class VdSpec {\n    String name; int w, h, dpi; int flags;\n    Surface surface; int mirrorDisplayId = Display.INVALID_DISPLAY;\n}\n\n// ══ 按版本分叉 ══\nVirtualDisplay create(DisplayManager dm, VdSpec s) {\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：Android 14 的 VirtualDisplayConfig 在部分厂商 ROM 上实现不完整，setMirrorDisplayId 可能被忽略。稳妥做法是「优先新 API，失败回退旧 API」，而不是硬信一套。"
+          "p": "这一段是「版本兼容的虚拟屏创建」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 统一内部模型 ══\nstatic class VdSpec {\n    String name; int w, h, dpi; int flags;\n    Surface surface; int mirrorDisplayId = Display.INVALID_DISPLAY;\n}\n\n// ══ 按版本分叉 ══\nVirtualDisplay create(DisplayManager dm, VdSpec s) {\n```\n\n原书对这一段的提醒：Android 14 的 VirtualDisplayConfig 在部分厂商 ROM 上实现不完整，setMirrorDisplayId 可能被忽略。稳妥做法是「优先新 API，失败回退旧 API」，而不是硬信一套。"
         },
         {
           "h": "压成一张对照表",
@@ -6391,7 +6695,29 @@
           "h": "一句话带走",
           "p": "1. Android 14 三处变化：VirtualDisplayConfig 构建器、显式 mirrorDisplayId、新增 OWN_DISPLAY_GROUP。\n\n2. 镜像黑屏多半是没显式指定镜像目标；扩展模式在 14 上反而更好做，因为有独立 display group。\n\n3. 兼容靠「内部模型 + 适配层分叉」，不要散落版本判断。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "VirtualDisplay",
+          "MediaProjectionManagerService",
+          "MediaCodec"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell appops get com.yourapp CAPTURE_VIDEO_OUTPUT",
+          "adb shell dumpsys package com.yourapp | grep -iE \"CREATE_VIRTUAL_DISPLAY|CAPTURE\"",
+          "adb shell dumpsys input | grep -A4 \"FocusedWindow\""
+        ],
+        "expect": [
+          "VirtualDisplayConfig",
+          "mirrorDisplayId"
+        ],
+        "goal": "学完你能列出 Android 14 在虚拟屏/镜像上的三处关键变化；能用 VirtualDisplayConfig 写出版本兼容的创建代码；能解释「为什么升级后镜像黑屏/触摸失效」"
+      }
     },
     {
       "id": "s9-24",
@@ -6563,11 +6889,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：扩展投屏实战内容展示。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：「能用」要补五件事，按重要性排序：① 输入（返回键/导航栏）——没有它应用几乎不可用；② 状态栏（时间电量通知）——用户体验的基本盘；③ 密度（字体大小）——决定「看得清」；④ 方向（横竖屏）——决定应用选哪套布局；⑤ cutout/圆角等视觉细节…\n\n合上笔记自测：先解决输入 之后系统里多了什么？补状态栏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：扩展投屏实战内容展示。\n\n一句话记住：「能用」要补五件事，按重要性排序：① 输入（返回键/导航栏）——没有它应用几乎不可用；② 状态栏（时间电量通知）——用户体验的基本盘；③ 密度（字体大小）——决定「看得清」；④ 方向（横竖屏）——决定应用选哪套布局；⑤ cutout/圆角等视觉细节…\n\n合上笔记自测：先解决输入 之后系统里多了什么？补状态栏 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Mirror 模式在 aosp14 上的更新」，往下交「扩展投屏实现触摸功能」。\n\n真实场景：扩展投屏做完之后，最难的不是让它出画面，而是让「车机上的那个应用以为自己就在一块正常的屏幕上」：状态栏、导航栏、密度、旋转、返回键，每一样都要按车机的语境重新配。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Mirror 模式在 aosp14 上的更新」，往下交「扩展投屏实现触摸功能」。\n\n真实场景：扩展投屏做完之后，最难的不是让它出画面，而是让「车机上的那个应用以为自己就在一块正常的屏幕上」：状态栏、导航栏、密度、旋转、返回键，每一样都要按车机的语境重新配。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6637,7 +6963,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「扩展投屏「能用」的五项配置」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 创建时把方向与密度一次定好 ══\n// 横屏：宽 > 高；车机常见 1280x720 或 1920x720\nint W = 1280, H = 720;\nint dpi = 240;      // 车机建议 240~320，比手机默认大\n\nVirtualDisplay vd = dm.createVirtualDisplay(\"ext\", W, H, dpi,\n        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n      | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「普通按钮能响应但返回键没反应」是最典型的「缺导航栏」。别去查注入权限，先看这块屏上有没有导航栏组件。"
+          "p": "这一段是「扩展投屏「能用」的五项配置」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 创建时把方向与密度一次定好 ══\n// 横屏：宽 > 高；车机常见 1280x720 或 1920x720\nint W = 1280, H = 720;\nint dpi = 240;      // 车机建议 240~320，比手机默认大\n\nVirtualDisplay vd = dm.createVirtualDisplay(\"ext\", W, H, dpi,\n        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n      | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n```\n\n原书对这一段的提醒：「普通按钮能响应但返回键没反应」是最典型的「缺导航栏」。别去查注入权限，先看这块屏上有没有导航栏组件。"
         },
         {
           "h": "压成一张对照表",
@@ -6651,7 +6977,29 @@
           "h": "一句话带走",
           "p": "1. 扩展投屏「能用」要补五件事：输入、状态栏、密度、方向、cutout。\n\n2. 「按钮能点但返回没反应」= 缺导航栏，不是注入问题；方向变更只能重建。\n\n3. dpi 按观看距离定，车机通常比手机大；虚拟屏是裸屏，组件都要自己安排。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "VirtualDisplay",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window displays | grep -E \"StatusBar|NavigationBar|mDisplayId\"",
+          "adb shell wm density                       # 看主屏密度做参考",
+          "adb shell dumpsys display | grep -E \"density|Density\""
+        ],
+        "expect": [
+          "状态栏归属",
+          "density"
+        ],
+        "goal": "学完你能列出扩展投屏「能用」需要补齐的五件事（状态栏、导航/返回、密度、方向、输入）；能写出把 SystemUI 与导航栏拉到虚拟屏上的配置；能解释「返回键没反应」的两类原因。"
+      }
     },
     {
       "id": "s9-25",
@@ -6819,11 +7167,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：扩展投屏实现触摸功能。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：四段链路要背下来：① 车机屏坐标（手指位置）→ ② 减去显示区域偏移、归一化 → ③ 按虚拟屏尺寸乘回去 → ④ 注入时带虚拟屏 displayId。第三段是关键差异：普通投屏乘的是「手机屏尺寸」，扩展投屏乘的是「虚拟屏尺寸」，两者完全不同。\n\n合上笔记自测：确定两块屏的几何关系 之后系统里多了什么？乘虚拟屏尺寸 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：扩展投屏实现触摸功能。\n\n一句话记住：四段链路要背下来：① 车机屏坐标（手指位置）→ ② 减去显示区域偏移、归一化 → ③ 按虚拟屏尺寸乘回去 → ④ 注入时带虚拟屏 displayId。第三段是关键差异：普通投屏乘的是「手机屏尺寸」，扩展投屏乘的是「虚拟屏尺寸」，两者完全不同。\n\n合上笔记自测：确定两块屏的几何关系 之后系统里多了什么？乘虚拟屏尺寸 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「扩展投屏实战内容展示」，往下交「扩展投屏之不同尺寸屏幕实现」。\n\n真实场景：扩展投屏的触摸有一个反直觉的点：手指按在「车机屏」上，事件却要送进「虚拟屏」——两块屏的坐标系、尺寸、方向都可能不同，中间隔着一整套换算，而任何一环错了都是「点了没反应」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「扩展投屏实战内容展示」，往下交「扩展投屏之不同尺寸屏幕实现」。\n\n真实场景：扩展投屏的触摸有一个反直觉的点：手指按在「车机屏」上，事件却要送进「虚拟屏」——两块屏的坐标系、尺寸、方向都可能不同，中间隔着一整套换算，而任何一环错了都是「点了没反应」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -6893,7 +7241,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「跨屏坐标映射 + 注入 + 黑边丢弃」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 几何关系 ══\n// carView:  投屏画面在车机屏幕上的显示矩形（已去黑边）\n// vdW, vdH: 虚拟屏分辨率（如 1280x720）\nRect carView = new Rect(320, 120, 320 + 1280, 120 + 480);\nvirtual int vdW = 1280, vdH = 720;\nint vdId = vd.getDisplay().getDisplayId();   // 动态取，不要写死\n\n// ══ 2. 映射：车机 -> 归一化 -> 虚拟屏 ══\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：滑出画面时要补一个 ACTION_CANCEL，否则虚拟屏上的手势会一直悬着，之后所有触摸都被并进这次手势——这个坑在扩展投屏里比普通投屏更常见，因为黑边区域很容易被划过。"
+          "p": "这一段是「跨屏坐标映射 + 注入 + 黑边丢弃」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 几何关系 ══\n// carView:  投屏画面在车机屏幕上的显示矩形（已去黑边）\n// vdW, vdH: 虚拟屏分辨率（如 1280x720）\nRect carView = new Rect(320, 120, 320 + 1280, 120 + 480);\nvirtual int vdW = 1280, vdH = 720;\nint vdId = vd.getDisplay().getDisplayId();   // 动态取，不要写死\n\n// ══ 2. 映射：车机 -> 归一化 -> 虚拟屏 ══\n```\n\n原书对这一段的提醒：滑出画面时要补一个 ACTION_CANCEL，否则虚拟屏上的手势会一直悬着，之后所有触摸都被并进这次手势——这个坑在扩展投屏里比普通投屏更常见，因为黑边区域很容易被划过。"
         },
         {
           "h": "压成一张对照表",
@@ -6907,7 +7255,17 @@
           "h": "一句话带走",
           "p": "1. 扩展投屏触摸四段：减偏移、归一化、乘虚拟屏尺寸、带虚拟屏 id 注入。\n\n2. 比例不同要用等比居中并丢弃黑边区域；滑出画面要补 CANCEL。\n\n3. 「注入了没反应」按四步查：返回值、displayId、焦点窗口、坐标范围。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MotionEvent",
+          "adb",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-26",
@@ -7079,11 +7437,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：扩展投屏之不同尺寸屏幕实现。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：先分清两条路，这决定了方案的层次：布局适配（改虚拟屏尺寸与 dpi，让应用自己重排）能得到清晰画面，是首选；缩放适配（改显示区域的变换矩阵）只是画面放大，会模糊，是兜底。很多团队一上来就做缩放，做完发现字糊、点击偏移，再回头改布局，白干一轮。\n\n合上笔记自测：确认目标宽高比 之后系统里多了什么？不支持大屏的应用做降级 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：扩展投屏之不同尺寸屏幕实现。\n\n一句话记住：先分清两条路，这决定了方案的层次：布局适配（改虚拟屏尺寸与 dpi，让应用自己重排）能得到清晰画面，是首选；缩放适配（改显示区域的变换矩阵）只是画面放大，会模糊，是兜底。很多团队一上来就做缩放，做完发现字糊、点击偏移，再回头改布局，白干一轮。\n\n合上笔记自测：确认目标宽高比 之后系统里多了什么？不支持大屏的应用做降级 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「扩展投屏实现触摸功能」，往下交「补充 flag 为 secure 的讲解」。\n\n真实场景：不同尺寸屏幕的核心不是「缩放画面」，而是「让应用按新尺寸重新布局」：缩放出来的画面是模糊的位图，重新布局出来的才是清晰的界面。所以真正的解法是「把尺寸告诉应用」，而不是「把画面拉伸」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「扩展投屏实现触摸功能」，往下交「补充 flag 为 secure 的讲解」。\n\n真实场景：不同尺寸屏幕的核心不是「缩放画面」，而是「让应用按新尺寸重新布局」：缩放出来的画面是模糊的位图，重新布局出来的才是清晰的界面。所以真正的解法是「把尺寸告诉应用」，而不是「把画面拉伸」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7153,7 +7511,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「按车机比例建屏 + dpi 计算 + 缩放兜底」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 建一块「车机比例」的虚拟屏 ══\n// 车机中控常见 1920x720（8:3），不要用手机的 9:20\nint W = 1920, H = 720;\nint dpi = 280;        // 中控经验值，按观看距离调整\n\nVirtualDisplay vd = dm.createVirtualDisplay(\"ext\", W, H, dpi,\n        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n      | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「应用支持大屏」这件事不能靠猜。用 dumpsys activity top 看它实际拿到的 screenWidthDp，就知道它是不是真的收到并接受了新尺寸。"
+          "p": "这一段是「按车机比例建屏 + dpi 计算 + 缩放兜底」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 建一块「车机比例」的虚拟屏 ══\n// 车机中控常见 1920x720（8:3），不要用手机的 9:20\nint W = 1920, H = 720;\nint dpi = 280;        // 中控经验值，按观看距离调整\n\nVirtualDisplay vd = dm.createVirtualDisplay(\"ext\", W, H, dpi,\n        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n      | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n```\n\n原书对这一段的提醒：「应用支持大屏」这件事不能靠猜。用 dumpsys activity top 看它实际拿到的 screenWidthDp，就知道它是不是真的收到并接受了新尺寸。"
         },
         {
           "h": "压成一张对照表",
@@ -7167,7 +7525,27 @@
           "h": "一句话带走",
           "p": "1. 清晰靠布局适配（改虚拟屏尺寸与 dpi），模糊来自缩放适配，两者本质不同。\n\n2. 虚拟屏尺寸要按车机比例，dpi 按观看距离；screenWidthDp = px/(dpi/160)。\n\n3. 显示与触摸必须共用同一套变换，缩放适配时触摸用逆矩阵。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "VirtualDisplay",
+          "adb",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys package com.example.navi | grep -iE \"resizeable|supports-screens\""
+        ],
+        "expect": [
+          "布局适配",
+          "缩放适配"
+        ],
+        "goal": "学完你能说清「缩放适配」与「布局适配」的本质区别；能通过虚拟屏尺寸与 dpi 让应用按车机比例重新布局；能处理「应用不支持大屏」的降级方案；能算出正确的 dpi 让元素大小在车机上"
+      }
     },
     {
       "id": "s9-27",
@@ -7339,11 +7717,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：补充 flag 为 secure 的讲解。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：两个方向必须分清：① 我给虚拟屏加 SECURE = 「这块屏的输出受保护，别人录不到」；② 源内容本身带 FLAG_SECURE/DRM = 「这段内容不允许被任何捕获」。前者是你在保护别人，后者是别人在保护自己（你被挡在外面）…\n\n合上笔记自测：先做对照实验 之后系统里多了什么？留调试开关 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：补充 flag 为 secure 的讲解。\n\n一句话记住：两个方向必须分清：① 我给虚拟屏加 SECURE = 「这块屏的输出受保护，别人录不到」；② 源内容本身带 FLAG_SECURE/DRM = 「这段内容不允许被任何捕获」。前者是你在保护别人，后者是别人在保护自己（你被挡在外面）…\n\n合上笔记自测：先做对照实验 之后系统里多了什么？留调试开关 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「扩展投屏之不同尺寸屏幕实现」，往下交「画面延时的测试与优化方案（两讲合并）」。\n\n真实场景：SECURE 是一把双刃剑：加在虚拟屏上，这块屏的内容别人录不到（保护隐私）；但屏幕上也显示不了本身带 FLAG_SECURE 的内容（比如 DRM 视频），你只会看到一片黑——而且这是系统强制行为，没有任何绕过方法。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「扩展投屏之不同尺寸屏幕实现」，往下交「画面延时的测试与优化方案（两讲合并）」。\n\n真实场景：SECURE 是一把双刃剑：加在虚拟屏上，这块屏的内容别人录不到（保护隐私）；但屏幕上也显示不了本身带 FLAG_SECURE 的内容（比如 DRM 视频），你只会看到一片黑——而且这是系统强制行为，没有任何绕过方法。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7413,7 +7791,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「SECURE 的两种用法 + 黑屏诊断」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、给虚拟屏加 SECURE ══\nint flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_SECURE;   // 保护这块屏\n\n# ══ 二、验证 SECURE 是否生效 ══\n# 加了 SECURE 之后普通截屏应该变黑\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：「码流正常、帧率正常、画面全黑」这个组合几乎等于「内容受保护」。不要在这时去查编码器或颜色格式，先做对照实验。"
+          "p": "这一段是「SECURE 的两种用法 + 黑屏诊断」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、给虚拟屏加 SECURE ══\nint flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY\n          | DisplayManager.VIRTUAL_DISPLAY_FLAG_SECURE;   // 保护这块屏\n\n# ══ 二、验证 SECURE 是否生效 ══\n# 加了 SECURE 之后普通截屏应该变黑\n```\n\n原书对这一段的提醒：「码流正常、帧率正常、画面全黑」这个组合几乎等于「内容受保护」。不要在这时去查编码器或颜色格式，先做对照实验。"
         },
         {
           "h": "压成一张对照表",
@@ -7427,7 +7805,29 @@
           "h": "一句话带走",
           "p": "1. SECURE 有两个方向：给虚拟屏加是「保护输出」，内容自带是「禁止捕获」，黑屏通常是后者。\n\n2. 「码流正常但画面全黑」几乎等于内容受保护，对照实验能 30 秒确认。\n\n3. 去掉 SECURE 解决不了 DRM 黑屏，正解是检测 + 降级提示 + 调试开关。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "MediaProjectionManagerService",
+          "MediaCodec",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png .",
+          "adb shell dumpsys window windows | grep -iE \"Window #|flags=|SECURE\" | head -40",
+          "adb logcat -d | grep -iE \"MediaDrm|Widevine|drm\" | tail -20"
+        ],
+        "expect": [
+          "FLAG_SECURE（窗口）",
+          "SECURE（虚拟屏）"
+        ],
+        "goal": "学完你能分清「给虚拟屏加 SECURE」与「源内容自带 FLAG_SECURE」这两个不同方向；能判断黑屏是不是保护导致的；能在车机方案里设计合理的隐私策略（该保护的保护、该显示的"
+      }
     },
     {
       "id": "s9-28",
@@ -7600,11 +8000,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：画面延时的测试与优化方案（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：三种测量方法各有取舍：秒表法最准（±5ms）但需要高速相机；帧号法不需要硬件（±15ms）但要求时钟同步；触摸到响应法最贴近用户体感但混入了反控链路的延时。工程上建议「帧号法做日常监控 + 秒表法做验收」，因为日常不可能天天架相机。\n\n合上笔记自测：先建立可信测量 之后系统里多了什么？按 ROI 排序优化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：画面延时的测试与优化方案（两讲合并）。\n\n一句话记住：三种测量方法各有取舍：秒表法最准（±5ms）但需要高速相机；帧号法不需要硬件（±15ms）但要求时钟同步；触摸到响应法最贴近用户体感但混入了反控链路的延时。工程上建议「帧号法做日常监控 + 秒表法做验收」，因为日常不可能天天架相机。\n\n合上笔记自测：先建立可信测量 之后系统里多了什么？按 ROI 排序优化 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「补充 flag 为 secure 的讲解」，往下交「音频延时测试方案与代码修改（两讲合并）」。\n\n真实场景：「投屏有点慢」不是问题描述，「端到端延时 187ms，其中编码占 92ms」才是。测不准就优化不了——所以投屏性能优化第一步不是改代码，而是建立一条可信的测量链路。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「补充 flag 为 secure 的讲解」，往下交「音频延时测试方案与代码修改（两讲合并）」。\n\n真实场景：「投屏有点慢」不是问题描述，「端到端延时 187ms，其中编码占 92ms」才是。测不准就优化不了——所以投屏性能优化第一步不是改代码，而是建立一条可信的测量链路。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7674,7 +8074,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「帧号法测延时 + 五段打点 + 优化对照表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 帧号法：两边用同一时钟打点 ══\n// 前提：两端时钟同步（用 adb shell date 或 NTP 校准；误差 <10ms 即可）\n\n// 发送端：每帧带上「出帧时间」\nlong tCapture = SystemClock.elapsedRealtimeNanos();\nsendFrame(frame, key, tCapture);\n\n// 接收端：记录「显示时间」\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：用 elapsedRealtimeNanos 而不是 System.currentTimeMillis：后者会被系统时间调整影响，测出来的延时可能为负。"
+          "p": "这一段是「帧号法测延时 + 五段打点 + 优化对照表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 帧号法：两边用同一时钟打点 ══\n// 前提：两端时钟同步（用 adb shell date 或 NTP 校准；误差 <10ms 即可）\n\n// 发送端：每帧带上「出帧时间」\nlong tCapture = SystemClock.elapsedRealtimeNanos();\nsendFrame(frame, key, tCapture);\n\n// 接收端：记录「显示时间」\n```\n\n原书对这一段的提醒：用 elapsedRealtimeNanos 而不是 System.currentTimeMillis：后者会被系统时间调整影响，测出来的延时可能为负。"
         },
         {
           "h": "压成一张对照表",
@@ -7688,7 +8088,17 @@
           "h": "一句话带走",
           "p": "1. 测不准就优化不了：帧号法做日常、秒表法做验收，必须看 P95 不只看平均。\n\n2. 延时拆五段（采集、编码、传输、解码、上屏），先打最大的那段。\n\n3. 优化按 ROI 排序：关 B 帧、调 I 帧间隔最划算；降分辨率比降码率有效。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "MediaProjectionManagerService",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-29",
@@ -7861,11 +8271,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频延时测试方案与代码修改（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：为什么音频延时总是比画面大？四个来源：① 采集缓冲（AudioRecord 内部有几十毫秒）；② 编码帧长（AAC 一帧 21ms，至少要攒够一帧才能出）；③ 传输与抖动缓冲（为了防 underrun 必须蓄 40~100ms）…\n\n合上笔记自测：先生成可定位的测试音 之后系统里多了什么？拆四段 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频延时测试方案与代码修改（两讲合并）。\n\n一句话记住：为什么音频延时总是比画面大？四个来源：① 采集缓冲（AudioRecord 内部有几十毫秒）；② 编码帧长（AAC 一帧 21ms，至少要攒够一帧才能出）；③ 传输与抖动缓冲（为了防 underrun 必须蓄 40~100ms）…\n\n合上笔记自测：先生成可定位的测试音 之后系统里多了什么？拆四段 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「画面延时的测试与优化方案（两讲合并）」，往下交「音频延时数据获取与方案 2（两讲合并）」。\n\n真实场景：测音频延时比测画面难，因为你看不见声音：必须让声音「可视化」——要么在音频里嵌时间码再用麦克风收回来，要么让声音驱动一个可见的变化（比如闪屏）来测。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「画面延时的测试与优化方案（两讲合并）」，往下交「音频延时数据获取与方案 2（两讲合并）」。\n\n真实场景：测音频延时比测画面难，因为你看不见声音：必须让声音「可视化」——要么在音频里嵌时间码再用麦克风收回来，要么让声音驱动一个可见的变化（比如闪屏）来测。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -7935,7 +8345,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「生成时间码音频 + 回环测量 + 四段打点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、生成测试音（频率突变，定位精度高）══\n# 每 100ms 一个 5ms 的 click，其余静音\nffmpeg -f lavfi -i \"aevalsrc='if(lt(mod(t,0.1),0.005),0.9*sin(2*PI*3000*t),0)':s=48000:d=10\" \\\n       -ac 2 tone.wav\n\n# 也可以用「每秒换频率」便于人工听：\nffmpeg -f lavfi -i \"sine=frequency=1000:duration=1\"  s1.wav\nffmpeg -f lavfi -i \"sine=frequency=2000:duration=1\"  s2.wav\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：测量前一定要校准两端时钟（或干脆用「物理回环」测量，天然不用同步时钟）。时钟不同步会让测出来的延时出现几百毫秒的虚假偏差，比实际误差还大。"
+          "p": "这一段是「生成时间码音频 + 回环测量 + 四段打点」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、生成测试音（频率突变，定位精度高）══\n# 每 100ms 一个 5ms 的 click，其余静音\nffmpeg -f lavfi -i \"aevalsrc='if(lt(mod(t,0.1),0.005),0.9*sin(2*PI*3000*t),0)':s=48000:d=10\" \\\n       -ac 2 tone.wav\n\n# 也可以用「每秒换频率」便于人工听：\nffmpeg -f lavfi -i \"sine=frequency=1000:duration=1\"  s1.wav\nffmpeg -f lavfi -i \"sine=frequency=2000:duration=1\"  s2.wav\n```\n\n原书对这一段的提醒：测量前一定要校准两端时钟（或干脆用「物理回环」测量，天然不用同步时钟）。时钟不同步会让测出来的延时出现几百毫秒的虚假偏差，比实际误差还大。"
         },
         {
           "h": "压成一张对照表",
@@ -7949,7 +8359,17 @@
           "h": "一句话带走",
           "p": "1. 测音频延时要把声音可视化：嵌时间码、回环录音、锐利标记（频率突变）。\n\n2. 音频延时大的结构原因是抖动缓冲与编码帧长，四段相加轻松 150ms 以上。\n\n3. 先测设备基线再测链路；优化按 ROI：先减抖动缓冲，再换低延迟编码。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioRecord",
+          "AudioFlinger",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-30",
@@ -8122,11 +8542,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频延时数据获取与方案 2（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：五个指标构成完整的可观测性：① 采集缓冲（AudioRecord 侧积压）、② 编码队列（待编码帧数）、③ 网络抖动缓冲（重组待播帧数）、④ 播放缓冲（AudioTrack 积压）、⑤ 累计延时（当前时间 - 最早未播帧的时间戳）。前四个是「为什么慢」…\n\n合上笔记自测：埋五个指标 之后系统里多了什么？端到端校准 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频延时数据获取与方案 2（两讲合并）。\n\n一句话记住：五个指标构成完整的可观测性：① 采集缓冲（AudioRecord 侧积压）、② 编码队列（待编码帧数）、③ 网络抖动缓冲（重组待播帧数）、④ 播放缓冲（AudioTrack 积压）、⑤ 累计延时（当前时间 - 最早未播帧的时间戳）。前四个是「为什么慢」…\n\n合上笔记自测：埋五个指标 之后系统里多了什么？端到端校准 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频延时测试方案与代码修改（两讲合并）」，往下交「音频延时原因分析与方案设计（两讲合并）」。\n\n真实场景：要持续优化音频延时，就不能只靠「架相机测一次」，而要在代码里内建「可观测性」：让链路自己报出每一段的缓冲深度与累计延时，随时可查，出问题能回溯。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频延时测试方案与代码修改（两讲合并）」，往下交「音频延时原因分析与方案设计（两讲合并）」。\n\n真实场景：要持续优化音频延时，就不能只靠「架相机测一次」，而要在代码里内建「可观测性」：让链路自己报出每一段的缓冲深度与累计延时，随时可查，出问题能回溯。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8196,7 +8616,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「五个指标 + 环形存储 + 自适应缓冲」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 指标定义（全部换算成毫秒）══\nclass AudioMetrics {\n    long captureBufMs;   // AudioRecord 侧积压\n    long encodeQueue;    // 待编码帧数 * 21.3ms\n    long jitterBufMs;    // 重组待播的音频时长\n    long playBufMs;      // 写入 - 播放头\n    long e2eLatencyMs;   // 端到端（标记音校准）\n    int  underruns;\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：「写入量 - 播放头」算出的缓冲深度不含 HAL 与 DSP 的隐藏缓冲。必须用标记音做端到端校准，否则你会以为只差 40ms，实际 200ms。"
+          "p": "这一段是「五个指标 + 环形存储 + 自适应缓冲」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 1. 指标定义（全部换算成毫秒）══\nclass AudioMetrics {\n    long captureBufMs;   // AudioRecord 侧积压\n    long encodeQueue;    // 待编码帧数 * 21.3ms\n    long jitterBufMs;    // 重组待播的音频时长\n    long playBufMs;      // 写入 - 播放头\n    long e2eLatencyMs;   // 端到端（标记音校准）\n    int  underruns;\n```\n\n原书对这一段的提醒：「写入量 - 播放头」算出的缓冲深度不含 HAL 与 DSP 的隐藏缓冲。必须用标记音做端到端校准，否则你会以为只差 40ms，实际 200ms。"
         },
         {
           "h": "压成一张对照表",
@@ -8210,7 +8630,17 @@
           "h": "一句话带走",
           "p": "1. 可观测性 = 五个指标（采集、编码、网络、播放、端到端），都换算成毫秒统一比较。\n\n2. 应用层算的缓冲不含 HAL/DSP，必须用标记音做端到端校准。\n\n3. 自适应缓冲按 underrun 率收缩/扩张；现场靠诊断页面 + 日志回捞定位偶发问题。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioRecord",
+          "MediaProjectionManagerService",
+          "VirtualDisplay"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-31",
@@ -8383,11 +8813,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频延时原因分析与方案设计（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：五层模型与典型量级（手机/车机）：应用层 20~100ms、混音层 20~40ms、HAL 10~40ms、DSP 0~50ms、硬件/扬声器 5~20ms。手机总计 50~150ms，车机 150~300ms…\n\n合上笔记自测：先测总量 之后系统里多了什么？定三档目标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频延时原因分析与方案设计（两讲合并）。\n\n一句话记住：五层模型与典型量级（手机/车机）：应用层 20~100ms、混音层 20~40ms、HAL 10~40ms、DSP 0~50ms、硬件/扬声器 5~20ms。手机总计 50~150ms，车机 150~300ms…\n\n合上笔记自测：先测总量 之后系统里多了什么？定三档目标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频延时数据获取与方案 2（两讲合并）」，往下交「音频延时优化的音频框架代码分析（两讲合并）」。\n\n真实场景：音频延时不是一个数字，而是五层缓冲的叠加：应用、混音、HAL、DSP、硬件。你能改的只有前两层，剩下三层要么靠配置、要么只能接受——所以方案设计的第一步是「搞清楚哪几层在你的控制范围内」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频延时数据获取与方案 2（两讲合并）」，往下交「音频延时优化的音频框架代码分析（两讲合并）」。\n\n真实场景：音频延时不是一个数字，而是五层缓冲的叠加：应用、混音、HAL、DSP、硬件。你能改的只有前两层，剩下三层要么靠配置、要么只能接受——所以方案设计的第一步是「搞清楚哪几层在你的控制范围内」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8457,7 +8887,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「五层延时的测量入口与预算表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、逐层测量入口 ══\n# ① 应用层：写入 - 播放头\n#    （代码见上一课，得到 playBufMs）\n\n# ② 混音层：AudioFlinger dump 里有每个 track 的 latency\nadb shell dumpsys media.audio_flinger > af.txt\n# 找 \"Track\" 段落里的 latency（毫秒）与 \"Fast track\" 标记\ngrep -E \"Track|latency|Fast|Normal\" af.txt | head -40\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：dumpsys media.audio_flinger 的输出很长，先 grep 「latency」定位，再看该 track 是否标了 Fast。这是判断「能不能开 fast track」的最快依据。"
+          "p": "这一段是「五层延时的测量入口与预算表」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、逐层测量入口 ══\n# ① 应用层：写入 - 播放头\n#    （代码见上一课，得到 playBufMs）\n\n# ② 混音层：AudioFlinger dump 里有每个 track 的 latency\nadb shell dumpsys media.audio_flinger > af.txt\n# 找 \"Track\" 段落里的 latency（毫秒）与 \"Fast track\" 标记\ngrep -E \"Track|latency|Fast|Normal\" af.txt | head -40\n```\n\n原书对这一段的提醒：dumpsys media.audio_flinger 的输出很长，先 grep 「latency」定位，再看该 track 是否标了 Fast。这是判断「能不能开 fast track」的最快依据。"
         },
         {
           "h": "压成一张对照表",
@@ -8471,7 +8901,31 @@
           "h": "一句话带走",
           "p": "1. 音频延时是五层叠加：应用、混音、HAL、DSP、硬件；车机通常比手机多 100ms 以上。\n\n2. 先测占比再优化，应用层常只占 30%；判断 fast track 要看系统状态而不是代码配置。\n\n3. 交付物是预算表 + 三档目标，说清每档的手段与代价。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "vendor/etc/audio_policy_configuration.xml"
+        ],
+        "keys": [
+          "AudioFlinger",
+          "adb",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.audio_flinger > af.txt",
+          "adb shell dumpsys media.audio_flinger | grep -iE \"HAL|buffer|frameCount|period\"",
+          "adb shell cat /vendor/etc/audio_policy_configuration.xml | grep -iE \"period|buffer\""
+        ],
+        "expect": [
+          "mix period",
+          "fast track"
+        ],
+        "goal": "学完你能画出音频延时的五层模型并给出每层的典型量级；能用「逐层测量法」确定每一层的实际耗时；能写出一个带预算表的延时优化方案（目标值 + 各层分配 + 验证方法）。"
+      }
     },
     {
       "id": "s9-32",
@@ -8644,11 +9098,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频延时优化的音频框架代码分析（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：路径要背下来：应用 AudioTrack.write → AudioFlinger 的 Track 缓冲 → MixerThread 按周期混音 → HAL 的 buffer → 硬件。四段缓冲，每段都有自己的「深度」。你在应用层减缓冲只影响第一段…\n\n合上笔记自测：先看有没有 FastMixer 之后系统里多了什么？算应用侧积压 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频延时优化的音频框架代码分析（两讲合并）。\n\n一句话记住：路径要背下来：应用 AudioTrack.write → AudioFlinger 的 Track 缓冲 → MixerThread 按周期混音 → HAL 的 buffer → 硬件。四段缓冲，每段都有自己的「深度」。你在应用层减缓冲只影响第一段…\n\n合上笔记自测：先看有没有 FastMixer 之后系统里多了什么？算应用侧积压 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频延时原因分析与方案设计（两讲合并）」，往下交「音频延时优化实战（两讲合并）」。\n\n真实场景：AudioFlinger 的延时本质是被「混音周期」锁死的：普通路径每 20ms 才取一次数据，所以你的音频天然至少有 20ms 的等待；要突破它只能走 fast track，让周期降到 2~5ms。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频延时原因分析与方案设计（两讲合并）」，往下交「音频延时优化实战（两讲合并）」。\n\n真实场景：AudioFlinger 的延时本质是被「混音周期」锁死的：普通路径每 20ms 才取一次数据，所以你的音频天然至少有 20ms 的等待；要突破它只能走 fast track，让周期降到 2~5ms。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8718,7 +9172,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从 dumpsys 读出真实延迟 + 让 track 变成 fast」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、看系统有没有低延迟通道 ══\nadb shell dumpsys media.audio_flinger | grep -iE \"FastMixer|Fast track\"\n# 没有输出 -> 该设备/该 ROM 未启用 fast mixer\n\n# ══ 二、看自己的 track ══\nadb shell dumpsys media.audio_flinger > af.txt\n# 输出里找 Output thread 段落，里面有：\n#   Thread name: AudioOut_2A\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：PERFORMANCE_MODE_LOW_LATENCY 只是「请求」，不保证成功。必须 dump 看到 Fast=1 才算生效——这是「配了没效果」类问题的唯一确认手段。"
+          "p": "这一段是「从 dumpsys 读出真实延迟 + 让 track 变成 fast」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 一、看系统有没有低延迟通道 ══\nadb shell dumpsys media.audio_flinger | grep -iE \"FastMixer|Fast track\"\n# 没有输出 -> 该设备/该 ROM 未启用 fast mixer\n\n# ══ 二、看自己的 track ══\nadb shell dumpsys media.audio_flinger > af.txt\n# 输出里找 Output thread 段落，里面有：\n#   Thread name: AudioOut_2A\n```\n\n原书对这一段的提醒：PERFORMANCE_MODE_LOW_LATENCY 只是「请求」，不保证成功。必须 dump 看到 Fast=1 才算生效——这是「配了没效果」类问题的唯一确认手段。"
         },
         {
           "h": "压成一张对照表",
@@ -8732,7 +9186,29 @@
           "h": "一句话带走",
           "p": "1. 路径是 AudioTrack → AudioFlinger Track → MixerThread → HAL，四段缓冲各有深度。\n\n2. 普通周期 20ms、fast 2~5ms；fast 需要采样率/格式/无音效三个条件同时满足。\n\n3. LOW_LATENCY 只是请求，必须 dump 看到 Fast=1 才算生效。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "AudioFlinger",
+          "adb",
+          "CarAudioService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.audio_flinger | grep -iE \"FastMixer|Fast track\"",
+          "adb shell dumpsys media.audio_flinger > af.txt",
+          "adb shell dumpsys media.audio_flinger | grep -B3 -A3 \"Fast=0\" | head -30"
+        ],
+        "expect": [
+          "MixerThread",
+          "FastMixer"
+        ],
+        "goal": "学完你能说清 AudioTrack → AudioFlinger → 混音线程 → HAL 这条路径上每一层的缓冲构成；能解释 fast track 为什么能降到 2ms 以及它的"
+      }
     },
     {
       "id": "s9-33",
@@ -8901,11 +9377,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频延时优化实战（两讲合并）。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：零成本三项要第一个做，因为它们「只可能变好、不会变坏」：① 采样率统一 48000（消除重采样）；② 开 PERFORMANCE_MODE_LOW_LATENCY（请求 fast 路径）；③ 去掉应用侧任何 AudioEffect（避免回落）…\n\n合上笔记自测：做零成本三项 之后系统里多了什么？逐项验证生效 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频延时优化实战（两讲合并）。\n\n一句话记住：零成本三项要第一个做，因为它们「只可能变好、不会变坏」：① 采样率统一 48000（消除重采样）；② 开 PERFORMANCE_MODE_LOW_LATENCY（请求 fast 路径）；③ 去掉应用侧任何 AudioEffect（避免回落）…\n\n合上笔记自测：做零成本三项 之后系统里多了什么？逐项验证生效 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频延时优化的音频框架代码分析（两讲合并）」，往下交「音频延时优化成果验证」。\n\n真实场景：优化实战的顺序很重要：先做「零成本且一定有效」的三件事（48000 + LOW_LATENCY + 去音效），再动有风险的（减缓冲），最后才碰需要系统权限的（HAL 配置）。顺序反了会白折腾。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频延时优化的音频框架代码分析（两讲合并）」，往下交「音频延时优化成果验证」。\n\n真实场景：优化实战的顺序很重要：先做「零成本且一定有效」的三件事（48000 + LOW_LATENCY + 去音效），再动有风险的（减缓冲），最后才碰需要系统权限的（HAL 配置）。顺序反了会白折腾。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -8975,7 +9451,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三段式优化清单 + 生效验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第一段：零成本三项（先做，一定有效）══\n// ① 采样率统一 48000\nAudioFormat fmt = new AudioFormat.Builder()\n    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)\n    .setSampleRate(48000)\n    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)\n    .build();\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：AudioTrack 的 bufferSize 只是「请求」，系统会按对齐要求向上取整。所以「我设了 30ms」不等于「实际 30ms」，必须从 dump 的 latency 里读实际值。"
+          "p": "这一段是「三段式优化清单 + 生效验证」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第一段：零成本三项（先做，一定有效）══\n// ① 采样率统一 48000\nAudioFormat fmt = new AudioFormat.Builder()\n    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)\n    .setSampleRate(48000)\n    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)\n    .build();\n\n```\n\n原书对这一段的提醒：AudioTrack 的 bufferSize 只是「请求」，系统会按对齐要求向上取整。所以「我设了 30ms」不等于「实际 30ms」，必须从 dump 的 latency 里读实际值。"
         },
         {
           "h": "压成一张对照表",
@@ -8989,7 +9465,17 @@
           "h": "一句话带走",
           "p": "1. 三段式顺序：零成本三项先做，再减缓冲配自适应，最后推系统侧配置。\n\n2. 「配了没生效」有三种典型：格式不匹配回落、buffer 被向上取整、系统侧还有音效链。\n\n3. 验收要常态（P50）与抖动（P95 + underrun）双场景一起报。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAudioService",
+          "adb",
+          "MediaProjectionManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s9-34",
@@ -9161,11 +9647,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：音频延时优化成果验证。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：验收要「三问齐备」：降了多少（前后对比数字）、在什么条件下（网络/负载/分辨率）、会不会回退（有没有自动化）。只回答第一问的报告，本质上是一次性实验，不是工程交付。\n\n合上笔记自测：定一主两辅指标 之后系统里多了什么？做前后对比 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：音频延时优化成果验证。\n\n一句话记住：验收要「三问齐备」：降了多少（前后对比数字）、在什么条件下（网络/负载/分辨率）、会不会回退（有没有自动化）。只回答第一问的报告，本质上是一次性实验，不是工程交付。\n\n合上笔记自测：定一主两辅指标 之后系统里多了什么？做前后对比 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频延时优化实战（两讲合并）」，往下交「投屏相关知识点补充」。\n\n真实场景：「优化完了」不等于「验证过了」：验证要能回答三个问题——降了多少、在什么条件下降的、会不会回退。答不出第三问的优化，通常会在两个版本后悄悄消失。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频延时优化实战（两讲合并）」，往下交「投屏相关知识点补充」。\n\n真实场景：「优化完了」不等于「验证过了」：验证要能回答三个问题——降了多少、在什么条件下降的、会不会回退。答不出第三问的优化，通常会在两个版本后悄悄消失。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -9235,7 +9721,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「可复现的验收脚本骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#!/usr/bin/env bash\n# verify-audio-latency.sh  —— 一条命令完成音频延时验收\nset -e\n\nOUT=${1:-result.json}\nAPP=com.example.cast\n\n# ── 1. 环境准备（可切换）──\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：脚本必须一条命令跑完并输出结构化 JSON。只要还需要「手工做几步」，它就不可能被日常执行，回归防护也就无从谈起。"
+          "p": "这一段是「可复现的验收脚本骨架」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n#!/usr/bin/env bash\n# verify-audio-latency.sh  —— 一条命令完成音频延时验收\nset -e\n\nOUT=${1:-result.json}\nAPP=com.example.cast\n\n# ── 1. 环境准备（可切换）──\n```\n\n原书对这一段的提醒：脚本必须一条命令跑完并输出结构化 JSON。只要还需要「手工做几步」，它就不可能被日常执行，回归防护也就无从谈起。"
         },
         {
           "h": "压成一张对照表",
@@ -9249,7 +9735,29 @@
           "h": "一句话带走",
           "p": "1. 验收三问：降了多少、什么条件、会不会回退；缺第三问就不是工程交付。\n\n2. 一主两辅指标（P95 + underrun + CPU），三档环境，必须记录代价。\n\n3. 回归防护最小方案：脚本 + 阈值 + 日常执行，防止优化悄悄退化。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "CarAudioService",
+          "AudioFlinger",
+          "AudioRecord"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell am start -n com.example.navi/.MainActivity",
+          "adb shell am start -n com.example.music/.MainActivity",
+          "adb shell am start -n $APP/.CastActivity --es play /sdcard/tone.wav"
+        ],
+        "expect": [
+          "验收指标",
+          "可复现"
+        ],
+        "goal": "学完你能设计一份可复现的验收方案（指标 + 方法 + 阈值 + 环境）；能把验证固化成脚本；能建立回归防护（每次改动静自动比对）；能在报告里说清「降了多少、代价是什么」。"
+      }
     },
     {
       "id": "s9-35",
@@ -9417,11 +9925,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：投屏相关知识点补充。\n\n投屏 / 互联是把另一台设备的画面与输入接进本机：采集、编码、传输、解码、合成。任何一段的延迟与缓冲策略都会变成体感差异，它同时还是权限与合规问题。\n\n一句话记住：第一组高频追问（链路）：投屏分几段？每段的产物是什么？scrcpy 的 server 做什么？为什么不用 adb shell input tap？答案的关键是「分段 + 每段的输入输出」，说清产物比说清函数名更重要。\n\n合上笔记自测：先建立四条主线 之后系统里多了什么？固化排查顺序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：投屏相关知识点补充。\n\n一句话记住：第一组高频追问（链路）：投屏分几段？每段的产物是什么？scrcpy 的 server 做什么？为什么不用 adb shell input tap？答案的关键是「分段 + 每段的输入输出」，说清产物比说清函数名更重要。\n\n合上笔记自测：先建立四条主线 之后系统里多了什么？固化排查顺序 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「音频延时优化成果验证」，往下交这一阶段的收尾。\n\n真实场景：投屏这块最容易在面试里露馅的地方，不是「你不会某个 API」，而是「你说不清参数为什么这么设」。补这一课的目的不是学新东西，而是把散点连成一张能自圆其说的网。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「音频延时优化成果验证」，往下交这一阶段的收尾。\n\n真实场景：投屏这块最容易在面试里露馅的地方，不是「你不会某个 API」，而是「你说不清参数为什么这么设」。补这一课的目的不是学新东西，而是把散点连成一张能自圆其说的网。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -9491,7 +9999,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「十二条速查 + 一套排查顺序」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 速查一：链路 ══\n# 采集(MediaProjection/VirtualDisplay) -> 编码(MediaCodec/Surface) -> 打包(NAL+头)\n# -> 传输(socket) -> 解码(Surface) -> 上屏(SurfaceFlinger)\n# 反向：坐标换算 -> MotionEvent -> injectInputEvent\n\n# ══ 速查二：延时数字（手机/车机量级）══\n# 编码 30~90ms   传输 1~10ms   解码 10~30ms   上屏 0~16.7ms\n# 音频额外：抖动缓冲 40~100ms + 编码帧长 21ms\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：面试时被问到「你们延迟多少」，如果记不清具体数字，正确回答是「我记忆中是 90ms 量级，测法是用标记音回环 + 高速相机校准」——说清方法比编一个精确数字更可信。"
+          "p": "这一段是「十二条速查 + 一套排查顺序」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 速查一：链路 ══\n# 采集(MediaProjection/VirtualDisplay) -> 编码(MediaCodec/Surface) -> 打包(NAL+头)\n# -> 传输(socket) -> 解码(Surface) -> 上屏(SurfaceFlinger)\n# 反向：坐标换算 -> MotionEvent -> injectInputEvent\n\n# ══ 速查二：延时数字（手机/车机量级）══\n# 编码 30~90ms   传输 1~10ms   解码 10~30ms   上屏 0~16.7ms\n# 音频额外：抖动缓冲 40~100ms + 编码帧长 21ms\n```\n\n原书对这一段的提醒：面试时被问到「你们延迟多少」，如果记不清具体数字，正确回答是「我记忆中是 90ms 量级，测法是用标记音回环 + 高速相机校准」——说清方法比编一个精确数字更可信。"
         },
         {
           "h": "压成一张对照表",
@@ -9505,7 +10013,29 @@
           "h": "一句话带走",
           "p": "1. 四条主线（链路、延时、适配、健壮性）能挂住所有投屏知识，回答时先定位再展开。\n\n2. 带数字、带条件、带取舍的回答，可信度远高于定性描述。\n\n3. 五个反常识点（音频更慢、注入静默失败、镜像注主屏、DRM 无解、延迟累积）最能体现深度。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "adb",
+          "VirtualDisplay",
+          "MediaCodec"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.audio_flinger | grep -iE \"latency|Fast\"",
+          "adb shell dumpsys display | grep -E \"mDisplayId|VirtualDisplay\"",
+          "adb shell dumpsys window displays | grep -E \"mDisplayId|mCurrentFocus\""
+        ],
+        "expect": [
+          "四条主线",
+          "数字支撑"
+        ],
+        "goal": "学完你能用四条主线（链路、延时、适配、健壮性）组织起整个投屏知识；能对十二个高频追问给出有数字、有条件、有取舍的回答；能自己判断一个陌生投屏问题的排查顺序。"
+      }
     }
   ]
 }

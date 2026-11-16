@@ -238,11 +238,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Android12 编译为什么一定要加交换空间。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：Android12 编译真正吃内存的不是「代码多」，而是「并行的编译进程多」。默认 make 会按 CPU 核数起任务，每个 clang/javac 进程都可能占几百 M 到 1G 以上，几十个进程一起跑，峰值轻松超过 16G…\n\n合上笔记自测：看编译报错 之后系统里多了什么？确认 swap 现状 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Android12 编译为什么一定要加交换空间。\n\n一句话记住：Android12 编译真正吃内存的不是「代码多」，而是「并行的编译进程多」。默认 make 会按 CPU 核数起任务，每个 clang/javac 进程都可能占几百 M 到 1G 以上，几十个进程一起跑，峰值轻松超过 16G…\n\n合上笔记自测：看编译报错 之后系统里多了什么？确认 swap 现状 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接这一阶段的开头，往下交「交换空间扩容实战：swapoff 到 swapon」。\n\n真实场景：编译到一半报错，不是你的机器太差，是 AOSP 在同一时刻要向系统申请十几 G 内存，而你的机器只肯给 8G。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接这一阶段的开头，往下交「交换空间扩容实战：swapoff 到 swapon」。\n\n真实场景：编译到一半报错，不是你的机器太差，是 AOSP 在同一时刻要向系统申请十几 G 内存，而你的机器只肯给 8G。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 5 步",
@@ -306,7 +306,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三条命令判断你到底缺不缺内存」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看物理内存与已用 swap（单位 MB）\nfree -m\n\n# 2. 看 swap 挂在哪、多大\nswapon -s\n# 典型输出（Ubuntu 默认）：\n# Filename        Type      Size   Used  Priority\n# /swapfile       file      2097148  0    -2      <- 约 2G，远远不够\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：free -m 里的 available 才是「还能给新进程用多少」，不是 free。很多人看 free 只剩 200M 就以为要炸，实际上 available 还有 3G，这是 Linux 把缓存算进去了。"
+          "p": "这一段是「三条命令判断你到底缺不缺内存」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 1. 看物理内存与已用 swap（单位 MB）\nfree -m\n\n# 2. 看 swap 挂在哪、多大\nswapon -s\n# 典型输出（Ubuntu 默认）：\n# Filename        Type      Size   Used  Priority\n# /swapfile       file      2097148  0    -2      <- 约 2G，远远不够\n```\n\n原书对这一段的提醒：free -m 里的 available 才是「还能给新进程用多少」，不是 free。很多人看 free 只剩 200M 就以为要炸，实际上 available 还有 3G，这是 Linux 把缓存算进去了。"
         },
         {
           "h": "压成一张对照表",
@@ -320,7 +320,17 @@
           "h": "一句话带走",
           "p": "1. 编译失败常常不是代码问题，是内存峰值超过了「物理内存 + swap」的总量。\n\n2. swap 兜的是瞬时峰值，不是平均占用；判断标准是总量 20G 以上，不是平时够不够。\n\n3. 正确顺序是先把 swap 加够，再按核数调 -j；反过来做只是把失败重演一遍。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "repo",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s10-02",
@@ -492,11 +502,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：swapoff 到 swapon。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：整个流程的关键约束是「任何时刻都要有足够的可用内存」。swapoff 会把 swap 里的数据全部换回物理内存，如果你在内存已经很紧张时执行 swapoff，系统会直接卡死…\n\n合上笔记自测：确认可以安全关闭 之后系统里多了什么？设权限并写入签名 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：swapoff 到 swapon。\n\n一句话记住：整个流程的关键约束是「任何时刻都要有足够的可用内存」。swapoff 会把 swap 里的数据全部换回物理内存，如果你在内存已经很紧张时执行 swapoff，系统会直接卡死…\n\n合上笔记自测：确认可以安全关闭 之后系统里多了什么？设权限并写入签名 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「Android12 编译为什么一定要加交换空间」，往下交「swap 加了却不用：vm.min_free_kb…」。\n\n真实场景：扩容 swap 就是五条命令加一行配置，顺序错了会把自己锁在「没有内存也没有 swap」的死局里。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「Android12 编译为什么一定要加交换空间」，往下交「swap 加了却不用：vm.min_free_kb…」。\n\n真实场景：扩容 swap 就是五条命令加一行配置，顺序错了会把自己锁在「没有内存也没有 swap」的死局里。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -566,7 +576,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「把 swap 扩到 20G 的完整命令序列（可直接照抄）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 0. 先看现状，确认不会因为 swapoff 而 OOM\nfree -m\nswapon -s\n\n# ── 1. 停用并删除旧 swap（路径以 swapon -s 的输出为准）\nsudo swapoff /swapfile\nsudo rm /swapfile\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：fstab 写错会导致开机进 emergency mode。改之前先备份：sudo cp /etc/fstab /etc/fstab.bak。万一写错，进恢复模式把备份覆盖回去即可。"
+          "p": "这一段是「把 swap 扩到 20G 的完整命令序列（可直接照抄）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 0. 先看现状，确认不会因为 swapoff 而 OOM\nfree -m\nswapon -s\n\n# ── 1. 停用并删除旧 swap（路径以 swapon -s 的输出为准）\nsudo swapoff /swapfile\nsudo rm /swapfile\n\n```\n\n原书对这一段的提醒：fstab 写错会导致开机进 emergency mode。改之前先备份：sudo cp /etc/fstab /etc/fstab.bak。万一写错，进恢复模式把备份覆盖回去即可。"
         },
         {
           "h": "压成一张对照表",
@@ -580,7 +590,17 @@
           "h": "一句话带走",
           "p": "1. 扩容六步：swapoff、rm、fallocate、chmod 600、mkswap、swapon，最后写 fstab。\n\n2. 每一步的先后都有原因，尤其是 swapoff 必须在内存够用时执行，否则会卡死。\n\n3. 验证要做两次：当前生效 + 重启后仍生效。只做一次等于没做完。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "PSI",
+          "ProcessList"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s10-03",
@@ -752,11 +772,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：vm.min_free_kbytes 与启用阈值。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：swap 没有被用过，第一嫌疑不是 swap 配错，而是「还没到内核认为该用的时候」。默认水位很低，内核会尽量用页缓存顶着，直到真的撑不住才换出。而 AOSP 编译的内存申请是突发的（一瞬间几十个进程同时要），等内核反应过来时已经越过了不可回退的临界点…\n\n合上笔记自测：确认 swap 是否被用过 之后系统里多了什么？临时改先验证 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：vm.min_free_kbytes 与启用阈值。\n\n一句话记住：swap 没有被用过，第一嫌疑不是 swap 配错，而是「还没到内核认为该用的时候」。默认水位很低，内核会尽量用页缓存顶着，直到真的撑不住才换出。而 AOSP 编译的内存申请是突发的（一瞬间几十个进程同时要），等内核反应过来时已经越过了不可回退的临界点…\n\n合上笔记自测：确认 swap 是否被用过 之后系统里多了什么？临时改先验证 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「交换空间扩容实战：swapoff 到 swapon」，往下交「AOSP12 源码下载与 lunch 版本选择」。\n\n真实场景：swap 加好了，free 里也看见了，但编译还是被杀——因为内核要等到「快死的时候」才肯用它，而那时候已经来不及了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「交换空间扩容实战：swapoff 到 swapon」，往下交「AOSP12 源码下载与 lunch 版本选择」。\n\n真实场景：swap 加好了，free 里也看见了，但编译还是被杀——因为内核要等到「快死的时候」才肯用它，而那时候已经来不及了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -826,7 +846,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「让 swap 在该用的时候真的被用上」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 看当前水位（单位 KB）\ncat /proc/sys/vm/min_free_kbytes\n\n# ── 2. 看 swap 到底有没有在动（关键证据）\nvmstat 2 10\n# 关注两列：\n#   si = 每秒从 swap 换入的量（KB）\n#   so = 每秒换出到 swap 的量（KB）\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：sysctl.conf 里 `vm.min_free_kbytes=1000000 # 大致1G` 这种行尾注释在老内核上可能被当成值的一部分解析而报错。注释单独一行最稳。"
+          "p": "这一段是「让 swap 在该用的时候真的被用上」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 看当前水位（单位 KB）\ncat /proc/sys/vm/min_free_kbytes\n\n# ── 2. 看 swap 到底有没有在动（关键证据）\nvmstat 2 10\n# 关注两列：\n#   si = 每秒从 swap 换入的量（KB）\n#   so = 每秒换出到 swap 的量（KB）\n```\n\n原书对这一段的提醒：sysctl.conf 里 `vm.min_free_kbytes=1000000 # 大致1G` 这种行尾注释在老内核上可能被当成值的一部分解析而报错。注释单独一行最稳。"
         },
         {
           "h": "压成一张对照表",
@@ -840,7 +860,27 @@
           "h": "一句话带走",
           "p": "1. swap 加好了却不用，是触发时机的问题，不是容量问题。\n\n2. min_free_kbytes 决定内核提前多久开始腾内存，按物理内存比例设，不是越大越好。\n\n3. 判断有没有真用上 swap 看 vmstat 的 si/so，配合 swappiness 一起调才有效。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "lmkd",
+          "PSI",
+          "ProcessList"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "cat /proc/sys/vm/min_free_kbytes"
+        ],
+        "expect": [
+          "vm.min_free_kbytes",
+          "kswapd"
+        ],
+        "goal": "学完你能解释两个容易混淆的概念——「什么时候开始换出」和「什么时候允许分配失败」，能算清 min_free_kbytes 该设多大，能说清为什么资料里 8G 内存配 1500000"
+      }
     },
     {
       "id": "s10-04",
@@ -1012,11 +1052,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：AOSP12 源码下载与 lunch 版本选择。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：aosp_car_x86_64 与 sdk_car_x86_64 的差别，本质是「给谁用」。前者是纯 AOSP 车载镜像，偏向真机/模拟器跑系统；后者额外带了 SDK 相关组件，方便用 Android Studio 开发并直接安装调试…\n\n合上笔记自测：装 repo 并初始化 之后系统里多了什么？按目的选目标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：AOSP12 源码下载与 lunch 版本选择。\n\n一句话记住：aosp_car_x86_64 与 sdk_car_x86_64 的差别，本质是「给谁用」。前者是纯 AOSP 车载镜像，偏向真机/模拟器跑系统；后者额外带了 SDK 相关组件，方便用 Android Studio 开发并直接安装调试…\n\n合上笔记自测：装 repo 并初始化 之后系统里多了什么？按目的选目标 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「swap 加了却不用：vm.min_free_kb…」，往下交「编译产物、单独编译与刷机跑起来」。\n\n真实场景：lunch 列出七十多个目标，选错一个，你要么编不出车机镜像，要么编出来装不进模拟器。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「swap 加了却不用：vm.min_free_kb…」，往下交「编译产物、单独编译与刷机跑起来」。\n\n真实场景：lunch 列出七十多个目标，选错一个，你要么编不出车机镜像，要么编出来装不进模拟器。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1086,7 +1126,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「从零到 lunch 选对目标」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 装 repo（只需一次）\nmkdir -p ~/bin\ncurl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo\nchmod a+x ~/bin/repo\nexport PATH=~/bin:$PATH\n\n# ── 2. 初始化 + 同步（国内建议换镜像源）\nmkdir aosp12 && cd aosp12\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：资料里记录：13 号 aosp_car_x86_64-userdebug 编译报「缺少 userdata-qemu.img」失败，67 号 sdk_car_x86_64-userdebug 成功。遇到这种「编译到最后一步才报缺文件」，先怀疑 lunch 目标，而不是环境。"
+          "p": "这一段是「从零到 lunch 选对目标」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 装 repo（只需一次）\nmkdir -p ~/bin\ncurl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo\nchmod a+x ~/bin/repo\nexport PATH=~/bin:$PATH\n\n# ── 2. 初始化 + 同步（国内建议换镜像源）\nmkdir aosp12 && cd aosp12\n```\n\n原书对这一段的提醒：资料里记录：13 号 aosp_car_x86_64-userdebug 编译报「缺少 userdata-qemu.img」失败，67 号 sdk_car_x86_64-userdebug 成功。遇到这种「编译到最后一步才报缺文件」，先怀疑 lunch 目标，而不是环境。"
         },
         {
           "h": "压成一张对照表",
@@ -1100,7 +1140,17 @@
           "h": "一句话带走",
           "p": "1. repo 是管理几百个 git 仓库的 Python 工具集，manifest 决定拉什么，sync 是增量的。\n\n2. lunch 目标 = product + 变体，选错会编不出模拟器镜像或没有 root 权限。\n\n3. PC 模拟器用 x86_64 + sdk_car，真车机用 arm64，系统改造必须 userdebug。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "repo",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s10-05",
@@ -1272,11 +1322,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：编译产物、单独编译与刷机跑起来。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：单独编译只解决「产物正确」，不解决「产物能被系统接受」。一个模块编出来的 APK 要放进系统，还需要签名匹配（platform 签名）、路径正确（priv-app 还是 app）、依赖库齐全。所以标准节奏是三步：mm 快速验证代码能过、全量整合保证镜像一致…\n\n合上笔记自测：单独编目标模块 之后系统里多了什么？启动模拟器验收 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：编译产物、单独编译与刷机跑起来。\n\n一句话记住：单独编译只解决「产物正确」，不解决「产物能被系统接受」。一个模块编出来的 APK 要放进系统，还需要签名匹配（platform 签名）、路径正确（priv-app 还是 app）、依赖库齐全。所以标准节奏是三步：mm 快速验证代码能过、全量整合保证镜像一致…\n\n合上笔记自测：单独编目标模块 之后系统里多了什么？启动模拟器验收 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「AOSP12 源码下载与 lunch 版本选择」，往下交「内置第三方 APK：Android.mk 预置写法」。\n\n真实场景：改一行代码就全量重编，是新手最贵的习惯；真正的开发节奏是「单独编一个模块 + 全量整合 + 起模拟器」。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「AOSP12 源码下载与 lunch 版本选择」，往下交「内置第三方 APK：Android.mk 预置写法」。\n\n真实场景：改一行代码就全量重编，是新手最贵的习惯；真正的开发节奏是「单独编一个模块 + 全量整合 + 起模拟器」。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1346,7 +1396,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「一个模块从改代码到看到效果的最短路径」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 单独编一个模块（在模块目录下）\ncd packages/apps/Car/Launcher\nmm\n# 或者在任何位置指定路径：\n# mmm packages/apps/Car/Launcher\n\n# 产物位置（以 CarLauncher 为例）：\n# out/target/product/<product>/system/priv-app/CarLauncher/CarLauncher.apk\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：adb remount 前必须先 disable-verity 并重启一次，否则 /system 是 dm-verity 保护的只读分区，remount 会失败并提示需要先禁用校验。"
+          "p": "这一段是「一个模块从改代码到看到效果的最短路径」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ── 1. 单独编一个模块（在模块目录下）\ncd packages/apps/Car/Launcher\nmm\n# 或者在任何位置指定路径：\n# mmm packages/apps/Car/Launcher\n\n# 产物位置（以 CarLauncher 为例）：\n# out/target/product/<product>/system/priv-app/CarLauncher/CarLauncher.apk\n```\n\n原书对这一段的提醒：adb remount 前必须先 disable-verity 并重启一次，否则 /system 是 dm-verity 保护的只读分区，remount 会失败并提示需要先禁用校验。"
         },
         {
           "h": "压成一张对照表",
@@ -1360,7 +1410,33 @@
           "h": "一句话带走",
           "p": "1. 编译产物在 out/target/product/<product>/，system.img 装着你 90% 的改造。\n\n2. 正确节奏是 mm 单独编 → make 全量整合 → 模拟器/真机验收，三步不能省。\n\n3. 日常迭代用 adb root + remount + push + 重启进程，比刷机快几十倍。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "packages/apps/Car/Launcher",
+          "system/priv-app/CarLauncher/CarLauncher.apk",
+          "system/priv-app/"
+        ],
+        "keys": [
+          "adb",
+          "Soong",
+          "Ninja"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb reboot bootloader",
+          "fastboot flashall -w",
+          "adb root"
+        ],
+        "expect": [
+          "out/target/product/<product>/",
+          "system.img"
+        ],
+        "goal": "学完你知道编译产物落在 out/target/product/<product>/ 下的哪些目录，能区分 system.img、vendor.img、userdata.img 各自"
+      }
     },
     {
       "id": "s10-06",
@@ -1532,11 +1608,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Android.mk 预置写法。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：PRESIGNED 是这类 makefile 里最容易被忽略也最致命的一行。第三方 APK 用自己的密钥签名，如果你不加 PRESIGNED，编译系统会用平台密钥重签；重签之后它内部的签名校验（很多 SDK、支付、推送都有）会失败，表现为启动即崩或功能异常。\n\n合上笔记自测：建目录放 APK 之后系统里多了什么？加进产品包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Android.mk 预置写法。\n\n一句话记住：PRESIGNED 是这类 makefile 里最容易被忽略也最致命的一行。第三方 APK 用自己的密钥签名，如果你不加 PRESIGNED，编译系统会用平台密钥重签；重签之后它内部的签名校验（很多 SDK、支付、推送都有）会失败，表现为启动即崩或功能异常。\n\n合上笔记自测：建目录放 APK 之后系统里多了什么？加进产品包 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「编译产物、单独编译与刷机跑起来」，往下交「预置 APK 的 so 提取与多架构适配」。\n\n真实场景：预置一个 APK 只需要九行 makefile，但少写一行 PRESIGNED，你的应用就会因签名不符而装不上。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「编译产物、单独编译与刷机跑起来」，往下交「预置 APK 的 so 提取与多架构适配」。\n\n真实场景：预置一个 APK 只需要九行 makefile，但少写一行 PRESIGNED，你的应用就会因签名不符而装不上。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1606,7 +1682,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「预置第三方 APK 的完整 Android.mk（含自动解 so）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nLOCAL_PATH := $(call my-dir)\ninclude $(CLEAR_VARS)\n\n# 模块名：最终 APK 的名字，也是 PRODUCT_PACKAGES 里要写的名字\nLOCAL_MODULE := HomeWork\nLOCAL_MODULE_TAGS := optional\n\n# 指向现成的 APK（不编译，只打包）\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：这段 shell 在 makefile 解析阶段执行，每次编译都会真的解压一次 APK。只读目录（如 mount 成 ro 的源码树）会失败；正式项目建议一次性解好并把 so 提交进仓库。"
+          "p": "这一段是「预置第三方 APK 的完整 Android.mk（含自动解 so）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nLOCAL_PATH := $(call my-dir)\ninclude $(CLEAR_VARS)\n\n# 模块名：最终 APK 的名字，也是 PRODUCT_PACKAGES 里要写的名字\nLOCAL_MODULE := HomeWork\nLOCAL_MODULE_TAGS := optional\n\n# 指向现成的 APK（不编译，只打包）\n```\n\n原书对这一段的提醒：这段 shell 在 makefile 解析阶段执行，每次编译都会真的解压一次 APK。只读目录（如 mount 成 ro 的源码树）会失败；正式项目建议一次性解好并把 so 提交进仓库。"
         },
         {
           "h": "压成一张对照表",
@@ -1620,7 +1696,22 @@
           "h": "一句话带走",
           "p": "1. 预置 APK 九行 makefile，核心是 LOCAL_MODULE_CLASS := APPS 与 PRESIGNED。\n\n2. APK 里的 so 必须解出来并用 LOCAL_PREBUILT_JNI_LIBS 注册，否则运行时找不到库。\n\n3. 模块要加进 PRODUCT_PACKAGES 才会进镜像；装不上时按「产物→镜像→PMS 扫描」三段排查。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/app",
+          "packages/apps/",
+          "system/lib",
+          "system/priv-app/"
+        ],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-07",
@@ -1792,11 +1883,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：预置 APK 的 so 提取与多架构适配。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：APK 里有哪些 abi，用 unzip -l 一眼就能看清。很多第三方 APK 只带 armeabi-v7a（为了兼容老设备、包体小），这种 APK 在纯 64 位系统上就装不上或跑不起来。反过来…\n\n合上笔记自测：列出 APK 的 abi 清单 之后系统里多了什么？补上依赖库 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：预置 APK 的 so 提取与多架构适配。\n\n一句话记住：APK 里有哪些 abi，用 unzip -l 一眼就能看清。很多第三方 APK 只带 armeabi-v7a（为了兼容老设备、包体小），这种 APK 在纯 64 位系统上就装不上或跑不起来。反过来…\n\n合上笔记自测：列出 APK 的 abi 清单 之后系统里多了什么？补上依赖库 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「内置第三方 APK：Android.mk 预置写法」，往下交「源码编译内置应用：Android.mk 全字段精讲」。\n\n真实场景：同一个 APK 在 32 位车机上好好的，换到 64 位车机就崩——不是应用的问题，是你只给它准备了一半的库。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「内置第三方 APK：Android.mk 预置写法」，往下交「源码编译内置应用：Android.mk 全字段精讲」。\n\n真实场景：同一个 APK 在 32 位车机上好好的，换到 64 位车机就崩——不是应用的问题，是你只给它准备了一半的库。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -1866,7 +1957,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「按目标架构自动选 so 的 makefile 片段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 假设模块目录下已经准备好四个架构的 so：\n#   libs/arm64-v8a/  libs/armeabi-v7a/  libs/x86_64/  libs/x86/\n\n# ── 按 TARGET_ARCH 分支，选对应架构的 so ──\nifeq ($(strip $(TARGET_ARCH)), arm64)\n    LOCAL_PREBUILT_JNI_LIBS := \\\n        libs/arm64-v8a/libmmkv.so \\\n        libs/arm64-v8a/libc++_shared.so\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：TARGET_ARCH 与 TARGET_ARCH_ABI 不是一回事：前者是粗粒度（arm/arm64/x86/x86_64），后者是具体 abi（armeabi-v7a/arm64-v8a）。makefile 里做分支用前者更稳。"
+          "p": "这一段是「按目标架构自动选 so 的 makefile 片段」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 假设模块目录下已经准备好四个架构的 so：\n#   libs/arm64-v8a/  libs/armeabi-v7a/  libs/x86_64/  libs/x86/\n\n# ── 按 TARGET_ARCH 分支，选对应架构的 so ──\nifeq ($(strip $(TARGET_ARCH)), arm64)\n    LOCAL_PREBUILT_JNI_LIBS := \\\n        libs/arm64-v8a/libmmkv.so \\\n        libs/arm64-v8a/libc++_shared.so\n```\n\n原书对这一段的提醒：TARGET_ARCH 与 TARGET_ARCH_ABI 不是一回事：前者是粗粒度（arm/arm64/x86/x86_64），后者是具体 abi（armeabi-v7a/arm64-v8a）。makefile 里做分支用前者更稳。"
         },
         {
           "h": "压成一张对照表",
@@ -1880,7 +1971,20 @@
           "h": "一句话带走",
           "p": "1. 预置前先 lob APK 的 abi 清单，只有 32 位库的 APK 在纯 64 位系统上跑不了。\n\n2. makefile 按 TARGET_ARCH 分支选择 so，一份代码适配多车型多架构。\n\n3. 32 位库进 /system/lib、64 位进 /system/lib64；放错报 invalid ELF class，缺文件报 not found。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/lib",
+          "system/lib64"
+        ],
+        "keys": [
+          "CarLauncher",
+          "LauncherApps",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-08",
@@ -2052,11 +2156,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：Android.mk 全字段精讲。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：aar 必须先「展开成静态库」才能被引用。AS 里 implementation files('libs/mmkv.aar') 一行搞定，AOSP 里必须先写一个独立的 BUILD_MULTI_PREBUILT 模块…\n\n合上笔记自测：把 AS 工程搬进源码树 之后系统里多了什么？声明依赖与 aapt 参数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：Android.mk 全字段精讲。\n\n一句话记住：aar 必须先「展开成静态库」才能被引用。AS 里 implementation files('libs/mmkv.aar') 一行搞定，AOSP 里必须先写一个独立的 BUILD_MULTI_PREBUILT 模块…\n\n合上笔记自测：把 AS 工程搬进源码树 之后系统里多了什么？声明依赖与 aapt 参数 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「预置 APK 的 so 提取与多架构适配」，往下交「自定义系统服务全景：AIDL、Service…」。\n\n真实场景：源码编译的 APK 比预置 APK 多了一整套依赖问题：资源要引 framework 的、aar 要先预置、so 要分架构、签名要给 platform——每一处都能单独把你卡住。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「预置 APK 的 so 提取与多架构适配」，往下交「自定义系统服务全景：AIDL、Service…」。\n\n真实场景：源码编译的 APK 比预置 APK 多了一整套依赖问题：资源要引 framework 的、aar 要先预置、so 要分架构、签名要给 platform——每一处都能单独把你卡住。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2126,7 +2230,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「带 aar 依赖 + framework 资源 + 多架构 so 的完整 Android.mk」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nLOCAL_PATH:= $(call my-dir)\n\n# ══ 第一步：先把 aar 预置成静态 Java 库 ══\n# AS 里 implementation files('libs/mmkv.aar') 一行的事，这里要单独一个模块\ninclude $(CLEAR_VARS)\nLOCAL_PREBUILT_STATIC_JAVA_LIBRARIES := mmkv:libs/mmkv-1.0.16.aar\ninclude $(BUILD_MULTI_PREBUILT)\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：顺序不能乱：aar 的预置块必须在主模块之前，否则 LOCAL_STATIC_JAVA_LIBRARIES 里的别名解析不到。BUILD_MULTI_PREBUILT 与 BUILD_PACKAGE 是两种不同的产物，各自对应一个 CLEAR_VARS 块。"
+          "p": "这一段是「带 aar 依赖 + framework 资源 + 多架构 so 的完整 Android.mk」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\nLOCAL_PATH:= $(call my-dir)\n\n# ══ 第一步：先把 aar 预置成静态 Java 库 ══\n# AS 里 implementation files('libs/mmkv.aar') 一行的事，这里要单独一个模块\ninclude $(CLEAR_VARS)\nLOCAL_PREBUILT_STATIC_JAVA_LIBRARIES := mmkv:libs/mmkv-1.0.16.aar\ninclude $(BUILD_MULTI_PREBUILT)\n\n```\n\n原书对这一段的提醒：顺序不能乱：aar 的预置块必须在主模块之前，否则 LOCAL_STATIC_JAVA_LIBRARIES 里的别名解析不到。BUILD_MULTI_PREBUILT 与 BUILD_PACKAGE 是两种不同的产物，各自对应一个 CLEAR_VARS 块。"
         },
         {
           "h": "压成一张对照表",
@@ -2140,7 +2244,21 @@
           "h": "一句话带走",
           "p": "1. aar 要先用 BUILD_MULTI_PREBUILT 预置成静态库，主模块才能引用别名。\n\n2. framework 的 support 资源要加进 LOCAL_RESOURCE_DIR 并用 --extra-packes 声明包名。\n\n3. so 分两种：源码编的用 LOCAL_JNI_SHARED_LIBRARIES，现成的用 LOCAL_PREBUILT_JNI_LIBS；产出 APK 靠 BUILD_PACKAGE。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/support/v7/appcompat/res",
+          "frameworks/support/v7/recyclerview/res",
+          "packages/apps/"
+        ],
+        "keys": [
+          "Soong",
+          "Ninja",
+          "repo"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-09",
@@ -2312,11 +2430,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：AIDL、Service、Manager 三角。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：为什么一定要三层而不是两层？因为跨进程对象不能直接暴露给应用。如果让应用直接持有 Stub，等于把服务端的 Binder 实体交给外部进程，任何应用都能绕过权限检查直接调 onTransact。所以标准做法是：Stub 只存在于 system_server…\n\n合上笔记自测：先想清接口边界 之后系统里多了什么？写客户端 Manager 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：AIDL、Service、Manager 三角。\n\n一句话记住：为什么一定要三层而不是两层？因为跨进程对象不能直接暴露给应用。如果让应用直接持有 Stub，等于把服务端的 Binder 实体交给外部进程，任何应用都能绕过权限检查直接调 onTransact。所以标准做法是：Stub 只存在于 system_server…\n\n合上笔记自测：先想清接口边界 之后系统里多了什么？写客户端 Manager 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「源码编译内置应用：Android.mk 全字段精讲」，往下交「写 AIDL 与服务端 Stub 实现」。\n\n真实场景：AMS、WMS、PMS 全都是同一个套路：一个 AIDL 定义接口，一个 Service 在 system_server 里干活，一个 Manager 给应用当门面。你要加服务，抄的就是这个三角。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「源码编译内置应用：Android.mk 全字段精讲」，往下交「写 AIDL 与服务端 Stub 实现」。\n\n真实场景：AMS、WMS、PMS 全都是同一个套路：一个 AIDL 定义接口，一个 Service 在 system_server 里干活，一个 Manager 给应用当门面。你要加服务，抄的就是这个三角。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2386,7 +2504,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「三层结构的最小骨架（一眼看清谁在哪一层）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第 1 层：接口（AIDL）══\n// frameworks/base/core/java/com/enjoy/service/IEnjoyManager.aidl\npackage com.enjoy.service;\ninterface IEnjoyManager {\n    void sendMessage(String msg);\n}\n// 编译后自动生成 IEnjoyManager.Stub（服务端基类）与 IEnjoyManager.Stub.Proxy（客户端代理）\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：Stub 与 Proxy 都是编译期自动生成的，不要手写。你要写的只有 .aidl 文件、Service 实现、Manager 封装这三样。"
+          "p": "这一段是「三层结构的最小骨架（一眼看清谁在哪一层）」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 第 1 层：接口（AIDL）══\n// frameworks/base/core/java/com/enjoy/service/IEnjoyManager.aidl\npackage com.enjoy.service;\ninterface IEnjoyManager {\n    void sendMessage(String msg);\n}\n// 编译后自动生成 IEnjoyManager.Stub（服务端基类）与 IEnjoyManager.Stub.Proxy（客户端代理）\n\n```\n\n原书对这一段的提醒：Stub 与 Proxy 都是编译期自动生成的，不要手写。你要写的只有 .aidl 文件、Service 实现、Manager 封装这三样。"
         },
         {
           "h": "压成一张对照表",
@@ -2400,7 +2518,23 @@
           "h": "一句话带走",
           "p": "1. 所有系统服务都是 AIDL + Service + Manager 三层，Service 在 system_server、Manager 给应用用。\n\n2. 服务发现靠 ServiceManager 的名字映射，注册就是往里面加一个名字加一个 Binder。\n\n3. AIDL 放自定义包要配白名单；服务注册要挑对启动阶段。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/com/enjoy/service/IEnjoyManager.aidl",
+          "frameworks/base/services/core/java/com/enjoy/service/EnjoyManagerService.java",
+          "frameworks/base/core/java/com/enjoy/service/EnjoyManager.java",
+          "frameworks/base/core/java/"
+        ],
+        "keys": [
+          "Stub",
+          "Binder",
+          "Proxy",
+          "SELinux"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-10",
@@ -2572,11 +2706,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：写 AIDL 与服务端 Stub 实现。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：AIDL 支持的类型比 Java 少得多：基本类型、String、CharSequence、List、Map、Parcelable、IBinder。不支持直接传自定义的普通对象，也不支持泛型嵌套太深的集合。设计接口时要先把参数「降到 AIDL 能表达的形式」…\n\n合上笔记自测：建 aidl 文件 之后系统里多了什么？实现 Stub 子类 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：写 AIDL 与服务端 Stub 实现。\n\n一句话记住：AIDL 支持的类型比 Java 少得多：基本类型、String、CharSequence、List、Map、Parcelable、IBinder。不支持直接传自定义的普通对象，也不支持泛型嵌套太深的集合。设计接口时要先把参数「降到 AIDL 能表达的形式」…\n\n合上笔记自测：建 aidl 文件 之后系统里多了什么？实现 Stub 子类 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「自定义系统服务全景：AIDL、Service…」，往下交「客户端代理 Manager 与 Context 常量」。\n\n真实场景：AIDL 文件本身只有几行，但它决定了整个服务的「合同」——方法签名改一个字符，所有调用方都得重编。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「自定义系统服务全景：AIDL、Service…」，往下交「客户端代理 Manager 与 Context 常量」。\n\n真实场景：AIDL 文件本身只有几行，但它决定了整个服务的「合同」——方法签名改一个字符，所有调用方都得重编。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2646,7 +2780,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「AIDL + Stub 实现的最小完整例子」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 接口定义 ──\n// frameworks/base/core/java/com/enjoy/service/IEnjoyManager.aidl\npackage com.enjoy.service;\n\ninterface IEnjoyManager {\n    void sendMessage(String msg);            // 同步调用，客户端会等返回\n    oneway void notifyEvent(int code);       // 单向，发完就返回，适合通知类\n}\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：改接口时只在末尾追加方法。AIDL 的 transaction code 按声明顺序生成，中间插入会导致所有已编译客户端的调用错位，症状是「调 A 方法却执行了 B」。"
+          "p": "这一段是「AIDL + Stub 实现的最小完整例子」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 接口定义 ──\n// frameworks/base/core/java/com/enjoy/service/IEnjoyManager.aidl\npackage com.enjoy.service;\n\ninterface IEnjoyManager {\n    void sendMessage(String msg);            // 同步调用，客户端会等返回\n    oneway void notifyEvent(int code);       // 单向，发完就返回，适合通知类\n}\n```\n\n原书对这一段的提醒：改接口时只在末尾追加方法。AIDL 的 transaction code 按声明顺序生成，中间插入会导致所有已编译客户端的调用错位，症状是「调 A 方法却执行了 B」。"
         },
         {
           "h": "压成一张对照表",
@@ -2660,7 +2794,22 @@
           "h": "一句话带走",
           "p": "1. AIDL 要显式加进 framework 的 LOCAL_SRC_FILES，否则不生成接口类。\n\n2. Stub 在 system_server 里跑，不能做耗时操作；同步/oneway 要按场景选。\n\n3. 接口只在末尾追加方法，中间插入会让 transaction code 错位。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/com/enjoy/service/IEnjoyManager.aidl",
+          "frameworks/base/Android.mk",
+          "frameworks/base/core/java/com/enjoy/service/"
+        ],
+        "keys": [
+          "Stub",
+          "Binder",
+          "Proxy",
+          "Parcel"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-11",
@@ -2832,11 +2981,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：客户端代理 Manager 与 Context 常量。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：Context 里的常量不是「为了方便」，而是唯一的契约点。SystemServer 注册时用 Context.ENJOY_SERVICE，Registry 查询时也用同一个常量…\n\n合上笔记自测：在 Context 里加常量 之后系统里多了什么？fetcher 里取 Binder… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：客户端代理 Manager 与 Context 常量。\n\n一句话记住：Context 里的常量不是「为了方便」，而是唯一的契约点。SystemServer 注册时用 Context.ENJOY_SERVICE，Registry 查询时也用同一个常量…\n\n合上笔记自测：在 Context 里加常量 之后系统里多了什么？fetcher 里取 Binder… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「写 AIDL 与服务端 Stub 实现」，往下交「SystemServer 注册服务与 System…」。\n\n真实场景：应用永远拿不到你的 Service，它只能拿到一个叫 Manager 的门面——这个门面放在 core/java 里，才算真正进入 framework。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「写 AIDL 与服务端 Stub 实现」，往下交「SystemServer 注册服务与 System…」。\n\n真实场景：应用永远拿不到你的 Service，它只能拿到一个叫 Manager 的门面——这个门面放在 core/java 里，才算真正进入 framework。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -2906,7 +3055,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「Context 常量 + Manager + Registry 注册」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 服务名常量（唯一契约）──\n// frameworks/base/core/java/android/content/Context.java\npublic static final String ENJOY_SERVICE = \"enjoy\";\n\n// ── 2. 客户端门面 ──\n// frameworks/base/core/java/com/enjoy/service/EnjoyManager.java\npackage com.enjoy.service;\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：三处的字符串必须完全一致：SystemServer 注册用 Context.ENJOY_SERVICE，Registry 查询也用它，SELinux 的 service_contexts 里写的是字面量 enjoy。改名时三处一起改。"
+          "p": "这一段是「Context 常量 + Manager + Registry 注册」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ── 1. 服务名常量（唯一契约）──\n// frameworks/base/core/java/android/content/Context.java\npublic static final String ENJOY_SERVICE = \"enjoy\";\n\n// ── 2. 客户端门面 ──\n// frameworks/base/core/java/com/enjoy/service/EnjoyManager.java\npackage com.enjoy.service;\n\n```\n\n原书对这一段的提醒：三处的字符串必须完全一致：SystemServer 注册用 Context.ENJOY_SERVICE，Registry 查询也用它，SELinux 的 service_contexts 里写的是字面量 enjoy。改名时三处一起改。"
         },
         {
           "h": "压成一张对照表",
@@ -2920,7 +3069,21 @@
           "h": "一句话带走",
           "p": "1. Manager 是应用唯一能碰到的门面，只做转发与异常处理，不做权限校验。\n\n2. Context 常量是注册与查询之间唯一的契约，三处字符串必须完全一致。\n\n3. CachedServiceFetcher 按进程缓存 Manager，状态是进程级共享的。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/android/content/Context.java",
+          "frameworks/base/core/java/com/enjoy/service/EnjoyManager.java",
+          "frameworks/base/core/java/android/app/SystemServiceRegistry.java"
+        ],
+        "keys": [
+          "SELinux",
+          "Soong",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-12",
@@ -3092,11 +3255,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SystemServer 注册服务与 SystemServiceRegistry 取服务。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：三段式启动顺序不是随便分的，它体现的是依赖关系。bootstrap 里的服务必须最先起（AMS 起了才能管进程）；core 依赖 bootstrap；other 依赖前两者。你的业务服务如果要用到 AMS、PMS 的能力，就必须放在 other 段…\n\n合上笔记自测：选对启动段 之后系统里多了什么？在 Registry 里配对 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SystemServer 注册服务与 SystemServiceRegistry 取服务。\n\n一句话记住：三段式启动顺序不是随便分的，它体现的是依赖关系。bootstrap 里的服务必须最先起（AMS 起了才能管进程）；core 依赖 bootstrap；other 依赖前两者。你的业务服务如果要用到 AMS、PMS 的能力，就必须放在 other 段…\n\n合上笔记自测：选对启动段 之后系统里多了什么？在 Registry 里配对 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「客户端代理 Manager 与 Context 常量」，往下交「SystemService 生命周期与 onBoo…」。\n\n真实场景：服务写完了不等于存在——只有 ServiceManager.addService 执行过，这个名字才在全系统可查。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「客户端代理 Manager 与 Context 常量」，往下交「SystemService 生命周期与 onBoo…」。\n\n真实场景：服务写完了不等于存在——只有 ServiceManager.addService 执行过，这个名字才在全系统可查。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3166,7 +3329,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「SystemServer 里注册服务的正确姿势」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// frameworks/base/services/java/com/android/server/SystemServer.java\n\nprivate void startOtherServices() {\n    // ... 前面是一大堆系统服务的启动 ...\n\n    // ── 注册自定义服务 ──\n    // 参数1：服务名（必须与 Context 常量、SELinux 配置一致）\n    // 参数2：Binder 实体（Stub 子类实例）\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：如果服务需要按启动阶段做不同处理（比如开机完成前只做初始化、完成后才开始工作），不要用 ServiceManager.addService 这种裸注册，改用 mSystemServiceManager.startService(Lifecycle.class) 的方式，见下一课。"
+          "p": "这一段是「SystemServer 里注册服务的正确姿势」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// frameworks/base/services/java/com/android/server/SystemServer.java\n\nprivate void startOtherServices() {\n    // ... 前面是一大堆系统服务的启动 ...\n\n    // ── 注册自定义服务 ──\n    // 参数1：服务名（必须与 Context 常量、SELinux 配置一致）\n    // 参数2：Binder 实体（Stub 子类实例）\n```\n\n原书对这一段的提醒：如果服务需要按启动阶段做不同处理（比如开机完成前只做初始化、完成后才开始工作），不要用 ServiceManager.addService 这种裸注册，改用 mSystemServiceManager.startService(Lifecycle.class) 的方式，见下一课。"
         },
         {
           "h": "压成一张对照表",
@@ -3180,7 +3343,19 @@
           "h": "一句话带走",
           "p": "1. SystemServer 分 bootstrap / core / other 三段启动，业务服务放 other 段。\n\n2. addService 的 allowIsolated 决定安全边界，dump flags 决定可观测性。\n\n3. 「注册成功」不等于「能用」，还要过 Registry、Context、SELinux 三关。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/services/java/com/android/server/SystemServer.java"
+        ],
+        "keys": [
+          "SELinux",
+          "Soong",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-13",
@@ -3352,11 +3527,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SystemService 生命周期与 onBootPhase 六个阶段。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：startService 与 addService 是两种注册方式，差别在「要不要生命周期」。addService 只是把 Binder 塞进 SM，服务对象就是个普通对象…\n\n合上笔记自测：把服务改成 Lifecycle 形式 之后系统里多了什么？在 onBootPhase 里按阶… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SystemService 生命周期与 onBootPhase 六个阶段。\n\n一句话记住：startService 与 addService 是两种注册方式，差别在「要不要生命周期」。addService 只是把 Binder 塞进 SM，服务对象就是个普通对象…\n\n合上笔记自测：把服务改成 Lifecycle 形式 之后系统里多了什么？在 onBootPhase 里按阶… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SystemServer 注册服务与 System…」，往下交「SELinux 授权与 check_boot_ja…」。\n\n真实场景：系统服务最难的不是写功能，是「什么时候可以做这件事」——早一步依赖没起，晚一步用户已经看到界面了。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SystemServer 注册服务与 System…」，往下交「SELinux 授权与 check_boot_ja…」。\n\n真实场景：系统服务最难的不是写功能，是「什么时候可以做这件事」——早一步依赖没起，晚一步用户已经看到界面了。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3426,7 +3601,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「带生命周期回调的自定义系统服务」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// frameworks/base/services/core/java/com/enjoy/service/EnjoyManagerService.java\npublic class EnjoyManagerService extends IEnjoyManager.Stub {\n    private static final String TAG = \"Enjoy\";\n    private final Context mContext;\n    private boolean mInitialized = false;   // 幂等保护\n\n    EnjoyManagerService(Context context) { mContext = context; }\n\n```\n\n源码读三处：入口签名（谁调用它、参数从哪来）、中间的状态写入（系统因此记住了什么）、返回或释放（产物交给谁）。中间那些赋值语句就是 dump 里能看到的字段。\n\n原书对这一段的提醒：onBootPhase 每个阶段都会被调一次，共六次。所有「只该执行一次」的逻辑都必须自己做幂等保护，否则监听器会重复注册。"
+          "p": "这一段是「带生命周期回调的自定义系统服务」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// frameworks/base/services/core/java/com/enjoy/service/EnjoyManagerService.java\npublic class EnjoyManagerService extends IEnjoyManager.Stub {\n    private static final String TAG = \"Enjoy\";\n    private final Context mContext;\n    private boolean mInitialized = false;   // 幂等保护\n\n    EnjoyManagerService(Context context) { mContext = context; }\n\n```\n\n原书对这一段的提醒：onBootPhase 每个阶段都会被调一次，共六次。所有「只该执行一次」的逻辑都必须自己做幂等保护，否则监听器会重复注册。"
         },
         {
           "h": "压成一张对照表",
@@ -3440,7 +3615,19 @@
           "h": "一句话带走",
           "p": "1. 需要按启动阶段做事的服务必须用 startService(Lifecycle.class)，而不是裸 addService。\n\n2. 六个阶段决定「什么时候能做这件事」：读设置、用核心服务、发广播、接应用调用各有最早时机。\n\n3. onBootPhase 会被多次调用，所有一次性初始化都要自己加幂等保护。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/services/core/java/com/enjoy/service/EnjoyManagerService.java"
+        ],
+        "keys": [
+          "SELinux",
+          "ActivityTaskManagerService",
+          "ActivityThread"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-14",
@@ -3613,11 +3800,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：SELinux 授权与 check_boot_jars 白名单（两讲合并）。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：SELinux 配置是「三件套」，缺一件就被拦。第一件 service_contexts：给服务名指定 type；第二件 service.te：声明这个 type 以及它属于哪些属性组…\n\n合上笔记自测：给服务登记安全上下文 之后系统里多了什么？编 sepolicy 并上机 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：SELinux 授权与 check_boot_jars 白名单（两讲合并）。\n\n一句话记住：SELinux 配置是「三件套」，缺一件就被拦。第一件 service_contexts：给服务名指定 type；第二件 service.te：声明这个 type 以及它属于哪些属性组…\n\n合上笔记自测：给服务登记安全上下文 之后系统里多了什么？编 sepolicy 并上机 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SystemService 生命周期与 onBoo…」，往下交「应用侧使用自定义服务：双亲委托…」。\n\n真实场景：服务注册成功、代码也没错，偏偏应用一调用就被拒——这是两道门在拦你：SELinux 的 MAC 检查和编译期的包白名单。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SystemService 生命周期与 onBoo…」，往下交「应用侧使用自定义服务：双亲委托…」。\n\n真实场景：服务注册成功、代码也没错，偏偏应用一调用就被拒——这是两道门在拦你：SELinux 的 MAC 检查和编译期的包白名单。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3687,7 +3874,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「SELinux 三件套 + 编译白名单，照抄即可」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 1. 服务名 → 安全上下文 ══\n# system/sepolicy/private/service_contexts\nactivity                                  u:object_r:activity_service:s0\nenjoy                                     u:object_r:enjoy_service:s0\n\n# ══ 2. 声明 type 与属性 ══\n# system/sepolicy/public/service.te\ntype activity_service, app_api_service, ephemeral_app_api_service, system_server_service, service_manager_type;\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：白名单里的包名用正则写法，com.enjoy 要写成 com\\.enjoy\\..*，否则 . 会匹配任意字符，虽然能过但语义不对，也可能误放行其它包。"
+          "p": "这一段是「SELinux 三件套 + 编译白名单，照抄即可」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 1. 服务名 → 安全上下文 ══\n# system/sepolicy/private/service_contexts\nactivity                                  u:object_r:activity_service:s0\nenjoy                                     u:object_r:enjoy_service:s0\n\n# ══ 2. 声明 type 与属性 ══\n# system/sepolicy/public/service.te\ntype activity_service, app_api_service, ephemeral_app_api_service, system_server_service, service_manager_type;\n```\n\n原书对这一段的提醒：白名单里的包名用正则写法，com.enjoy 要写成 com\\.enjoy\\..*，否则 . 会匹配任意字符，虽然能过但语义不对，也可能误放行其它包。"
         },
         {
           "h": "压成一张对照表",
@@ -3701,7 +3888,21 @@
           "h": "一句话带走",
           "p": "1. SELinux 三件套：service_contexts 登记标签、service.te 声明 type、untrusted_app_all.te 允许应用 find。\n\n2. avc denied 的四要素直接对应一行 allow 语句，照着写即可。\n\n3. check_boot_jars 白名单是编译期问题，与 SELinux 无关，别混着改。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "system/sepolicy/private/service_contexts",
+          "system/sepolicy/public/service.te",
+          "system/sepolicy/private/untrusted_app_all.te"
+        ],
+        "keys": [
+          "SELinux",
+          "PackageManagerService",
+          "installd"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      }
     },
     {
       "id": "s10-15",
@@ -3874,11 +4075,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：双亲委托、改 SDK 与同步错误（两讲合并）。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：写空壳类能编过，是因为编译器只检查「符号存在」，而运行时用的是 BootClassLoader 里的那份。这意味着空壳类的方法体可以完全为空——它永远不会被调用。这个技巧在系统开发里非常常用，代价是「你看到的代码不是真正跑的代码」，调试时会困惑。\n\n合上笔记自测：先试空壳方案 之后系统里多了什么？取出 builder jar 反编译 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：双亲委托、改 SDK 与同步错误（两讲合并）。\n\n一句话记住：写空壳类能编过，是因为编译器只检查「符号存在」，而运行时用的是 BootClassLoader 里的那份。这意味着空壳类的方法体可以完全为空——它永远不会被调用。这个技巧在系统开发里非常常用，代价是「你看到的代码不是真正跑的代码」，调试时会困惑。\n\n合上笔记自测：先试空壳方案 之后系统里多了什么？取出 builder jar 反编译 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「SELinux 授权与 check_boot_ja…」，往下交「make update-api 与整条链路的验证」。\n\n真实场景：应用明明没打包你的 Manager 类，运行时却能调用——这不是魔法，是类加载的双亲委托在起作用。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「SELinux 授权与 check_boot_ja…」，往下交「make update-api 与整条链路的验证」。\n\n真实场景：应用明明没打包你的 Manager 类，运行时却能调用——这不是魔法，是类加载的双亲委托在起作用。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -3948,7 +4149,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「两种让应用编过的方法 + 修同步错误的操作」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 方案 A：空壳类（最快，适合临时验证）══\n// 放在应用工程里，包名必须与 framework 中完全一致\npackage com.enjoy.service;\n\npublic class EnjoyManager {\n    // 方法体可以为空！运行时实际调用的是 framework 里的实现\n    // 因为 BootClassLoader 优先级高于应用类加载器（双亲委托）\n    public void sendMessage(String msg) { }\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：替换 Gradle 缓存里的 jar 只对当前机器生效，换机器或升级 AGP 就失效。团队协作时要把这一步做成脚本或文档，否则只有你一个人能编过。"
+          "p": "这一段是「两种让应用编过的方法 + 修同步错误的操作」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n// ══ 方案 A：空壳类（最快，适合临时验证）══\n// 放在应用工程里，包名必须与 framework 中完全一致\npackage com.enjoy.service;\n\npublic class EnjoyManager {\n    // 方法体可以为空！运行时实际调用的是 framework 里的实现\n    // 因为 BootClassLoader 优先级高于应用类加载器（双亲委托）\n    public void sendMessage(String msg) { }\n```\n\n原书对这一段的提醒：替换 Gradle 缓存里的 jar 只对当前机器生效，换机器或升级 AGP 就失效。团队协作时要把这一步做成脚本或文档，否则只有你一个人能编过。"
         },
         {
           "h": "压成一张对照表",
@@ -3962,7 +4163,17 @@
           "h": "一句话带走",
           "p": "1. 双亲委托让应用里的同名空壳类只服务编译期，运行时永远用 framework 那份。\n\n2. 更规范的路是 make sdk 或把 class 塞进 android.jar，让应用引用真实类。\n\n3. 改 SDK 会打破 AGP 的 MockableJarGenerator 假设，需要替换该类才能 sync 通过。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [],
+        "keys": [
+          "SELinux",
+          "Soong",
+          "PackageManagerService"
+        ],
+        "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      }
     },
     {
       "id": "s10-16",
@@ -4134,11 +4345,11 @@
       "deep": [
         {
           "h": "一句话模型",
-          "p": "这一课只解决一件事：make update-api 与整条链路的验证。\n\n编译与内置应用，核心是「构建系统怎么决定一个模块进不进镜像」：Android.bp/mk、PRODUCT_PACKAGES、变体、签名。编译通过不等于进了系统，这两件事要分开验证。\n\n一句话记住：报错信息其实已经把答案写清楚了：run make update-api。它的作用是把当前源码里的 public API 重新扫描一遍，写进 api/current.txt。跑完之后 current.txt 会有 diff…\n\n合上笔记自测：编译触发 API 检查 之后系统里多了什么？重新编译 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+          "p": "这一课只解决一件事：make update-api 与整条链路的验证。\n\n一句话记住：报错信息其实已经把答案写清楚了：run make update-api。它的作用是把当前源码里的 public API 重新扫描一遍，写进 api/current.txt。跑完之后 current.txt 会有 diff…\n\n合上笔记自测：编译触发 API 检查 之后系统里多了什么？重新编译 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
         },
         {
           "h": "这一课在链路里的位置",
-          "p": "往上接「应用侧使用自定义服务：双亲委托…」，往下交这一阶段的收尾。\n\n真实场景：你只是加了一个类，编译却报「API 变更未记录」——Android 用一份文本文件锁死了公开 API，改它必须显式声明。\n\n下面这张树是「层级归属」而不是流程：同一层是同一类动作，越往下越具体。先认层，再读每层里的步。",
+          "p": "往上接「应用侧使用自定义服务：双亲委托…」，往下交这一阶段的收尾。\n\n真实场景：你只是加了一个类，编译却报「API 变更未记录」——Android 用一份文本文件锁死了公开 API，改它必须显式声明。",
           "nest": {
             "kind": "tree",
             "title": "这一课的结构：三段 · 6 步",
@@ -4208,7 +4419,7 @@
         },
         {
           "h": "代码怎么读",
-          "p": "这一段是「API 变更处理与五关验收命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 1. 编译，看是否触发 API 检查 ══\nmake -j16\n# 报错长这样：\n# error: You have made an API change, run 'make update-api'\n\n# ══ 2. 登记这次的 API 变更 ══\nmake update-api\n\n```\n\n命令读三处：这条命令作用在哪个对象上、输出里哪一列是判据、失败时它返回什么。看输出时先找「有/没有」再找「多少」，不要在长输出里从头读。\n\n原书对这一段的提醒：update-api 不要例行公事地跑。每次跑完必须 review current.txt 的 diff，否则容易把内部实现类误标成 public，等于给未来的自己埋兼容性债务。"
+          "p": "这一段是「API 变更处理与五关验收命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# ══ 1. 编译，看是否触发 API 检查 ══\nmake -j16\n# 报错长这样：\n# error: You have made an API change, run 'make update-api'\n\n# ══ 2. 登记这次的 API 变更 ══\nmake update-api\n\n```\n\n原书对这一段的提醒：update-api 不要例行公事地跑。每次跑完必须 review current.txt 的 diff，否则容易把内部实现类误标成 public，等于给未来的自己埋兼容性债务。"
         },
         {
           "h": "压成一张对照表",
@@ -4222,7 +4433,31 @@
           "h": "一句话带走",
           "p": "1. api/current.txt 是公开 API 的快照，任何 public 变更都要 make update-api 并 review diff。\n\n2. 不想对外暴露就用 system-api 范围或 @hide，别靠命名习惯。\n\n3. 验收五关：编译、注册、取 Manager、SELinux 放行、功能生效，顺序不能乱。"
         }
-      ]
+      ],
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/api/current.txt"
+        ],
+        "keys": [
+          "SELinux",
+          "Soong",
+          "PackageManagerService"
+        ],
+        "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | grep enjoy",
+          "adb shell dmesg | grep avc | grep enjoy     # 期望无输出",
+          "adb logcat -d | grep -i \"avc.*enjoy\"        # 期望无输出"
+        ],
+        "expect": [
+          "api/current.txt",
+          "make update-api"
+        ],
+        "goal": "学完你知道 api/current.txt 是什么、为什么必须有它，能判断什么时候要跑 update-api，能读懂它的 diff，能说清「加 public 类 / 加常量 / 改"
+      }
     }
   ]
 }

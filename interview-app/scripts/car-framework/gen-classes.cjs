@@ -412,6 +412,17 @@ const build = (stage, lesson) => {
     .sort((a, b) => (b.hit - a.hit) || (a.i - b.i));
 
   const picked = hits.slice(0, 4).map((x) => x.c);
+  // 正文没命中字典时，从代码里抽真实出现的类名（比纯按话题推更可靠）
+  const derived = [];
+  if (!hits.length) {
+    const terms = new Map((lesson.terms || []).map((t) => [t.k, t.v]));
+    const stop = new Set(['AOSP', 'Android', 'HAL', 'HIDL', 'AIDL', 'API', 'SDK', 'TODO', 'NOTE', 'Linux', 'QNX', 'CPU', 'GPU', 'RAM', 'ROM', 'USB', 'CAN', 'EVS', 'BSP', 'IPC', 'JSON', 'HTML', 'PNG', 'Log', 'String', 'System', 'Thread', 'Bundle', 'Context', 'Activity', 'Service', 'Intent', 'View', 'Surface', 'Task', 'Window', 'Binder', 'Exception']);
+    const tokens = hay.match(/\b[A-Z][A-Za-z0-9_]{3,}\b/g) || [];
+    [...new Set(tokens)].filter((t) => !stop.has(t) && !/^[A-Z_]+$/.test(t)).slice(0, 3).forEach((n) => {
+      derived.push({ n, p: 'any', r: terms.get(n) || '代码里出现的类/对象：在本课这条链路里负责其中一段' });
+    });
+  }
+  picked.push(...derived);
   // 补位顺序：话题域（这课讲什么）→ 标题加权 → 阶段兜底
   const fillLists = [
     topicNames.map((n) => byName.get(n)).filter(Boolean),
@@ -442,7 +453,7 @@ const build = (stage, lesson) => {
   return {
     procs: procKeys.map((k) => Object.assign({ k }, PROCS[k])),
     klass: picked.slice(0, 4).map((c) => ({ n: c.n, p: c.p, r: c.r })),
-    guessed: hits.length === 0, // 正文没点名任何类，下面这些是按话题推的
+    guessed: hits.length === 0 && derived.length === 0, // 正文与代码都没点名类，下面这些是按话题推的
   };
 };
 
