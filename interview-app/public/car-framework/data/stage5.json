@@ -2400,6 +2400,14 @@
           "Transaction"
         ],
         "goal": "学完你能说清「画完」到「上屏」之间还有哪几步；能判断卡顿是 App 绘制慢、还是合成被推迟；会用帧统计与 SF 工具验证一帧到底走到哪一步。"
+      },
+      "official": {
+        "t": "帧时间要看 framestats，不只看平均",
+        "p": [
+          "adb shell dumpsys gfxinfo <包名> framestats 输出逐帧时间戳，官方推荐用它定位具体哪一帧超时。",
+          "常规输出给的是 Janky frames 比例与 90/95/99 分位，90 分位超过刷新周期就说明常态掉帧。"
+        ],
+        "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
       }
     },
     {

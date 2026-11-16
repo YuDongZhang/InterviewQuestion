@@ -23,6 +23,7 @@
         cls: l.cls || null,
         source: l.source || null,
         practice: l.practice || null,
+        official: l.official || null,
         recap: l.recap || [], deep: l.deep || [],
         stage: s, stageIndex: si, lessonIndex: li, globalIndex: flat.length
       });
@@ -1111,6 +1112,15 @@
       '</div>';
   }
 
+  // 官方口径：AOSP/Automotive/Developer 文档怎么说，附原文链接
+  function offHtml(o) {
+    return '<div class="off-card">' +
+      '<div class="off-t">' + esc(o.t) + '</div>' +
+      '<ul class="off-list">' + (o.p || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      (o.u ? '<a class="off-src" href="' + esc(o.u) + '" target="_blank" rel="noopener">官方原文 ↗</a>' : '') +
+      '</div>';
+  }
+
   // 源码坐标：AOSP 版本口径 + 真源文件路径 + 类名（不编行号）
   function srcHtml(s) {
     return '<div class="src-card">' +
@@ -1223,6 +1233,7 @@
     else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
     if (l.source) html += block('源码坐标 · 去哪个文件看', srcHtml(l.source));
+    if (l.official) html += block('官方口径 · 文档怎么说', offHtml(l.official));
     if (l.practice) html += block('跟做任务 · 跑一遍才算学会', pracHtml(l.practice));
 
     if (l.deep && l.deep.length) {

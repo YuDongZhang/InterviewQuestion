@@ -4922,6 +4922,15 @@
           "SurfaceControl"
         ],
         "goal": "学完你能说清 Surface、SurfaceControl、layer 三者的关系；能用 SurfaceControl 的常用属性控制位置层级透明度；能解释为什么窗口动画都在这一层"
+      },
+      "official": {
+        "t": "Layer = Surface + SurfaceControl",
+        "p": [
+          "SurfaceFlinger 接收 buffer 的一条路径是 BufferQueue + SurfaceControl：应用向前台时向 WindowManager 要 buffer，WM 再向 SF 要 layer。",
+          "layer 是 Surface（含 BufferQueue）与 SurfaceControl（含显示框架等元数据）的组合；SF 创建 layer 交给 WM，WM 把 Surface 给应用，自己保留 SurfaceControl 操控外观。",
+          "也就是说：画面数据走 Surface，位置/裁剪/透明度这些走 SurfaceControl，两者不是一回事。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/graphics/surfaceflinger-windowmanager?hl=zh-cn"
       }
     },
     {
@@ -5205,6 +5214,15 @@
           "apply"
         ],
         "goal": "学完你能解释 Transaction 的原子性到底保护什么；能说出 apply 之后到实际上屏之间发生了什么；能避免「分批提交导致撕裂」与「提交过早导致花屏」两类问题。"
+      },
+      "official": {
+        "t": "Android 10 的 ASurfaceControl 事务模型",
+        "p": [
+          "ASurfaceControl 封装 SurfaceControl，让应用直接创建对应屏幕 layer 的控制句柄。",
+          "ASurfaceTransaction 一次提交几何等描述性属性与 buffer；ASurfaceTransactionStats 通过回调回传 latch time、acquire time 与上一个 release fence。",
+          "所以「改完不生效」要先看事务有没有提交、再看 stats 里的 latch 时间有没有推进。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/graphics/surfaceflinger-windowmanager?hl=zh-cn"
       }
     },
     {
@@ -5488,6 +5506,15 @@
           "VSYNC-App"
         ],
         "goal": "学完你能说清三个 VSYNC 相位的关系与作用；能解释为什么应用有「一帧的时间」来绘制；能读懂 trace 上 app / sf 两条 VSYNC 线的位置含义。"
+      },
+      "official": {
+        "t": "VSYNC 时 SF 才醒来收 buffer",
+        "p": [
+          "应用随时可以提交 buffer，但 SF 只在屏幕两次刷新之间被 VSYNC 唤醒时才接受。",
+          "醒来后遍历 layer 列表找新 buffer：有就 acquire，没有就继续用上次那块。",
+          "如果某个 layer 这一轮没提交 buffer，它会被直接忽略（这一帧不显示它）。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/graphics/surfaceflinger-windowmanager?hl=zh-cn"
       }
     },
     {
@@ -9758,6 +9785,14 @@
           "Overlay"
         ],
         "goal": "学完你能列出硬件叠加的常见限制条件；能判断某个图层属性是否会导致整屏回落；能在 trace 上看懂合成方式的变化并定位到具体图层。"
+      },
+      "official": {
+        "t": "谁合成由 HWC 决定",
+        "p": [
+          "SF 收齐可见 layer 的 buffer 后问 HWC 怎么合成；HWC 标成 client 合成的层，由 SF 自己合成。",
+          "SF 合成完把输出 buffer 交给 HWC 上屏——所以「GPU 合成」不是 HWC 在做，是 SF 替 HWC 做。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/graphics/surfaceflinger-windowmanager?hl=zh-cn"
       }
     },
     {
@@ -10896,6 +10931,15 @@
           "client target"
         ],
         "goal": "学完你能说清 GPU 合成的主要步骤与耗时来源；能写一个最小的 EGL + GL 合成 demo；能判断一个场景的 GPU 合成开销是否合理。"
+      },
+      "official": {
+        "t": "预旋转：在进 SF 之前就把 buffer 转好",
+        "p": [
+          "很多硬件叠加层不支持旋转，硬转也费电；AOSP 的做法是在 buffer 到 SF 之前先转。",
+          "ANativeWindow 提供 NATIVE_WINDOW_TRANSFORM_HINT 查询提示，GL 驱动可据此提前生成矩阵、预旋转 buffer（见 system/core/include/system/window.h）。",
+          "排查「旋转后合成变慢」时，先确认这条 hint 有没有被正确设置。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/graphics/surfaceflinger-windowmanager?hl=zh-cn"
       }
     },
     {

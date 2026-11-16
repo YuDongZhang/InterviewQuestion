@@ -1952,6 +1952,15 @@
           "ProcessList"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "official": {
+        "t": "内存三种看法：meminfo / procstats / PSI",
+        "p": [
+          "dumpsys meminfo [-d] <包名|pid> 看当下分配，-d 会多打 Dalvik/ART 细节；PSS 把共享页按比例分摊，所以各进程 PSS 相加才是总占用。",
+          "dumpsys procstats --hours 3 看一段时间内的运行占比与 PSS/USS/RSS 区间，适合抓「慢慢涨」的泄漏。",
+          "lmkd 判断压力用的是 PSI（/proc/pressure/memory），不是 meminfo 的瞬时值——两者别混着看。"
+        ],
+        "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
       }
     },
     {

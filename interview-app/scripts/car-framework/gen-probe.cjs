@@ -108,6 +108,45 @@ const SAMPLES = [
     ],
   },
   {
+    re: /dumpsys\s+gfxinfo[^\n]*framestats/i,
+    cmd: 'adb shell dumpsys gfxinfo <你的包名> framestats',
+    keys: ['framestats', '帧', '掉帧', '卡顿', 'jank', '时间戳', '渲染'],
+    out: [
+      '---PROFILEDATA---',
+      'Flags,IntendedVsync,Vsync,OldestInputEvent,NewestInputEvent,HandleInputStart,AnimationStart,PerformTraversalsStart,DrawStart,SyncStart,SyncQueued,IssueDrawCommandsStart,SwapBuffers,FrameCompleted,',
+      '0,1234567890,1234567890,...,...,...,...,...,...,...,...,...,1234581200,1234584990,',
+      '1,1234584556,1234584556,...,...,...,...,...,...,...,...,...,1234598866,1234603110,  # >16.6ms 就该看这一段',
+      '---PROFILEDATA---',
+    ],
+  },
+  {
+    re: /dumpsys\s+meminfo/i,
+    cmd: 'adb shell dumpsys meminfo <包名|pid>',
+    keys: ['meminfo', 'pss', '内存', '泄漏', '占用', 'dalvik', 'native'],
+    out: [
+      '** MEMINFO in pid 12345 [com.example.car] **',
+      '                   Pss  Private  Private  SwapPss      Heap     Heap     Heap',
+      '                 Total    Dirty    Clean    Dirty      Size    Alloc     Free',
+      '                ------   ------   ------   ------   ------   ------   ------',
+      '  Native Heap    18240    18200        0        0    28672    21500     7172',
+      '  Dalvik Heap     9210     9160        0        0    12288     8600     3688',
+      '        TOTAL    41260    40500      120      40    40960    30100    10860',
+      '  # PSS 是共享页按比例分摊后的值，各进程相加才等于总占用',
+    ],
+  },
+  {
+    re: /dumpsys\s+procstats/i,
+    cmd: 'adb shell dumpsys procstats --hours 3',
+    keys: ['procstats', '内存', '运行', '泄漏', 'pss', 'uss', 'rss'],
+    out: [
+      'AGGREGATED OVER LAST 3 HOURS:',
+      ' * com.example.car / u0a123 / v12:',
+      '  TOTAL: 100% (38MB-41MB-46MB/12MB-14MB-19MB/90MB-96MB-140MB over 178)',
+      '    Top: 96% (38MB-41MB-46MB/...)',
+      '  # 括号里是 min-avg-max 的 PSS/USS/RSS；max 一路涨就是泄漏信号',
+    ],
+  },
+  {
     re: /dumpsys\s+gfxinfo/i,
     cmd: 'adb shell dumpsys gfxinfo <你的包名>',
     keys: ['gfxinfo', '帧', '掉帧', '卡顿', 'jank', 'percentile', '渲染'],
@@ -164,7 +203,7 @@ function stepOf(l, sample) {
 const probes = {};
 let bound = 0, stepsBound = 0;
 course.stages.forEach((st) => {
-  if (![5, 6, 8].includes(st.no)) return;
+  if (![4, 5, 6, 7, 8, 21, 22].includes(st.no)) return;
   st.lessons.forEach((l) => {
     const body = (l.code && l.code.body) || '';
     const cmds = (body.match(/(?:adb shell )?dumpsys[^\n|]*/g) || []).map((x) => x.trim());
