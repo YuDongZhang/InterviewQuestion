@@ -2405,7 +2405,8 @@
         "t": "帧时间要看 framestats，不只看平均",
         "p": [
           "adb shell dumpsys gfxinfo <包名> framestats 输出逐帧时间戳，官方推荐用它定位具体哪一帧超时。",
-          "常规输出给的是 Janky frames 比例与 90/95/99 分位，90 分位超过刷新周期就说明常态掉帧。"
+          "常规输出给的是 Janky frames 比例与 90/95/99 分位，90 分位超过刷新周期就说明常态掉帧。",
+          "车机落点：车机卡顿往往偶发、难复现，用 framestats 抓「具体是哪一帧、卡在 Draw 还是 Sync」，比看平均值有用。"
         ],
         "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
       }

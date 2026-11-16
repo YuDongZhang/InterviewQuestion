@@ -4685,11 +4685,12 @@
         "goal": "能按顺序读完 dumpsys input 的关键段落；能通过 Event Hub / Reader / Dispatcher 三段判断问题所在层次；能从窗口 flags 与队列长度"
       },
       "official": {
-        "t": "dumpsys input 官方看哪三段",
+        "t": "dumpsys input 官方看哪三段（多屏触摸）",
         "p": [
           "输出固定分三段：Event Hub State（设备与 kl/kcm 加载）、Input Reader State（轴范围、校准、缩放系数）、Input Dispatcher State（焦点窗口、队列、ANR）。",
           "官方检查项：没有内置键盘时 BuiltInKeyboardId 必须是 -2；摸屏幕时 TouchStates 必须标出你摸的那个窗口。",
-          "dumpsys 通用参数：-t 超时（默认 10s）、-l 列出所有服务、--skip 跳过服务、-h 看某服务支持的参数、-c 机器可读输出。"
+          "Input Reader 里每块触摸屏都带 AssociatedDisplay（如 id=0），它决定这块屏的触摸算到哪个 Display。",
+          "车机落点：中控和后排各一块触摸屏时，触摸「跑到另一块屏」先看 AssociatedDisplay 与 displayId 是否配错。"
         ],
         "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
       }

@@ -1956,9 +1956,10 @@
       "official": {
         "t": "内存三种看法：meminfo / procstats / PSI",
         "p": [
-          "dumpsys meminfo [-d] <包名|pid> 看当下分配，-d 会多打 Dalvik/ART 细节；PSS 把共享页按比例分摊，所以各进程 PSS 相加才是总占用。",
+          "dumpsys meminfo [-d] <包名|pid> 看当下分配，-d 会多打 Dalvik/ART 细节；PSS 把共享页按比例分摊，各进程 PSS 相加才是总占用。",
           "dumpsys procstats --hours 3 看一段时间内的运行占比与 PSS/USS/RSS 区间，适合抓「慢慢涨」的泄漏。",
-          "lmkd 判断压力用的是 PSI（/proc/pressure/memory），不是 meminfo 的瞬时值——两者别混着看。"
+          "lmkd 判断压力用的是 PSI（/proc/pressure/memory），不是 meminfo 的瞬时值。",
+          "车机落点：座舱内存比手机紧，lmkd 阈值更激进；被查杀时先看 PSI 与 ro.lmk.*，别只盯 meminfo 的 Free。"
         ],
         "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
       }

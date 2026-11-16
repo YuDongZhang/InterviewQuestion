@@ -340,11 +340,12 @@
         "goal": "学完你能说清多屏互动的四个环节（识别、接管、搬运、落地）；能判断需求该在 Launcher 侧还是系统侧做；能用 dumpsys 看到 Task 到底挂在哪个 DisplayCon"
       },
       "official": {
-        "t": "外接屏的官方做法是 Presentation",
+        "t": "外接屏的官方做法是 Presentation（及其限制）",
         "p": [
           "Android 10 起用 android.app.Presentation 在副屏呈现内容：它本质是一个绑定目标 Display 的对话框，按该屏 metrics 配置 context 与资源。",
           "官方列出的限制：不能投影整个 activity；只有一个音频焦点；没有并发用户；外屏没有直接触摸事件，需要单独的注入流。",
-          "仪表/后排屏如果只显示信息，也可以走元数据（CarVendorExtensionManager / VNS 经 CAN）而不是整块画面。"
+          "仪表/后排屏如果只显示信息，也可以走元数据（CarVendorExtensionManager / VNS 经 CAN）而不是整块画面。",
+          "车机落点：仪表屏、后排屏上用 Presentation 只适合「展示」；要做整 activity 投屏或后排独立触摸，就得换虚拟屏/多用户方案，不能硬套 Presentation。"
         ],
         "u": "https://source.android.com/docs/automotive/displays?hl=zh-cn"
       }

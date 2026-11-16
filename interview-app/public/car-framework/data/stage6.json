@@ -543,11 +543,12 @@
         "goal": "学完你能根据产品需求判断该走哪条路线；能说出三者的自由度与技术成本差异；知道为什么「先做分屏再改自由窗口」几乎等于重做。"
       },
       "official": {
-        "t": "三种多窗口形态与设备开关",
+        "t": "车机多窗口的三种形态与设备开关",
         "p": [
           "AOSP 把多窗口分成三种：Freeform（可自由缩放、可多于两个窗口）、Split screen（默认形态，两块）、Picture-in-picture。",
           "Android 7.0 起默认开启；要关掉得在 config.xml 把 config_supportsMultiWindow 设为 false。",
-          "低内存设备（ActivityManager.isLowRam 为 true）默认禁用多窗口，并且会忽略 config_supportsMultiWindow 的值。"
+          "低内存设备（ActivityManager.isLowRam 为 true）默认禁用多窗口，并且会忽略 config_supportsMultiWindow 的值。",
+          "车机落点：中控「导航 + 音乐并排」就是 split-screen；入门座舱常被判定为 low-RAM，多窗口打不开先查这个标志，而不是先怀疑自己代码。"
         ],
         "u": "https://source.android.com/docs/core/display/multi-window"
       }
@@ -814,10 +815,11 @@
         "goal": "学完你能画出 PIP 的完整链路：应用请求 → ATMS 校验与切换 → 窗口组织者摆位；能判断「没反应」是应用侧、系统服务侧还是组织者侧的问题。"
       },
       "official": {
-        "t": "PiP 的系统前提",
+        "t": "PiP 的系统前提（倒车影像/视频小窗）",
         "p": [
           "PiP 不是只靠窗口代码就能开：设备必须声明 PackageManager#FEATURE_PICTURE_IN_PICTURE 这个系统 feature。",
-          "官方定位是「面向 Android TV，其他设备类型也可以支持」，所以车机上要自己确认 SystemUI 与窗口容器都接住了。"
+          "官方定位是「面向 Android TV，其他设备类型也可以支持」，车机需要自己确认 SystemUI 与窗口容器都接住了。",
+          "车机落点：车机上的视频/倒车小窗走的就是 PiP；feature 没声明时 enterPictureInPictureMode 会直接失败，别在 Activity 里白调。"
         ],
         "u": "https://source.android.com/docs/core/display/multi-window"
       }
@@ -2923,7 +2925,8 @@
         "p": [
           "官方描述：分屏把 System UI 从屏幕中间分开（竖屏竖切、横屏横切），用户拖分隔线改比例。",
           "开启分屏之后，厂商才可以选择再启用 freeform 或 PiP；它们是叠加项，不是替代项。",
-          "Android 8.0 起，按 Home 时会把 launcher 压缩显示，而不是直接退出分屏。"
+          "Android 8.0 起，按 Home 时会把 launcher 压缩显示，而不是直接退出分屏。",
+          "车机落点：车机分屏的左右/上下方向跟屏幕方向绑定，WMS 只接最终 bounds，产品说的「三七分」是 SystemUI 手势的结果。"
         ],
         "u": "https://source.android.com/docs/core/display/multi-window"
       }
@@ -4077,7 +4080,8 @@
         "t": "分隔线归 System UI 管",
         "p": [
           "分屏的分隔线位置与拖动由 System UI 侧（DividerView）负责，窗口管理器只接受最终 bounds。",
-          "官方对分屏的定义是「沿中间切分、拖分隔线改比例」，所以比例不是 WMS 算出来的产品参数，而是 SystemUI 手势结果。"
+          "官方对分屏的定义是「沿中间切分、拖分隔线改比例」，比例不是 WMS 算出来的产品参数。",
+          "车机落点：车机上「拖动分割线后比例丢了/跳回一半」，先去查 SystemUI 的 DividerView，而不是改 WMS 的 bounds 计算。"
         ],
         "u": "https://source.android.com/docs/core/display/multi-window"
       }
@@ -5935,11 +5939,12 @@
         "goal": "学完你能说清自由窗口的基本概念与开启条件；能判断设备是否支持；知道它与分屏、PIP 在窗口模式上的区别。"
       },
       "official": {
-        "t": "Freeform 的开启条件（设备侧）",
+        "t": "Freeform 的开启条件（车载桌面卡片）",
         "p": [
           "必须同时打开 config_supportsMultiWindow 和 config_freeformWindowManagement。",
           "后者两种写法：config.xml 里加 <feature name=\"android.software.freeform_window_management\" />，或在 device makefile 里 PRODUCT_COPY_FILES 拷贝同名权限 XML 到 /system/etc/permissions。",
-          "满足 freeform 是 desktop windowing（Android 16）的前置条件。"
+          "满足 freeform 是 desktop windowing（Android 16）的前置条件。",
+          "车机落点：车载桌面的可拖拽卡片窗口必须有这个权限 XML，否则 addWindow 会被 WindowManager 以权限不足拒掉。"
         ],
         "u": "https://source.android.com/docs/core/display/multi-window"
       }
@@ -8325,15 +8330,6 @@
           "焦点管理"
         ],
         "goal": "学完你能设计多卡片的管理策略：层级、焦点、性能、持久化；能判断「卡片多了就卡」是层级计算还是绘制问题；知道什么时候该合并成一个窗口。"
-      },
-      "official": {
-        "t": "桌面化多窗口（Android 16）的开关与上限",
-        "p": [
-          "顶层开关是 config_isDesktopModeSupported：不打开，其他 desktop 相关 config 全部被忽略。",
-          "config_canInternalDisplayHostDesktops 决定内屏能否承载桌面；System UI 需要至少 600dp 宽。",
-          "任务数与虚拟桌面数可配：config_maxDesktopWindowingActiveTasks、config_maxDesktopWindowingDesks，0 表示不限制。"
-        ],
-        "u": "https://source.android.com/docs/core/display/multi-window"
       }
     },
     {

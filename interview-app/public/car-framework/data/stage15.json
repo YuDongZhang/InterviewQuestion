@@ -3849,6 +3849,17 @@
           "MediaRouter"
         ],
         "goal": "能写出一份可用的 Presentation（含显示信息获取与生命周期处理）；能用 setLaunchDisplayId 把 Activity 启动到指定屏并说清必须加的两个 Fla"
+      },
+      "official": {
+        "t": "乘员区（Occupant Zone）与多屏通信",
+        "p": [
+          "乘员区的概念是把一个用户映射到一组显示屏：每个乘员区必有一块 DISPLAY_TYPE_MAIN 屏，还可以带仪表屏；每个乘员区分配一个 Android 用户，账号和应用各自独立。",
+          "Multi-Display Communications API 只支持单 SoC；只用于「同一包名应用」在「不同可见用户」之间通信，且连接是单向的（要双向必须两边各自请求）。",
+          "两个服务默认关闭，设备支持多屏时必须在 config_allowed_optional_car_features 里叠加 car_occupant_connection_service 与 car_remote_device_service。",
+          "排查命令：adb shell dumpsys car_service --services CarRemoteDeviceService，以及 --services CarOccupantConnectionService / CarFeatureController。",
+          "车机落点：后排乘客用的 App 与中控是「两个用户、两块屏」，不是同一个进程里的两个 Activity——这决定了你该用 Comms API 还是普通 Binder。"
+        ],
+        "u": "https://source.android.google.cn/docs/automotive/displays/multi-display-comms-api?hl=zh-cn"
       }
     },
     {
