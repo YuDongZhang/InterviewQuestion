@@ -71,6 +71,11 @@
   .bar { flex: 1 1 160px; height: 5px; background: #1a212c; border-radius: 999px; overflow: hidden; min-width: 140px; }
   .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--purple)); }
   .tick { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: #66748a; }
+  .probe { margin-top: 8px; font-size: 11px; }
+  .probe summary { cursor: pointer; color: #7dd3fc; user-select: none; }
+  .probe.now summary { color: #fde047; }
+  .probe pre { margin-top: 6px; background: #05080d; border: 1px solid #223040; color: #a9bdd2; padding: 8px 10px; border-radius: 8px; font-family: ui-monospace,Menlo,Consolas,monospace; font-size: 10px; line-height: 1.55; white-space: pre-wrap; max-height: 170px; overflow: auto; }
+  .probe-note { color: #6f7d92; font-size: 10px; margin-top: 4px; line-height: 1.5; }
 
   /* 嵌入模式：给课站 iframe 用，去掉侧栏与顶栏 */
   body.embed { background: #0d1017; }
@@ -118,6 +123,11 @@
       <div class="cap" id="cap"></div>
       <div class="chips" id="chips"></div>
       <div class="code" id="code"></div>
+      <details class="probe" id="probe" style="display:none">
+        <summary id="probeSum"></summary>
+        <pre id="probePre"></pre>
+        <div class="probe-note" id="probeNote"></div>
+      </details>
       <div class="ctl">
         <div class="btn primary" id="btnPlay">❚❚ 暂停</div>
         <div class="btn" id="btnReplay">↺ 重播</div>
@@ -131,6 +141,7 @@
 </div>
 
 <script src="wm-scenes.js"></script>
+<script src="probes.js"></script>
 <script>
 (function () {
   var SC = window.WM_SCENES;
@@ -147,6 +158,10 @@
     code: document.getElementById('code'),
     bar: document.getElementById('barFill'),
     tick: document.getElementById('tick'),
+    probe: document.getElementById('probe'),
+    probeSum: document.getElementById('probeSum'),
+    probePre: document.getElementById('probePre'),
+    probeNote: document.getElementById('probeNote'),
     list: document.getElementById('list'),
     sel: document.getElementById('sel'),
   };
@@ -270,6 +285,19 @@
 
     el.bar.style.width = (time / T * 100) + '%';
     el.tick.textContent = time.toFixed(1) + 's / ' + T.toFixed(1) + 's';
+
+    var pr = window.PROBES && window.PROBES[s.id];
+    if (pr) {
+      el.probe.style.display = 'block';
+      el.probeSum.textContent = '真机输出样例 · ' + pr.c + '（对应第 ' + (pr.s + 1) + ' 步）';
+      el.probePre.textContent = '$ ' + pr.c + '\n' + pr.o.join('\n');
+      el.probeNote.textContent = pr.n;
+      el.probe.open = ph === pr.s;
+      el.probe.classList.toggle('now', ph === pr.s);
+    } else {
+      el.probe.style.display = 'none';
+    }
+
     Array.prototype.forEach.call(el.list.children, function (c, i) { c.classList.toggle('on', i === idx); });
   }
 

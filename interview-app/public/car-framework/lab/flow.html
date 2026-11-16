@@ -61,6 +61,12 @@
   .bar { flex: 1 1 140px; height: 5px; background: #1a212c; border-radius: 999px; overflow: hidden; min-width: 110px; }
   .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#3b82f6,#a855f7); transition: width .25s; }
 
+  .probe { margin-top: 8px; font-size: 11px; }
+  .probe summary { cursor: pointer; color: #7dd3fc; user-select: none; }
+  .probe.now summary { color: #fde047; }
+  .probe pre { margin-top: 6px; background: #05080d; border: 1px solid #223040; color: #a9bdd2; padding: 8px 10px; border-radius: 8px; font-family: ui-monospace,Menlo,Consolas,monospace; font-size: 10px; line-height: 1.55; white-space: pre-wrap; max-height: 180px; overflow: auto; }
+  .probe-note { color: #6f7d92; font-size: 10px; margin-top: 4px; line-height: 1.5; }
+
   body.embed .top { display: none; }
   body.embed .list { display: none; }
   body.embed .layout { min-height: 0; }
@@ -109,6 +115,11 @@
       <div class="chips" id="kls"></div>
       <div class="hint">代码里出现的方法：</div>
       <div class="chips" id="mth"></div>
+      <details class="probe" id="probe" style="display:none">
+        <summary id="probeSum"></summary>
+        <pre id="probePre"></pre>
+        <div class="probe-note" id="probeNote"></div>
+      </details>
       <div class="ctl">
         <div class="btn" id="prev">← 上一步</div>
         <div class="btn primary" id="play">❚❚ 暂停</div>
@@ -122,6 +133,7 @@
 </div>
 
 <script src="flow-scenes.js"></script>
+<script src="probes.js"></script>
 <script>
 (function () {
   var S = window.FLOW_SCENES;
@@ -143,6 +155,10 @@
     mth: document.getElementById('mth'),
     fill: document.getElementById('fill'),
     pos: document.getElementById('pos'),
+    probe: document.getElementById('probe'),
+    probeSum: document.getElementById('probeSum'),
+    probePre: document.getElementById('probePre'),
+    probeNote: document.getElementById('probeNote'),
     list: document.getElementById('list'),
     sel: document.getElementById('sel'),
     count: document.getElementById('count'),
@@ -279,6 +295,20 @@
 
     el.fill.style.width = ((step + (playing ? Math.min(1, tIn / (TRAVEL + HOLD)) : 0)) / scene.s.length * 100) + '%';
     el.pos.textContent = (step + 1) + '/' + scene.s.length;
+
+    // 真机输出样例：只在对应步骤自动展开，其余步骤折叠可点
+    var pr = window.PROBES && window.PROBES[scene.i];
+    if (pr) {
+      el.probe.style.display = 'block';
+      el.probeSum.textContent = '真机输出样例 · ' + pr.c + '（对应第 ' + (pr.s + 1) + ' 步）';
+      el.probePre.textContent = '$ ' + pr.c + '\n' + pr.o.join('\n');
+      el.probeNote.textContent = pr.n;
+      el.probe.open = step === pr.s;
+      el.probe.classList.toggle('now', step === pr.s);
+    } else {
+      el.probe.style.display = 'none';
+    }
+
     Array.prototype.forEach.call(el.list.children, function (c, i) {
       c.classList.toggle('on', ids[i] === scene.i);
     });
@@ -316,6 +346,7 @@
   if (q.get('embed') !== null) document.body.classList.add('embed');
   var want = q.get('id');
   go(S[want] ? want : ids[0], 0);
+  if (q.get('step') !== null) { step = Math.max(0, Math.min(scene.s.length - 1, (parseInt(q.get('step'), 10) || 1) - 1)); render(); }
   if (q.get('t') !== null) { playing = false; el.play.textContent = '▶ 播放'; }
 
   document.getElementById('prev').onclick = function () { step = Math.max(0, step - 1); tIn = 0; render(); };
