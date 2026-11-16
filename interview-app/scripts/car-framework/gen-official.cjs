@@ -14,6 +14,7 @@ const SFWM = 'https://source.android.google.cn/docs/core/graphics/surfaceflinger
 const AUTO = 'https://source.android.com/docs/automotive/displays?hl=zh-cn';
 const COMMS = 'https://source.android.google.cn/docs/automotive/displays/multi-display-comms-api?hl=zh-cn';
 const DUMP = 'https://developer.android.com/tools/dumpsys?hl=zh-cn';
+const ROUTE = 'https://source.android.google.cn/docs/core/display/multi_display/input-routing?hl=zh-cn';
 
 const OFFICIAL = {
   's6-01': {
@@ -74,8 +75,19 @@ const OFFICIAL = {
     ],
     u: AUTO,
   },
-  's15-14': {
-    t: '乘员区（Occupant Zone）与多屏通信',
+  's7-03': {
+    t: '后排屏触摸：靠端口关联，不是靠注入流',
+    p: [
+      'Android 9 及更低版本根本做不到「点哪块屏、事件进哪块屏」——屏幕和输入设备之间没有关联机制，多屏一套输入就会串。',
+      'Android 10 起按「物理端口」关联：屏幕端口号与输入设备端口号在 /vendor/etc/input-port-associations.xml 里配对，例如 <port display="0" input="usb-xhci-hcd.0.auto-1.1/input0" />。',
+      '这套关联只对触摸屏生效；如果配了输入设备但那块屏当前不存在，该输入设备会被禁用，直到屏幕出现为止。映射存在 InputReaderConfiguration，最终落到 TouchInputMapper.mViewport。',
+      '动态插拔的多屏官方尚未启用动态关联，可用「虚拟输入设备 + 路由信息」绕过；内核侧不需要改动，端口靠 EVIOCGPHYS ioctl 读。',
+      '排查三件套：adb shell dumpsys input（Event Hub 的 location 是输入端口）、adb shell dumpsys display（DisplayDeviceInfo 的 address 是屏幕端口）、adb shell dumpsys SurfaceFlinger --display-id。',
+      '车机落点：后排屏「能显示但摸不到/摸到中控上」，先查 input-port-associations.xml 有没有这一对；再和 Presentation 的限制区分开——那个是「对话框式外屏本来就没有触摸事件」。',
+    ],
+    u: ROUTE,
+  },
+  's15-14': {    t: '乘员区（Occupant Zone）与多屏通信',
     p: [
       '乘员区的概念是把一个用户映射到一组显示屏：每个乘员区必有一块 DISPLAY_TYPE_MAIN 屏，还可以带仪表屏；每个乘员区分配一个 Android 用户，账号和应用各自独立。',
       'Multi-Display Communications API 只支持单 SoC；只用于「同一包名应用」在「不同可见用户」之间通信，且连接是单向的（要双向必须两边各自请求）。',

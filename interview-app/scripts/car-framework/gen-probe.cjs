@@ -57,6 +57,18 @@ const SAMPLES = [
     ],
   },
   {
+    re: /dumpsys\s+surfaceflinger\s+--display-id/i,
+    cmd: 'adb shell dumpsys SurfaceFlinger --display-id',
+    keys: ['display', '屏幕', '多屏', '端口', 'displayid'],
+    out: [
+      'Display 0',
+      '  DisplayDeviceInfo: 1920x1080  port=0  # port 与 input-port-associations.xml 里的 display 值对应',
+      'Display 2',
+      '  DisplayDeviceInfo: 1280x720  port=2',
+      '  # 屏幕端口对不上输入端口，摸后排屏就会打到中控上',
+    ],
+  },
+  {
     re: /dumpsys\s+surfaceflinger\s+--list/i,
     cmd: 'adb shell dumpsys SurfaceFlinger --list',
     keys: ['layer', '图层', 'surfaceflinger', '合成', '上屏', 'surface'],
