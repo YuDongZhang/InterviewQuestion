@@ -372,6 +372,18 @@
           "BluetoothAdapter"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | head -30",
+          "adb shell service list | grep -i bluetooth",
+          "adb shell settings get global bluetooth_on"
+        ],
+        "expect": [
+          "Bluetooth",
+          "bluetooth"
+        ],
+        "goal": "能分清经典蓝牙 / BLE / 车钥匙三种用法各跑在哪一层，能从 dumpsys 里看出适配器状态与已连设备。"
       }
     },
     {
@@ -635,6 +647,18 @@
           "BluetoothGatt"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"scan|advert\" | head",
+          "adb shell logcat -d -b events | grep -i bluetooth | tail -20",
+          "adb shell getprop | grep -i bluetooth"
+        ],
+        "expect": [
+          "scan",
+          "bluetooth"
+        ],
+        "goal": "能按 31 字节广播包逐段读出 Flags、UUID、Tx Power、厂商数据，知道哪段是广播、哪段是扫描响应。"
       }
     },
     {
@@ -902,6 +926,17 @@
           "BluetoothManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"scan|interval|window\" | head",
+          "adb shell logcat -d -s bt_btif bt_stack | tail -30"
+        ],
+        "expect": [
+          "scan",
+          "bt"
+        ],
+        "goal": "能算清 interval 与 window 的占空比，解释为什么 window 小于 interval 会漏包、为什么扫描越密越费电。"
       }
     },
     {
@@ -1165,6 +1200,17 @@
           "BluetoothDevice"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"BluetoothLeScanner|ScanCallback|onScanResult\" | tail -20",
+          "adb shell dumpsys bluetooth_manager | grep -i scan | head"
+        ],
+        "expect": [
+          "Scan",
+          "Bluetooth"
+        ],
+        "goal": "能逐行读懂 DeviceScanActivity：谁注册回调、谁过滤重复设备、扫描什么时候停。"
       }
     },
     {
@@ -1432,6 +1478,18 @@
           "AdapterService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|connected\" | head",
+          "adb shell logcat -d | grep -iE \"BluetoothGatt|connectGatt\" | tail -20",
+          "adb shell dumpsys bluetooth_manager | grep -iE \"mtu|phy\" | head"
+        ],
+        "expect": [
+          "GATT",
+          "connect"
+        ],
+        "goal": "能说清 connectGatt 的 autoConnect、PHY、transport 三个参数各改变什么，连接失败先查哪一项。"
       }
     },
     {
@@ -1695,6 +1753,18 @@
           "BluetoothLeScanner"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"bond|auto|whitelist\" | head",
+          "adb shell settings get secure bluetooth_address",
+          "adb shell logcat -d | grep -iE \"auto.connect|reconnect\" | tail -20"
+        ],
+        "expect": [
+          "bond",
+          "bluetooth"
+        ],
+        "goal": "能解释白名单直连与定向广播的区别，知道自动回连失败时先看 bond 记录还是先看扫描策略。"
       }
     },
     {
@@ -1958,6 +2028,17 @@
           "BluetoothLeScanner"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"onConnectionStateChange|onServicesDiscovered|onCharacteristic\" | tail -30",
+          "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|client\" | head"
+        ],
+        "expect": [
+          "onConnectionStateChange",
+          "GATT"
+        ],
+        "goal": "能按连接期顺序讲出 BluetoothGatt 五个回调分别在什么时候触发，以及哪个回调里不能做耗时操作。"
       }
     },
     {
@@ -2226,6 +2307,17 @@
           "BluetoothLeScanner"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"service|characteristic|descriptor\" | head -20",
+          "adb shell logcat -d | grep -iE \"discoverServices|UUID\" | tail -20"
+        ],
+        "expect": [
+          "service",
+          "UUID"
+        ],
+        "goal": "能讲清 Service / Characteristic / Descriptor / 权限四层，知道读、写、通知各需要哪一层属性配合。"
       }
     },
     {
@@ -2491,6 +2583,17 @@
           "BluetoothLeScanner"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"discoverServices|ATT|Read By Type\" | tail -20",
+          "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|service\" | head"
+        ],
+        "expect": [
+          "discover",
+          "service"
+        ],
+        "goal": "能说出 discoverServices 背后那串 ATT 请求（Read By Group Type / Find By Type Value）分别干什么。"
       }
     },
     {
@@ -2758,6 +2861,17 @@
           "AdapterService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"bond|pair|MITM\" | head",
+          "adb shell settings get global bluetooth_on"
+        ],
+        "expect": [
+          "bond",
+          "pair"
+        ],
+        "goal": "能区分 Just Works、Passkey、MITM 三种配对的安全强度，知道车钥匙场景为什么必须上 MITM。"
       }
     },
     {
@@ -3022,6 +3136,17 @@
           "BluetoothManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"bond|LTK|key\" | head",
+          "adb shell ls -l /data/misc/bluetooth/ 2>&1 | head"
+        ],
+        "expect": [
+          "bond",
+          "bluetooth"
+        ],
+        "goal": "能说清 LTK 从配对阶段怎么生成、存在哪个文件、重连时怎么用，以及换车机后为什么要重新配对。"
       }
     },
     {
@@ -3289,6 +3414,17 @@
           "AdapterService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"MTU|requestMtu\" | tail -20",
+          "adb shell dumpsys bluetooth_manager | grep -i mtu | head"
+        ],
+        "expect": [
+          "MTU",
+          "mtu"
+        ],
+        "goal": "能解释默认 23 字节 MTU 为什么只剩 20 字节可写，MTU 协商失败时怎么退化。"
       }
     },
     {
@@ -3553,6 +3689,17 @@
           "AdapterService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"connection interval|latency|timeout\" | tail -20",
+          "adb shell dumpsys bluetooth_manager | grep -iE \"interval|latency\" | head"
+        ],
+        "expect": [
+          "interval",
+          "latency"
+        ],
+        "goal": "能用 interval / latency / timeout 三个数算出有效上报周期与断连判定时间，解释 latency 换功耗的代价。"
       }
     },
     {
@@ -3812,6 +3959,17 @@
           "BluetoothLeScanner"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"requestConnectionPriority|requestMtu|onMtuChanged\" | tail -20",
+          "adb shell dumpsys bluetooth_manager | grep -iE \"mtu|priority\" | head"
+        ],
+        "expect": [
+          "requestMtu",
+          "priority"
+        ],
+        "goal": "能把 MTU 与连接参数的请求 API 落到代码里，知道请求是「协商」而不是「命令」，失败要按原值继续跑。"
       }
     },
     {
@@ -4079,6 +4237,17 @@
           "BluetoothGattServer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | grep -iE \"server|advertis|GATT\" | head",
+          "adb shell logcat -d | grep -iE \"BluetoothGattServer|onCharacteristicWriteRequest\" | tail -20"
+        ],
+        "expect": [
+          "Server",
+          "GATT"
+        ],
+        "goal": "能把车机做成 GATT Server：谁开服务、谁发广播、写请求进来后怎么回响应。"
       }
     },
     {
@@ -4355,6 +4524,17 @@
           "AdapterService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"ScanCallback|connectGatt|writeCharacteristic|setCharacteristicNotification\" | tail -30",
+          "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|connected\" | head"
+        ],
+        "expect": [
+          "writeCharacteristic",
+          "GATT"
+        ],
+        "goal": "能从扫描一路讲到写特征值控制车端，知道哪一步该开通知、哪一步必须等描述符写完。"
       }
     },
     {
@@ -4625,6 +4805,18 @@
           "BluetoothLeScanner"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys bluetooth_manager | head -40",
+          "adb shell service list | grep -iE \"bluetooth|bt\"",
+          "adb shell logcat -d -b events | grep -i bluetooth | tail -20"
+        ],
+        "expect": [
+          "bluetooth",
+          "Bluetooth"
+        ],
+        "goal": "能按 HCI → L2CAP → ATT → GATT 四层说清每层管什么，知道抓包看到的是哪一层。"
       }
     },
     {
@@ -4888,6 +5080,18 @@
           "BluetoothLeScanner"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -l /data/misc/bluetooth/logs/ 2>&1 | head",
+          "adb pull /data/misc/bluetooth/logs/btsnoop_hci.log .",
+          "adb shell dumpsys bluetooth_manager | grep -i snoop"
+        ],
+        "expect": [
+          "btsnoop",
+          "bluetooth"
+        ],
+        "goal": "能用 btsnoop 日志定位一次完整会话：谁先发、哪条命令超时、重传发生在哪一段。"
       }
     }
   ]

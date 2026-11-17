@@ -96550,6 +96550,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | head -30",
+              "adb shell service list | grep -i bluetooth",
+              "adb shell settings get global bluetooth_on"
+            ],
+            "expect": [
+              "Bluetooth",
+              "bluetooth"
+            ],
+            "goal": "能分清经典蓝牙 / BLE / 车钥匙三种用法各跑在哪一层，能从 dumpsys 里看出适配器状态与已连设备。"
+          },
           "flow": [
             "确认对面是 BLE 还是经典蓝牙",
             "确认是否需要建立连接",
@@ -96851,6 +96863,18 @@
               "BluetoothGatt"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"scan|advert\" | head",
+              "adb shell logcat -d -b events | grep -i bluetooth | tail -20",
+              "adb shell getprop | grep -i bluetooth"
+            ],
+            "expect": [
+              "scan",
+              "bluetooth"
+            ],
+            "goal": "能按 31 字节广播包逐段读出 Flags、UUID、Tx Power、厂商数据，知道哪段是广播、哪段是扫描响应。"
           },
           "flow": [
             "先认出 PDU 类型",
@@ -97163,6 +97187,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"scan|interval|window\" | head",
+              "adb shell logcat -d -s bt_btif bt_stack | tail -30"
+            ],
+            "expect": [
+              "scan",
+              "bt"
+            ],
+            "goal": "能算清 interval 与 window 的占空比，解释为什么 window 小于 interval 会漏包、为什么扫描越密越费电。"
+          },
           "flow": [
             "先确认设备到底在发什么",
             "选扫描模式",
@@ -97469,6 +97504,17 @@
               "BluetoothDevice"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"BluetoothLeScanner|ScanCallback|onScanResult\" | tail -20",
+              "adb shell dumpsys bluetooth_manager | grep -i scan | head"
+            ],
+            "expect": [
+              "Scan",
+              "Bluetooth"
+            ],
+            "goal": "能逐行读懂 DeviceScanActivity：谁注册回调、谁过滤重复设备、扫描什么时候停。"
           },
           "flow": [
             "启动时做三道门禁检查",
@@ -97781,6 +97827,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|connected\" | head",
+              "adb shell logcat -d | grep -iE \"BluetoothGatt|connectGatt\" | tail -20",
+              "adb shell dumpsys bluetooth_manager | grep -iE \"mtu|phy\" | head"
+            ],
+            "expect": [
+              "GATT",
+              "connect"
+            ],
+            "goal": "能说清 connectGatt 的 autoConnect、PHY、transport 三个参数各改变什么，连接失败先查哪一项。"
+          },
           "flow": [
             "先判断该用 autoConnect true 还是 false",
             "在回调里严格按 status 分流",
@@ -98088,6 +98146,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"bond|auto|whitelist\" | head",
+              "adb shell settings get secure bluetooth_address",
+              "adb shell logcat -d | grep -iE \"auto.connect|reconnect\" | tail -20"
+            ],
+            "expect": [
+              "bond",
+              "bluetooth"
+            ],
+            "goal": "能解释白名单直连与定向广播的区别，知道自动回连失败时先看 bond 记录还是先看扫描策略。"
+          },
           "flow": [
             "为每个设备维护一个显式状态机",
             "意外断开时先 close 再退避",
@@ -98389,6 +98459,17 @@
               "BluetoothLeScanner"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"onConnectionStateChange|onServicesDiscovered|onCharacteristic\" | tail -30",
+              "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|client\" | head"
+            ],
+            "expect": [
+              "onConnectionStateChange",
+              "GATT"
+            ],
+            "goal": "能按连接期顺序讲出 BluetoothGatt 五个回调分别在什么时候触发，以及哪个回调里不能做耗时操作。"
           },
           "flow": [
             "先把五个回调全部实现并打日志",
@@ -98697,6 +98778,17 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"service|characteristic|descriptor\" | head -20",
+              "adb shell logcat -d | grep -iE \"discoverServices|UUID\" | tail -20"
+            ],
+            "expect": [
+              "service",
+              "UUID"
+            ],
+            "goal": "能讲清 Service / Characteristic / Descriptor / 权限四层，知道读、写、通知各需要哪一层属性配合。"
+          },
           "flow": [
             "先用 nRF Connect 把服务表完整导出来",
             "按 properties 设计交互方式",
@@ -99000,6 +99092,17 @@
               "BluetoothLeScanner"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"discoverServices|ATT|Read By Type\" | tail -20",
+              "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|service\" | head"
+            ],
+            "expect": [
+              "discover",
+              "service"
+            ],
+            "goal": "能说出 discoverServices 背后那串 ATT 请求（Read By Group Type / Find By Type Value）分别干什么。"
           },
           "flow": [
             "先抓一次包，数清请求条数",
@@ -99306,6 +99409,17 @@
               "AdapterService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"bond|pair|MITM\" | head",
+              "adb shell settings get global bluetooth_on"
+            ],
+            "expect": [
+              "bond",
+              "pair"
+            ],
+            "goal": "能区分 Just Works、Passkey、MITM 三种配对的安全强度，知道车钥匙场景为什么必须上 MITM。"
           },
           "flow": [
             "先确认双方支持的能力矩阵",
@@ -99614,6 +99728,17 @@
               "BluetoothManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"bond|LTK|key\" | head",
+              "adb shell ls -l /data/misc/bluetooth/ 2>&1 | head"
+            ],
+            "expect": [
+              "bond",
+              "bluetooth"
+            ],
+            "goal": "能说清 LTK 从配对阶段怎么生成、存在哪个文件、重连时怎么用，以及换车机后为什么要重新配对。"
           },
           "flow": [
             "配对后确认 bondState 变成了 BOND_BONDED",
@@ -99926,6 +100051,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"MTU|requestMtu\" | tail -20",
+              "adb shell dumpsys bluetooth_manager | grep -i mtu | head"
+            ],
+            "expect": [
+              "MTU",
+              "mtu"
+            ],
+            "goal": "能解释默认 23 字节 MTU 为什么只剩 20 字节可写，MTU 协商失败时怎么退化。"
+          },
           "flow": [
             "连上并发现服务后，第一件事就是协商 MTU",
             "在 onMtuChanged 里按返回的 mtu 计算分片大小",
@@ -100234,6 +100370,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"connection interval|latency|timeout\" | tail -20",
+              "adb shell dumpsys bluetooth_manager | grep -iE \"interval|latency\" | head"
+            ],
+            "expect": [
+              "interval",
+              "latency"
+            ],
+            "goal": "能用 interval / latency / timeout 三个数算出有效上报周期与断连判定时间，解释 latency 换功耗的代价。"
+          },
           "flow": [
             "先量出当前的真实延迟",
             "按延迟目标反推参数",
@@ -100536,6 +100683,17 @@
               "BluetoothLeScanner"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"requestConnectionPriority|requestMtu|onMtuChanged\" | tail -20",
+              "adb shell dumpsys bluetooth_manager | grep -iE \"mtu|priority\" | head"
+            ],
+            "expect": [
+              "requestMtu",
+              "priority"
+            ],
+            "goal": "能把 MTU 与连接参数的请求 API 落到代码里，知道请求是「协商」而不是「命令」，失败要按原值继续跑。"
           },
           "flow": [
             "把三个请求都包进操作队列",
@@ -100842,6 +101000,17 @@
               "BluetoothGattServer"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | grep -iE \"server|advertis|GATT\" | head",
+              "adb shell logcat -d | grep -iE \"BluetoothGattServer|onCharacteristicWriteRequest\" | tail -20"
+            ],
+            "expect": [
+              "Server",
+              "GATT"
+            ],
+            "goal": "能把车机做成 GATT Server：谁开服务、谁发广播、写请求进来后怎么回响应。"
           },
           "flow": [
             "打开 GattServer 并注册服务",
@@ -101163,6 +101332,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"ScanCallback|connectGatt|writeCharacteristic|setCharacteristicNotification\" | tail -30",
+              "adb shell dumpsys bluetooth_manager | grep -iE \"GATT|connected\" | head"
+            ],
+            "expect": [
+              "writeCharacteristic",
+              "GATT"
+            ],
+            "goal": "能从扫描一路讲到写特征值控制车端，知道哪一步该开通知、哪一步必须等描述符写完。"
+          },
           "flow": [
             "立状态机骨架，只允许一个阶段在跑",
             "扫描阶段：带过滤 + 超时 + 去重",
@@ -101478,6 +101658,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys bluetooth_manager | head -40",
+              "adb shell service list | grep -iE \"bluetooth|bt\"",
+              "adb shell logcat -d -b events | grep -i bluetooth | tail -20"
+            ],
+            "expect": [
+              "bluetooth",
+              "Bluetooth"
+            ],
+            "goal": "能按 HCI → L2CAP → ATT → GATT 四层说清每层管什么，知道抓包看到的是哪一层。"
+          },
           "flow": [
             "先认 H4 类型字节",
             "ACL 包先读 5 字节头",
@@ -101784,6 +101976,18 @@
               "BluetoothLeScanner"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell ls -l /data/misc/bluetooth/logs/ 2>&1 | head",
+              "adb pull /data/misc/bluetooth/logs/btsnoop_hci.log .",
+              "adb shell dumpsys bluetooth_manager | grep -i snoop"
+            ],
+            "expect": [
+              "btsnoop",
+              "bluetooth"
+            ],
+            "goal": "能用 btsnoop 日志定位一次完整会话：谁先发、哪条命令超时、重传发生在哪一段。"
           },
           "flow": [
             "先解析文件头确认格式",
@@ -102248,6 +102452,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger --list | head -20",
+              "adb shell dumpsys window windows | grep -iE \"Surface|mSurface\" | head",
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"Layer|Buffer\" | head"
+            ],
+            "expect": [
+              "Surface",
+              "Layer"
+            ],
+            "goal": "能说清 Surface 是「一块被合成器管理的缓冲句柄」，不是画布本身；能指出它在 SF 里对应哪个 Layer。"
+          },
           "flow": [
             "先确认 Surface 的来源",
             "确认谁在画、画在哪个线程",
@@ -102556,6 +102772,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger --list | grep -i surfaceview | head",
+              "adb shell dumpsys window windows | grep -A8 \"SurfaceView\" | head -20"
+            ],
+            "expect": [
+              "SurfaceView",
+              "Surface"
+            ],
+            "goal": "能解释 SurfaceView 为什么要独立 Surface、双缓冲带来什么收益，以及「窗口分离」在动画/层级上的代价。"
+          },
           "flow": [
             "决定用 Canvas 还是 GL 渲染",
             "在 surfaceCreated 里启动渲染线程",
@@ -102859,6 +103086,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger --list | grep -i texture | head",
+              "adb shell dumpsys gfxinfo com.android.systemui | head -20"
+            ],
+            "expect": [
+              "Texture",
+              "gfxinfo"
+            ],
+            "goal": "能讲清 TextureView 把画面变成 GL 纹理后的合成路径，知道它为什么会多一次拷贝、什么时候值得。"
+          },
           "flow": [
             "先确认窗口开了硬件加速",
             "实现 SurfaceTextureListener 四个回调",
@@ -103161,6 +103399,17 @@
               "RenderThread"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys gfxinfo com.android.systemui framestats | head -30",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"surfaceview|texture\" | head"
+            ],
+            "expect": [
+              "FLAGS",
+              "gfxinfo"
+            ],
+            "goal": "能按「是否要 overlay、是否要动画、是否要圆角/裁剪」三条选出 SurfaceView 还是 TextureView，并说清 GLSurfaceView 的位置。"
           },
           "flow": [
             "先回答两个问题",
@@ -103472,6 +103721,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell ps -A | grep surfaceflinger",
+              "adb shell getprop init.svc.surfaceflinger",
+              "adb shell logcat -d -b events | grep -i surfaceflinger | tail -10"
+            ],
+            "expect": [
+              "surfaceflinger",
+              "running"
+            ],
+            "goal": "能从 init.rc 里的 service 定义讲到 onFirstRef，说清 SF 为什么在 system_server 之前就要起来。"
+          },
           "flow": [
             "先看 init.rc 里的 service 定义",
             "看 logcat 里启动序列",
@@ -103774,6 +104035,18 @@
               "VirtualDisplay"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | head -50",
+              "adb shell dumpsys SurfaceFlinger --display-id",
+              "adb shell lshal | grep -i composer"
+            ],
+            "expect": [
+              "SurfaceFlinger",
+              "Display"
+            ],
+            "goal": "能数出 SurfaceFlinger::init 的五件事（HWC、RenderEngine、Scheduler、EventThread、Display 装配），并指出哪件失败会黑屏。"
           },
           "flow": [
             "先确认 RenderEngine 创建成功",
@@ -104088,6 +104361,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"refresh|invalidate\" | head",
+              "adb shell dumpsys SurfaceFlinger --latency | head -5"
+            ],
+            "expect": [
+              "refresh",
+              "SurfaceFlinger"
+            ],
+            "goal": "能区分 Refresh（有内容变了要重合成）与 Invalidate（显示参数变了要重算），知道两者最终都汇到一次 commit。"
+          },
           "flow": [
             "先看主循环是否在正常轮转",
             "区分「没消息」与「处理慢」",
@@ -104389,6 +104673,18 @@
               "Thread"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell lshal | grep -i composer",
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"hotplug|hwc\" | head",
+              "adb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId\" | head"
+            ],
+            "expect": [
+              "composer",
+              "Display"
+            ],
+            "goal": "能说出 HWC 三个回调（hotplug、vsync、refresh）各自触发 SF 的哪条路径。"
           },
           "flow": [
             "先确认回调到底有没有来",
@@ -104697,6 +104993,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys display | grep -iE \"refreshRate|DisplayDeviceInfo\" | head",
+              "adb shell dumpsys SurfaceFlinger --latency | head -10"
+            ],
+            "expect": [
+              "refreshRate",
+              "latency"
+            ],
+            "goal": "能算出 60Hz = 16.6ms、120Hz = 8.3ms，并解释黄油计划为什么把 App 与 SF 的节拍错开。"
+          },
           "flow": [
             "先确认屏幕刷新率",
             "算出帧预算并写进性能指标",
@@ -105004,6 +105311,17 @@
               "Choreographer"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"Scheduler|VSync\" | head -20",
+              "adb shell dumpsys SurfaceFlinger --latency | head -5"
+            ],
+            "expect": [
+              "Scheduler",
+              "VSync"
+            ],
+            "goal": "能按 initScheduler 的调用顺序讲出 VSync 源、连接、相位偏移分别在哪一步建立。"
           },
           "flow": [
             "先看 dumpsys 的 VSyncDispatch 段",
@@ -105318,6 +105636,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"connection|phase|EventThread\" | head -20",
+              "adb shell dumpsys SurfaceFlinger --latency | head -5"
+            ],
+            "expect": [
+              "EventThread",
+              "VSync"
+            ],
+            "goal": "能解释三个 Connection（app、sf、sf-vsync）为什么要设相位偏移，偏移设错会看到什么抖动。"
+          },
           "flow": [
             "先从 dumpsys 读出当前的相位数值",
             "理解「谁等谁」",
@@ -105620,6 +105949,17 @@
               "WindowManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"EventThread|DisplayEventReceiver\" | head",
+              "adb shell dumpsys SurfaceFlinger --latency | head -5"
+            ],
+            "expect": [
+              "EventThread",
+              "VSync"
+            ],
+            "goal": "能顺着 DisplayEventReceiver 的注册、请求、回调三步，说清 VSync 怎么从 SF 传到应用主线程。"
           },
           "flow": [
             "确认应用收到了 VSync",
@@ -105927,6 +106267,17 @@
               "Presentation"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger --latency",
+              "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20"
+            ],
+            "expect": [
+              "latency",
+              "FLAGS"
+            ],
+            "goal": "能把一次 VSync 到上屏拆成 App 绘制、queue、SF 合成、HWC 提交四段，并指出哪段超时会掉帧。"
           },
           "flow": [
             "先用 trace 定位卡在哪一阶段",
@@ -106570,6 +106921,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|mOverrideDisplayInfo\" | head -20",
+              "adb shell dumpsys SurfaceFlinger --display-id"
+            ],
+            "expect": [
+              "DisplayDeviceInfo",
+              "display"
+            ],
+            "goal": "能从 hotplug 事件讲到 DisplayDevice 创建、DisplayContent 装配，知道新屏接上后 WMS 与 SF 各做了什么。"
+          },
           "flow": [
             "先确认 hotplug 到了",
             "确认 DisplayDevice 被创建",
@@ -106878,6 +107240,17 @@
               "HWComposer"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger --list",
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"Layer|composition\" | head -20"
+            ],
+            "expect": [
+              "Layer",
+              "SurfaceFlinger"
+            ],
+            "goal": "能把图层 dump 存成文件逐层看：谁在上、谁被 HWC 直接合成、谁走了 GPU。"
           },
           "flow": [
             "先确认 HWC 的叠加能力上限",
@@ -107204,6 +107577,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media_projection | head -20",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"virtual|MediaProjection\" | head"
+            ],
+            "expect": [
+              "MediaProjection",
+              "virtual"
+            ],
+            "goal": "能讲清 MediaProjection 建立 VirtualDisplay 后，画面怎么变成一路视频流，权限弹窗为什么必须由用户点。"
+          },
           "flow": [
             "先申请屏幕捕获授权",
             "起前台 Service 并携带授权结果",
@@ -107524,6 +107908,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media.player | head -20",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"video|surface\" | head"
+            ],
+            "expect": [
+              "media",
+              "Surface"
+            ],
+            "goal": "能说清解码器输出 Surface 与显示 Surface 的关系，知道送错 Surface 会看到什么现象。"
+          },
           "flow": [
             "先确认码流格式",
             "把解码器绑到目标 Surface",
@@ -107840,6 +108235,17 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"fence|acquire|release\" | head -20",
+              "adb shell dumpsys SurfaceFlinger --latency | head -5"
+            ],
+            "expect": [
+              "fence",
+              "SurfaceFlinger"
+            ],
+            "goal": "能解释 Fence 把「所有权」和「使用权」分开的意义：没有 Fence 就得同步等 GPU 画完。"
+          },
           "flow": [
             "先分清你面对的是 owner 问题还是 usage 问题",
             "确认你的代码里有没有等待 fence",
@@ -108153,6 +108559,17 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"acquireFence|acquire\" | head",
+              "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20"
+            ],
+            "expect": [
+              "acquire",
+              "fence"
+            ],
+            "goal": "能说清 acquireFence 是生产者给的「画完了」凭证，SF 等到它才敢读这块 buffer。"
+          },
           "flow": [
             "先在应用侧确认 fence 产生时机",
             "在 SF 侧确认 fence 等待时长",
@@ -108462,6 +108879,17 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"releaseFence|release\" | head",
+              "adb shell dumpsys SurfaceFlinger --latency | head -5"
+            ],
+            "expect": [
+              "release",
+              "fence"
+            ],
+            "goal": "能说清 releaseFence 是消费者给的「用完了」凭证，以及它为什么常与显示刷新对齐。"
+          },
           "flow": [
             "先判断是哪一类层的 releaseFence 出问题",
             "确认回收链是否走完",
@@ -108770,6 +109198,18 @@
               "SurfaceFlinger"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell lshal | grep -i gralloc",
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"alloc|GraphicBuffer\" | head",
+              "adb shell dumpsys meminfo surfaceflinger | head -20"
+            ],
+            "expect": [
+              "gralloc",
+              "surfaceflinger"
+            ],
+            "goal": "能按应用 → GraphicBuffer → gralloc HAL → ion/dmabuf 讲清图形内存由谁分配、谁记账。"
           },
           "flow": [
             "先确认你要「分配」还是「访问」",
@@ -109096,6 +109536,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"GraphicBuffer|handle\" | head",
+              "adb shell dumpsys SurfaceFlinger --list | head -5"
+            ],
+            "expect": [
+              "GraphicBuffer",
+              "SurfaceFlinger"
+            ],
+            "goal": "能说清 GraphicBuffer 创建时的 usage 与跨进程共享时 native_handle_t 里传了什么。"
+          },
           "flow": [
             "先确认传输方向与进程",
             "用 flatten 序列化",
@@ -109404,6 +109855,18 @@
               "GrallocMapper"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell lshal | grep -iE \"allocator|mapper\"",
+              "adb shell dumpsys meminfo surfaceflinger | grep -iE \"GL|Graphic\" | head",
+              "adb shell dumpsys SurfaceFlinger | grep -iE \"free|alloc\" | head"
+            ],
+            "expect": [
+              "allocator",
+              "mapper"
+            ],
+            "goal": "能说清 GraphicBuffer 释放时 Allocator 与 Mapper 各自要做的事，知道「归还内存」和「断开连接」不是一回事。"
           },
           "flow": [
             "先确认 buffer 是谁分配的",

@@ -413,6 +413,18 @@
           "Fence"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list | head -20",
+          "adb shell dumpsys window windows | grep -iE \"Surface|mSurface\" | head",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"Layer|Buffer\" | head"
+        ],
+        "expect": [
+          "Surface",
+          "Layer"
+        ],
+        "goal": "能说清 Surface 是「一块被合成器管理的缓冲句柄」，不是画布本身；能指出它在 SF 里对应哪个 Layer。"
       }
     },
     {
@@ -677,6 +689,17 @@
           "SurfaceTexture"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list | grep -i surfaceview | head",
+          "adb shell dumpsys window windows | grep -A8 \"SurfaceView\" | head -20"
+        ],
+        "expect": [
+          "SurfaceView",
+          "Surface"
+        ],
+        "goal": "能解释 SurfaceView 为什么要独立 Surface、双缓冲带来什么收益，以及「窗口分离」在动画/层级上的代价。"
       }
     },
     {
@@ -941,6 +964,17 @@
           "RenderThread"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list | grep -i texture | head",
+          "adb shell dumpsys gfxinfo com.android.systemui | head -20"
+        ],
+        "expect": [
+          "Texture",
+          "gfxinfo"
+        ],
+        "goal": "能讲清 TextureView 把画面变成 GL 纹理后的合成路径，知道它为什么会多一次拷贝、什么时候值得。"
       }
     },
     {
@@ -1200,6 +1234,17 @@
           "RenderThread"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys gfxinfo com.android.systemui framestats | head -30",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"surfaceview|texture\" | head"
+        ],
+        "expect": [
+          "FLAGS",
+          "gfxinfo"
+        ],
+        "goal": "能按「是否要 overlay、是否要动画、是否要圆角/裁剪」三条选出 SurfaceView 还是 TextureView，并说清 GLSurfaceView 的位置。"
       }
     },
     {
@@ -1466,6 +1511,18 @@
           "HWComposer"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep surfaceflinger",
+          "adb shell getprop init.svc.surfaceflinger",
+          "adb shell logcat -d -b events | grep -i surfaceflinger | tail -10"
+        ],
+        "expect": [
+          "surfaceflinger",
+          "running"
+        ],
+        "goal": "能从 init.rc 里的 service 定义讲到 onFirstRef，说清 SF 为什么在 system_server 之前就要起来。"
       }
     },
     {
@@ -1730,6 +1787,18 @@
           "VirtualDisplay"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | head -50",
+          "adb shell dumpsys SurfaceFlinger --display-id",
+          "adb shell lshal | grep -i composer"
+        ],
+        "expect": [
+          "SurfaceFlinger",
+          "Display"
+        ],
+        "goal": "能数出 SurfaceFlinger::init 的五件事（HWC、RenderEngine、Scheduler、EventThread、Display 装配），并指出哪件失败会黑屏。"
       }
     },
     {
@@ -1994,6 +2063,17 @@
           "VirtualDisplay"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"refresh|invalidate\" | head",
+          "adb shell dumpsys SurfaceFlinger --latency | head -5"
+        ],
+        "expect": [
+          "refresh",
+          "SurfaceFlinger"
+        ],
+        "goal": "能区分 Refresh（有内容变了要重合成）与 Invalidate（显示参数变了要重算），知道两者最终都汇到一次 commit。"
       }
     },
     {
@@ -2257,6 +2337,18 @@
           "Thread"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal | grep -i composer",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"hotplug|hwc\" | head",
+          "adb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId\" | head"
+        ],
+        "expect": [
+          "composer",
+          "Display"
+        ],
+        "goal": "能说出 HWC 三个回调（hotplug、vsync、refresh）各自触发 SF 的哪条路径。"
       }
     },
     {
@@ -2520,6 +2612,17 @@
           "WindowManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -iE \"refreshRate|DisplayDeviceInfo\" | head",
+          "adb shell dumpsys SurfaceFlinger --latency | head -10"
+        ],
+        "expect": [
+          "refreshRate",
+          "latency"
+        ],
+        "goal": "能算出 60Hz = 16.6ms、120Hz = 8.3ms，并解释黄油计划为什么把 App 与 SF 的节拍错开。"
       }
     },
     {
@@ -2784,6 +2887,17 @@
           "Choreographer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"Scheduler|VSync\" | head -20",
+          "adb shell dumpsys SurfaceFlinger --latency | head -5"
+        ],
+        "expect": [
+          "Scheduler",
+          "VSync"
+        ],
+        "goal": "能按 initScheduler 的调用顺序讲出 VSync 源、连接、相位偏移分别在哪一步建立。"
       }
     },
     {
@@ -3048,6 +3162,17 @@
           "SurfaceFlinger"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"connection|phase|EventThread\" | head -20",
+          "adb shell dumpsys SurfaceFlinger --latency | head -5"
+        ],
+        "expect": [
+          "EventThread",
+          "VSync"
+        ],
+        "goal": "能解释三个 Connection（app、sf、sf-vsync）为什么要设相位偏移，偏移设错会看到什么抖动。"
       }
     },
     {
@@ -3312,6 +3437,17 @@
           "WindowManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"EventThread|DisplayEventReceiver\" | head",
+          "adb shell dumpsys SurfaceFlinger --latency | head -5"
+        ],
+        "expect": [
+          "EventThread",
+          "VSync"
+        ],
+        "goal": "能顺着 DisplayEventReceiver 的注册、请求、回调三步，说清 VSync 怎么从 SF 传到应用主线程。"
       }
     },
     {
@@ -3575,6 +3711,17 @@
           "Presentation"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --latency",
+          "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20"
+        ],
+        "expect": [
+          "latency",
+          "FLAGS"
+        ],
+        "goal": "能把一次 VSync 到上屏拆成 App 绘制、queue、SF 合成、HWC 提交四段，并指出哪段超时会掉帧。"
       }
     },
     {
@@ -4134,6 +4281,17 @@
           "Presentation"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId|mOverrideDisplayInfo\" | head -20",
+          "adb shell dumpsys SurfaceFlinger --display-id"
+        ],
+        "expect": [
+          "DisplayDeviceInfo",
+          "display"
+        ],
+        "goal": "能从 hotplug 事件讲到 DisplayDevice 创建、DisplayContent 装配，知道新屏接上后 WMS 与 SF 各做了什么。"
       }
     },
     {
@@ -4399,6 +4557,17 @@
           "HWComposer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --list",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"Layer|composition\" | head -20"
+        ],
+        "expect": [
+          "Layer",
+          "SurfaceFlinger"
+        ],
+        "goal": "能把图层 dump 存成文件逐层看：谁在上、谁被 HWC 直接合成、谁走了 GPU。"
       }
     },
     {
@@ -4680,6 +4849,17 @@
           "MediaProjectionManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media_projection | head -20",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"virtual|MediaProjection\" | head"
+        ],
+        "expect": [
+          "MediaProjection",
+          "virtual"
+        ],
+        "goal": "能讲清 MediaProjection 建立 VirtualDisplay 后，画面怎么变成一路视频流，权限弹窗为什么必须由用户点。"
       }
     },
     {
@@ -4960,6 +5140,17 @@
           "GrallocMapper"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.player | head -20",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"video|surface\" | head"
+        ],
+        "expect": [
+          "media",
+          "Surface"
+        ],
+        "goal": "能说清解码器输出 Surface 与显示 Surface 的关系，知道送错 Surface 会看到什么现象。"
       }
     },
     {
@@ -5231,6 +5422,17 @@
           "SurfaceFlinger"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"fence|acquire|release\" | head -20",
+          "adb shell dumpsys SurfaceFlinger --latency | head -5"
+        ],
+        "expect": [
+          "fence",
+          "SurfaceFlinger"
+        ],
+        "goal": "能解释 Fence 把「所有权」和「使用权」分开的意义：没有 Fence 就得同步等 GPU 画完。"
       }
     },
     {
@@ -5500,6 +5702,17 @@
           "SurfaceFlinger"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"acquireFence|acquire\" | head",
+          "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20"
+        ],
+        "expect": [
+          "acquire",
+          "fence"
+        ],
+        "goal": "能说清 acquireFence 是生产者给的「画完了」凭证，SF 等到它才敢读这块 buffer。"
       }
     },
     {
@@ -5765,6 +5978,17 @@
           "GrallocMapper"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"releaseFence|release\" | head",
+          "adb shell dumpsys SurfaceFlinger --latency | head -5"
+        ],
+        "expect": [
+          "release",
+          "fence"
+        ],
+        "goal": "能说清 releaseFence 是消费者给的「用完了」凭证，以及它为什么常与显示刷新对齐。"
       }
     },
     {
@@ -6030,6 +6254,18 @@
           "SurfaceFlinger"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal | grep -i gralloc",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"alloc|GraphicBuffer\" | head",
+          "adb shell dumpsys meminfo surfaceflinger | head -20"
+        ],
+        "expect": [
+          "gralloc",
+          "surfaceflinger"
+        ],
+        "goal": "能按应用 → GraphicBuffer → gralloc HAL → ion/dmabuf 讲清图形内存由谁分配、谁记账。"
       }
     },
     {
@@ -6311,6 +6547,17 @@
           "VSyncDispatch"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"GraphicBuffer|handle\" | head",
+          "adb shell dumpsys SurfaceFlinger --list | head -5"
+        ],
+        "expect": [
+          "GraphicBuffer",
+          "SurfaceFlinger"
+        ],
+        "goal": "能说清 GraphicBuffer 创建时的 usage 与跨进程共享时 native_handle_t 里传了什么。"
       }
     },
     {
@@ -6575,6 +6822,18 @@
           "GrallocMapper"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal | grep -iE \"allocator|mapper\"",
+          "adb shell dumpsys meminfo surfaceflinger | grep -iE \"GL|Graphic\" | head",
+          "adb shell dumpsys SurfaceFlinger | grep -iE \"free|alloc\" | head"
+        ],
+        "expect": [
+          "allocator",
+          "mapper"
+        ],
+        "goal": "能说清 GraphicBuffer 释放时 Allocator 与 Mapper 各自要做的事，知道「归还内存」和「断开连接」不是一回事。"
       }
     }
   ]
