@@ -1656,6 +1656,18 @@
           "adb"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.codec | grep -iE \"h264|encoder\" | head -20",
+          "adb shell dumpsys media.codec | head -15",
+          "adb forward tcp:27183 localabstract:scrcpy"
+        ],
+        "expect": [
+          "h264",
+          "encoder"
+        ],
+        "goal": "能顺着 scrcpy 的编码部分讲出「取 Surface → MediaCodec 编码 → 取 ByteBuffer」三段，知道关键帧请求从哪来。"
       }
     },
     {
@@ -1930,6 +1942,18 @@
           "GrallocMapper"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.codec | grep -iE \"buffer|queue\" | head",
+          "adb forward --list",
+          "adb shell dumpsys meminfo mediaserver | head -15"
+        ],
+        "expect": [
+          "buffer",
+          "tcp"
+        ],
+        "goal": "能说清 ByteBuffer 在编码器输出与 socket 发送之间怎么复用，知道为什么不能直接长期持有。"
       }
     },
     {
@@ -2204,6 +2228,18 @@
           "adb"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell input tap 500 800",
+          "adb shell dumpsys input | grep -iE \"Touch|Display\" | head -20",
+          "adb forward --list"
+        ],
+        "expect": [
+          "Touch",
+          "input"
+        ],
+        "goal": "能讲清 scrcpy 触摸：客户端坐标 → 服务端屏幕坐标 → MotionEvent 注入，知道多屏时坐标要按 displayId 换算。"
       }
     },
     {
@@ -2475,6 +2511,18 @@
           "MediaProjectionManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"record|source\" | head -20",
+          "adb shell dumpsys media.audio_flinger | head -15",
+          "adb shell getprop | grep -iE \"audio\" | head"
+        ],
+        "expect": [
+          "record",
+          "audio"
+        ],
+        "goal": "能说清 scrcpy 声音是走 AudioRecord 内录，还是走 MediaProjection 的音频通道，两条路权限与延迟差在哪。"
       }
     },
     {
@@ -2766,6 +2814,18 @@
           "MediaProjectionManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media_projection | head -20",
+          "adb shell dumpsys activity activities | grep -iE \"MediaProjection|mResumedActivity\" | head",
+          "adb shell appops get com.android.shell PROJECT_MEDIA 2>&1 | head"
+        ],
+        "expect": [
+          "MediaProjection",
+          "PROJECT_MEDIA"
+        ],
+        "goal": "能从 MediaProjection 申请、授权弹窗、VirtualDisplay 创建讲到销毁，知道为什么必须有人点「开始录制」。"
       }
     },
     {
@@ -3055,6 +3115,18 @@
           "VirtualDisplay"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.codec | grep -iE \"h264|output\" | head",
+          "adb forward --list",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"virtual|scrcpy\" | head"
+        ],
+        "expect": [
+          "h264",
+          "virtual"
+        ],
+        "goal": "能说清 H.264 数据从编码器输出到 socket 发送的线程与队列，知道丢帧发生在哪一环。"
       }
     },
     {
@@ -3343,6 +3415,18 @@
           "MediaCodec"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb forward --list",
+          "adb shell dumpsys media.codec | grep -iE \"slice|h264\" | head",
+          "adb shell getprop | grep -iE \"debug.scrcpy\""
+        ],
+        "expect": [
+          "tcp",
+          "h264"
+        ],
+        "goal": "能说清为什么要切片发送、包长与粘包怎么处理，知道 27183 端口转发的两端各是谁。"
       }
     },
     {
@@ -3633,6 +3717,18 @@
           "VirtualDisplay"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.codec | grep -iE \"decoder|h264\" | head",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"video|surface\" | head",
+          "adb shell dumpsys media.player | head -15"
+        ],
+        "expect": [
+          "decoder",
+          "Surface"
+        ],
+        "goal": "能讲清接收端解码 → 渲染到 Surface 的链路，知道解码器输出 Surface 与显示 Surface 不是一回事。"
       }
     },
     {
@@ -3919,6 +4015,18 @@
           "InputDispatcher"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell input swipe 300 900 300 400 300",
+          "adb shell dumpsys input | grep -iE \"Touch|Motion\" | head",
+          "adb shell wm size"
+        ],
+        "expect": [
+          "Touch",
+          "size"
+        ],
+        "goal": "能把手指坐标在客户端分辨率、设备分辨率、display 尺寸之间换算，知道缩放时该乘哪个比例。"
       }
     },
     {
@@ -4189,6 +4297,18 @@
           "InputManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell input swipe 500 800 500 300 200",
+          "adb shell dumpsys input | grep -i \"TouchStates\" | head",
+          "adb shell getevent -l 2>&1 | head -10"
+        ],
+        "expect": [
+          "input",
+          "Touch"
+        ],
+        "goal": "能定位触摸 bug 的三类原因：坐标没换算、事件序列缺 UP、注入用了错误 displayId。"
       }
     },
     {
@@ -4745,6 +4865,18 @@
           "InputDispatcher"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input | grep -iE \"Pointer|Touch\" | head -20",
+          "adb shell input swipe 400 700 400 300 200",
+          "adb shell getevent -l 2>&1 | head -15"
+        ],
+        "expect": [
+          "Pointer",
+          "Touch"
+        ],
+        "goal": "能讲清多指触摸的 pointerId 分配与 MOVE 事件打包，知道丢指通常发生在哪一步。"
       }
     },
     {
@@ -5020,6 +5152,18 @@
           "CarAudioService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"record|pcm\" | head",
+          "adb shell dumpsys media.audio_flinger | grep -iE \"Input|PCM\" | head",
+          "adb shell getprop | grep -iE \"audio\" | head"
+        ],
+        "expect": [
+          "record",
+          "PCM"
+        ],
+        "goal": "能说清 PCM 内录的参数（采样率、声道、位深）从哪来，知道为什么内录常常没有声音。"
       }
     },
     {
@@ -5294,6 +5438,18 @@
           "CarAudioService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"record|latency\" | head",
+          "adb shell dumpsys media.audio_flinger | grep -iE \"Input|fast\" | head",
+          "adb forward --list"
+        ],
+        "expect": [
+          "record",
+          "Input"
+        ],
+        "goal": "能说清音频数据实时传递的缓冲策略：缓冲越小延迟越低，但更容易断音。"
       }
     },
     {
@@ -6165,6 +6321,18 @@
           "MediaCodec"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media_projection | head -20",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"virtual\" | head",
+          "adb shell dumpsys display | grep -iE \"Virtual|mDisplayId\" | head"
+        ],
+        "expect": [
+          "Virtual",
+          "display"
+        ],
+        "goal": "能说出 VirtualDisplay 常用 flag（PUBLIC / PRESENTATION / SECURE / OWN_CONTENT_ONLY）各自改变什么。"
       }
     },
     {
@@ -6435,6 +6603,18 @@
           "MediaCodec"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --display-id",
+          "adb shell dumpsys display | grep -iE \"DisplayDeviceInfo|mDisplayId\" | head",
+          "adb shell dumpsys media_projection | head -10"
+        ],
+        "expect": [
+          "display",
+          "SurfaceFlinger"
+        ],
+        "goal": "能说清 Mirror 模式与扩展模式的区别：是复制同一块显示内容，还是新建一块独立显示。"
       }
     },
     {
@@ -7265,6 +7445,18 @@
           "MediaProjectionManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell input tap 600 900",
+          "adb shell dumpsys input | grep -iE \"displayId|Touch\" | head",
+          "adb shell dumpsys display | grep -iE \"mDisplayId|Virtual\" | head"
+        ],
+        "expect": [
+          "displayId",
+          "Touch"
+        ],
+        "goal": "能把扩展投屏的触摸注入到正确的 displayId，知道注入错屏的典型现象是「点了没反应」。"
       }
     },
     {
@@ -8098,6 +8290,18 @@
           "VirtualDisplay"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys SurfaceFlinger --latency",
+          "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20",
+          "adb shell dumpsys media.codec | grep -iE \"h264|latency\" | head"
+        ],
+        "expect": [
+          "latency",
+          "FLAGS"
+        ],
+        "goal": "能把端到端延迟拆成采集、编码、传输、解码、显示五段，知道先测哪一段最有性价比。"
       }
     },
     {
@@ -8369,6 +8573,18 @@
           "MediaProjectionManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"latency|record\" | head",
+          "adb shell dumpsys media.audio_flinger | grep -iE \"Input|latency\" | head",
+          "adb shell dumpsys media.codec | grep -iE \"aac|latency\" | head"
+        ],
+        "expect": [
+          "latency",
+          "audio"
+        ],
+        "goal": "能给出音频延迟的测量方法（打点时间戳 / 回环录音），知道哪一段是缓冲造成的固定延迟。"
       }
     },
     {
@@ -8640,6 +8856,18 @@
           "VirtualDisplay"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"record|buffer\" | head",
+          "adb shell dumpsys media.audio_flinger | grep -iE \"Input|buffer\" | head",
+          "adb shell dumpsys media.codec | head -10"
+        ],
+        "expect": [
+          "buffer",
+          "record"
+        ],
+        "goal": "能说清音频延迟方案 2 的取数路径，知道为什么改缓冲大小只能压掉一部分延迟。"
       }
     },
     {
@@ -9475,6 +9703,18 @@
           "MediaProjectionManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"record|fast\" | head",
+          "adb shell dumpsys media.audio_flinger | grep -iE \"Input|fast\" | head",
+          "adb shell dumpsys media.codec | grep -iE \"aac|bitrate\" | head"
+        ],
+        "expect": [
+          "fast",
+          "audio"
+        ],
+        "goal": "能把音频延迟优化落到具体改动：走 fast track、降缓冲、换编码参数，各自能省多少毫秒。"
       }
     },
     {

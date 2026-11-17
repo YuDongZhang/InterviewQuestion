@@ -37352,6 +37352,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"PIP|pinned|mResumedActivity\" | head -20",
+              "adb shell dumpsys window | grep -iE \"PIP|PictureInPicture\" | head",
+              "adb shell dumpsys activity processes | grep -i -A4 \"pip\" | head"
+            ],
+            "expect": [
+              "PIP",
+              "pinned"
+            ],
+            "goal": "能从 dumpsys 里看出 PIP 任务既不在前台也没被销毁：它的 ActivityRecord 还在、但 resumed 列表里没有它。"
+          },
           "flow": [
             "进入 PIP",
             "PIP 期间维持",
@@ -37647,6 +37659,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys window | grep -iE \"PIP|transition\" | head -20",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"pip|surface\" | head"
+            ],
+            "expect": [
+              "PIP",
+              "Surface"
+            ],
+            "goal": "能讲清 PIP 进入动画是 WMS 的 transition 在动 SurfaceControl 的 bounds，不是应用自己补间。"
+          },
           "flow": [
             "应用传入来源区域",
             "发起 PIP 请求",
@@ -37936,6 +37959,18 @@
               "Stage"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys input | grep -iE \"PIP|focus\" | head -20",
+              "adb shell dumpsys window | grep -iE \"mCurrentFocus|PIP\" | head",
+              "adb shell dumpsys input | grep -i \"TouchStates\" | head"
+            ],
+            "expect": [
+              "PIP",
+              "focus"
+            ],
+            "goal": "能说清 PIP 小窗上的手势由谁命中：窗口缩小后，输入坐标系怎么跟着变。"
           },
           "flow": [
             "系统拦截窗口级手势",
@@ -38230,6 +38265,17 @@
               "WindowContainerTransaction"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iA8 \"PIP\" | head -20",
+              "adb shell dumpsys window | grep -iE \"RemoteView|PIP\" | head"
+            ],
+            "expect": [
+              "PIP",
+              "Remote"
+            ],
+            "goal": "能解释 PIP 为什么可以把画面装进 RemoteView：传的是 Surface，不是整个应用视图树。"
           },
           "flow": [
             "构造 RemoteView 布局",
@@ -38527,6 +38573,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"PIP|menu\" | head",
+              "adb shell dumpsys window | grep -iE \"PIP|Menu\" | head"
+            ],
+            "expect": [
+              "PIP",
+              "Menu"
+            ],
+            "goal": "能说清 PIP MenuView 的按钮是应用侧还是 SystemUI 侧加的，点击后谁收到回调。"
+          },
           "flow": [
             "定义动作",
             "组装动作列表",
@@ -38821,6 +38878,18 @@
               "Stage"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"PIP|mResumedActivity\" | head",
+              "adb shell dumpsys window displays | grep -iE \"PIP|mCurrentFocus\" | head",
+              "adb shell dumpsys activity activities | grep -E \"topResumedActivity|mLastPausedActivity\" | head"
+            ],
+            "expect": [
+              "PIP",
+              "Resumed"
+            ],
+            "goal": "能把 PIP 还原全屏拆成「退出动画 → 任务回全屏 bounds → resume」三步，知道卡在哪一步会看到半屏。"
           },
           "flow": [
             "触发还原",
@@ -39854,6 +39923,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"RootTask|Split|mResumedActivity\" | head -20",
+              "adb shell dumpsys window displays | grep -iE \"Split|mCurrentFocus\" | head"
+            ],
+            "expect": [
+              "Split",
+              "RootTask"
+            ],
+            "goal": "能顺着 Launcher 的 startTasks 走到 system_server 里任务配对，知道分屏不是两个 Activity 自己协商。"
+          },
           "flow": [
             "用户选择两个应用",
             "校验分屏支持",
@@ -40827,6 +40907,17 @@
             ],
             "u": "https://source.android.com/docs/core/display/multi-window"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys window displays | grep -iE \"Split|divider|mCurrentFocus\" | head -20",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"divider|Split\" | head"
+            ],
+            "expect": [
+              "Split",
+              "divider"
+            ],
+            "goal": "能讲清分割线拖动的三个数：手指位移、比例变化、两侧 bounds 重算，知道为什么跟手会差一帧。"
+          },
           "flow": [
             "扩大命中区域",
             "捕获拖动事件",
@@ -41773,6 +41864,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"Split|Launcher|mResumedActivity\" | head -20",
+              "adb shell dumpsys window displays | grep -iE \"Split|mCurrentFocus\" | head"
+            ],
+            "expect": [
+              "Split",
+              "Launcher"
+            ],
+            "goal": "能说清「小桌面」是半屏里再放一个 TaskDisplayArea 还是同名任务，知道两种实现差在哪。"
+          },
           "flow": [
             "让桌面进入分屏",
             "按尺寸重算布局",
@@ -42067,6 +42169,17 @@
               "WindowContainerTransaction"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"Split|shortcut|mResumedActivity\" | head",
+              "adb shell dumpsys window | grep -iE \"statusBar|navigationBar\" | head"
+            ],
+            "expect": [
+              "Split",
+              "statusBar"
+            ],
+            "goal": "能解释分屏快捷图标与通知栏隐藏为什么是同一个策略问题：谁有资格占用屏幕边缘。"
           },
           "flow": [
             "确定入口形态",
@@ -42669,6 +42782,17 @@
               "WindowContainerTransaction"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys window | grep -iE \"transition|Split\" | head -20",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"split|task\" | head"
+            ],
+            "expect": [
+              "transition",
+              "Split"
+            ],
+            "goal": "能说清上下分屏互换为什么必须走 transition：直接改 bounds 会「跳」，加动画才像「换」。"
           },
           "flow": [
             "确定起止矩形",
@@ -43592,6 +43716,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys window | grep -iE \"freeform|mCurrentFocus\" | head",
+              "adb shell dumpsys activity activities | grep -iE \"freeform|mResumedActivity\" | head",
+              "adb shell dumpsys window displays | grep -iE \"DisplayFrames|freeform\" | head"
+            ],
+            "expect": [
+              "freeform",
+              "mCurrentFocus"
+            ],
+            "goal": "能把自由窗口拖动拆成「手势算目标坐标 → WCT 提交 bounds → WMS 重排」三段，知道边界吸附在哪一层做。"
+          },
           "flow": [
             "捕获按下事件",
             "每帧直接设置位置",
@@ -43886,6 +44022,18 @@
               "WindowContainerTransaction"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys window | grep -iE \"freeform|mCurrentFocus\" | head",
+              "adb shell dumpsys window displays | grep -iE \"DisplayFrames|freeform\" | head",
+              "adb shell dumpsys gfxinfo com.android.systemui | head -15"
+            ],
+            "expect": [
+              "freeform",
+              "DisplayFrames"
+            ],
+            "goal": "能解释缩放为什么要设最小尺寸、为什么要每帧同步给系统，以及高频提交 WCT 的性能代价。"
           },
           "flow": [
             "定义缩放手柄",
@@ -44846,6 +44994,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"freeform|mResumedActivity\" | head",
+              "adb shell dumpsys window | grep -iE \"freeform|Caption\" | head",
+              "adb shell dumpsys window displays | grep -iE \"freeform|DisplayFrames\" | head"
+            ],
+            "expect": [
+              "freeform",
+              "Caption"
+            ],
+            "goal": "能把一张能拖能缩的卡片落到代码：谁建 Task、谁加 CaptionView、谁负责提交 bounds 与层级。"
+          },
           "flow": [
             "创建系统窗口",
             "搭建卡片布局",
@@ -45143,6 +45303,18 @@
               "InputManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys window displays | grep -iE \"DisplayFrames|mCurrentFocus\" | head -20",
+              "adb shell wm size",
+              "adb shell dumpsys window | grep -iE \"frame|bounds\" | head"
+            ],
+            "expect": [
+              "DisplayFrames",
+              "frame"
+            ],
+            "goal": "能说清「窗口总是偏一点」的坐标来源：Insets、显示缩放、以及 DecorView 与 Surface 的偏差各贡献多少。"
           },
           "flow": [
             "确定基准坐标系",
@@ -64280,6 +64452,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media.codec | grep -iE \"h264|encoder\" | head -20",
+              "adb shell dumpsys media.codec | head -15",
+              "adb forward tcp:27183 localabstract:scrcpy"
+            ],
+            "expect": [
+              "h264",
+              "encoder"
+            ],
+            "goal": "能顺着 scrcpy 的编码部分讲出「取 Surface → MediaCodec 编码 → 取 ByteBuffer」三段，知道关键帧请求从哪来。"
+          },
           "flow": [
             "创建编码器",
             "配置 MediaFormat",
@@ -64605,6 +64789,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media.codec | grep -iE \"buffer|queue\" | head",
+              "adb forward --list",
+              "adb shell dumpsys meminfo mediaserver | head -15"
+            ],
+            "expect": [
+              "buffer",
+              "tcp"
+            ],
+            "goal": "能说清 ByteBuffer 在编码器输出与 socket 发送之间怎么复用，知道为什么不能直接长期持有。"
+          },
           "flow": [
             "分配对类型的 buffer",
             "写入数据",
@@ -64924,6 +65120,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell input tap 500 800",
+              "adb shell dumpsys input | grep -iE \"Touch|Display\" | head -20",
+              "adb forward --list"
+            ],
+            "expect": [
+              "Touch",
+              "input"
+            ],
+            "goal": "能讲清 scrcpy 触摸：客户端坐标 → 服务端屏幕坐标 → MotionEvent 注入，知道多屏时坐标要按 displayId 换算。"
+          },
           "flow": [
             "client 侧采集原始输入",
             "编码成控制消息发出",
@@ -65239,6 +65447,18 @@
               "MediaProjectionManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"record|source\" | head -20",
+              "adb shell dumpsys media.audio_flinger | head -15",
+              "adb shell getprop | grep -iE \"audio\" | head"
+            ],
+            "expect": [
+              "record",
+              "audio"
+            ],
+            "goal": "能说清 scrcpy 声音是走 AudioRecord 内录，还是走 MediaProjection 的音频通道，两条路权限与延迟差在哪。"
           },
           "flow": [
             "确认能拿到哪条音源",
@@ -65571,6 +65791,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media_projection | head -20",
+              "adb shell dumpsys activity activities | grep -iE \"MediaProjection|mResumedActivity\" | head",
+              "adb shell appops get com.android.shell PROJECT_MEDIA 2>&1 | head"
+            ],
+            "expect": [
+              "MediaProjection",
+              "PROJECT_MEDIA"
+            ],
+            "goal": "能从 MediaProjection 申请、授权弹窗、VirtualDisplay 创建讲到销毁，知道为什么必须有人点「开始录制」。"
+          },
           "flow": [
             "申请授权",
             "拿到 token",
@@ -65901,6 +66133,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media.codec | grep -iE \"h264|output\" | head",
+              "adb forward --list",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"virtual|scrcpy\" | head"
+            ],
+            "expect": [
+              "h264",
+              "virtual"
+            ],
+            "goal": "能说清 H.264 数据从编码器输出到 socket 发送的线程与队列，知道丢帧发生在哪一环。"
+          },
           "flow": [
             "确认编码器输出的格式",
             "扫描并切出 NAL",
@@ -66229,6 +66473,18 @@
               "MediaCodec"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb forward --list",
+              "adb shell dumpsys media.codec | grep -iE \"slice|h264\" | head",
+              "adb shell getprop | grep -iE \"debug.scrcpy\""
+            ],
+            "expect": [
+              "tcp",
+              "h264"
+            ],
+            "goal": "能说清为什么要切片发送、包长与粘包怎么处理，知道 27183 端口转发的两端各是谁。"
           },
           "flow": [
             "建立连接并调参",
@@ -66566,6 +66822,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media.codec | grep -iE \"decoder|h264\" | head",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"video|surface\" | head",
+              "adb shell dumpsys media.player | head -15"
+            ],
+            "expect": [
+              "decoder",
+              "Surface"
+            ],
+            "goal": "能讲清接收端解码 → 渲染到 Surface 的链路，知道解码器输出 Surface 与显示 Surface 不是一回事。"
+          },
           "flow": [
             "等待第一组参数集",
             "创建并配置解码器",
@@ -66893,6 +67161,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell input swipe 300 900 300 400 300",
+              "adb shell dumpsys input | grep -iE \"Touch|Motion\" | head",
+              "adb shell wm size"
+            ],
+            "expect": [
+              "Touch",
+              "size"
+            ],
+            "goal": "能把手指坐标在客户端分辨率、设备分辨率、display 尺寸之间换算，知道缩放时该乘哪个比例。"
+          },
           "flow": [
             "拿到车机侧坐标",
             "减去黑边偏移",
@@ -67208,6 +67488,18 @@
               "InputManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell input swipe 500 800 500 300 200",
+              "adb shell dumpsys input | grep -i \"TouchStates\" | head",
+              "adb shell getevent -l 2>&1 | head -10"
+            ],
+            "expect": [
+              "input",
+              "Touch"
+            ],
+            "goal": "能定位触摸 bug 的三类原因：坐标没换算、事件序列缺 UP、注入用了错误 displayId。"
           },
           "flow": [
             "先建立状态机",
@@ -67855,6 +68147,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys input | grep -iE \"Pointer|Touch\" | head -20",
+              "adb shell input swipe 400 700 400 300 200",
+              "adb shell getevent -l 2>&1 | head -15"
+            ],
+            "expect": [
+              "Pointer",
+              "Touch"
+            ],
+            "goal": "能讲清多指触摸的 pointerId 分配与 MOVE 事件打包，知道丢指通常发生在哪一步。"
+          },
           "flow": [
             "单指 DOWN 建立手势",
             "第二指按下用 POINTER_DOWN",
@@ -68175,6 +68479,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"record|pcm\" | head",
+              "adb shell dumpsys media.audio_flinger | grep -iE \"Input|PCM\" | head",
+              "adb shell getprop | grep -iE \"audio\" | head"
+            ],
+            "expect": [
+              "record",
+              "PCM"
+            ],
+            "goal": "能说清 PCM 内录的参数（采样率、声道、位深）从哪来，知道为什么内录常常没有声音。"
+          },
           "flow": [
             "确认权限与音源",
             "算清参数",
@@ -68488,6 +68804,18 @@
               "CarAudioService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"record|latency\" | head",
+              "adb shell dumpsys media.audio_flinger | grep -iE \"Input|fast\" | head",
+              "adb forward --list"
+            ],
+            "expect": [
+              "record",
+              "Input"
+            ],
+            "goal": "能说清音频数据实时传递的缓冲策略：缓冲越小延迟越低，但更容易断音。"
           },
           "flow": [
             "接收并解包",
@@ -69486,6 +69814,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media_projection | head -20",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"virtual\" | head",
+              "adb shell dumpsys display | grep -iE \"Virtual|mDisplayId\" | head"
+            ],
+            "expect": [
+              "Virtual",
+              "display"
+            ],
+            "goal": "能说出 VirtualDisplay 常用 flag（PUBLIC / PRESENTATION / SECURE / OWN_CONTENT_ONLY）各自改变什么。"
+          },
           "flow": [
             "建屏并记住 DisplayId",
             "校验屏真的存在",
@@ -69796,6 +70136,18 @@
               "MediaCodec"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger --display-id",
+              "adb shell dumpsys display | grep -iE \"DisplayDeviceInfo|mDisplayId\" | head",
+              "adb shell dumpsys media_projection | head -10"
+            ],
+            "expect": [
+              "display",
+              "SurfaceFlinger"
+            ],
+            "goal": "能说清 Mirror 模式与扩展模式的区别：是复制同一块显示内容，还是新建一块独立显示。"
           },
           "flow": [
             "确认要镜像哪块屏",
@@ -70746,6 +71098,18 @@
               "MediaProjectionManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell input tap 600 900",
+              "adb shell dumpsys input | grep -iE \"displayId|Touch\" | head",
+              "adb shell dumpsys display | grep -iE \"mDisplayId|Virtual\" | head"
+            ],
+            "expect": [
+              "displayId",
+              "Touch"
+            ],
+            "goal": "能把扩展投屏的触摸注入到正确的 displayId，知道注入错屏的典型现象是「点了没反应」。"
           },
           "flow": [
             "确定两块屏的几何关系",
@@ -71710,6 +72074,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys SurfaceFlinger --latency",
+              "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20",
+              "adb shell dumpsys media.codec | grep -iE \"h264|latency\" | head"
+            ],
+            "expect": [
+              "latency",
+              "FLAGS"
+            ],
+            "goal": "能把端到端延迟拆成采集、编码、传输、解码、显示五段，知道先测哪一段最有性价比。"
+          },
           "flow": [
             "先建立可信测量",
             "把延时拆成五段",
@@ -72020,6 +72396,18 @@
               "MediaProjectionManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"latency|record\" | head",
+              "adb shell dumpsys media.audio_flinger | grep -iE \"Input|latency\" | head",
+              "adb shell dumpsys media.codec | grep -iE \"aac|latency\" | head"
+            ],
+            "expect": [
+              "latency",
+              "audio"
+            ],
+            "goal": "能给出音频延迟的测量方法（打点时间戳 / 回环录音），知道哪一段是缓冲造成的固定延迟。"
           },
           "flow": [
             "先生成可定位的测试音",
@@ -72336,6 +72724,18 @@
               "VirtualDisplay"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"record|buffer\" | head",
+              "adb shell dumpsys media.audio_flinger | grep -iE \"Input|buffer\" | head",
+              "adb shell dumpsys media.codec | head -10"
+            ],
+            "expect": [
+              "buffer",
+              "record"
+            ],
+            "goal": "能说清音频延迟方案 2 的取数路径，知道为什么改缓冲大小只能压掉一部分延迟。"
           },
           "flow": [
             "埋五个指标",
@@ -73301,6 +73701,18 @@
               "MediaProjectionManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"record|fast\" | head",
+              "adb shell dumpsys media.audio_flinger | grep -iE \"Input|fast\" | head",
+              "adb shell dumpsys media.codec | grep -iE \"aac|bitrate\" | head"
+            ],
+            "expect": [
+              "fast",
+              "audio"
+            ],
+            "goal": "能把音频延迟优化落到具体改动：走 fast track、降缓冲、换编码参数，各自能省多少毫秒。"
           },
           "flow": [
             "做零成本三项",
@@ -84813,6 +85225,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | head -30",
+              "adb shell getprop | grep -i usb",
+              "adb shell ls /dev/bus/usb 2>&1 | head"
+            ],
+            "expect": [
+              "usb",
+              "Usb"
+            ],
+            "goal": "能说清车载外设通信的三件事：谁做主设备、权限从哪来、数据走哪种传输。"
+          },
           "flow": [
             "先搞清楚外设类型",
             "搭一个能插真实设备的模拟器",
@@ -85746,6 +86170,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"speed|version\" | head",
+              "adb shell getprop sys.usb.state",
+              "adb shell getprop sys.usb.config"
+            ],
+            "expect": [
+              "usb",
+              "speed"
+            ],
+            "goal": "能分清 USB 2.0 / 3.x 的速率与 A/B/C 型接口的职责，知道 OTG 靠的是 ID 脚还是 CC 脚。"
+          },
           "flow": [
             "先数清车上有几个 USB 口",
             "按角色排除不可能的口",
@@ -86059,6 +86495,18 @@
               "UsbEndpoint"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | head -30",
+              "adb shell logcat -d -b events | grep -iE \"usb\" | tail -20",
+              "adb shell dumpsys usb | grep -iE \"port|device\" | head"
+            ],
+            "expect": [
+              "Usb",
+              "usb"
+            ],
+            "goal": "能把连接检测 → 枚举 → 传输 → 关闭四步讲完整，知道每一步失败分别看到什么日志。"
           },
           "flow": [
             "第一步：等设备插上",
@@ -86707,6 +87155,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"descriptor|interface|endpoint\" | head -20",
+              "adb shell dumpsys usb | head -20",
+              "adb shell cat /sys/kernel/debug/usb/devices 2>&1 | head -30"
+            ],
+            "expect": [
+              "descriptor",
+              "interface"
+            ],
+            "goal": "能画出设备 / 配置 / 接口 / 端点四类描述符的层级，知道 bInterfaceClass 决定系统把它交给哪个驱动。"
+          },
           "flow": [
             "先看设备有几个接口",
             "逐个接口读三元组",
@@ -87041,6 +87501,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"permission|grant\" | head",
+              "adb shell dumpsys activity activities | grep -iE \"Usb|mResumedActivity\" | head",
+              "adb shell pm list packages | grep -iE \"usb\" | head"
+            ],
+            "expect": [
+              "permission",
+              "Usb"
+            ],
+            "goal": "能说清 Intent 与广播两种枚举方式各要什么权限，知道用户在弹窗里点「允许」之后权限给了谁。"
+          },
           "flow": [
             "先决定用哪条路",
             "Manifest 声明 action 与 filter",
@@ -87357,6 +87829,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"interface|endpoint|class\" | head -20",
+              "adb shell cat /sys/kernel/debug/usb/devices 2>&1 | head -30"
+            ],
+            "expect": [
+              "interface",
+              "Class"
+            ],
+            "goal": "能按接口类、子类、协议、端点方向四项做通信前自检，知道哪一项不对会直接读不到数据。"
+          },
           "flow": [
             "遍历设备的所有接口",
             "判三元组是否匹配",
@@ -87654,6 +88137,17 @@
               "UsbHostManager"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"endpoint|transfer\" | head",
+              "adb shell cat /sys/kernel/debug/usb/devices 2>&1 | grep -iE \"Bulk|Interrupt|Iso\" | head"
+            ],
+            "expect": [
+              "Bulk",
+              "endpoint"
+            ],
+            "goal": "能按控制 / 中断 / 批量 / 等时四种传输对上用途，知道 U 盘为什么几乎只用 Bulk。"
           },
           "flow": [
             "先判断能不能用现成框架",
@@ -87969,6 +88463,18 @@
               "UsbHostManager"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"mass|storage|LUN\" | head",
+              "adb shell dumpsys mount | grep -iE \"usb|storage\" | head",
+              "adb shell logcat -d | grep -iE \"Bulk-Only|LUN\" | tail -20"
+            ],
+            "expect": [
+              "storage",
+              "LUN"
+            ],
+            "goal": "能说清 Bulk-Only 里 GET MAX LUN 与 Mass Storage Reset 两个请求的作用，知道复位失败会卡在哪。"
           },
           "flow": [
             "先确保接口已锁定",
@@ -88323,6 +88829,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"CBW|CSW|bulk\" | head",
+              "adb shell logcat -d | grep -iE \"CBW|CSW\" | tail -20"
+            ],
+            "expect": [
+              "CBW",
+              "CSW"
+            ],
+            "goal": "能按字段数出 CBW 31 字节与 CSW 13 字节的结构，知道 CSW 的 status 非 0 时该怎么查。"
+          },
           "flow": [
             "分配 31 字节并设小端",
             "填签名与 Tag",
@@ -88662,6 +89179,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"INQUIRY|SCSI\" | head",
+              "adb shell logcat -d | grep -iE \"INQUIRY|SCSI\" | tail -20",
+              "adb shell dumpsys mount | grep -iE \"usb\" | head"
+            ],
+            "expect": [
+              "SCSI",
+              "usb"
+            ],
+            "goal": "能把一次 INQUIRY 拆成命令、数据、状态三阶段，知道厂商名与型号字段从哪个字节开始。"
+          },
           "flow": [
             "初始化协议",
             "构造 INQUIRY 命令本体",
@@ -88994,6 +89523,18 @@
               "UsbService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys usb | grep -iE \"SCSI|capacity\" | head",
+              "adb shell logcat -d | grep -iE \"READ CAPACITY|READ\\(10\\)\" | tail -20",
+              "adb shell dumpsys mount | grep -iE \"usb|vold\" | head"
+            ],
+            "expect": [
+              "SCSI",
+              "capacity"
+            ],
+            "goal": "能区分 UFI 与 SCSI 命令集，知道 READ CAPACITY 与 READ(10) 各自返回什么、怎么算扇区数。"
           },
           "flow": [
             "先读容量",
@@ -89331,6 +89872,18 @@
               "ActivityManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys mount | grep -iE \"usb|vold|public\" | head -20",
+              "adb shell sm list-volumes all",
+              "adb shell ls /mnt/media_rw 2>&1 | head"
+            ],
+            "expect": [
+              "usb",
+              "public"
+            ],
+            "goal": "能从 MBR 的分区表找到 DBR 的起始扇区，知道 FAT32 的 BPB 里哪几个字段决定簇大小。"
           },
           "flow": [
             "读 LBA 0",
@@ -89675,6 +90228,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys mount | grep -iE \"usb|FAT\" | head",
+              "adb shell sm list-volumes all",
+              "adb shell logcat -d | grep -iE \"FAT|vold\" | tail -20"
+            ],
+            "expect": [
+              "FAT",
+              "vold"
+            ],
+            "goal": "能按 DBR → FAT 表 → 簇链讲清文件怎么被链式存储，知道簇号与扇区号怎么互转。"
+          },
           "flow": [
             "算出簇大小",
             "算 FAT 表位置与大小",
@@ -90011,6 +90576,18 @@
               "UsbDeviceConnection"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell ls -l /mnt/media_rw/*/ 2>&1 | head -20",
+              "adb shell dumpsys mount | grep -iE \"usb|public\" | head",
+              "adb shell logcat -d | grep -iE \"directory|FAT\" | tail -10"
+            ],
+            "expect": [
+              "media_rw",
+              "usb"
+            ],
+            "goal": "能按 32 字节目录项字段（名字、属性、时间、起始簇、大小）解释长短文件名怎么共存。"
           },
           "flow": [
             "按 32 字节切分目录区",
@@ -90350,6 +90927,18 @@
               "UsbService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell ls -l /mnt/media_rw/*/ 2>&1 | head",
+              "adb shell dumpsys mount | grep -iE \"usb|public\" | head",
+              "adb shell cat /proc/filesystems | grep -i fat"
+            ],
+            "expect": [
+              "media_rw",
+              "fat"
+            ],
+            "goal": "能把目录项里的起始簇一路追到 FAT 链，最终读出一段完整字节流。"
           },
           "flow": [
             "先判空与类型",

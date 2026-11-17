@@ -1091,6 +1091,18 @@
           "Stage"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"PIP|pinned|mResumedActivity\" | head -20",
+          "adb shell dumpsys window | grep -iE \"PIP|PictureInPicture\" | head",
+          "adb shell dumpsys activity processes | grep -i -A4 \"pip\" | head"
+        ],
+        "expect": [
+          "PIP",
+          "pinned"
+        ],
+        "goal": "能从 dumpsys 里看出 PIP 任务既不在前台也没被销毁：它的 ActivityRecord 还在、但 resumed 列表里没有它。"
       }
     },
     {
@@ -1342,6 +1354,17 @@
           "Stage"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window | grep -iE \"PIP|transition\" | head -20",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"pip|surface\" | head"
+        ],
+        "expect": [
+          "PIP",
+          "Surface"
+        ],
+        "goal": "能讲清 PIP 进入动画是 WMS 的 transition 在动 SurfaceControl 的 bounds，不是应用自己补间。"
       }
     },
     {
@@ -1593,6 +1616,18 @@
           "Stage"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input | grep -iE \"PIP|focus\" | head -20",
+          "adb shell dumpsys window | grep -iE \"mCurrentFocus|PIP\" | head",
+          "adb shell dumpsys input | grep -i \"TouchStates\" | head"
+        ],
+        "expect": [
+          "PIP",
+          "focus"
+        ],
+        "goal": "能说清 PIP 小窗上的手势由谁命中：窗口缩小后，输入坐标系怎么跟着变。"
       }
     },
     {
@@ -1843,6 +1878,17 @@
           "WindowContainerTransaction"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iA8 \"PIP\" | head -20",
+          "adb shell dumpsys window | grep -iE \"RemoteView|PIP\" | head"
+        ],
+        "expect": [
+          "PIP",
+          "Remote"
+        ],
+        "goal": "能解释 PIP 为什么可以把画面装进 RemoteView：传的是 Surface，不是整个应用视图树。"
       }
     },
     {
@@ -2095,6 +2141,17 @@
           "WindowContainerTransaction"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"PIP|menu\" | head",
+          "adb shell dumpsys window | grep -iE \"PIP|Menu\" | head"
+        ],
+        "expect": [
+          "PIP",
+          "Menu"
+        ],
+        "goal": "能说清 PIP MenuView 的按钮是应用侧还是 SystemUI 侧加的，点击后谁收到回调。"
       }
     },
     {
@@ -2346,6 +2403,18 @@
           "Stage"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"PIP|mResumedActivity\" | head",
+          "adb shell dumpsys window displays | grep -iE \"PIP|mCurrentFocus\" | head",
+          "adb shell dumpsys activity activities | grep -E \"topResumedActivity|mLastPausedActivity\" | head"
+        ],
+        "expect": [
+          "PIP",
+          "Resumed"
+        ],
+        "goal": "能把 PIP 还原全屏拆成「退出动画 → 任务回全屏 bounds → resume」三步，知道卡在哪一步会看到半屏。"
       }
     },
     {
@@ -3246,6 +3315,17 @@
           "ActivityTaskManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"RootTask|Split|mResumedActivity\" | head -20",
+          "adb shell dumpsys window displays | grep -iE \"Split|mCurrentFocus\" | head"
+        ],
+        "expect": [
+          "Split",
+          "RootTask"
+        ],
+        "goal": "能顺着 Launcher 的 startTasks 走到 system_server 里任务配对，知道分屏不是两个 Activity 自己协商。"
       }
     },
     {
@@ -4084,6 +4164,17 @@
           "车机落点：车机上「拖动分割线后比例丢了/跳回一半」，先去查 SystemUI 的 DividerView，而不是改 WMS 的 bounds 计算。"
         ],
         "u": "https://source.android.com/docs/core/display/multi-window"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window displays | grep -iE \"Split|divider|mCurrentFocus\" | head -20",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"divider|Split\" | head"
+        ],
+        "expect": [
+          "Split",
+          "divider"
+        ],
+        "goal": "能讲清分割线拖动的三个数：手指位移、比例变化、两侧 bounds 重算，知道为什么跟手会差一帧。"
       }
     },
     {
@@ -4903,6 +4994,17 @@
           "Configuration"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"Split|Launcher|mResumedActivity\" | head -20",
+          "adb shell dumpsys window displays | grep -iE \"Split|mCurrentFocus\" | head"
+        ],
+        "expect": [
+          "Split",
+          "Launcher"
+        ],
+        "goal": "能说清「小桌面」是半屏里再放一个 TaskDisplayArea 还是同名任务，知道两种实现差在哪。"
       }
     },
     {
@@ -5154,6 +5256,17 @@
           "WindowContainerTransaction"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"Split|shortcut|mResumedActivity\" | head",
+          "adb shell dumpsys window | grep -iE \"statusBar|navigationBar\" | head"
+        ],
+        "expect": [
+          "Split",
+          "statusBar"
+        ],
+        "goal": "能解释分屏快捷图标与通知栏隐藏为什么是同一个策略问题：谁有资格占用屏幕边缘。"
       }
     },
     {
@@ -5673,6 +5786,17 @@
           "WindowContainerTransaction"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window | grep -iE \"transition|Split\" | head -20",
+          "adb shell dumpsys SurfaceFlinger --list | grep -iE \"split|task\" | head"
+        ],
+        "expect": [
+          "transition",
+          "Split"
+        ],
+        "goal": "能说清上下分屏互换为什么必须走 transition：直接改 bounds 会「跳」，加动画才像「换」。"
       }
     },
     {
@@ -6463,6 +6587,18 @@
           "WindowContainerTransaction"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window | grep -iE \"freeform|mCurrentFocus\" | head",
+          "adb shell dumpsys activity activities | grep -iE \"freeform|mResumedActivity\" | head",
+          "adb shell dumpsys window displays | grep -iE \"DisplayFrames|freeform\" | head"
+        ],
+        "expect": [
+          "freeform",
+          "mCurrentFocus"
+        ],
+        "goal": "能把自由窗口拖动拆成「手势算目标坐标 → WCT 提交 bounds → WMS 重排」三段，知道边界吸附在哪一层做。"
       }
     },
     {
@@ -6714,6 +6850,18 @@
           "WindowContainerTransaction"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window | grep -iE \"freeform|mCurrentFocus\" | head",
+          "adb shell dumpsys window displays | grep -iE \"DisplayFrames|freeform\" | head",
+          "adb shell dumpsys gfxinfo com.android.systemui | head -15"
+        ],
+        "expect": [
+          "freeform",
+          "DisplayFrames"
+        ],
+        "goal": "能解释缩放为什么要设最小尺寸、为什么要每帧同步给系统，以及高频提交 WCT 的性能代价。"
       }
     },
     {
@@ -7547,6 +7695,18 @@
           "WindowContainerTransaction"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"freeform|mResumedActivity\" | head",
+          "adb shell dumpsys window | grep -iE \"freeform|Caption\" | head",
+          "adb shell dumpsys window displays | grep -iE \"freeform|DisplayFrames\" | head"
+        ],
+        "expect": [
+          "freeform",
+          "Caption"
+        ],
+        "goal": "能把一张能拖能缩的卡片落到代码：谁建 Task、谁加 CaptionView、谁负责提交 bounds 与层级。"
       }
     },
     {
@@ -7798,6 +7958,18 @@
           "InputManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window displays | grep -iE \"DisplayFrames|mCurrentFocus\" | head -20",
+          "adb shell wm size",
+          "adb shell dumpsys window | grep -iE \"frame|bounds\" | head"
+        ],
+        "expect": [
+          "DisplayFrames",
+          "frame"
+        ],
+        "goal": "能说清「窗口总是偏一点」的坐标来源：Insets、显示缩放、以及 DecorView 与 Surface 的偏差各贡献多少。"
       }
     },
     {

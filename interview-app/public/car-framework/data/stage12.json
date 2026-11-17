@@ -365,6 +365,18 @@
           "UsbService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | head -30",
+          "adb shell getprop | grep -i usb",
+          "adb shell ls /dev/bus/usb 2>&1 | head"
+        ],
+        "expect": [
+          "usb",
+          "Usb"
+        ],
+        "goal": "能说清车载外设通信的三件事：谁做主设备、权限从哪来、数据走哪种传输。"
       }
     },
     {
@@ -1174,6 +1186,18 @@
           "UsbManager"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"speed|version\" | head",
+          "adb shell getprop sys.usb.state",
+          "adb shell getprop sys.usb.config"
+        ],
+        "expect": [
+          "usb",
+          "speed"
+        ],
+        "goal": "能分清 USB 2.0 / 3.x 的速率与 A/B/C 型接口的职责，知道 OTG 靠的是 ID 脚还是 CC 脚。"
       }
     },
     {
@@ -1449,6 +1473,18 @@
           "UsbEndpoint"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | head -30",
+          "adb shell logcat -d -b events | grep -iE \"usb\" | tail -20",
+          "adb shell dumpsys usb | grep -iE \"port|device\" | head"
+        ],
+        "expect": [
+          "Usb",
+          "usb"
+        ],
+        "goal": "能把连接检测 → 枚举 → 传输 → 关闭四步讲完整，知道每一步失败分别看到什么日志。"
       }
     },
     {
@@ -2011,6 +2047,18 @@
           "UsbService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"descriptor|interface|endpoint\" | head -20",
+          "adb shell dumpsys usb | head -20",
+          "adb shell cat /sys/kernel/debug/usb/devices 2>&1 | head -30"
+        ],
+        "expect": [
+          "descriptor",
+          "interface"
+        ],
+        "goal": "能画出设备 / 配置 / 接口 / 端点四类描述符的层级，知道 bInterfaceClass 决定系统把它交给哪个驱动。"
       }
     },
     {
@@ -2305,6 +2353,18 @@
           "PackageManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"permission|grant\" | head",
+          "adb shell dumpsys activity activities | grep -iE \"Usb|mResumedActivity\" | head",
+          "adb shell pm list packages | grep -iE \"usb\" | head"
+        ],
+        "expect": [
+          "permission",
+          "Usb"
+        ],
+        "goal": "能说清 Intent 与广播两种枚举方式各要什么权限，知道用户在弹窗里点「允许」之后权限给了谁。"
       }
     },
     {
@@ -2580,6 +2640,17 @@
           "UsbService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"interface|endpoint|class\" | head -20",
+          "adb shell cat /sys/kernel/debug/usb/devices 2>&1 | head -30"
+        ],
+        "expect": [
+          "interface",
+          "Class"
+        ],
+        "goal": "能按接口类、子类、协议、端点方向四项做通信前自检，知道哪一项不对会直接读不到数据。"
       }
     },
     {
@@ -2838,6 +2909,17 @@
           "UsbHostManager"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"endpoint|transfer\" | head",
+          "adb shell cat /sys/kernel/debug/usb/devices 2>&1 | grep -iE \"Bulk|Interrupt|Iso\" | head"
+        ],
+        "expect": [
+          "Bulk",
+          "endpoint"
+        ],
+        "goal": "能按控制 / 中断 / 批量 / 等时四种传输对上用途，知道 U 盘为什么几乎只用 Bulk。"
       }
     },
     {
@@ -3114,6 +3196,18 @@
           "UsbHostManager"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"mass|storage|LUN\" | head",
+          "adb shell dumpsys mount | grep -iE \"usb|storage\" | head",
+          "adb shell logcat -d | grep -iE \"Bulk-Only|LUN\" | tail -20"
+        ],
+        "expect": [
+          "storage",
+          "LUN"
+        ],
+        "goal": "能说清 Bulk-Only 里 GET MAX LUN 与 Mass Storage Reset 两个请求的作用，知道复位失败会卡在哪。"
       }
     },
     {
@@ -3427,6 +3521,17 @@
           "UsbDeviceConnection"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"CBW|CSW|bulk\" | head",
+          "adb shell logcat -d | grep -iE \"CBW|CSW\" | tail -20"
+        ],
+        "expect": [
+          "CBW",
+          "CSW"
+        ],
+        "goal": "能按字段数出 CBW 31 字节与 CSW 13 字节的结构，知道 CSW 的 status 非 0 时该怎么查。"
       }
     },
     {
@@ -3719,6 +3824,18 @@
           "UsbService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"INQUIRY|SCSI\" | head",
+          "adb shell logcat -d | grep -iE \"INQUIRY|SCSI\" | tail -20",
+          "adb shell dumpsys mount | grep -iE \"usb\" | head"
+        ],
+        "expect": [
+          "SCSI",
+          "usb"
+        ],
+        "goal": "能把一次 INQUIRY 拆成命令、数据、状态三阶段，知道厂商名与型号字段从哪个字节开始。"
       }
     },
     {
@@ -4011,6 +4128,18 @@
           "UsbService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys usb | grep -iE \"SCSI|capacity\" | head",
+          "adb shell logcat -d | grep -iE \"READ CAPACITY|READ\\(10\\)\" | tail -20",
+          "adb shell dumpsys mount | grep -iE \"usb|vold\" | head"
+        ],
+        "expect": [
+          "SCSI",
+          "capacity"
+        ],
+        "goal": "能区分 UFI 与 SCSI 命令集，知道 READ CAPACITY 与 READ(10) 各自返回什么、怎么算扇区数。"
       }
     },
     {
@@ -4307,6 +4436,18 @@
           "ActivityManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys mount | grep -iE \"usb|vold|public\" | head -20",
+          "adb shell sm list-volumes all",
+          "adb shell ls /mnt/media_rw 2>&1 | head"
+        ],
+        "expect": [
+          "usb",
+          "public"
+        ],
+        "goal": "能从 MBR 的分区表找到 DBR 的起始扇区，知道 FAT32 的 BPB 里哪几个字段决定簇大小。"
       }
     },
     {
@@ -4604,6 +4745,18 @@
           "UsbService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys mount | grep -iE \"usb|FAT\" | head",
+          "adb shell sm list-volumes all",
+          "adb shell logcat -d | grep -iE \"FAT|vold\" | tail -20"
+        ],
+        "expect": [
+          "FAT",
+          "vold"
+        ],
+        "goal": "能按 DBR → FAT 表 → 簇链讲清文件怎么被链式存储，知道簇号与扇区号怎么互转。"
       }
     },
     {
@@ -4900,6 +5053,18 @@
           "UsbDeviceConnection"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -l /mnt/media_rw/*/ 2>&1 | head -20",
+          "adb shell dumpsys mount | grep -iE \"usb|public\" | head",
+          "adb shell logcat -d | grep -iE \"directory|FAT\" | tail -10"
+        ],
+        "expect": [
+          "media_rw",
+          "usb"
+        ],
+        "goal": "能按 32 字节目录项字段（名字、属性、时间、起始簇、大小）解释长短文件名怎么共存。"
       }
     },
     {
@@ -5193,6 +5358,18 @@
           "UsbService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ls -l /mnt/media_rw/*/ 2>&1 | head",
+          "adb shell dumpsys mount | grep -iE \"usb|public\" | head",
+          "adb shell cat /proc/filesystems | grep -i fat"
+        ],
+        "expect": [
+          "media_rw",
+          "fat"
+        ],
+        "goal": "能把目录项里的起始簇一路追到 FAT 链，最终读出一段完整字节流。"
       }
     }
   ]
