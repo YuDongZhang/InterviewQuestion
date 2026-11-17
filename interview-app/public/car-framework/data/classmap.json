@@ -17104,6 +17104,42 @@
       }
     ]
   },
+  "s26-13": {
+    "procs": [
+      {
+        "k": "traced",
+        "n": "traced / perfetto",
+        "r": "系统追踪守护进程：Perfetto 与 heapprofd 的数据源在这里汇总"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "kernel",
+        "n": "内核",
+        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Debuggerd",
+        "p": "debuggerd",
+        "r": "native 崩溃时抓取现场并生成 tombstone 的守护进程"
+      },
+      {
+        "n": "Tombstone",
+        "p": "debuggerd",
+        "r": "native 崩溃现场文件：signal、backtrace、寄存器与内存映射"
+      },
+      {
+        "n": "Perfetto",
+        "p": "traced",
+        "r": "系统级追踪：sched / gfx / binder 多数据源统一时间轴"
+      }
+    ]
+  },
   "s27-01": {
     "procs": [
       {

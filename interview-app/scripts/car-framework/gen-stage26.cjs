@@ -7,7 +7,7 @@ const stage = {
   no: 26,
   id: 's26',
   title: '性能与稳定性专项',
-  subtitle: '指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒 / Kernel Panic 与 ramdump / 性能工具矩阵',
+  subtitle: '指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒 / Kernel Panic 与 ramdump / 性能工具矩阵 / gdb·addr2line·ftrace',
   source: '按当前在招 JD 补写：德赛西威「性能与稳定性方向」、滴滴「性能瓶颈」、光庭「基线指标」与嘉定「启动慢/卡顿/进程回收」的共同要求，结合 AOSP 13 的 Perfetto / simpleperf / tombstone / Watchdog 实现整理',
   why: '这是招聘里最常见的硬筛选项，也是课程原来最散的一块：ANR、掉帧、内存散落在十几课里，但没有一条从「定指标」到「定位到修复到回归」的完整链路。这个阶段把面试常问的六类问题——启动慢、卡顿、ANR、Watchdog、Native 崩溃、内存泄漏——各拆成一课。',
 };
@@ -850,6 +850,96 @@ adb shell am profile stop com.example.car`,
     },
     recap: ['bugreport 定窗口，Perfetto 看系统，Profiler 看 CPU，MAT 看 Java 堆。', 'Systrace 已并入 Perfetto，Traceview 已被 CPU Profiler 取代。', 'MAT 查不了 native，native 用 heapprofd 或 malloc debug。'],
     task: '给「冷启动慢、滑动掉帧、内存缓涨」三个问题各配一套工具组合，写清采集命令、看什么指标、如何交叉验证。',
+  },
+  {
+    id: 's26-13',
+    title: 'gdb、addr2line、ftrace：native 崩溃与卡顿的实战排查链',
+    level: '高阶',
+    minutes: 34,
+    hook: 'tombstone 里只有一串 PC 地址，不会 addr2line 就只能把「native 崩溃」丢给供应商；ftrace 能看内核谁在跑，不会配 filter 就抓成一团噪音。三个工具要接力，不是各抓各的。',
+    scene: '车机偶发 native 崩溃，tombstone 里 backtrace 全是 `#00 pc 0000000000abcd`；同一版本还有冷启动卡顿，Perfetto 只看到一段空白。你要在不重启、不破坏现场的前提下，把崩溃点、调用栈和内核等待对象定位出来。',
+    analogy: '像破案：tombstone 是现场笔录，addr2line 是地址翻译，gdb 是现场勘查，ftrace 是监控录像。先固定现场，再翻译地址，再还原变量，最后看案发前后的时间线。',
+    goal: '能从 tombstone 取 PC、maps 与 build id；能用 addr2line 还原文件行号；能用 gdb 看寄存器、栈与变量；能用 ftrace 抓内核调度/IO/IRQ 并和崩溃时间对齐。',
+    terms: [
+      { k: 'tombstone', v: 'native 崩溃现场文件：signal、abort message、backtrace、寄存器与 memory map。' },
+      { k: 'addr2line', v: '把运行时 PC 地址映射成源文件与行号，必须用带符号且版本匹配的 ELF。' },
+      { k: 'ftrace', v: '内核 tracefs 提供的函数/调度/中断跟踪，用来还原卡顿前后的内核行为。' },
+    ],
+    points: [
+      '先固定现场：tombstone、/proc/<pid>/maps、build id 与设备版本一起收，缺一项后面所有地址都可能翻错。',
+      'addr2line 要用未 strip 的 .so 或 vmlinux，`-f -C -i` 同时出函数名、demangle 和内联；stripped 库只能得到 `??`。',
+      'gdb 看 core 或 attach 进程：`bt` 看栈、`info registers` 看寄存器、`x/i $pc` 看崩溃指令、`frame` 与 `info locals` 看变量；attach 会改变时序，能离线看 core 就不要在线 attach。',
+      'ftrace 先选 tracer 再设 filter：function_graph 看调用耗时，sched_switch 看谁让出 CPU，irq/softirq 看中断抖动，block 看 IO 等待；不设 filter 的全量 function trace 开销足以把问题掩盖。',
+      '三者按同一时间轴合并：addr2line 定崩溃指令，gdb 还原当时变量与调用栈，ftrace 看崩溃前后内核是否在等锁、等 IO 或被中断打断。',
+    ],
+    steps: [
+      ['固定现场', '收 tombstone、maps、build id 与版本号，确认符号文件与设备完全匹配。', 0, 1],
+      ['地址翻译', '用 addr2line 把 backtrace 的 PC 还原成文件、行号与内联调用。', 1, 2],
+      ['gdb 勘查', '加载 core 或 attach，查看寄存器、栈帧、局部变量与崩溃指令。', 2, 3],
+      ['ftrace 时间线', '按问题选 tracer 与 filter，抓崩溃/卡顿前后的调度、IRQ 与 IO。', 3, 4],
+      ['合并定根因', '把 tombstone 时间、logcat、ftrace 与 gdb 栈对齐，给出可复现的根因。', 4, 0],
+    ],
+    actors: ['tombstone', 'addr2line', 'gdb', 'ftrace', 'system_server'],
+    code: {
+      title: '从 tombstone 到 ftrace 的六步命令',
+      body: `# 1) 固定现场：tombstone、maps、build id
+adb shell ls -l /data/tombstones
+adb shell cat /data/tombstones/tombstone_00 | head -80
+adb shell cat /proc/<pid>/maps > maps.txt
+
+# 2) 地址翻译：必须用带符号、版本匹配的 .so
+llvm-addr2line -f -C -i -e libfoo.so 0xabcd
+# 传统工具链：
+arm-linux-androideabi-addr2line -f -C -i -e libfoo.so 0xabcd
+
+# 3) gdb 看 core（优先离线，避免 attach 改变时序）
+gdb -c core.<pid>
+(gdb) bt
+(gdb) info registers
+(gdb) x/8i $pc
+(gdb) frame 1
+(gdb) info locals
+
+# 4) ftrace：先看可用 tracer，再设 filter
+adb shell 'cat /sys/kernel/tracing/available_tracers'
+adb shell 'echo function_graph > /sys/kernel/tracing/current_tracer'
+adb shell 'echo do_sys_open* > /sys/kernel/tracing/set_ftrace_filter'
+adb shell 'echo 1 > /sys/kernel/tracing/tracing_on'
+adb shell 'cat /sys/kernel/tracing/trace_pipe'
+# 老内核路径可能是 /sys/kernel/debug/tracing
+
+# 5) 卡顿场景换调度/中断 tracer
+adb shell 'echo sched_switch > /sys/kernel/tracing/current_tracer'
+adb shell 'echo 1 > /sys/kernel/tracing/events/irq/enable'
+adb shell 'echo 1 > /sys/kernel/tracing/events/block/enable'
+
+# 6) 对齐时间：tombstone 的 time、logcat 的 timestamp、ftrace 的 TASK-PID 时间戳`,
+      note: '面试按「现场→翻译→变量→时间线」讲，不要一上来就说「用 gdb 调」；没有符号和 maps，gdb 也只能看到裸地址。',
+    },
+    car: '座舱 native 崩溃多落在 Camera HAL、Audio HAL、SurfaceFlinger 与第三方 .so。车机版本碎片化严重，必须用对应版本的未 strip 库；冷启动卡顿常见原因是 eMMC/UFS IO 等待、IRQ 抖动或 thermal throttling，ftrace 的 block/irq/thermal 事件能把 Perfetto 里的空白段补上。',
+    pitfalls: [
+      '拿 stripped 的 release .so 做 addr2line，得到全是 `??`，就断言「符号丢了」。',
+      'tombstone 与 maps 不是同一版本，地址偏移整体错位。',
+      '在线 gdb attach 改变线程时序，崩溃现场被掩盖。',
+      'ftrace 不设 filter 抓全量函数，开销把卡顿变成更严重的卡顿。',
+    ],
+    quiz: [
+      { q: 'addr2line 得不到行号，最常见的原因是什么？', o: ['ELF 被 strip 或版本不匹配', 'PC 地址太小', 'gdb 没启动'], a: 0, w: '必须用带符号且与设备版本匹配的 ELF。' },
+      { q: 'ftrace 抓卡顿前为什么要设 filter？', o: ['全量 function trace 开销过大', 'filter 决定屏幕亮度', '不设 filter 不能开机'], a: 0, w: '全量跟踪会改变时序，掩盖真实问题。' },
+    ],
+    deep: [
+      { h: 'tombstone 的结构与符号匹配', p: 'tombstone 开头是 signal、fault address、abort message，中间是 backtrace，后面是 registers 与 memory map。backtrace 的每一帧有 PC 与相对模块的偏移，模块名要和 maps 里的路径对上。先看 build id 或版本号，确认设备上的 .so 与手头符号库来自同一次构建；版本不一致时，PC 偏移会整体错位，addr2line 出来的行号看似合理，实际指到别的函数。没有符号时先用 `ndk-stack` 把整段 tombstone 批量翻译，再对关键帧做单地址核对。' },
+      { h: 'gdb 的离线勘查顺序', p: '优先用 core 离线分析：`bt` 看调用栈，`info registers` 看 pc/sp/lr 与参数寄存器，`x/8i $pc` 看崩溃指令，`frame N` 切栈帧后用 `info locals`、`info args` 看变量，`p *ptr` 看对象。共享库路径不对时用 `set solib-search-path` 指到符号目录；栈被踩坏时 `bt` 会截断，改用 `x/32gx $sp` 手工扫栈并配合 maps 判断返回地址范围。在线 attach 只用于活进程卡死，且要先 `gdb -p` 后立刻 `thread apply all bt`，减少停顿。' },
+      { h: 'ftrace 的 tracer 与事件选择', p: 'tracefs 在 `/sys/kernel/tracing`，老内核在 `/sys/kernel/debug/tracing`。function_graph 适合看单条调用链耗时，但必须用 set_ftrace_filter 限定函数前缀；sched_switch 看谁把 CPU 让给谁，适合卡顿与优先级反转；irq/softirq 事件看中断抖动；block 事件看 IO 排队与完成；thermal 事件看降频。抓之前先设 buffer_size_kb，抓完 `tracing_on=0` 再读 trace，避免边抓边读把缓冲区冲掉。ftrace 的时间戳是内核本地时钟，和 logcat 的 UTC 时间要对齐后再下结论。' },
+    ],
+    source: { files: ['system/core/debuggerd/', 'system/core/libbacktrace/', 'kernel/trace/'], keys: ['Debuggerd', 'Tombstone', 'Perfetto'], hint: 'tombstone 由 debuggerd 生成，回溯由 libbacktrace 解析；ftrace 在 kernel/trace，用户态入口是 tracefs。' },
+    practice: {
+      cmds: ['adb shell ls -l /data/tombstones 2>&1 | head -10', 'adb shell cat /sys/kernel/tracing/available_tracers 2>&1 | head -5', 'adb shell cat /sys/kernel/tracing/trace 2>&1 | head -20'],
+      expect: ['tombstone', 'function_graph', 'TASK-PID'],
+      goal: '能列出 tombstone、读出可用 tracer，并看懂 trace 的 TASK-PID 与时间戳格式。',
+    },
+    recap: ['tombstone 定现场，addr2line 翻译地址，gdb 看变量，ftrace 看内核时间线。', '符号必须版本匹配；stripped 库只能得到 ??。', 'ftrace 先选 tracer 再设 filter，全量跟踪会掩盖问题。'],
+    task: '写一份 native 崩溃排查单：tombstone 要收哪些段、addr2line 命令、gdb 五个常用命令、ftrace 三类 tracer 的适用场景。',
   },
 ];
 

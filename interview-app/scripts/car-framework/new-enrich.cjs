@@ -31,6 +31,16 @@ const OFFICIAL = {
     ],
     u: 'https://developer.android.com/studio/command-line/perfetto?hl=zh-cn',
   },
+  's26-13': {
+    t: 'native 崩溃与 ftrace 官方口径',
+    p: [
+      'Android native 崩溃由 debuggerd 生成 tombstone，包含 signal、abort message、backtrace、寄存器与 memory map；符号化需要与设备构建匹配的未 strip ELF。',
+      'NDK 官方提供 ndk-stack 批量翻译 tombstone，addr2line 用于单地址核对；两者都依赖符号文件，stripped release 库只能得到 ??。',
+      'ftrace 官方入口是 tracefs：先写 current_tracer，再用 set_ftrace_filter 限定函数，function_graph 看调用耗时，sched/irq/block 事件看调度、中断与 IO。',
+      '全量 function trace 开销很大，会改变时序；抓取前设 buffer_size_kb，抓完先 tracing_on=0 再读 trace，避免缓冲区被冲掉。',
+    ],
+    u: 'https://source.android.com/docs/core/tests/debug/native-crash',
+  },
   's27-11': {
     t: 'SAE J1939 官方定义',
     p: [
@@ -143,6 +153,16 @@ const GAP = {
       '面试落点：先讲「用哪个工具回答哪个问题」，再讲命令；工具名背得再全，边界说不清也会被追问。',
     ],
     u: 'https://developer.android.com/studio/profile/memory-profiler?hl=zh-cn',
+  },
+  's26-13': {
+    t: '车机 native HAL 崩溃怎么落地排查',
+    p: [
+      'Camera/Audio HAL 与第三方 .so 崩溃时，先按 build id 找同批次的 vendor 符号库，不能用整机版本号代替模块版本。',
+      'tombstone 与 dmesg、logcat 一起回传；量产车走 dropbox 或 TBOX 摘要，保留 PC、模块偏移与 build id 三段即可初步定位。',
+      '冷启动卡顿用 ftrace 的 block/irq/thermal 事件补 Perfetto 空白段：先看 IO 等待，再看中断抖动，最后看降频。',
+      '面试落点：能说清「没有符号怎么办、版本不匹配怎么办、在线 attach 的风险」，比背 gdb 命令更能体现实战。',
+    ],
+    u: 'https://docs.kernel.org/trace/ftrace.html',
   },
   's27-11': {
     t: '商用车座舱的 J1939 链路',
