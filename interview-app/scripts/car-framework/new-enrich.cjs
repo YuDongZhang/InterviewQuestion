@@ -21,6 +21,16 @@ const OFFICIAL = {
     ],
     u: 'https://developer.android.com/ndk/guides/simpleperf?hl=zh-cn',
   },
+  's26-12': {
+    t: 'Perfetto / CPU Profiler / MAT 官方口径',
+    p: [
+      '官方已把 Systrace 并入 Perfetto：atrace 仍提供 category，采集与分析统一走 Perfetto，旧 systrace.py 不再维护。',
+      'CPU Profiler 提供 Sample Java/Kotlin、Trace Java/Kotlin、Sample C/C++ 与 System Trace 四种模式；方法级 Traceview 已被取代。',
+      'Memory Profiler 可抓 Java/Kotlin 与 native 堆；MAT 用于离线分析 hprof，看 Dominator Tree、GC Root 与 retained size。',
+      '官方 bugreport 是一次性打包系统状态、日志、trace 与 dumpsys 的全局证据，适合先定时间窗再下钻。',
+    ],
+    u: 'https://developer.android.com/studio/command-line/perfetto?hl=zh-cn',
+  },
   's27-11': {
     t: 'SAE J1939 官方定义',
     p: [
@@ -123,6 +133,16 @@ const GAP = {
       '面试落点：能说出「谁采集、什么条件、超了怎么办」三件事，比背指标名更有说服力。',
     ],
     u: 'https://developer.android.com/tools/dumpsys?hl=zh-cn',
+  },
+  's26-12': {
+    t: '座舱三类性能问题的工具组合',
+    p: [
+      '冷启动慢：bugreport 定时间窗 → Perfetto 看 IO/调度/Binder → simpleperf 看 system_server 与 Launcher 热点。',
+      '滑动掉帧：Perfetto 的 FrameTimeline 看 expected/actual present → SurfaceFlinger 与 HWC 轨道 → GPU 频率与合成方式。',
+      '内存缓涨：meminfo 看 PSS 结构 → hprof + MAT 找 Java 支配对象 → native 段用 heapprofd 抓分配栈。',
+      '面试落点：先讲「用哪个工具回答哪个问题」，再讲命令；工具名背得再全，边界说不清也会被追问。',
+    ],
+    u: 'https://developer.android.com/studio/profile/memory-profiler?hl=zh-cn',
   },
   's27-11': {
     t: '商用车座舱的 J1939 链路',

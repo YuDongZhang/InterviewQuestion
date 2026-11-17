@@ -420,6 +420,7 @@ const OVERRIDES = {
   's29-07': { procs: ['surfaceflinger', 'system_server'], klass: ['SurfaceFlinger', 'VirtualDisplay', 'DisplayManagerService'] },
   's24-11': { procs: ['app', 'system_server'], klass: ['CarService', 'CarPropertyService', 'VehicleHal'] },
   's26-11': { procs: ['kernel', 'system_server'], klass: ['Watchdog', 'Debuggerd', 'Tombstone'] },
+  's26-12': { procs: ['traced', 'system_server', 'app'], klass: ['Perfetto', 'ActivityManagerService', 'Heapprofd'] },
   's29-10': { procs: ['hal', 'mediaserver', 'app'], klass: ['CameraService', 'MediaCodec', 'CameraDeviceClient'] },
   's30-06': { procs: ['system_server', 'hal'], klass: ['CarService', 'VehicleHal', 'CarPropertyService'] },
   's30-08': { procs: ['build_host', 'device_bootloader', 'system_server'], klass: ['Soong', 'PackageManagerService', 'BootControl'] },

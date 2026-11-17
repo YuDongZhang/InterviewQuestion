@@ -17068,6 +17068,42 @@
       }
     ]
   },
+  "s26-12": {
+    "procs": [
+      {
+        "k": "traced",
+        "n": "traced / perfetto",
+        "r": "系统追踪守护进程：Perfetto 与 heapprofd 的数据源在这里汇总"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Perfetto",
+        "p": "traced",
+        "r": "系统级追踪：sched / gfx / binder 多数据源统一时间轴"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+      },
+      {
+        "n": "Heapprofd",
+        "p": "traced",
+        "r": "native 堆采样守护进程，按调用栈聚合 malloc 记录"
+      }
+    ]
+  },
   "s27-01": {
     "procs": [
       {

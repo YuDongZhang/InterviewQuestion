@@ -2,7 +2,7 @@
   "no": 26,
   "id": "s26",
   "title": "性能与稳定性专项",
-  "subtitle": "指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒 / Kernel Panic 与 ramdump",
+  "subtitle": "指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒 / Kernel Panic 与 ramdump / 性能工具矩阵",
   "source": "按当前在招 JD 补写：德赛西威「性能与稳定性方向」、滴滴「性能瓶颈」、光庭「基线指标」与嘉定「启动慢/卡顿/进程回收」的共同要求，结合 AOSP 13 的 Perfetto / simpleperf / tombstone / Watchdog 实现整理",
   "why": "这是招聘里最常见的硬筛选项，也是课程原来最散的一块：ANR、掉帧、内存散落在十几课里，但没有一条从「定指标」到「定位到修复到回归」的完整链路。这个阶段把面试常问的六类问题——启动慢、卡顿、ANR、Watchdog、Native 崩溃、内存泄漏——各拆成一课。",
   "raw": [
@@ -49,6 +49,10 @@
     {
       "no": 11,
       "title": "Kernel Panic 与 ramdump：死机现场怎么保"
+    },
+    {
+      "no": 12,
+      "title": "性能工具矩阵：Systrace、Traceview、Profiler、MAT、bugreport"
     }
   ],
   "lessons": [
@@ -2080,6 +2084,206 @@
             "to": 0
           }
         ]
+      }
+    },
+    {
+      "id": "s26-12",
+      "title": "性能工具矩阵：Systrace、Traceview、Profiler、MAT、bugreport",
+      "from": [
+        12
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "性能问题不是工具越多越好，而是选错工具等于白抓：用 Traceview 抓系统调度，用 MAT 查 native 泄漏，最后只能得到一堆对不上的证据。",
+      "scene": "车机冷启动 18 秒、桌面滑动掉帧、长时间运行内存缓涨，三个问题同时报上来。你要在一天内给出方向：是启动 IO、渲染线程，还是 Java 堆泄漏。",
+      "analogy": "像医院检查：bugreport 是体检报告，Perfetto/Systrace 是动态心电图，Profiler 是局部 CT，MAT 是内存活检。先体检定位科室，再做专项。",
+      "goal": "能说清五类工具各自看什么、边界在哪；能按 bugreport→Perfetto→Profiler→MAT 的顺序缩小问题；能给出每类问题对应的采集命令。",
+      "terms": [
+        {
+          "k": "Perfetto / Systrace",
+          "v": "系统级 trace：调度、频率、Binder、图形、输入统一到一条时间轴；Systrace 已并入 Perfetto。"
+        },
+        {
+          "k": "Traceview",
+          "v": "DDMS 时代的方法级 trace，记录每个方法进出，开销大，已被 Studio CPU Profiler 取代。"
+        },
+        {
+          "k": "MAT",
+          "v": "Memory Analyzer，离线分析 Java hprof：支配树、GC Root、retained size，定位对象泄漏。"
+        }
+      ],
+      "points": [
+        "bugreport 是全局底稿：一次打包 dumpsys、logcat、trace、内存与系统状态，先用它锁定问题时间窗和进程。",
+        "Systrace 已停止单独维护，atrace category 仍可用，但抓取与分析走 Perfetto；系统调度、Binder、gfx 都在这条时间轴上。",
+        "Traceview 是旧方法 trace，插桩开销大、release 包难用；现在用 CPU Profiler 的 sample 或 system trace，按采样看热点。",
+        "MAT 只分析 Java 堆 hprof，看支配树与 GC Root；native 内存要用 heapprofd、malloc debug 或 meminfo 的 native 段。",
+        "正确顺序是 bugreport 定窗口 → Perfetto 看系统 → Profiler 看线程/方法 → MAT 看对象；每一步只回答一个问题。"
+      ],
+      "steps": [
+        {
+          "t": "收全局证据",
+          "d": "抓 bugreport，按时间窗锁定出问题的进程、线程与系统事件。"
+        },
+        {
+          "t": "抓系统 trace",
+          "d": "用 Perfetto 抓 sched、freq、binder、gfx、view，先看谁在等谁。"
+        },
+        {
+          "t": "下钻 CPU",
+          "d": "用 CPU Profiler 或 simpleperf 看线程热点与调用栈，确认是计算还是锁。"
+        },
+        {
+          "t": "下钻内存",
+          "d": "meminfo 看 PSS 结构，再取 hprof 用 MAT 找支配对象与 GC Root。"
+        },
+        {
+          "t": "对齐证据",
+          "d": "把 trace、日志、内存快照放到同一时间轴，给出可复现结论。"
+        }
+      ],
+      "code": {
+        "title": "五类工具的采集命令",
+        "body": "# 1) 全局底稿：bugreport\nadb bugreport ./bugreport.zip\n\n# 2) 系统 trace：Perfetto（Systrace 的替代）\nadb shell perfetto -o /data/misc/perfetto-traces/trace -t 10s \\\n  sched freq idle am wm gfx view binder_driver\n\n# 3) atrace 仍可列 category，但抓取建议走 Perfetto\nadb shell atrace --list_categories\n\n# 4) CPU：Studio Profiler 图形化；命令行可用 simpleperf\nadb shell simpleperf record -p <pid> -f 1000 -g --duration 10\n\n# 5) 内存：先 meminfo，再 hprof，最后 MAT\nadb shell dumpsys meminfo com.example.car\nadb shell am dumpheap com.example.car /data/local/tmp/car.hprof\nhprof-conv car.hprof car-converted.hprof\n\n# 6) 旧方法 trace（仅存量问题参考，不推荐新问题使用）\nadb shell am profile start com.example.car /data/local/tmp/trace.trace\nadb shell am profile stop com.example.car",
+        "note": "面试先讲「每个工具回答什么问题」，再讲顺序；只背工具名会被追问边界。"
+      },
+      "car": "座舱冷启动要同时看内核 IO、system_server 与 Launcher；多屏掉帧要看 SurfaceFlinger 与 HWC；第三方应用内存缓涨要用 MAT 抓 Java 堆，native 泄漏则换 heapprofd。量产 bugreport 含用户数据，回传前要脱敏并限制访问。",
+      "pitfalls": [
+        "用 Traceview 抓系统调度，方法插桩把时序全打乱。",
+        "用 MAT 查 native 泄漏，hprof 里根本没有那部分内存。",
+        "只看平均帧率，不看 90/95/99 分位与 FrameTimeline。",
+        "bugreport 抓完不看时间窗，直接在海量日志里翻。"
+      ],
+      "quiz": [
+        {
+          "q": "Systrace 现在应该用什么替代？",
+          "o": [
+            "Perfetto",
+            "MAT",
+            "Traceview"
+          ],
+          "a": 0,
+          "w": "Systrace 已并入 Perfetto，atrace category 仍可用。"
+        },
+        {
+          "q": "MAT 主要分析哪类内存？",
+          "o": [
+            "Java 堆 hprof",
+            "native malloc",
+            "内核 slab"
+          ],
+          "a": 0,
+          "w": "MAT 看 Java 对象与 GC Root，native 要用 heapprofd。"
+        }
+      ],
+      "deep": [
+        {
+          "h": "工具演进与边界",
+          "p": "Systrace 早期是 atrace + 浏览器前端，2019 年后并入 Perfetto，category 仍由 atrace 提供，但采集与 UI 走 Perfetto。Traceview 是 DDMS 的方法级 trace，靠插桩记录每个方法进出，开销可达数倍，release 包还受 profileable 限制；Android Studio 3.0 后用 CPU Profiler 的 sample/system trace 替代。MAT 仍是 Java 堆离线分析的主力，但只覆盖 hprof，不覆盖 native、图形与内核内存。"
+        },
+        {
+          "h": "Perfetto 怎么读",
+          "p": "一条 trace 里先看进程/线程调度：谁在 runnable 等 CPU、谁被迁移、频率是否掉。再看 Binder：同步调用把客户端线程阻塞在 transaction，服务端排队会在 binder 轨道上拉长。再看 gfx/view：FrameTimeline 给每帧的 expected/actual present 时间，直接判 jank。最后看锁与 IO：futex、monitor contention、block IO 会把线程挂住。不要一上来搜函数名，先顺着时间轴找最长的那段等待。"
+        },
+        {
+          "h": "内存三件套",
+          "p": "meminfo 给 PSS 结构：Java heap、native heap、code、stack、graphics、system。PSS 涨但 Java heap 平稳，优先查 native 或图形。hprof 给 Java 对象图，MAT 的 dominator tree 找 retained size 最大的对象，再看 GC Root 路径判断是静态集合、线程、还是缓存。native 用 heapprofd 按调用栈聚合 malloc，或 malloc debug 抓单次分配。三者不能互相替代：hprof 看不到 Bitmap 的 native pixel，meminfo 也看不到是谁持有对象。"
+        }
+      ],
+      "recap": [
+        "bugreport 定窗口，Perfetto 看系统，Profiler 看 CPU，MAT 看 Java 堆。",
+        "Systrace 已并入 Perfetto，Traceview 已被 CPU Profiler 取代。",
+        "MAT 查不了 native，native 用 heapprofd 或 malloc debug。"
+      ],
+      "task": "给「冷启动慢、滑动掉帧、内存缓涨」三个问题各配一套工具组合，写清采集命令、看什么指标、如何交叉验证。",
+      "source": {
+        "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+        "files": [
+          "frameworks/base/core/java/android/os/Trace.java",
+          "frameworks/base/services/core/java/com/android/server/am/ActivityManagerService.java",
+          "system/core/debuggerd/"
+        ],
+        "keys": [
+          "Perfetto",
+          "ActivityManagerService",
+          "Heapprofd"
+        ],
+        "hint": "工具本身多在 host 侧，AOSP 侧看 Trace、AMS 的 dump 与 traced/heapprofd 数据源。"
+      },
+      "practice": {
+        "cmds": [
+          "adb bugreport ./bugreport.zip 2>&1 | tail -5",
+          "adb shell dumpsys meminfo com.example.car 2>&1 | head -20",
+          "adb shell atrace --list_categories 2>&1 | head -10"
+        ],
+        "expect": [
+          "bugreport",
+          "MEMINFO",
+          "gfx"
+        ],
+        "goal": "能抓到 bugreport、读出 meminfo 的 PSS 结构，并列出可用的 atrace category。"
+      },
+      "diagram": {
+        "kind": "seq",
+        "title": "性能工具矩阵：Systrace、Traceview、Profiler、MAT、bugreport",
+        "actors": [
+          "bugreport",
+          "Perfetto",
+          "CPU Profiler",
+          "MAT",
+          "system_server"
+        ],
+        "steps": [
+          {
+            "label": "收全局证据",
+            "detail": "抓 bugreport，按时间窗锁定出问题的进程、线程与系统事件。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "抓系统 trace",
+            "detail": "用 Perfetto 抓 sched、freq、binder、gfx、view，先看谁在等谁。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "下钻 CPU",
+            "detail": "用 CPU Profiler 或 simpleperf 看线程热点与调用栈，确认是计算还是锁。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "下钻内存",
+            "detail": "meminfo 看 PSS 结构，再取 hprof 用 MAT 找支配对象与 GC Root。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "对齐证据",
+            "detail": "把 trace、日志、内存快照放到同一时间轴，给出可复现结论。",
+            "from": 4,
+            "to": 0
+          }
+        ]
+      },
+      "official": {
+        "t": "Perfetto / CPU Profiler / MAT 官方口径",
+        "p": [
+          "官方已把 Systrace 并入 Perfetto：atrace 仍提供 category，采集与分析统一走 Perfetto，旧 systrace.py 不再维护。",
+          "CPU Profiler 提供 Sample Java/Kotlin、Trace Java/Kotlin、Sample C/C++ 与 System Trace 四种模式；方法级 Traceview 已被取代。",
+          "Memory Profiler 可抓 Java/Kotlin 与 native 堆；MAT 用于离线分析 hprof，看 Dominator Tree、GC Root 与 retained size。",
+          "官方 bugreport 是一次性打包系统状态、日志、trace 与 dumpsys 的全局证据，适合先定时间窗再下钻。"
+        ],
+        "u": "https://developer.android.com/studio/command-line/perfetto?hl=zh-cn"
+      },
+      "gap": {
+        "t": "座舱三类性能问题的工具组合",
+        "p": [
+          "冷启动慢：bugreport 定时间窗 → Perfetto 看 IO/调度/Binder → simpleperf 看 system_server 与 Launcher 热点。",
+          "滑动掉帧：Perfetto 的 FrameTimeline 看 expected/actual present → SurfaceFlinger 与 HWC 轨道 → GPU 频率与合成方式。",
+          "内存缓涨：meminfo 看 PSS 结构 → hprof + MAT 找 Java 支配对象 → native 段用 heapprofd 抓分配栈。",
+          "面试落点：先讲「用哪个工具回答哪个问题」，再讲命令；工具名背得再全，边界说不清也会被追问。"
+        ],
+        "u": "https://developer.android.com/studio/profile/memory-profiler?hl=zh-cn"
       }
     }
   ]
