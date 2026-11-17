@@ -327,6 +327,18 @@
           "CarServiceHelperService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop | grep -E \"init.svc.(zygote|servicemanager|surfaceflinger)\"",
+          "adb shell ps -A | grep -E \" init$|/init \"",
+          "adb shell getprop ro.boot.hardware"
+        ],
+        "expect": [
+          "init.svc.zygote",
+          "running"
+        ],
+        "goal": "能说清 init 一个二进制跑三次分别做了什么（first stage 挂载、second stage 解析 rc、后续属性触发），并能从 init.svc.* 属性判断某个服务到底起没起来。"
       }
     },
     {
@@ -600,6 +612,18 @@
           "CarServiceHelperService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getenforce",
+          "adb shell cat /proc/mounts | grep -E \"system|vendor\"",
+          "adb shell dmesg | grep -iE \"selinux|avc\" | head -20"
+        ],
+        "expect": [
+          "Enforcing",
+          "avc"
+        ],
+        "goal": "能区分 first stage 的挂载与 SELinux 落地顺序，能读懂 dmesg 里的 avc denied 是策略缺规则还是文件上下文不对，知道 split policy 为什么要按分区生成。"
       }
     },
     {
@@ -1160,6 +1184,18 @@
           "CarServiceHelperService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -i zygote",
+          "adb shell getprop init.svc.zygote",
+          "adb shell getprop init.svc.zygote_secondary"
+        ],
+        "expect": [
+          "zygote64",
+          "running"
+        ],
+        "goal": "能按 app_main → ZygoteInit → forkSystemServer 讲出三段跳，能解释 32/64 位两个 zygote 是怎么被 init 拉起的。"
       }
     },
     {
@@ -1433,6 +1469,18 @@
           "CarServiceHelperService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /system/etc/preloaded-classes | wc -l",
+          "adb shell cat /system/etc/preloaded-classes | grep -E \"ActivityThread|WindowManager\"",
+          "adb shell dumpsys meminfo zygote64 | head -20"
+        ],
+        "expect": [
+          "preloaded",
+          "ActivityThread"
+        ],
+        "goal": "能说出 preload 的四类资源（类、资源、库、文本），能解释为什么 forkSystemServer 要硬编码参数、这些参数改了会怎样。"
       }
     },
     {
@@ -1702,6 +1750,18 @@
           "CarService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb logcat -b events | grep -E \"boot_progress\" | tail -20",
+          "adb shell getprop sys.boot_completed",
+          "adb shell dumpsys activity | grep -E \"mBooted|mBooting\""
+        ],
+        "expect": [
+          "boot_progress",
+          "sys.boot_completed"
+        ],
+        "goal": "能按 boot phase 阶梯说出 SystemServer 里 AMS/PMS/WMS 的启动次序，能用 boot_progress 事件量出每个阶段的耗时。"
       }
     },
     {
@@ -1973,6 +2033,18 @@
           "CarServiceHelperService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service --services | head -20",
+          "adb shell ps -A | grep system_server",
+          "adb shell service list | grep -i car | head"
+        ],
+        "expect": [
+          "CarServiceHelperService",
+          "system_server"
+        ],
+        "goal": "能解释 CarServiceHelperService 为什么必须住在 system_server 里、它和 CarService 谁先起，以及它挂了会连累什么。"
       }
     },
     {
@@ -2259,6 +2331,18 @@
           "车机落点：熄火后屏幕黑了但系统还在装更新，就是 SHUTDOWN_PREPARE 里跑 Garage Mode；关机慢先查谁在发 SHUTDOWN_POSTPONE。"
         ],
         "u": "https://source.android.com/docs/automotive/power/power?hl=zh-cn"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service --services",
+          "adb shell dumpsys car_service | grep -E \"CarPowerManagementService|CarPropertyService\" | head",
+          "adb logcat -d | grep -i \"ICarImpl\" | tail -10"
+        ],
+        "expect": [
+          "CarService",
+          "CarPropertyService"
+        ],
+        "goal": "能列出 ICarImpl 构造的至少八类核心服务及各自职责，能解释构造顺序与依赖顺序为什么不是一回事。"
       }
     },
     {
@@ -2530,6 +2614,18 @@
           "CarServiceHelperService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal | grep -i vehicle",
+          "adb shell getprop | grep -iE \"vehicle|vhal\"",
+          "adb shell dumpsys car_service | grep -iE \"VHAL|VehicleHal\" | head"
+        ],
+        "expect": [
+          "vehicle",
+          "Vehicle"
+        ],
+        "goal": "能讲清 getService 拿到 VHAL 后 linkToDeath 的作用，知道那条启动属性（VHAL 就绪标记）没等到会发生什么。"
       }
     },
     {
@@ -2800,6 +2896,18 @@
           "CarService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell pm list packages | grep -i launcher",
+          "adb shell dumpsys activity activities | grep -iE \"CarLauncher|mResumedActivity\"",
+          "adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+        ],
+        "expect": [
+          "CarLauncher",
+          "HOME"
+        ],
+        "goal": "能从 AMS.systemReady 讲到 ActivityThread 拉起 CarLauncher，能判断桌面没起来是 HOME intent 没解析到还是应用自己崩了。"
       }
     },
     {
@@ -3079,6 +3187,18 @@
           "车机落点：中控禁视频、副驾可看视频，靠的就是按端口分开配，不是靠应用自己判断坐在哪。"
         ],
         "u": "https://source.android.google.cn/docs/automotive/driver_distraction/car_uxr?hl=zh-cn"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys display | grep -E \"DisplayDeviceInfo|mDisplayId\" | head -20",
+          "adb shell dumpsys car_service | grep -iE \"display|occupant\" | head",
+          "adb shell dumpsys SurfaceFlinger --display-id"
+        ],
+        "expect": [
+          "DisplayDeviceInfo",
+          "mDisplayId"
+        ],
+        "goal": "能说出 reconfigureSecondaryDisplays 改的是哪些 DisplayContent，知道仪表屏与中控屏在 WMS 里是两个 DisplayContent 而不是两个窗口。"
       }
     },
     {
@@ -3351,6 +3471,18 @@
           "CarServiceHelperService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop | grep -E \"ro.build.type|ro.car|ro.product.name\"",
+          "adb shell dumpsys car_service --services | wc -l",
+          "adb shell ps -A | grep -E \"system_server|surfaceflinger\""
+        ],
+        "expect": [
+          "ro.car",
+          "system_server"
+        ],
+        "goal": "能一条条数出车机相对手机的 13 处增量（VHAL、CarService、多屏、UX 限制、电源、音区等），并能指到各自落在哪个进程。"
       }
     }
   ]
