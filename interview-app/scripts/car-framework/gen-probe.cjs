@@ -10,6 +10,16 @@ const ROOT = path.resolve(__dirname, '../..');
 const DATA = path.join(ROOT, 'public/car-framework');
 const course = JSON.parse(fs.readFileSync(path.join(DATA, 'course.json'), 'utf8'));
 
+// 阶段 6 用的是手写 wm 场景（阶段数与课程图解不同），必须按 wm 的阶段文本绑定
+const vm = require('vm');
+const wmCtx = { window: {} };
+vm.createContext(wmCtx);
+vm.runInContext(fs.readFileSync(path.join(DATA, 'lab/wm-scenes.js'), 'utf8'), wmCtx);
+const wmPhases = {};
+(wmCtx.window.WM_SCENES || []).forEach((sc) => {
+  wmPhases[sc.id] = (sc.phases || []).map((p) => `${p.cap || ''} ${p.code || ''}`);
+});
+
 const NOTE = 'AOSP 13 典型格式样例（非本机实测；行号、id、时间戳以你的 ROM 为准）';
 
 // 命令族 → 典型输出（只保留能对应讲解的那几行）
@@ -201,6 +211,18 @@ function sampleFor(cmd) {
 }
 
 function stepOf(l, sample) {
+  // 阶段 6 是手写 wm 场景，阶段数与课程图解不同，必须按 wm 文本绑定
+  const wm = wmPhases[l.id];
+  if (wm) {
+    let best = 0, bestScore = 0;
+    wm.forEach((text, i) => {
+      let score = 0;
+      const low = String(text).toLowerCase();
+      sample.keys.forEach((k) => { if (low.includes(k.toLowerCase())) score += 2; });
+      if (score > bestScore) { bestScore = score; best = i; }
+    });
+    return Math.min(best, wm.length - 1);
+  }
   const steps = (l.diagram && l.diagram.steps) || [];
   let best = 0, bestScore = 0;
   steps.forEach((s, i) => {
