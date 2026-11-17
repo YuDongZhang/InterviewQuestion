@@ -24,6 +24,7 @@
         source: l.source || null,
         practice: l.practice || null,
         official: l.official || null,
+        gap: l.gap || null,
         recap: l.recap || [], deep: l.deep || [],
         stage: s, stageIndex: si, lessonIndex: li, globalIndex: flat.length
       });
@@ -1112,6 +1113,15 @@
       '</div>';
   }
 
+  // 车载延伸：这一课没讲到、但上车必须知道的知识点
+  function gapHtml(g) {
+    return '<div class="gap-card">' +
+      '<div class="gap-t">' + esc(g.t) + '</div>' +
+      '<ul class="gap-list">' + (g.p || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      (g.u ? '<a class="off-src" href="' + esc(g.u) + '" target="_blank" rel="noopener">官方原文 ↗</a>' : '') +
+      '</div>';
+  }
+
   // 官方口径：AOSP/Automotive/Developer 文档怎么说，附原文链接
   function offHtml(o) {
     return '<div class="off-card">' +
@@ -1234,6 +1244,7 @@
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
     if (l.source) html += block('源码坐标 · 去哪个文件看', srcHtml(l.source));
     if (l.official) html += block('官方口径 · 文档怎么说', offHtml(l.official));
+    if (l.gap) html += block('车载延伸 · 这一课没讲到的', gapHtml(l.gap));
     if (l.practice) html += block('跟做任务 · 跑一遍才算学会', pracHtml(l.practice));
 
     if (l.deep && l.deep.length) {

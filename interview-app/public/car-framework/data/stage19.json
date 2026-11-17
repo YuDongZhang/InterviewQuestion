@@ -3057,6 +3057,16 @@
           "CarServiceHelperService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "gap": {
+        "t": "多屏的限制是按「物理端口」分别配的",
+        "p": [
+          "默认情况下其他显示屏不应用任何限制；要给副屏/后排单独配，用 RestrictionMapping 的 physicalPort 包一层 DrivingState。",
+          "官方示例：port 1 的屏在 moving 时 no_keyboard|no_video，port 2 的屏只 no_video——同一辆车不同屏可以有不同限制。",
+          "还支持按模式（mode，例如 passenger）配一套限制，CarUxRestrictionsManager.setRestrictionMode 可切换。",
+          "车机落点：中控禁视频、副驾可看视频，靠的就是按端口分开配，不是靠应用自己判断坐在哪。"
+        ],
+        "u": "https://source.android.google.cn/docs/automotive/driver_distraction/car_uxr?hl=zh-cn"
       }
     },
     {

@@ -1700,6 +1700,16 @@
           "主可用区"
         ],
         "goal": "能说清音区的定义与它包含的三要素（音量组、设备上下文映射、显示屏）；能解释主音区的唯一性与默认规则；能说出音区与音量组、焦点的关系。"
+      },
+      "gap": {
+        "t": "音区不是「逻辑分组」，是一组真实总线设备",
+        "p": [
+          "每个音频区 = 一组音频输出总线设备（bus_1…bus_5 → Zone0），各有独立的音频焦点与音量；配置写在 car_audio_configuration.xml 的 <zone audioZoneId occupantZoneId>。",
+          "occupantZoneId 由 CarOccupantZoneManager 管理，把「车内某个座位的人」映射到乘员区；CarOccupantZoneService 再把乘员区映射到显示屏、外设和 Android 用户。",
+          "乘客登录流程：UserPicker → CarUserService.assignVisibleUserToOccupantZone → CarOccupantZoneService 回调 → CarAudioService 先 removeUserIdDeviceAffinity 再 setUserIdDeviceAffinity。",
+          "车机落点：后排插上耳机后声音没切过去，本质是这条登录回调链没走完，不是 AudioFlinger 路由错。"
+        ],
+        "u": "https://source.android.google.cn/docs/automotive/audio/audio-multizone-routing?hl=zh-cn"
       }
     },
     {
@@ -1969,6 +1979,16 @@
           "CarAudioFocus"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "gap": {
+        "t": "一个音区可以有多套设备配置（Android 14）",
+        "p": [
+          "动态音频区配置：同一个 zone 下可以放多个 zoneConfig（如「头枕扬声器」与「耳机」两套），同一用户的音频一次只能走其中一套。",
+          "切换由 SystemUI/服务调 CarAudioManager 的配置查询与切换 API 完成，不需要改 audio policy。",
+          "Android 14 还加了「主区乘客音频投放」：乘客媒体可以投到主驾舱，同时驾驶员保留控制权。",
+          "车机落点：后排「头枕 / 耳机」二选一，就是动态 zoneConfig 切换；产品提这个需求时不用重做音区。"
+        ],
+        "u": "https://source.android.google.cn/docs/automotive/audio/audio-multizone-routing?hl=zh-cn"
       }
     },
     {

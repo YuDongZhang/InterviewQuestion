@@ -1987,6 +1987,16 @@
           "AppOpsService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "gap": {
+        "t": "驾驶状态 → UX 限制：车载 Launcher 的清单只是入口",
+        "p": [
+          "挡位与车速把车分成三态：P 挡 = parked（不限制）、非 P 挡且速度为 0 = idling（禁视频、禁配置屏）、非 P 挡且速度非 0 = moving（完全受限）。",
+          "三态到限制的映射写在 XML 里（DrivingState → Restrictions，requiresDistractionOptimization + uxr），由 CarDrivingStateManager 读入内存，再广播给全系统。",
+          "清单里的 distractionOptimized 只是声明「本应用已做分心优化」；真正决定能不能显示的是运行时下发的 CarUxRestrictions。",
+          "车机落点：Launcher 在行车中「卡片不能点、视频不能播」不是 Launcher 自己判断的，是 CarUxRestrictionsManager 下发的限制；排查先看当前 uxr 值。"
+        ],
+        "u": "https://source.android.google.cn/docs/automotive/driver_distraction/car_uxr?hl=zh-cn"
       }
     },
     {
