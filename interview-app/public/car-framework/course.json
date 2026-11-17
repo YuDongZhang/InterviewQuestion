@@ -127739,6 +127739,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | head -40",
+              "adb shell dumpsys media.audio_flinger | grep -iE \"Output|BUS\" | head -20",
+              "adb shell dumpsys media.audio_policy | grep -iE \"bus|device\" | head -20"
+            ],
+            "expect": [
+              "Audio",
+              "BUS"
+            ],
+            "goal": "能画出 AudioTrack → AudioFlinger 混音 → AudioPolicy 选设备 → AUDIO_DEVICE_OUT_BUS 这条链路，知道哪一步决定声音去哪条总线。"
+          },
           "flow": [
             "从应用侧开始",
             "AudioFlinger 按设备混音",
@@ -128049,6 +128061,18 @@
               "CarAudioFocus"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media.audio_policy | grep -iE \"mixPort|devicePort|route\" | head -30",
+              "adb shell cat /vendor/etc/audio_policy_configuration.xml | head -40",
+              "adb shell dumpsys audio | grep -iE \"dynamic|route\" | head"
+            ],
+            "expect": [
+              "mixPort",
+              "devicePort"
+            ],
+            "goal": "能读懂 audio_policy_configuration.xml 的三段结构（mixPort / devicePort / route），知道动态路由开关打开后哪段会变。"
           },
           "flow": [
             "先声明输出设备",
@@ -128680,6 +128704,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"volume|group\" | head -30",
+              "adb shell cmd audio set-volume 2>&1 | head",
+              "adb shell dumpsys car_service | grep -iE \"volume\" | head"
+            ],
+            "expect": [
+              "volume",
+              "group"
+            ],
+            "goal": "能解释音量组为什么要按「用途」拆（导航、媒体、通话、提示音），知道合并成一组会出什么问题。"
+          },
           "flow": [
             "先理解为什么要分组",
             "看配置文件",
@@ -128988,6 +129024,18 @@
               "CarAudioFocus"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"HwAudioSource|patch\" | head",
+              "adb shell dumpsys media.audio_policy | grep -iE \"patch|source\" | head",
+              "adb shell dumpsys car_service | grep -iE \"audio\" | head"
+            ],
+            "expect": [
+              "patch",
+              "audio"
+            ],
+            "goal": "能说清 HwAudioSource 怎么把外部音源接进混音，音频补丁（audio patch）在什么时候需要重建。"
           },
           "flow": [
             "先看外部音源的困境",
@@ -129646,6 +129694,18 @@
             ],
             "u": "https://source.android.google.cn/docs/automotive/audio/audio-multizone-routing?hl=zh-cn"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys car_service | grep -iE \"zone|primary\" | head -20",
+              "adb shell dumpsys audio | grep -iE \"zone|address\" | head",
+              "adb shell cat /vendor/etc/audio_policy_configuration.xml | grep -A10 \"zone\" | head -30"
+            ],
+            "expect": [
+              "zone",
+              "primary"
+            ],
+            "goal": "能照着写一个 primary zone 与 rear seat zone，知道 zone 里必须给哪些设备地址，写错会在哪一步报错。"
+          },
           "flow": [
             "先写主音区骨架",
             "划分主音区的组",
@@ -129959,6 +130019,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys car_service | grep -iA6 \"OccupantZone\" | head -20",
+              "adb shell dumpsys audio | grep -iE \"zone|uid\" | head",
+              "adb shell pm list users"
+            ],
+            "expect": [
+              "Occupant",
+              "zone"
+            ],
+            "goal": "能说清多区接口的边界：哪些是 @hide、UID 归属怎么判、为什么切换音区必须先停播放。"
+          },
           "flow": [
             "先枚举音区",
             "查当前归属",
@@ -130270,6 +130342,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"focus|exclusive\" | head -20",
+              "adb shell logcat -d -b events | grep -iE \"audio_focus\" | tail -20",
+              "adb shell dumpsys car_service | grep -iE \"focus\" | head"
+            ],
+            "expect": [
+              "focus",
+              "exclusive"
+            ],
+            "goal": "能按拒绝 / 独占 / 并发三种裁决解释 CarAudioFocus 的交互矩阵，知道导航与媒体在矩阵里各是哪一格。"
+          },
           "flow": [
             "先分清谁在持有",
             "再看谁在请求",
@@ -130578,6 +130662,18 @@
               "CarAudioService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys audio | grep -iE \"duck|gain\" | head",
+              "adb shell logcat -d | grep -iE \"duck|focus\" | tail -20",
+              "adb shell dumpsys car_service | grep -iE \"duck\" | head"
+            ],
+            "expect": [
+              "duck",
+              "focus"
+            ],
+            "goal": "能解释闪避（降低音量）与夺取（暂停播放）的区别，知道有声书为什么只能选后者。"
           },
           "flow": [
             "先看请求类型",
@@ -131557,6 +131653,18 @@
             ],
             "u": "https://source.android.google.cn/docs/automotive/vhal/vhal-interface?hl=zh-cn"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys car_service | grep -iE \"GEAR|WINDOW|property\" | head -20",
+              "adb shell cmd car_service get-property-value 0x00000400 2>&1 | head",
+              "adb shell dumpsys car_service --services | head -15"
+            ],
+            "expect": [
+              "property",
+              "CarService"
+            ],
+            "goal": "能从 CAN 信号讲到 VHAL 属性、再到 CarPropertyManager 订阅，知道车窗这类带 areaId 的属性怎么按门区分。"
+          },
           "flow": [
             "物理层先传位",
             "帧与仲裁",
@@ -131928,6 +132036,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell cat /proc/pressure/memory",
+              "adb shell getprop | grep -iE \"lmk|lowmem\"",
+              "adb shell dumpsys meminfo | head -20"
+            ],
+            "expect": [
+              "pressure",
+              "lmk"
+            ],
+            "goal": "能说清内核 OOM Killer 为什么在 Android 上不够用（它不知道进程值多少分、也不看前后台）。"
+          },
           "flow": [
             "先看内核能做什么",
             "看 Android 需要什么",
@@ -132242,6 +132362,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell cat /proc/pressure/memory",
+              "adb shell cat /proc/pressure/cpu",
+              "adb shell cat /proc/pressure/io"
+            ],
+            "expect": [
+              "some avg10",
+              "full avg10"
+            ],
+            "goal": "能读懂 PSI 的 some / full 与 avg10 三个数字，知道 full 卡住比 some 严重在哪。"
+          },
           "flow": [
             "先读原始文件",
             "分清 some 与 full",
@@ -132555,6 +132687,18 @@
               "AdapterService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys meminfo | head -30",
+              "adb shell logcat -d -b events | grep -iE \"lmk\" | tail -20",
+              "adb shell getprop | grep -iE \"lmk\""
+            ],
+            "expect": [
+              "lmk",
+              "meminfo"
+            ],
+            "goal": "能复述 LMKD 的三条设计原则，并用一次真实的 kill 记录对上「该杀时才杀」。"
           },
           "flow": [
             "先定「谁不能杀」",
@@ -132872,6 +133016,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell ps -A | grep lmkd",
+              "adb shell getprop init.svc.lmkd",
+              "adb shell \"cat /proc/$(pidof lmkd)/status | head -10\""
+            ],
+            "expect": [
+              "lmkd",
+              "running"
+            ],
+            "goal": "能说出 lmkd 在 init.rc 里拿了哪些能力、main() 的四步初始化各做什么。"
+          },
           "flow": [
             "看 rc 怎么定义",
             "看 socket 的选型",
@@ -133185,6 +133341,18 @@
               "ProcessList"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell cat /proc/pressure/memory",
+              "adb shell getprop | grep -iE \"lmk|psi\"",
+              "adb shell logcat -d -b events | grep -iE \"lmk\" | tail -20"
+            ],
+            "expect": [
+              "pressure",
+              "lmk"
+            ],
+            "goal": "能说清 PSI 监视器怎么把阈值写进内核、事件来了之后 lmkd 走哪条路径。"
           },
           "flow": [
             "选路",
@@ -133835,6 +134003,18 @@
             ],
             "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
           },
+          "practice": {
+            "cmds": [
+              "adb shell cat /proc/vmstat | grep -E \"pgscan|pgsteal|allocstall\"",
+              "adb shell dumpsys meminfo | grep -E \"Free|Cached|Swap\" | head",
+              "adb shell cat /proc/zoneinfo | grep -E \"min|low|high\" | head -20"
+            ],
+            "expect": [
+              "pgscan",
+              "Free"
+            ],
+            "goal": "能把 vmstat、meminfo、zoneinfo 三个采样源对上，知道水位掉到 low 之后系统会先回收什么。"
+          },
           "flow": [
             "先读 vmstat",
             "再读 meminfo",
@@ -134149,6 +134329,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity lru | head -30",
+              "adb shell logcat -d -b events | grep -iE \"am_kill|lmk\" | tail -20",
+              "adb shell dumpsys meminfo | head -20"
+            ],
+            "expect": [
+              "am_kill",
+              "lru"
+            ],
+            "goal": "能解释 kill 决策为什么从最高分值往下扫、杀一个够用就停，以及 oom_score_adj 是谁给的。"
+          },
           "flow": [
             "先定扫描区间",
             "逐档扫描",
@@ -134461,6 +134653,18 @@
               "CarService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop | grep -iE \"ro.lmk\"",
+              "adb shell cat /proc/pressure/memory",
+              "adb shell dumpsys meminfo | head -10"
+            ],
+            "expect": [
+              "ro.lmk",
+              "pressure"
+            ],
+            "goal": "能列出 ro.lmk.* 里最常改的几个开关，说清每个开关改变的是阈值、采样还是决策顺序。"
           },
           "flow": [
             "先确认走哪条路",

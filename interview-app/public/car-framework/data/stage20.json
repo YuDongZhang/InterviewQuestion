@@ -327,6 +327,18 @@
           "CarAudioFocus"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | head -40",
+          "adb shell dumpsys media.audio_flinger | grep -iE \"Output|BUS\" | head -20",
+          "adb shell dumpsys media.audio_policy | grep -iE \"bus|device\" | head -20"
+        ],
+        "expect": [
+          "Audio",
+          "BUS"
+        ],
+        "goal": "能画出 AudioTrack → AudioFlinger 混音 → AudioPolicy 选设备 → AUDIO_DEVICE_OUT_BUS 这条链路，知道哪一步决定声音去哪条总线。"
       }
     },
     {
@@ -598,6 +610,18 @@
           "CarAudioFocus"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys media.audio_policy | grep -iE \"mixPort|devicePort|route\" | head -30",
+          "adb shell cat /vendor/etc/audio_policy_configuration.xml | head -40",
+          "adb shell dumpsys audio | grep -iE \"dynamic|route\" | head"
+        ],
+        "expect": [
+          "mixPort",
+          "devicePort"
+        ],
+        "goal": "能读懂 audio_policy_configuration.xml 的三段结构（mixPort / devicePort / route），知道动态路由开关打开后哪段会变。"
       }
     },
     {
@@ -1148,6 +1172,18 @@
           "CarAudioFocus"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"volume|group\" | head -30",
+          "adb shell cmd audio set-volume 2>&1 | head",
+          "adb shell dumpsys car_service | grep -iE \"volume\" | head"
+        ],
+        "expect": [
+          "volume",
+          "group"
+        ],
+        "goal": "能解释音量组为什么要按「用途」拆（导航、媒体、通话、提示音），知道合并成一组会出什么问题。"
       }
     },
     {
@@ -1417,6 +1453,18 @@
           "CarAudioFocus"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"HwAudioSource|patch\" | head",
+          "adb shell dumpsys media.audio_policy | grep -iE \"patch|source\" | head",
+          "adb shell dumpsys car_service | grep -iE \"audio\" | head"
+        ],
+        "expect": [
+          "patch",
+          "audio"
+        ],
+        "goal": "能说清 HwAudioSource 怎么把外部音源接进混音，音频补丁（audio patch）在什么时候需要重建。"
       }
     },
     {
@@ -1989,6 +2037,18 @@
           "车机落点：后排「头枕 / 耳机」二选一，就是动态 zoneConfig 切换；产品提这个需求时不用重做音区。"
         ],
         "u": "https://source.android.google.cn/docs/automotive/audio/audio-multizone-routing?hl=zh-cn"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service | grep -iE \"zone|primary\" | head -20",
+          "adb shell dumpsys audio | grep -iE \"zone|address\" | head",
+          "adb shell cat /vendor/etc/audio_policy_configuration.xml | grep -A10 \"zone\" | head -30"
+        ],
+        "expect": [
+          "zone",
+          "primary"
+        ],
+        "goal": "能照着写一个 primary zone 与 rear seat zone，知道 zone 里必须给哪些设备地址，写错会在哪一步报错。"
       }
     },
     {
@@ -2258,6 +2318,18 @@
           "PackageManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service | grep -iA6 \"OccupantZone\" | head -20",
+          "adb shell dumpsys audio | grep -iE \"zone|uid\" | head",
+          "adb shell pm list users"
+        ],
+        "expect": [
+          "Occupant",
+          "zone"
+        ],
+        "goal": "能说清多区接口的边界：哪些是 @hide、UID 归属怎么判、为什么切换音区必须先停播放。"
       }
     },
     {
@@ -2529,6 +2601,18 @@
           "CarService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"focus|exclusive\" | head -20",
+          "adb shell logcat -d -b events | grep -iE \"audio_focus\" | tail -20",
+          "adb shell dumpsys car_service | grep -iE \"focus\" | head"
+        ],
+        "expect": [
+          "focus",
+          "exclusive"
+        ],
+        "goal": "能按拒绝 / 独占 / 并发三种裁决解释 CarAudioFocus 的交互矩阵，知道导航与媒体在矩阵里各是哪一格。"
       }
     },
     {
@@ -2798,6 +2882,18 @@
           "CarAudioService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio | grep -iE \"duck|gain\" | head",
+          "adb shell logcat -d | grep -iE \"duck|focus\" | tail -20",
+          "adb shell dumpsys car_service | grep -iE \"duck\" | head"
+        ],
+        "expect": [
+          "duck",
+          "focus"
+        ],
+        "goal": "能解释闪避（降低音量）与夺取（暂停播放）的区别，知道有声书为什么只能选后者。"
       }
     },
     {
@@ -3646,6 +3742,18 @@
           "车机落点：车窗按不动，先查 config 有没有 WRITE、权限够不够、areaId 对没对（四个车门是四个 area），最后看 VHAL 返回的状态码。"
         ],
         "u": "https://source.android.google.cn/docs/automotive/vhal/vhal-interface?hl=zh-cn"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service | grep -iE \"GEAR|WINDOW|property\" | head -20",
+          "adb shell cmd car_service get-property-value 0x00000400 2>&1 | head",
+          "adb shell dumpsys car_service --services | head -15"
+        ],
+        "expect": [
+          "property",
+          "CarService"
+        ],
+        "goal": "能从 CAN 信号讲到 VHAL 属性、再到 CarPropertyManager 订阅，知道车窗这类带 areaId 的属性怎么按门区分。"
       }
     }
   ]

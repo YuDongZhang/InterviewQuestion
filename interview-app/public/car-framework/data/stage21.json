@@ -325,6 +325,18 @@
           "ProcessList"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /proc/pressure/memory",
+          "adb shell getprop | grep -iE \"lmk|lowmem\"",
+          "adb shell dumpsys meminfo | head -20"
+        ],
+        "expect": [
+          "pressure",
+          "lmk"
+        ],
+        "goal": "能说清内核 OOM Killer 为什么在 Android 上不够用（它不知道进程值多少分、也不看前后台）。"
       }
     },
     {
@@ -594,6 +606,18 @@
           "ProcessList"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /proc/pressure/memory",
+          "adb shell cat /proc/pressure/cpu",
+          "adb shell cat /proc/pressure/io"
+        ],
+        "expect": [
+          "some avg10",
+          "full avg10"
+        ],
+        "goal": "能读懂 PSI 的 some / full 与 avg10 三个数字，知道 full 卡住比 some 严重在哪。"
       }
     },
     {
@@ -863,6 +887,18 @@
           "AdapterService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys meminfo | head -30",
+          "adb shell logcat -d -b events | grep -iE \"lmk\" | tail -20",
+          "adb shell getprop | grep -iE \"lmk\""
+        ],
+        "expect": [
+          "lmk",
+          "meminfo"
+        ],
+        "goal": "能复述 LMKD 的三条设计原则，并用一次真实的 kill 记录对上「该杀时才杀」。"
       }
     },
     {
@@ -1134,6 +1170,18 @@
           "init"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep lmkd",
+          "adb shell getprop init.svc.lmkd",
+          "adb shell \"cat /proc/$(pidof lmkd)/status | head -10\""
+        ],
+        "expect": [
+          "lmkd",
+          "running"
+        ],
+        "goal": "能说出 lmkd 在 init.rc 里拿了哪些能力、main() 的四步初始化各做什么。"
       }
     },
     {
@@ -1403,6 +1451,18 @@
           "ProcessList"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /proc/pressure/memory",
+          "adb shell getprop | grep -iE \"lmk|psi\"",
+          "adb shell logcat -d -b events | grep -iE \"lmk\" | tail -20"
+        ],
+        "expect": [
+          "pressure",
+          "lmk"
+        ],
+        "goal": "能说清 PSI 监视器怎么把阈值写进内核、事件来了之后 lmkd 走哪条路径。"
       }
     },
     {
@@ -1962,6 +2022,18 @@
           "车机落点：座舱内存比手机紧，lmkd 阈值更激进；被查杀时先看 PSI 与 ro.lmk.*，别只盯 meminfo 的 Free。"
         ],
         "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /proc/vmstat | grep -E \"pgscan|pgsteal|allocstall\"",
+          "adb shell dumpsys meminfo | grep -E \"Free|Cached|Swap\" | head",
+          "adb shell cat /proc/zoneinfo | grep -E \"min|low|high\" | head -20"
+        ],
+        "expect": [
+          "pgscan",
+          "Free"
+        ],
+        "goal": "能把 vmstat、meminfo、zoneinfo 三个采样源对上，知道水位掉到 low 之后系统会先回收什么。"
       }
     },
     {
@@ -2231,6 +2303,18 @@
           "OomAdjuster"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity lru | head -30",
+          "adb shell logcat -d -b events | grep -iE \"am_kill|lmk\" | tail -20",
+          "adb shell dumpsys meminfo | head -20"
+        ],
+        "expect": [
+          "am_kill",
+          "lru"
+        ],
+        "goal": "能解释 kill 决策为什么从最高分值往下扫、杀一个够用就停，以及 oom_score_adj 是谁给的。"
       }
     },
     {
@@ -2504,6 +2588,18 @@
           "CarService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop | grep -iE \"ro.lmk\"",
+          "adb shell cat /proc/pressure/memory",
+          "adb shell dumpsys meminfo | head -10"
+        ],
+        "expect": [
+          "ro.lmk",
+          "pressure"
+        ],
+        "goal": "能列出 ro.lmk.* 里最常改的几个开关，说清每个开关改变的是阈值、采样还是决策顺序。"
       }
     },
     {
