@@ -2247,6 +2247,18 @@
           "CarServiceHelperService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "gap": {
+        "t": "电源状态机：熄火之后系统其实还在跑",
+        "p": [
+          "状态机由 VMCU 触发：挂起到 RAM → 等待 VHAL → 开启 → 关闭准备（屏和音频已关，系统仍可更新）→ 等待 VHAL 完成 → 再回挂起到 RAM。",
+          "两个 VHAL 属性对接：AP_POWER_STATE_REQ（VMCU→Android，第二个值 CAN_SLEEP / CAN_HIBERNATE / SHUTDOWN_ONLY / *_IMMEDIATELY 决定能不能推迟）与 AP_POWER_STATE_REPORT（Android→VMCU，SHUTDOWN_POSTPONE、DEEP_SLEEP_ENTRY 都带毫秒数）。",
+          "CarPowerManager 的状态回调：PRE_SHUTDOWN_PREPARE、SHUTDOWN_PREPARE、SUSPEND_ENTER、POST_SUSPEND_ENTER；特权服务可异步准备，完成后调 CompletablePowerStateChangeFuture.complete()（SHUTDOWN_PREPARE 不允许异步）。",
+          "最终挂起是把 mem（S3，RAM 保电）或 disk（S4，写盘断电）写进 /sys/power/state；挂起期间唯一有效唤醒源是 VMCU 中断。",
+          "源码位置：packages/services/Car/service/src/com/android/car/power 与 car-lib/.../hardware/power。",
+          "车机落点：熄火后屏幕黑了但系统还在装更新，就是 SHUTDOWN_PREPARE 里跑 Garage Mode；关机慢先查谁在发 SHUTDOWN_POSTPONE。"
+        ],
+        "u": "https://source.android.com/docs/automotive/power/power?hl=zh-cn"
       }
     },
     {

@@ -3635,6 +3635,17 @@
           "CarAudioService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "gap": {
+        "t": "VHAL 订阅与回写：属性不是「一个变量」",
+        "p": [
+          "一个属性由 propertyId + areaId + 值三部分组成；CarPropertyConfig 里带 access（READ / WRITE）、changeMode（STATIC / ON_CHANGE / CONTINUOUS）与采样率范围。",
+          "订阅走 subscribe(callback, SubscribeOptions[])：options 里带 propertyId、areaId 和 sampleRateHz（只有 CONTINUOUS 属性需要采样率）。",
+          "可变更新率：所有订阅者都开 variable update rate 时，VHAL 只在值变化时上报；只要有一个订阅者要固定速率，就关掉可变率，由 AAOS 过滤重复事件。",
+          "回写要求 access 含 WRITE 且调用方持有对应 Car 权限；setProperty 返回状态码（OK / INVALID_ARG / NOT_AVAILABLE），不是抛异常。",
+          "车机落点：车窗按不动，先查 config 有没有 WRITE、权限够不够、areaId 对没对（四个车门是四个 area），最后看 VHAL 返回的状态码。"
+        ],
+        "u": "https://source.android.google.cn/docs/automotive/vhal/vhal-interface?hl=zh-cn"
       }
     }
   ]

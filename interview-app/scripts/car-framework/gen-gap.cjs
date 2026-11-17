@@ -11,8 +11,33 @@ const DATA = path.join(ROOT, 'public/car-framework');
 
 const UXR = 'https://source.android.google.cn/docs/automotive/driver_distraction/car_uxr?hl=zh-cn';
 const AUDIO = 'https://source.android.google.cn/docs/automotive/audio/audio-multizone-routing?hl=zh-cn';
+const POWER = 'https://source.android.com/docs/automotive/power/power?hl=zh-cn';
+const VHAL = 'https://source.android.google.cn/docs/automotive/vhal/vhal-interface?hl=zh-cn';
 
 const GAPS = {
+  's19-08': {
+    t: '电源状态机：熄火之后系统其实还在跑',
+    p: [
+      '状态机由 VMCU 触发：挂起到 RAM → 等待 VHAL → 开启 → 关闭准备（屏和音频已关，系统仍可更新）→ 等待 VHAL 完成 → 再回挂起到 RAM。',
+      '两个 VHAL 属性对接：AP_POWER_STATE_REQ（VMCU→Android，第二个值 CAN_SLEEP / CAN_HIBERNATE / SHUTDOWN_ONLY / *_IMMEDIATELY 决定能不能推迟）与 AP_POWER_STATE_REPORT（Android→VMCU，SHUTDOWN_POSTPONE、DEEP_SLEEP_ENTRY 都带毫秒数）。',
+      'CarPowerManager 的状态回调：PRE_SHUTDOWN_PREPARE、SHUTDOWN_PREPARE、SUSPEND_ENTER、POST_SUSPEND_ENTER；特权服务可异步准备，完成后调 CompletablePowerStateChangeFuture.complete()（SHUTDOWN_PREPARE 不允许异步）。',
+      '最终挂起是把 mem（S3，RAM 保电）或 disk（S4，写盘断电）写进 /sys/power/state；挂起期间唯一有效唤醒源是 VMCU 中断。',
+      '源码位置：packages/services/Car/service/src/com/android/car/power 与 car-lib/.../hardware/power。',
+      '车机落点：熄火后屏幕黑了但系统还在装更新，就是 SHUTDOWN_PREPARE 里跑 Garage Mode；关机慢先查谁在发 SHUTDOWN_POSTPONE。',
+    ],
+    u: POWER,
+  },
+  's20-13': {
+    t: 'VHAL 订阅与回写：属性不是「一个变量」',
+    p: [
+      '一个属性由 propertyId + areaId + 值三部分组成；CarPropertyConfig 里带 access（READ / WRITE）、changeMode（STATIC / ON_CHANGE / CONTINUOUS）与采样率范围。',
+      '订阅走 subscribe(callback, SubscribeOptions[])：options 里带 propertyId、areaId 和 sampleRateHz（只有 CONTINUOUS 属性需要采样率）。',
+      '可变更新率：所有订阅者都开 variable update rate 时，VHAL 只在值变化时上报；只要有一个订阅者要固定速率，就关掉可变率，由 AAOS 过滤重复事件。',
+      '回写要求 access 含 WRITE 且调用方持有对应 Car 权限；setProperty 返回状态码（OK / INVALID_ARG / NOT_AVAILABLE），不是抛异常。',
+      '车机落点：车窗按不动，先查 config 有没有 WRITE、权限够不够、areaId 对没对（四个车门是四个 area），最后看 VHAL 返回的状态码。',
+    ],
+    u: VHAL,
+  },
   's11-07': {
     t: '驾驶状态 → UX 限制：车载 Launcher 的清单只是入口',
     p: [
