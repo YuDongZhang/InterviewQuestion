@@ -402,6 +402,16 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "AOSP A/B 无缝更新官方流程",
+        "p": [
+          "A/B 设备有两个槽位，当前运行槽只读；更新在后台写入另一个槽，不阻塞用户使用。",
+          "更新完成后设置 active slot，重启由 bootloader 切换；新槽启动失败会回退到旧槽。",
+          "bootcontrol HAL 提供槽位查询、标记启动成功、设置 active 等接口，应用不直接改分区。",
+          "车机落点：驻车且电量足够才允许切换，避免行车中重启或低电量变砖。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/ota/ab?hl=zh-cn"
       }
     },
     {
@@ -1304,6 +1314,16 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "Android Verified Boot 官方校验链",
+        "p": [
+          "verified boot 从不可变 bootloader 开始，逐级校验 boot、vbmeta、system 等分区，任何一级失败都按策略处理。",
+          "ro.boot.verifiedbootstate 取值 green/yellow/orange：green 表示完整校验通过，yellow 表示仅校验公钥，orange 表示已解锁。",
+          "dm-verity 负责运行时的块级完整性，和启动时的签名校验是两层，不是同一件事。",
+          "车机落点：量产必须锁回 green 状态；售后刷写要有签名包与诊断口鉴权，不能靠解锁绕过。"
+        ],
+        "u": "https://source.android.google.cn/docs/security/verifiedboot?hl=zh-cn"
       }
     },
     {
@@ -1665,6 +1685,16 @@
             "to": 0
           }
         ]
+      },
+      "gap": {
+        "t": "低电量与驻车条件怎么卡 OTA",
+        "p": [
+          "升级前检查电量、挡位、驻车制动与充电状态，任何一项不满足都不进入安装阶段。",
+          "安装中掉电要能续传或回退，不能留下半写槽位；A/B 的价值就在这里。",
+          "车机还要考虑用户正在用车、后备箱开启、诊断会话占用等场景，不能只看电量。",
+          "面试落点：能列出「进入条件、进行中保护、失败恢复」三段，比只说 A/B 更完整。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/ota/ab?hl=zh-cn"
       }
     }
   ]

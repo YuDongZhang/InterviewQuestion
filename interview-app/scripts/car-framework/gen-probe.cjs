@@ -25,6 +25,80 @@ const NOTE = 'AOSP 13 典型格式样例（非本机实测；行号、id、时�
 // 命令族 → 典型输出（只保留能对应讲解的那几行）
 const SAMPLES = [
   {
+    re: /dumpsys\s+car_service/i,
+    cmd: 'adb shell dumpsys car_service',
+    keys: ['car_service', 'property', 'propertyservice', 'vehicleproperty', '属性', 'diagnostic', '诊断'],
+    out: [
+      'CarService state (version=1):',
+      '  CarPropertyService:',
+      '    PROPERTY_ID: 0x00000203 (GEAR_SELECTION)  value=3  status=AVAILABLE',
+      '    PROPERTY_ID: 0x00000412 (HVAC_TEMPERATURE_SET)  value=22.0  status=AVAILABLE',
+      '    PROPERTY_ID: 0x0000A001 (PERF_VEHICLE_SPEED)  value=0.0  status=UNAVAILABLE',
+      '  CarDiagnosticService:',
+      '    DTC count=0  freeze frame=0  # 先看属性状态，再看诊断码',
+    ],
+  },
+  {
+    re: /dumpsys\s+media\.camera/i,
+    cmd: 'adb shell dumpsys media.camera',
+    keys: ['camera', 'stream', 'request', 'result', '预览', '帧', 'cameradevice'],
+    out: [
+      'CAMERA SERVICE (device 0)',
+      '  Camera 0: OPEN  facing=BACK  status=ACTIVE',
+      '    Stream 0: 1920x1080 format=YUV_420_888 usage=SW_READ|SW_WRITE',
+      '    Stream 1: 1280x720  format=PRIVATE       usage=HW_TEXTURE',
+      '    Active requests: 3  inflight: 1  dropped: 0',
+      '  # request 与 result 不配对、或 dropped 持续增加，先查 buffer 与 HAL 线程',
+    ],
+  },
+  {
+    re: /cmd\s+update_engine/i,
+    cmd: 'adb shell cmd update_engine --help',
+    keys: ['update_engine', 'payload', 'slot', '升级', 'update', '分区'],
+    out: [
+      'update_engine commands:',
+      '  --follow                 # 持续输出升级进度',
+      '  --apply_payload <file>   # 应用本地 payload',
+      '  --reset_status           # 清除升级状态',
+      '  current slot: _a  target slot: _b  status: IDLE',
+      '  # 先看 slot 与 status，再决定是重试、回滚还是重新下发',
+    ],
+  },
+  {
+    re: /simpleperf/i,
+    cmd: 'adb shell simpleperf record -p <pid> -f 1000 -g --duration 10',
+    keys: ['simpleperf', 'cycles', 'instructions', 'cpu', '采样', '热点', 'perf.data'],
+    out: [
+      'Performance counter statistics:',
+      '  1,234,567,890  cpu-cycles',
+      '    345,678,901  instructions',
+      '     12,345,678  cache-misses',
+      '  # 先看热点 dso/symbol，再看 -g 调用链；采样 10s 足够抓主线程热点',
+    ],
+  },
+  {
+    re: /getprop\s+ro\.boot\.verifiedbootstate/i,
+    cmd: 'adb shell getprop ro.boot.verifiedbootstate',
+    keys: ['verifiedbootstate', 'green', 'yellow', 'orange', '校验', '启动', '解锁'],
+    out: [
+      'green',
+      '  # green=完整校验通过；yellow=仅校验公钥；orange=已解锁，量产不允许',
+    ],
+  },
+  {
+    re: /dumpsys\s+power/i,
+    cmd: 'adb shell dumpsys power',
+    keys: ['power', 'wakelock', 'wakefulness', '电量', '休眠', 'suspend', '待机'],
+    out: [
+      'POWER MANAGER STATE (dumpsys power)',
+      '  mWakefulness=Awake  mIsPowered=true  mPlugType=USB',
+      '  mBatteryLevel=78  mBatterySaverEnabled=false',
+      '  Wake Locks: size=1',
+      '    PARTIAL_WAKE_LOCK  "CarService"  (uid=1000)',
+      '  # 看 wakelock 持有者与 suspend 次数，定位待机耗电',
+    ],
+  },
+  {
     re: /dumpsys\s+window\s+displays/i,
     cmd: 'adb shell dumpsys window displays',
     keys: ['display', 'displaycontent', 'roottask', 'task', '容器', '层级', '树', '嵌套'],
@@ -237,10 +311,10 @@ function stepOf(l, sample) {
 const probes = {};
 let bound = 0, stepsBound = 0;
 course.stages.forEach((st) => {
-  if (![4, 5, 6, 7, 8, 21, 22].includes(st.no)) return;
+  if (![4, 5, 6, 7, 8, 21, 22, 26, 27, 28, 29, 30].includes(st.no)) return;
   st.lessons.forEach((l) => {
     const body = (l.code && l.code.body) || '';
-    const cmds = (body.match(/(?:adb shell )?dumpsys[^\n|]*/g) || []).map((x) => x.trim());
+    const cmds = (body.match(/(?:adb shell )?(?:dumpsys|cmd|simpleperf|getprop)[^\n|]*/g) || []).map((x) => x.trim());
     if (!cmds.length) return;
     const cmd = cmds.find((c2) => sampleFor(c2));
     const sample = sampleFor(cmd);

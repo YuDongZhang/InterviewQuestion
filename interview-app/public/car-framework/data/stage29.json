@@ -762,6 +762,16 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "Camera HAL3 官方 request/result 模型",
+        "p": [
+          "camera3 用 request/result 流水线：应用提交 capture request，HAL 返回 metadata 与图像 buffer。",
+          "3A（自动曝光、自动白平衡、自动对焦）在 HAL 或更底层完成，应用通过 metadata 读结果，不直接控制 sensor 寄存器。",
+          "buffer 由 gralloc 分配，HAL 与相机服务共享；格式、 stride、usage 配错会直接黑屏或花屏。",
+          "车机落点：DMS/OMS 要同时拿预览流与分析流，注意并发流组合与带宽上限，不是路数越多越好。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/camera/camera3?hl=zh-cn"
       }
     },
     {
@@ -1124,6 +1134,16 @@
             "to": 0
           }
         ]
+      },
+      "gap": {
+        "t": "DVR 取证对时间与完整性的要求",
+        "p": [
+          "DVR 视频要带可靠时间戳与事件标记，事故取证时才能和总线数据对齐。",
+          "循环覆盖要考虑事故锁定，碰撞信号触发后把当前片段标记为不可覆盖。",
+          "存储要防篡改与防拔卡，关键片段写校验值，导出时验证完整性。",
+          "面试落点：能说清「录制、锁定、导出、校验」四步，就知道 DVR 不只是 Camera 存文件。"
+        ],
+        "u": "https://source.android.google.cn/docs/core/camera/camera3?hl=zh-cn"
       }
     },
     {

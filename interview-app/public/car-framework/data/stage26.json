@@ -227,6 +227,26 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "dumpsys gfxinfo framestats 官方怎么读掉帧",
+        "p": [
+          "官方把一帧拆成 IntendedVsync、Vsync、HandleInputStart、AnimationStart、PerformTraversalsStart、DrawStart、SyncStart、IssueDrawCommandsStart、SwapBuffers、FrameCompleted 等时间点。",
+          "判定掉帧看 FrameCompleted 与 IntendedVsync 的差值：超过一个刷新周期就是 jank；官方建议看 90/95/99 分位，不看平均值。",
+          "framestats 只保留最近一段帧数据，长期问题要用 Perfetto 抓 trace，不能只靠一次 dumpsys。",
+          "车机落点：中控 60Hz 一帧 16.6ms，仪表 30Hz 一帧 33.3ms，两套阈值不能混用。"
+        ],
+        "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
+      },
+      "gap": {
+        "t": "性能基线在车机上怎么落成发布门禁",
+        "p": [
+          "同一车型要按温度、电量、存储磨损分层建基线，不能拿台架数据直接卡量产。",
+          "冷启动、掉帧、内存、IO、功耗五项各有一个采集命令与阈值，超阈值自动阻断版本发布。",
+          "基线要随硬件批次更新，老基线套新平台会把正常差异判成回归。",
+          "面试落点：能说出「谁采集、什么条件、超了怎么办」三件事，比背指标名更有说服力。"
+        ],
+        "u": "https://developer.android.com/tools/dumpsys?hl=zh-cn"
       }
     },
     {
@@ -1504,6 +1524,16 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "simpleperf 官方采集口径",
+        "p": [
+          "官方推荐命令是 simpleperf record -p <pid> -f 1000 -g --duration 10，采样频率 1000Hz，-g 记录调用图。",
+          "release 包默认不可剖析，需要 android:profileable=\"true\" 或 debuggable 变体；否则只能采到空报告。",
+          "报告先看 simpleperf report --sort dso,symbol 找热点库与符号，再看 -g 的调用链，不要一上来就盯函数名。",
+          "车机落点：system_server 需要 eng/userdebug 版本；量产用户版本改用 Perfetto 的系统级 trace。"
+        ],
+        "u": "https://developer.android.com/ndk/guides/simpleperf?hl=zh-cn"
       }
     },
     {

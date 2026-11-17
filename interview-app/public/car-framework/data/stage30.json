@@ -943,6 +943,16 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "CTS / VTS / GTS / GAS 官方边界",
+        "p": [
+          "CTS 验证 Android API 与运行时兼容性，VTS 验证 HAL、内核与供应商接口，两者关注点不同。",
+          "GTS 验证 GMS 应用与服务；GAS 是 Google Automotive Services，属于商业授权，不在 AOSP 里。",
+          "车机还要跑 CTS Verifier 的人工项与 Automotive 专属测试，不能只跑自动化套件。",
+          "量产落点：认证失败先看是 API 行为、HAL 接口还是 GMS 依赖，三类问题的责任团队不同。"
+        ],
+        "u": "https://source.android.google.cn/docs/compatibility/cts?hl=zh-cn"
       }
     },
     {
@@ -1123,6 +1133,16 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "ISO 26262 官方范围",
+        "p": [
+          "ISO 26262 覆盖道路车辆功能安全，按 ASIL A–D 分级，D 级要求最严。",
+          "安全生命周期包含概念、系统、硬件、软件、生产运行各阶段，每阶段都有对应的确认与验证活动。",
+          "ASIL 分解、安全机制、故障注入与诊断覆盖率是面试常问的四个入口。",
+          "座舱落点：仪表、HUD 等安全相关显示通常按 ASIL B 设计，中控娱乐域多为 QM，但跨域信号要单独评估。"
+        ],
+        "u": "https://www.iso.org/standard/68383.html"
       }
     },
     {
@@ -1304,6 +1324,16 @@
             "to": 0
           }
         ]
+      },
+      "official": {
+        "t": "Automotive SPICE 官方模型",
+        "p": [
+          "ASPICE 用 V 模型组织过程：左侧需求与设计，右侧集成与测试，过程 ID 如 SWE.1–SWE.6、SYS.1–SYS.5。",
+          "能力等级从 0 到 5，主机厂通常要求供应商达到 Level 2 或 Level 3，并看过程证据而不是只看证书。",
+          "评估关注双向追溯、变更管理、测试覆盖与问题闭环，文档只是证据之一。",
+          "座舱落点：Framework 团队即使不主导评估，也要能提供需求链接、单元测试记录与缺陷闭环数据。"
+        ],
+        "u": "https://vda-qmc.de/en/automotive-spice/"
       }
     },
     {

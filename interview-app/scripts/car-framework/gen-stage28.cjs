@@ -692,6 +692,6 @@ function expand(l, idx) {
 }
 
 stage.raw = lessons.map((l, i) => ({ no: i + 1, title: l.title }));
-stage.lessons = lessons.map(expand);
+stage.lessons = require('./new-enrich.cjs')(lessons.map(expand));
 fs.writeFileSync(path.join(__dirname, '../../public/car-framework/data/stage28.json'), JSON.stringify(stage, null, 2) + '\n', 'utf8');
 console.log('stage28 写入', stage.lessons.length, '课');
