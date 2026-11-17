@@ -352,6 +352,18 @@
           "vsomeip"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell dumpsys car_service --services | head -10",
+          "adb shell ps -A | grep -iE \"someip|vsomeip|fdbus\" | head"
+        ],
+        "expect": [
+          "automotive",
+          "CarService"
+        ],
+        "goal": "能按域控制器讲清为什么 ECU 收敛成几个域，以及座舱域里 Android 的位置。"
       }
     },
     {
@@ -610,6 +622,18 @@
           "SIGEV_PULSE"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell ps -A | grep -E \"system_server|procnto\"",
+          "adb shell dmesg | grep -i hypervisor | head"
+        ],
+        "expect": [
+          "automotive",
+          "procnto"
+        ],
+        "goal": "能说清 QNX / Linux / Android 三大 OS 的分工：仪表安全、座舱生态、底层驱动各归谁。"
       }
     },
     {
@@ -1157,6 +1181,18 @@
           "CFdbSession"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"fdbus|FDBus\" | tail -20",
+          "adb shell ps -A | grep -i fdb",
+          "adb shell netstat -an | grep -E \"tcp|unix\" | head"
+        ],
+        "expect": [
+          "fdbus",
+          "tcp"
+        ],
+        "goal": "能解释 FDBus 的域名寻址：名字 → 地址 → socket，和 ServiceManager 的字符串名不是一回事。"
       }
     },
     {
@@ -3843,6 +3879,18 @@
           "vsomeip"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"Server|Client|onReceive\" | tail -20",
+          "adb shell ps -A | grep -iE \"fdbus|someip\"",
+          "adb shell netstat -an | head"
+        ],
+        "expect": [
+          "fdbus",
+          "Client"
+        ],
+        "goal": "能写出 Server 与 Client 的四个回调：连上、断开、收到请求、收到回复。"
       }
     },
     {
@@ -4423,6 +4471,18 @@
           "vsomeip"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity services | head -20",
+          "adb shell logcat -d | grep -iE \"ServiceManager|register\" | tail -10",
+          "adb shell service list | head -15"
+        ],
+        "expect": [
+          "service",
+          "Service"
+        ],
+        "goal": "能画出 SOA 三角：Server 注册、Client 发现、服务中心存元数据，知道谁负责生命周期。"
       }
     },
     {
@@ -4716,6 +4776,18 @@
           "vsomeip"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell netstat -an | head -10",
+          "adb shell getprop | grep -iE \"ro.build|serial\"",
+          "adb shell logcat -d | grep -iE \"cloud|tbox\" | tail -10"
+        ],
+        "expect": [
+          "tcp",
+          "ro.build"
+        ],
+        "goal": "能说清车云一体怎么把服务发现从域内铺到整车与云端：本级 host server 与上级按需连接。"
       }
     },
     {

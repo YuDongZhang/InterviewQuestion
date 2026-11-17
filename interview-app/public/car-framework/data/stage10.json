@@ -330,6 +330,18 @@
           "Ninja"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "free -h",
+          "swapon --show",
+          "grep -i swap /proc/meminfo"
+        ],
+        "expect": [
+          "Swap",
+          "swap"
+        ],
+        "goal": "能说清 Android 12 编译为什么要加交换空间：soong + soong_ui 的峰值内存不够，OOM 会表现为随机失败。"
       }
     },
     {
@@ -600,6 +612,18 @@
           "ProcessList"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "sudo swapoff -a",
+          "sudo fallocate -l 16G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile",
+          "sudo swapon /swapfile && free -h"
+        ],
+        "expect": [
+          "Swap",
+          "swapfile"
+        ],
+        "goal": "能独立完成交换空间扩容：swapoff、建文件、mkswap、swapon，并写进 /etc/fstab 保证重启后还在。"
       }
     },
     {
@@ -1150,6 +1174,18 @@
           "Ninja"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "repo init -u https://android.googlesource.com/platform/manifest -b android-13.0.0_r1",
+          "repo sync -c -j8",
+          "source build/envsetup.sh && lunch"
+        ],
+        "expect": [
+          "repo",
+          "lunch"
+        ],
+        "goal": "能选对分支与 lunch 目标，知道驱动包为什么要单独解压到 vendor 目录。"
       }
     },
     {
@@ -1711,6 +1747,18 @@
           "PackageManagerService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "cat packages/apps/MyApp/Android.mk",
+          "mmm packages/apps/MyApp",
+          "adb shell pm list packages | grep -i myapp"
+        ],
+        "expect": [
+          "LOCAL_PACKAGE_NAME",
+          "myapp"
+        ],
+        "goal": "能按 Android.mk 预置第三方 APK：LOCAL_PACKAGE_NAME、LOCAL_SRC_FILES、LOCAL_MODULE_PATH 三个字段写对。"
       }
     },
     {
@@ -1984,6 +2032,18 @@
           "PackageManagerService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "unzip -l app.apk | grep -E \"lib/\" | head",
+          "m",
+          "adb shell pm path com.example.app"
+        ],
+        "expect": [
+          "lib/",
+          "package:"
+        ],
+        "goal": "能从 APK 里抽出 so 并按 abi 放对目录，知道 32/64 位缺一个会直接闪退。"
       }
     },
     {
@@ -2258,6 +2318,18 @@
           "repo"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "cat Android.mk",
+          "m",
+          "adb shell dumpsys package com.example.app | head -20"
+        ],
+        "expect": [
+          "LOCAL_",
+          "Package"
+        ],
+        "goal": "能逐字段解释 Android.mk：模块名、源文件、SDK、证书、是否预置、是否 privileged。"
       }
     },
     {
@@ -2534,6 +2606,18 @@
           "SELinux"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"extends SystemService\" frameworks/base/services | head",
+          "adb shell service list | head -20",
+          "adb shell dumpsys | head -10"
+        ],
+        "expect": [
+          "SystemService",
+          "service"
+        ],
+        "goal": "能画出 AIDL、Service、Manager 三角：接口文件、服务端 Stub、客户端 Proxy 各写在哪。"
       }
     },
     {
@@ -2809,6 +2893,18 @@
           "Parcel"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"Stub|onTransact\" frameworks/base/services/core/java/com/android/server | head",
+          "m",
+          "adb shell service list | grep -i my"
+        ],
+        "expect": [
+          "Stub",
+          "service"
+        ],
+        "goal": "能写一个最小 AIDL 服务端：onCreate 注册、onTransact 分发、权限检查放哪一行。"
       }
     },
     {
@@ -3083,6 +3179,18 @@
           "PackageManagerService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"SystemServiceRegistry\" frameworks/base/core/java/android/app | head",
+          "adb shell dumpsys | grep -iE \"Service\" | head",
+          "adb shell service list | head"
+        ],
+        "expect": [
+          "SystemServiceRegistry",
+          "Service"
+        ],
+        "goal": "能写出客户端 Manager：拿 IBinder、包成 Proxy、在 Context 常量里注册。"
       }
     },
     {
@@ -3355,6 +3463,18 @@
           "PackageManagerService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"registerService\" frameworks/base/services/java/com/android/server/SystemServer.java | head",
+          "adb shell service list | grep -i my",
+          "adb shell dumpsys | grep -i my"
+        ],
+        "expect": [
+          "registerService",
+          "service"
+        ],
+        "goal": "能说清 SystemServer 注册与 SystemServiceRegistry 取服务的对应关系，知道注册名写错会取不到。"
       }
     },
     {
@@ -3627,6 +3747,18 @@
           "ActivityThread"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"onBootPhase\" frameworks/base/services | head",
+          "adb shell logcat -d -b events | grep boot_progress | tail -10",
+          "adb shell getprop sys.boot_completed"
+        ],
+        "expect": [
+          "onBootPhase",
+          "boot_progress"
+        ],
+        "goal": "能按六个 boot phase 说出每个阶段能做什么、不能做什么，知道为什么不能在 PHASE_BOOT_COMPLETED 之前弹 UI。"
       }
     },
     {
@@ -3902,6 +4034,18 @@
           "installd"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getenforce",
+          "adb shell dmesg | grep -i avc | tail -10",
+          "rg -n \"check_boot_jars\" build/ | head"
+        ],
+        "expect": [
+          "Enforcing",
+          "avc"
+        ],
+        "goal": "能给自定义服务补 SELinux 规则，并知道 check_boot_jars 白名单不加会怎样。"
       }
     },
     {
@@ -4173,6 +4317,18 @@
           "PackageManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"BOOTCLASSPATH\" build/ | head",
+          "m",
+          "adb shell logcat -d | grep -iE \"NoClassDefFound|ClassNotFound\" | tail -10"
+        ],
+        "expect": [
+          "BOOTCLASSPATH",
+          "Class"
+        ],
+        "goal": "能说清应用侧用自定义服务的三个坑：双亲委托、改 SDK、签名不一致导致的 NoClassDefFound。"
       }
     },
     {

@@ -364,6 +364,18 @@
           "ViewRootImpl"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin | head -20",
+          "slog2info | head -20",
+          "cat /proc/boot/.script 2>&1 | head"
+        ],
+        "expect": [
+          "pidin",
+          "procnto"
+        ],
+        "goal": "能从仪表必须过的功能安全与启动时延两条线，说清为什么 QNX 而不是 Linux/Android。"
       }
     },
     {
@@ -650,6 +662,18 @@
           "MsgReply"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin -F \"%a %b %N %p\" | head",
+          "pidin | grep -E \"dev|drv\" | head",
+          "ls /dev | head -20"
+        ],
+        "expect": [
+          "pidin",
+          "/dev"
+        ],
+        "goal": "能说清微内核把驱动赶出内核的代价与收益：驱动崩了不拖垮系统，但每次 IO 多两次消息。"
       }
     },
     {
@@ -927,6 +951,18 @@
           "MsgSend"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin -p 1",
+          "pidin | grep procnto",
+          "slog2info | grep -i procnto | head"
+        ],
+        "expect": [
+          "procnto",
+          "pid"
+        ],
+        "goal": "能解释 procnto 为什么是 pid 1、它同时承担内核与进程管理两件事。"
       }
     },
     {
@@ -1209,6 +1245,18 @@
           "ConnectAttach"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin | grep -iE \"channel|msg\" | head",
+          "slog2info | grep -iE \"MsgSend|MsgReceive\" | head",
+          "ls /dev/name/local 2>&1 | head"
+        ],
+        "expect": [
+          "Msg",
+          "channel"
+        ],
+        "goal": "能用 MsgSend / MsgReceive / MsgReply / ConnectAttach 四件套写通一次请求-应答。"
       }
     },
     {
@@ -1489,6 +1537,18 @@
           "ChannelCreate"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "slog2info -w | head -20",
+          "pidin | grep -iE \"pulse|signal\" | head",
+          "ls /dev/name/local 2>&1 | head"
+        ],
+        "expect": [
+          "pulse",
+          "slog2"
+        ],
+        "goal": "能区分 Pulse 与 Signal：Pulse 带数据会排队，Signal 只有位、会合并，所以异步通知选前者。"
       }
     },
     {
@@ -1768,6 +1828,18 @@
           "MsgReply"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "ls /dev/name 2>&1 | head",
+          "ls /dev/name/local 2>&1 | head -20",
+          "pidin | grep -i name | head"
+        ],
+        "expect": [
+          "/dev/name",
+          "name"
+        ],
+        "goal": "能说清 name_attach 就是 QNX 版 ServiceManager：名字注册在 /dev/name 下，客户端按路径找。"
       }
     },
     {
@@ -2050,6 +2122,18 @@
           "procnto"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "ls -l /dev | head -20",
+          "ls /dev | wc -l",
+          "slog2info | grep -iE \"resource|manager\" | head"
+        ],
+        "expect": [
+          "/dev",
+          "resource"
+        ],
+        "goal": "能按资源管理器把设备做成 /dev 下一个文件：open/read/write/ioctl 四个回调各干什么。"
       }
     },
     {
@@ -2328,6 +2412,18 @@
           "SIGEV_PULSE"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin",
+          "slog2info -w",
+          "on -T a"
+        ],
+        "expect": [
+          "pidin",
+          "slog2info"
+        ],
+        "goal": "能用 pidin / slog2info / on -T 三板斧定位进程状态、系统日志与节点命令执行。"
       }
     },
     {
@@ -2605,6 +2701,18 @@
           "MsgSend"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin | grep -iE \"qvm|hyper\" | head",
+          "slog2info | grep -iE \"qvm|hypervisor\" | head",
+          "ls /dev/qvm 2>&1 | head"
+        ],
+        "expect": [
+          "qvm",
+          "hyper"
+        ],
+        "goal": "能说清双系统四种做法（两块板、一颗芯片分区、Hypervisor、容器）各自的隔离强度与成本。"
       }
     },
     {
@@ -2891,6 +2999,18 @@
           "MsgSend"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin | grep -i qvm | head",
+          "slog2info | grep -iE \"guest|vm\" | head",
+          "ls /dev | grep -i qvm"
+        ],
+        "expect": [
+          "qvm",
+          "guest"
+        ],
+        "goal": "能说清 Hypervisor 怎么切 CPU、内存、外设：guest 看到的是虚拟设备，直通设备只给一个 guest。"
       }
     },
     {
@@ -3169,6 +3289,18 @@
           "MsgSend"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin | head -20",
+          "slog2info | head -20",
+          "ls /dev | head -20"
+        ],
+        "expect": [
+          "pidin",
+          "/dev"
+        ],
+        "goal": "能把座舱架构图逐层拆开：Hypervisor 层、QNX 安全域、Android 座舱域、跨域通信层。"
       }
     },
     {
@@ -3451,6 +3583,18 @@
           "MsgSend"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "ls /dev | grep -iE \"gpu|display|camera\" | head",
+          "pidin | grep -iE \"gpu|display\" | head",
+          "slog2info | grep -iE \"gpu|display\" | head"
+        ],
+        "expect": [
+          "gpu",
+          "display"
+        ],
+        "goal": "能判断 GPU / 摄像头该虚拟化还是直通：高带宽、强实时、单 owner 的设备优先直通。"
       }
     },
     {
@@ -4320,6 +4464,18 @@
           "ChannelCreate"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "ls /dev/name/local 2>&1 | head",
+          "pidin | grep -i host | head",
+          "slog2info | grep -iE \"host|name\" | head"
+        ],
+        "expect": [
+          "/dev/name",
+          "host"
+        ],
+        "goal": "能说清两个 name-server 怎么打通：host-server 做跨域代理，客户端仍按本地名字找。"
       }
     },
     {
@@ -4602,6 +4758,18 @@
           "SELinux"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "slog2info | grep -iE \"ASIL|QM\" | head",
+          "pidin | grep -iE \"safety|qm\" | head",
+          "rg -n \"ASIL\" . 2>&1 | head"
+        ],
+        "expect": [
+          "ASIL",
+          "safety"
+        ],
+        "goal": "能说清 ASIL 与 QM 的分界线画在功能上而不是进程上：同一个进程里也能有不同安全等级的功能吗？不能。"
       }
     },
     {
@@ -5167,6 +5335,18 @@
           "ChannelCreate"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin | grep -iE \"temp|client|server\" | head",
+          "slog2info | grep -i temp | tail -20",
+          "ls /dev/name/local 2>&1 | head"
+        ],
+        "expect": [
+          "temp",
+          "pidin"
+        ],
+        "goal": "能自己搭一个 QNX 温度服务：name_attach 注册、MsgReceive 收请求、MsgReply 回温度，Android 侧用 socket 或共享内存取。"
       }
     }
   ]

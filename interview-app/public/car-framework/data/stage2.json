@@ -1549,6 +1549,18 @@
           "Handler"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | grep -iE \"activity|window\"",
+          "adb shell dumpsys activity services | head -20",
+          "adb shell dumpsys activity | grep -iE \"Binder|client\" | head"
+        ],
+        "expect": [
+          "activity",
+          "Binder"
+        ],
+        "goal": "能讲清 Binder 双向通讯：服务端拿到的 caller 也是 Binder，回调就是反向的一次 transact。"
       }
     },
     {
@@ -2059,6 +2071,18 @@
           "IBinder"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity services | grep -iE \"Messenger|Handler\" | head",
+          "adb shell logcat -d -b events | grep -iE \"wm_|am_\" | tail -20",
+          "adb shell service list | grep -i activity"
+        ],
+        "expect": [
+          "Messenger",
+          "activity"
+        ],
+        "goal": "能说清 Messenger 只是把 Handler 包成 Binder：发消息是 transact，回消息靠 replyTo。"
       }
     },
     {
@@ -4820,6 +4844,18 @@
           "IBinder"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell lshal | head -20",
+          "adb shell service list | grep -iE \"manager|hal\" | head",
+          "adb shell dumpsys SurfaceFlinger | head -10"
+        ],
+        "expect": [
+          "hal",
+          "service"
+        ],
+        "goal": "能写出 C++ 侧 Binder 请求的三段：getService、prepareData、transact，并知道 reply 怎么读。"
       }
     },
     {

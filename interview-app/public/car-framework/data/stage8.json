@@ -6917,6 +6917,18 @@
           "Surface"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell perfetto -o /data/misc/perfetto-traces/t -t 10s sched freq gfx view wm",
+          "adb pull /data/misc/perfetto-traces/t .",
+          "adb shell dumpsys SurfaceFlinger --latency"
+        ],
+        "expect": [
+          "perfetto",
+          "latency"
+        ],
+        "goal": "能把 VSync 理论落到 Perfetto 数据：找到 app 与 sf 的 track，量出一帧在每一段花了多少。"
       }
     },
     {

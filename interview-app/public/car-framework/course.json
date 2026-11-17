@@ -992,6 +992,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "ss -lntp | grep -E \"8070|8071\"",
+              "./prebuilts/sdk/tools/jack-admin list-server 2>&1 | head",
+              "java -version"
+            ],
+            "expect": [
+              "8070",
+              "version"
+            ],
+            "goal": "遇到 jack-server 报错先分三类：端口被占、JDK 版本不匹配、配置里的内存参数不对；能按这三类逐条排。"
+          },
           "flow": [
             "读第一行错误",
             "确认 Android 版本",
@@ -4930,6 +4942,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell service list | grep -iE \"activity|window\"",
+              "adb shell dumpsys activity services | head -20",
+              "adb shell dumpsys activity | grep -iE \"Binder|client\" | head"
+            ],
+            "expect": [
+              "activity",
+              "Binder"
+            ],
+            "goal": "能讲清 Binder 双向通讯：服务端拿到的 caller 也是 Binder，回调就是反向的一次 transact。"
+          },
           "flow": [
             "定义两个 AIDL",
             "客户端实现回调",
@@ -5533,6 +5557,18 @@
               "IBinder"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity services | grep -iE \"Messenger|Handler\" | head",
+              "adb shell logcat -d -b events | grep -iE \"wm_|am_\" | tail -20",
+              "adb shell service list | grep -i activity"
+            ],
+            "expect": [
+              "Messenger",
+              "activity"
+            ],
+            "goal": "能说清 Messenger 只是把 Handler 包成 Binder：发消息是 transact，回消息靠 replyTo。"
           },
           "flow": [
             "服务端建 Handler",
@@ -8761,6 +8797,18 @@
               "IBinder"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell lshal | head -20",
+              "adb shell service list | grep -iE \"manager|hal\" | head",
+              "adb shell dumpsys SurfaceFlinger | head -10"
+            ],
+            "expect": [
+              "hal",
+              "service"
+            ],
+            "goal": "能写出 C++ 侧 Binder 请求的三段：getService、prepareData、transact，并知道 reply 怎么读。"
           },
           "flow": [
             "拿到 IServiceManager",
@@ -28185,6 +28233,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys window windows | grep -iE \"Window #|mAttrs\" | head -20",
+              "adb shell dumpsys window | grep -iE \"addWindow|Session\" | head",
+              "adb shell logcat -d -b events | grep -i \"wm_\" | tail -20"
+            ],
+            "expect": [
+              "Window",
+              "wm_"
+            ],
+            "goal": "能从 addView 讲到 IWindowSession.add：请求过了 Binder，才在 WMS 里变成 WindowState。"
+          },
           "flow": [
             "拿 WindowManager",
             "构造 LayoutParams",
@@ -31535,6 +31595,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell screenrecord --time-limit 5 /data/local/tmp/flash.mp4",
+              "adb shell dumpsys SurfaceFlinger --latency | head -10",
+              "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20"
+            ],
+            "expect": [
+              "latency",
+              "FLAGS"
+            ],
+            "goal": "能给出三条真正有效的闪黑改法，并用录屏 + framestats 证明改前改后的差别。"
+          },
           "flow": [
             "先确定空窗在哪",
             "优先尝试重叠",
@@ -31825,6 +31897,18 @@
               "SurfaceControl"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell screenrecord --time-limit 5 /data/local/tmp/flash.mp4",
+              "adb shell dumpsys SurfaceFlinger --latency",
+              "adb shell dumpsys window | grep -iE \"mCurrentFocus|transition\" | head"
+            ],
+            "expect": [
+              "latency",
+              "transition"
+            ],
+            "goal": "能复用一套判断：先分清是首帧没出、还是首帧出了但被盖住，再决定改应用还是改 WMS。"
           },
           "flow": [
             "先问触发场景",
@@ -56249,6 +56333,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell perfetto -o /data/misc/perfetto-traces/t -t 10s sched freq gfx view wm",
+              "adb pull /data/misc/perfetto-traces/t .",
+              "adb shell dumpsys SurfaceFlinger --latency"
+            ],
+            "expect": [
+              "perfetto",
+              "latency"
+            ],
+            "goal": "能把 VSync 理论落到 Perfetto 数据：找到 app 与 sf 的 track，量出一帧在每一段花了多少。"
+          },
           "flow": [
             "统计掉帧率",
             "按类型分组",
@@ -74734,6 +74830,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "free -h",
+              "swapon --show",
+              "grep -i swap /proc/meminfo"
+            ],
+            "expect": [
+              "Swap",
+              "swap"
+            ],
+            "goal": "能说清 Android 12 编译为什么要加交换空间：soong + soong_ui 的峰值内存不够，OOM 会表现为随机失败。"
+          },
           "flow": [
             "看编译报错",
             "确认物理内存",
@@ -75042,6 +75150,18 @@
               "ProcessList"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "sudo swapoff -a",
+              "sudo fallocate -l 16G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile",
+              "sudo swapon /swapfile && free -h"
+            ],
+            "expect": [
+              "Swap",
+              "swapfile"
+            ],
+            "goal": "能独立完成交换空间扩容：swapoff、建文件、mkswap、swapon，并写进 /etc/fstab 保证重启后还在。"
           },
           "flow": [
             "确认可以安全关闭",
@@ -75682,6 +75802,18 @@
               "Ninja"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "repo init -u https://android.googlesource.com/platform/manifest -b android-13.0.0_r1",
+              "repo sync -c -j8",
+              "source build/envsetup.sh && lunch"
+            ],
+            "expect": [
+              "repo",
+              "lunch"
+            ],
+            "goal": "能选对分支与 lunch 目标，知道驱动包为什么要单独解压到 vendor 目录。"
           },
           "flow": [
             "装 repo 并初始化",
@@ -76324,6 +76456,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "cat packages/apps/MyApp/Android.mk",
+              "mmm packages/apps/MyApp",
+              "adb shell pm list packages | grep -i myapp"
+            ],
+            "expect": [
+              "LOCAL_PACKAGE_NAME",
+              "myapp"
+            ],
+            "goal": "能按 Android.mk 预置第三方 APK：LOCAL_PACKAGE_NAME、LOCAL_SRC_FILES、LOCAL_MODULE_PATH 三个字段写对。"
+          },
           "flow": [
             "建目录放 APK",
             "写基础九行",
@@ -76641,6 +76785,18 @@
               "PackageManagerService"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "unzip -l app.apk | grep -E \"lib/\" | head",
+              "m",
+              "adb shell pm path com.example.app"
+            ],
+            "expect": [
+              "lib/",
+              "package:"
+            ],
+            "goal": "能从 APK 里抽出 so 并按 abi 放对目录，知道 32/64 位缺一个会直接闪退。"
           },
           "flow": [
             "列出 APK 的 abi 清单",
@@ -76960,6 +77116,18 @@
               "repo"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "cat Android.mk",
+              "m",
+              "adb shell dumpsys package com.example.app | head -20"
+            ],
+            "expect": [
+              "LOCAL_",
+              "Package"
+            ],
+            "goal": "能逐字段解释 Android.mk：模块名、源文件、SDK、证书、是否预置、是否 privileged。"
           },
           "flow": [
             "把 AS 工程搬进源码树",
@@ -77281,6 +77449,18 @@
               "SELinux"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "rg -n \"extends SystemService\" frameworks/base/services | head",
+              "adb shell service list | head -20",
+              "adb shell dumpsys | head -10"
+            ],
+            "expect": [
+              "SystemService",
+              "service"
+            ],
+            "goal": "能画出 AIDL、Service、Manager 三角：接口文件、服务端 Stub、客户端 Proxy 各写在哪。"
           },
           "flow": [
             "先想清接口边界",
@@ -77607,6 +77787,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "rg -n \"Stub|onTransact\" frameworks/base/services/core/java/com/android/server | head",
+              "m",
+              "adb shell service list | grep -i my"
+            ],
+            "expect": [
+              "Stub",
+              "service"
+            ],
+            "goal": "能写一个最小 AIDL 服务端：onCreate 注册、onTransact 分发、权限检查放哪一行。"
+          },
           "flow": [
             "建 aidl 文件",
             "声明接口方法",
@@ -77931,6 +78123,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "rg -n \"SystemServiceRegistry\" frameworks/base/core/java/android/app | head",
+              "adb shell dumpsys | grep -iE \"Service\" | head",
+              "adb shell service list | head"
+            ],
+            "expect": [
+              "SystemServiceRegistry",
+              "Service"
+            ],
+            "goal": "能写出客户端 Manager：拿 IBinder、包成 Proxy、在 Context 常量里注册。"
+          },
           "flow": [
             "在 Context 里加常量",
             "写 Manager 类",
@@ -78248,6 +78452,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "rg -n \"registerService\" frameworks/base/services/java/com/android/server/SystemServer.java | head",
+              "adb shell service list | grep -i my",
+              "adb shell dumpsys | grep -i my"
+            ],
+            "expect": [
+              "registerService",
+              "service"
+            ],
+            "goal": "能说清 SystemServer 注册与 SystemServiceRegistry 取服务的对应关系，知道注册名写错会取不到。"
+          },
           "flow": [
             "选对启动段",
             "写注册语句",
@@ -78564,6 +78780,18 @@
               "ActivityThread"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "rg -n \"onBootPhase\" frameworks/base/services | head",
+              "adb shell logcat -d -b events | grep boot_progress | tail -10",
+              "adb shell getprop sys.boot_completed"
+            ],
+            "expect": [
+              "onBootPhase",
+              "boot_progress"
+            ],
+            "goal": "能按六个 boot phase 说出每个阶段能做什么、不能做什么，知道为什么不能在 PHASE_BOOT_COMPLETED 之前弹 UI。"
           },
           "flow": [
             "把服务改成 Lifecycle 形式",
@@ -78885,6 +79113,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getenforce",
+              "adb shell dmesg | grep -i avc | tail -10",
+              "rg -n \"check_boot_jars\" build/ | head"
+            ],
+            "expect": [
+              "Enforcing",
+              "avc"
+            ],
+            "goal": "能给自定义服务补 SELinux 规则，并知道 check_boot_jars 白名单不加会怎样。"
+          },
           "flow": [
             "给服务登记安全上下文",
             "声明 type 与属性",
@@ -79200,6 +79440,18 @@
               "PackageManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "rg -n \"BOOTCLASSPATH\" build/ | head",
+              "m",
+              "adb shell logcat -d | grep -iE \"NoClassDefFound|ClassNotFound\" | tail -10"
+            ],
+            "expect": [
+              "BOOTCLASSPATH",
+              "Class"
+            ],
+            "goal": "能说清应用侧用自定义服务的三个坑：双亲委托、改 SDK、签名不一致导致的 NoClassDefFound。"
           },
           "flow": [
             "先试空壳方案",
@@ -79903,6 +80155,18 @@
               "ActivityTaskManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell dumpsys activity activities | grep -E \"mResumedActivity\" | head",
+              "adb shell pm list packages | wc -l"
+            ],
+            "expect": [
+              "automotive",
+              "mResumedActivity"
+            ],
+            "goal": "能从「系统怎么把桌面拉起来」这条链说明为什么系统源码能力决定定制上限。"
           },
           "flow": [
             "先确认方向",
@@ -81511,6 +81775,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "cat Android.bp",
+              "m",
+              "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"flags|privileged\" | head"
+            ],
+            "expect": [
+              "android_app",
+              "flags"
+            ],
+            "goal": "能写对 overrides 与 privileged：前者替换系统应用，后者决定能不能拿系统权限。"
+          },
           "flow": [
             "先写 library 块",
             "再写 app 块",
@@ -81831,6 +82107,18 @@
             ],
             "u": "https://source.android.google.cn/docs/automotive/driver_distraction/car_uxr?hl=zh-cn"
           },
+          "practice": {
+            "cmds": [
+              "aapt2 dump xmltree app.apk AndroidManifest.xml | head -30",
+              "adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME",
+              "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"distractionOptimized\" | head"
+            ],
+            "expect": [
+              "HOME",
+              "Manifest"
+            ],
+            "goal": "能写对桌面清单三件套：HOME/LAUNCHER、distractionOptimized、系统权限声明。"
+          },
           "flow": [
             "配桌面的 intent-filter",
             "配三个生存属性",
@@ -82145,6 +82433,18 @@
               "Binder"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+              "adb shell dumpsys activity activities | grep -i carlauncher | head",
+              "adb shell screencap -p /sdcard/home.png && adb pull /sdcard/home.png ."
+            ],
+            "expect": [
+              "carlauncher",
+              "ui.xml"
+            ],
+            "goal": "能把地图、音频、天气三块卡片拼成首页，知道每块卡片的数据来源与刷新边界。"
           },
           "flow": [
             "看布局骨架",
@@ -82484,6 +82784,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"TaskView|RootTask\" | head",
+              "adb shell dumpsys window | grep -iE \"TaskView|Surface\" | head"
+            ],
+            "expect": [
+              "TaskView",
+              "RootTask"
+            ],
+            "goal": "能说清 TaskView 是把一个活任务嵌进当前界面，知道它和 SurfaceView 的本质区别。"
+          },
           "flow": [
             "先留一块容器",
             "建 TaskViewManager",
@@ -82807,6 +83118,18 @@
               "Stage"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity service com.android.systemui 2>&1 | head",
+              "adb shell dumpsys activity activities | grep -iE \"TaskOrganizer|Shell\" | head",
+              "adb shell logcat -d | grep -iE \"TaskOrganizer|TaskView\" | tail -20"
+            ],
+            "expect": [
+              "TaskOrganizer",
+              "TaskView"
+            ],
+            "goal": "能说清 TaskViewManager 与 ShellTaskOrganizer 的分工：谁注册组织者、谁给每个任务建 TaskView。"
           },
           "flow": [
             "建 Organizer",
@@ -83142,6 +83465,18 @@
               "CarPropertyService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "rg -n \"HomeCardModule\" packages/apps/Car/Launcher | head",
+              "adb shell logcat -d | grep -iE \"HomeCard|ClassNotFound\" | tail -10",
+              "adb shell dumpsys package com.android.car.carlauncher | grep -i version"
+            ],
+            "expect": [
+              "HomeCardModule",
+              "version"
+            ],
+            "goal": "能解释反射加载卡片：类名约定、构造参数、失败时如何降级不影响桌面启动。"
           },
           "flow": [
             "布局里留孔位",
@@ -83491,6 +83826,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell pm list packages -3 | head",
+              "adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1 | head",
+              "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"Activity\" | head"
+            ],
+            "expect": [
+              "package:",
+              "Activity"
+            ],
+            "goal": "能实现全部应用列表：清单怎么筛、排序按什么、点开后怎么带 displayId 启动。"
+          },
           "flow": [
             "解析 Mode",
             "建 Car 连接对象",
@@ -83812,6 +84159,18 @@
               "PackageManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell pm list packages -3 | wc -l",
+              "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"permission\" | head",
+              "adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1 | wc -l"
+            ],
+            "expect": [
+              "packages",
+              "permission"
+            ],
+            "goal": "能说清 AppLauncherUtils 的筛选顺序：可启动、有图标、未被隐藏、符合当前用户。"
           },
           "flow": [
             "先做空值防御",
@@ -84143,6 +84502,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity recents | head -30",
+              "adb shell dumpsys activity activities | grep -iE \"Recent|mResumedActivity\" | head",
+              "adb shell dumpsys activity recents | grep -iE \"taskId|baseIntent\" | head"
+            ],
+            "expect": [
+              "Recent",
+              "taskId"
+            ],
+            "goal": "能说清最近任务那一行的数据来源：RecentTasks 里的 taskId 与缩略图快照。"
+          },
           "flow": [
             "查一年的统计",
             "按最后使用时间排序",
@@ -84463,6 +84834,18 @@
               "ActivityTaskManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell screencap -p /sdcard/home.png && adb pull /sdcard/home.png .",
+              "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+              "adb shell dumpsys activity activities | grep -i carlauncher | head"
+            ],
+            "expect": [
+              "ui.xml",
+              "carlauncher"
+            ],
+            "goal": "能按「改背景、加卡片、换布局」三步做定制，并用截图 + uiautomator 证明没改坏现有入口。"
           },
           "flow": [
             "先找色值与尺寸",
@@ -91339,6 +91722,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell dumpsys car_service --services | head -10",
+              "adb shell ps -A | grep -iE \"someip|vsomeip|fdbus\" | head"
+            ],
+            "expect": [
+              "automotive",
+              "CarService"
+            ],
+            "goal": "能按域控制器讲清为什么 ECU 收敛成几个域，以及座舱域里 Android 的位置。"
+          },
           "flow": [
             "先看整车电子架构图",
             "定位你的模块在哪个域",
@@ -91640,6 +92035,18 @@
               "SIGEV_PULSE"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell ps -A | grep -E \"system_server|procnto\"",
+              "adb shell dmesg | grep -i hypervisor | head"
+            ],
+            "expect": [
+              "automotive",
+              "procnto"
+            ],
+            "goal": "能说清 QNX / Linux / Android 三大 OS 的分工：仪表安全、座舱生态、底层驱动各归谁。"
           },
           "flow": [
             "先分清「系统」与「UI」",
@@ -92270,6 +92677,18 @@
               "CFdbSession"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"fdbus|FDBus\" | tail -20",
+              "adb shell ps -A | grep -i fdb",
+              "adb shell netstat -an | grep -E \"tcp|unix\" | head"
+            ],
+            "expect": [
+              "fdbus",
+              "tcp"
+            ],
+            "goal": "能解释 FDBus 的域名寻址：名字 → 地址 → socket，和 ServiceManager 的字符串名不是一回事。"
           },
           "flow": [
             "理解三层再动手",
@@ -95355,6 +95774,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"Server|Client|onReceive\" | tail -20",
+              "adb shell ps -A | grep -iE \"fdbus|someip\"",
+              "adb shell netstat -an | head"
+            ],
+            "expect": [
+              "fdbus",
+              "Client"
+            ],
+            "goal": "能写出 Server 与 Client 的四个回调：连上、断开、收到请求、收到回复。"
+          },
           "flow": [
             "先定 code 契约",
             "服务端构造 + bind",
@@ -96027,6 +96458,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity services | head -20",
+              "adb shell logcat -d | grep -iE \"ServiceManager|register\" | tail -10",
+              "adb shell service list | head -15"
+            ],
+            "expect": [
+              "service",
+              "Service"
+            ],
+            "goal": "能画出 SOA 三角：Server 注册、Client 发现、服务中心存元数据，知道谁负责生命周期。"
+          },
           "flow": [
             "先划分服务边界",
             "定义接口契约",
@@ -96364,6 +96807,18 @@
               "vsomeip"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell netstat -an | head -10",
+              "adb shell getprop | grep -iE \"ro.build|serial\"",
+              "adb shell logcat -d | grep -iE \"cloud|tbox\" | tail -10"
+            ],
+            "expect": [
+              "tcp",
+              "ro.build"
+            ],
+            "goal": "能说清车云一体怎么把服务发现从域内铺到整车与云端：本级 host server 与上级按需连接。"
           },
           "flow": [
             "先画清域的边界",
@@ -110871,6 +111326,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "pidin | head -20",
+              "slog2info | head -20",
+              "cat /proc/boot/.script 2>&1 | head"
+            ],
+            "expect": [
+              "pidin",
+              "procnto"
+            ],
+            "goal": "能从仪表必须过的功能安全与启动时延两条线，说清为什么 QNX 而不是 Linux/Android。"
+          },
           "flow": [
             "先分清两块屏的职责",
             "再看实时性属于哪一档",
@@ -111202,6 +111669,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "pidin -F \"%a %b %N %p\" | head",
+              "pidin | grep -E \"dev|drv\" | head",
+              "ls /dev | head -20"
+            ],
+            "expect": [
+              "pidin",
+              "/dev"
+            ],
+            "goal": "能说清微内核把驱动赶出内核的代价与收益：驱动崩了不拖垮系统，但每次 IO 多两次消息。"
+          },
           "flow": [
             "看内核里装了什么",
             "看驱动在哪里跑",
@@ -111524,6 +112003,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "pidin -p 1",
+              "pidin | grep procnto",
+              "slog2info | grep -i procnto | head"
+            ],
+            "expect": [
+              "procnto",
+              "pid"
+            ],
+            "goal": "能解释 procnto 为什么是 pid 1、它同时承担内核与进程管理两件事。"
+          },
           "flow": [
             "先看谁是 procnto",
             "再看进程与线程的层次",
@@ -111845,6 +112336,18 @@
               "ConnectAttach"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "pidin | grep -iE \"channel|msg\" | head",
+              "slog2info | grep -iE \"MsgSend|MsgReceive\" | head",
+              "ls /dev/name/local 2>&1 | head"
+            ],
+            "expect": [
+              "Msg",
+              "channel"
+            ],
+            "goal": "能用 MsgSend / MsgReceive / MsgReply / ConnectAttach 四件套写通一次请求-应答。"
           },
           "flow": [
             "服务端先建通道",
@@ -112171,6 +112674,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "slog2info -w | head -20",
+              "pidin | grep -iE \"pulse|signal\" | head",
+              "ls /dev/name/local 2>&1 | head"
+            ],
+            "expect": [
+              "pulse",
+              "slog2"
+            ],
+            "goal": "能区分 Pulse 与 Signal：Pulse 带数据会排队，Signal 只有位、会合并，所以异步通知选前者。"
+          },
           "flow": [
             "先确认该用哪种 IPC",
             "准备通道与连接",
@@ -112493,6 +113008,18 @@
               "MsgReply"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "ls /dev/name 2>&1 | head",
+              "ls /dev/name/local 2>&1 | head -20",
+              "pidin | grep -i name | head"
+            ],
+            "expect": [
+              "/dev/name",
+              "name"
+            ],
+            "goal": "能说清 name_attach 就是 QNX 版 ServiceManager：名字注册在 /dev/name 下，客户端按路径找。"
           },
           "flow": [
             "服务端起名字",
@@ -112821,6 +113348,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "ls -l /dev | head -20",
+              "ls /dev | wc -l",
+              "slog2info | grep -iE \"resource|manager\" | head"
+            ],
+            "expect": [
+              "/dev",
+              "resource"
+            ],
+            "goal": "能按资源管理器把设备做成 /dev 下一个文件：open/read/write/ioctl 四个回调各干什么。"
+          },
           "flow": [
             "先建 dispatch 与函数表",
             "初始化设备属性",
@@ -113139,6 +113678,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "pidin",
+              "slog2info -w",
+              "on -T a"
+            ],
+            "expect": [
+              "pidin",
+              "slog2info"
+            ],
+            "goal": "能用 pidin / slog2info / on -T 三板斧定位进程状态、系统日志与节点命令执行。"
+          },
           "flow": [
             "先确认进程都在",
             "再看谁在占 CPU",
@@ -113454,6 +114005,18 @@
               "MsgSend"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "pidin | grep -iE \"qvm|hyper\" | head",
+              "slog2info | grep -iE \"qvm|hypervisor\" | head",
+              "ls /dev/qvm 2>&1 | head"
+            ],
+            "expect": [
+              "qvm",
+              "hyper"
+            ],
+            "goal": "能说清双系统四种做法（两块板、一颗芯片分区、Hypervisor、容器）各自的隔离强度与成本。"
           },
           "flow": [
             "先问要隔离到什么程度",
@@ -113786,6 +114349,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "pidin | grep -i qvm | head",
+              "slog2info | grep -iE \"guest|vm\" | head",
+              "ls /dev | grep -i qvm"
+            ],
+            "expect": [
+              "qvm",
+              "guest"
+            ],
+            "goal": "能说清 Hypervisor 怎么切 CPU、内存、外设：guest 看到的是虚拟设备，直通设备只给一个 guest。"
+          },
           "flow": [
             "先分清两级翻译",
             "看谁掌握开关",
@@ -114108,6 +114683,18 @@
               "MsgSend"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "pidin | head -20",
+              "slog2info | head -20",
+              "ls /dev | head -20"
+            ],
+            "expect": [
+              "pidin",
+              "/dev"
+            ],
+            "goal": "能把座舱架构图逐层拆开：Hypervisor 层、QNX 安全域、Android 座舱域、跨域通信层。"
           },
           "flow": [
             "从最底下看起",
@@ -114435,6 +115022,18 @@
               "MsgSend"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "ls /dev | grep -iE \"gpu|display|camera\" | head",
+              "pidin | grep -iE \"gpu|display\" | head",
+              "slog2info | grep -iE \"gpu|display\" | head"
+            ],
+            "expect": [
+              "gpu",
+              "display"
+            ],
+            "goal": "能判断 GPU / 摄像头该虚拟化还是直通：高带宽、强实时、单 owner 的设备优先直通。"
           },
           "flow": [
             "先列清设备归属表",
@@ -115435,6 +116034,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "ls /dev/name/local 2>&1 | head",
+              "pidin | grep -i host | head",
+              "slog2info | grep -iE \"host|name\" | head"
+            ],
+            "expect": [
+              "/dev/name",
+              "host"
+            ],
+            "goal": "能说清两个 name-server 怎么打通：host-server 做跨域代理，客户端仍按本地名字找。"
+          },
           "flow": [
             "先确认两个命名空间",
             "QNX 侧起 name-server",
@@ -115756,6 +116367,18 @@
               "SELinux"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "slog2info | grep -iE \"ASIL|QM\" | head",
+              "pidin | grep -iE \"safety|qm\" | head",
+              "rg -n \"ASIL\" . 2>&1 | head"
+            ],
+            "expect": [
+              "ASIL",
+              "safety"
+            ],
+            "goal": "能说清 ASIL 与 QM 的分界线画在功能上而不是进程上：同一个进程里也能有不同安全等级的功能吗？不能。"
           },
           "flow": [
             "先做危害分析",
@@ -116407,6 +117030,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "pidin | grep -iE \"temp|client|server\" | head",
+              "slog2info | grep -i temp | tail -20",
+              "ls /dev/name/local 2>&1 | head"
+            ],
+            "expect": [
+              "temp",
+              "pidin"
+            ],
+            "goal": "能自己搭一个 QNX 温度服务：name_attach 注册、MsgReceive 收请求、MsgReply 回温度，Android 侧用 socket 或共享内存取。"
+          },
           "flow": [
             "第一环：QNX 侧出设备节点",
             "第二环：封装成消息服务",
@@ -116727,6 +117362,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell dumpsys car_service --services | head",
+              "adb shell getprop ro.product.name"
+            ],
+            "expect": [
+              "automotive",
+              "CarService"
+            ],
+            "goal": "能按 EEA 三代演进说清「软件定义汽车」的底气从哪来：集中式架构 + 以太网 + SOA。"
+          },
           "flow": [
             "先看今天的一台车由什么组成",
             "回到分布式：一个功能一个盒子",
@@ -116969,6 +117616,18 @@
               "BluetoothGatt"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys car_service --services | head -20",
+              "adb shell service list | head -15",
+              "adb shell logcat -d | grep -iE \"someip|fdbus\" | tail -10"
+            ],
+            "expect": [
+              "CarService",
+              "service"
+            ],
+            "goal": "能按四层讲 SOA：通信层、服务层、应用层、云端，并指出 AAOS 里哪层对应 CarService。"
           },
           "flow": [
             "先分清 SOA 不是什么",
@@ -117218,6 +117877,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell ps -A | grep -iE \"procnto|autosar\" | head",
+              "adb shell dmesg | grep -i hypervisor | head"
+            ],
+            "expect": [
+              "automotive",
+              "procnto"
+            ],
+            "goal": "能说清安全车控 OS 的分层：MCU 上 RTOS + Classic AUTOSAR，SoC 上 Android 只做座舱。"
+          },
           "flow": [
             "先定位它在整车里的位置",
             "把实时性翻译成工程指标",
@@ -117452,6 +118123,18 @@
               "SIGEV_PULSE"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell ps -A | grep -E \"procnto|system_server\"",
+              "adb shell uname -a"
+            ],
+            "expect": [
+              "automotive",
+              "Linux"
+            ],
+            "goal": "能按实时性、生态、成本三条对比 Linux / QNX / RTOS，说清各自该放在哪个域。"
           },
           "flow": [
             "先分清三类候选的定位",
@@ -117695,6 +118378,18 @@
               "vsomeip"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell ps -A | grep -iE \"ros|autosar\" | head",
+              "adb shell getprop ro.build.characteristics",
+              "adb shell logcat -d | grep -iE \"ros|autosar\" | tail -10"
+            ],
+            "expect": [
+              "ros",
+              "automotive"
+            ],
+            "goal": "能分清 Adaptive AUTOSAR 与 ROS：前者管车控服务的确定性与安全，后者管智驾算法与感知。"
           },
           "flow": [
             "先问 AP 解决什么问题",
@@ -117944,6 +118639,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell uname -a",
+              "adb shell ps -A | grep -iE \"shadow|tesla\" | head"
+            ],
+            "expect": [
+              "automotive",
+              "Linux"
+            ],
+            "goal": "能说清特斯拉路线：把 Linux/Ubuntu 裁成车控 OS，用影子模式把真实路况回灌训练。"
+          },
           "flow": [
             "先看它站在什么底座上",
             "再数它用了哪些开源件",
@@ -118187,6 +118894,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell dumpsys car_service --services | head",
+              "adb shell pm list packages | wc -l"
+            ],
+            "expect": [
+              "automotive",
+              "CarService"
+            ],
+            "goal": "能按「芯片 + OS + 应用生态」三块积木对比大众 / 华为 / 英伟达 / 百度的平台化路线。"
+          },
           "flow": [
             "先定比较维度",
             "拆大众：一芯三 OS",
@@ -118425,6 +119144,18 @@
               "VehicleHal"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell getprop ro.build.version.sdk",
+              "adb shell dumpsys car_service --services | head -10"
+            ],
+            "expect": [
+              "automotive",
+              "CarService"
+            ],
+            "goal": "能说清 AAOS 与 ROM 型两条路：一个从 AOSP 往上加车载，一个从手机 ROM 往下砍改成车机。"
           },
           "flow": [
             "先分清两个概念",
@@ -118665,6 +119396,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell ps -A | grep -i procnto",
+              "adb shell getprop ro.build.characteristics",
+              "adb shell uname -a"
+            ],
+            "expect": [
+              "procnto",
+              "automotive"
+            ],
+            "goal": "能说清 QNX 三条产品线（RTOS、Hypervisor、车载）各卖给谁，微内核凭什么进仪表。"
+          },
           "flow": [
             "先看它的定位",
             "把内核剥到最小",
@@ -118900,6 +119643,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell getprop ro.product.brand",
+              "adb shell wm size"
+            ],
+            "expect": [
+              "automotive",
+              "brand"
+            ],
+            "goal": "能说清鸿蒙 HOS 三种合作模式与一芯多屏方案，和 AAOS 的差异落在哪一层。"
+          },
           "flow": [
             "先看它想解决什么",
             "把技术特性对上场景",
@@ -119134,6 +119889,18 @@
               "RoutingManager"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell getprop ro.product.brand",
+              "adb shell uname -a"
+            ],
+            "expect": [
+              "automotive",
+              "Linux"
+            ],
+            "goal": "能按三部曲讲 AliOS 从车机 OS 到整车 OS 的演进，知道每步扩的是哪一层。"
           },
           "flow": [
             "先看座舱里有几个域",
@@ -119374,6 +120141,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell dumpsys car_service --services | head",
+              "adb shell pm list packages | grep -iE \"auto|car\" | head"
+            ],
+            "expect": [
+              "automotive",
+              "car"
+            ],
+            "goal": "能说清 AGL 与 CarPlay 各自的位置：AGL 做车机底层，CarPlay 做手机投屏协议。"
+          },
           "flow": [
             "先看 AGL 解决什么",
             "分清「系统」与「映射」",
@@ -119608,6 +120387,18 @@
               "VehicleHal"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell ps -A | grep -E \"procnto|system_server\"",
+              "adb shell dmesg | grep -iE \"hypervisor|hvisor\" | head"
+            ],
+            "expect": [
+              "automotive",
+              "procnto"
+            ],
+            "goal": "能判断三域集中该用软隔离还是硬隔离：共享内核用软隔离，安全等级差一代就上 Hypervisor。"
           },
           "flow": [
             "先数清座舱里的设备",
@@ -119848,6 +120639,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.characteristics",
+              "adb shell dumpsys car_service --services | wc -l",
+              "adb shell service list | wc -l"
+            ],
+            "expect": [
+              "automotive",
+              "service"
+            ],
+            "goal": "能把六条能力（系统启动、IPC、显示、音频、电源、诊断）对上课程里的阶段，知道自己的短板在哪。"
+          },
           "flow": [
             "把「熟悉 Framework」拆开",
             "补齐小系统",
@@ -120086,6 +120889,18 @@
               "MotionEvent"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys input | grep -iE \"Keyboard|Touch\" | head",
+              "adb shell dumpsys car_service | grep -iE \"voice|ux\" | head",
+              "adb shell dumpsys activity activities | grep -iE \"mResumedActivity\" | head"
+            ],
+            "expect": [
+              "Touch",
+              "ux"
+            ],
+            "goal": "能按按键、触摸、语音、画像、意识五层讲交互全模态，并指出每层的技术天花板。"
           },
           "flow": [
             "先接受一个前提",
@@ -120467,6 +121282,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "rg -n \"automotive\" hardware/interfaces | head",
+              "adb shell dumpsys car_service --services | head",
+              "adb shell getprop ro.build.characteristics"
+            ],
+            "expect": [
+              "automotive",
+              "CarService"
+            ],
+            "goal": "能读 AAOS 白皮书时抓住主线：同一份 AOSP 代码库，多出来的是 VHAL、CarService 与车载专属包。"
+          },
           "flow": [
             "先定位它是什么",
             "看多出来的那一层",
@@ -120775,6 +121602,18 @@
               "Soong"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "repo init -u https://android.googlesource.com/platform/manifest -b android-13.0.0_r1",
+              "repo sync -c -j8",
+              "ls device/*/ 2>&1 | head"
+            ],
+            "expect": [
+              "repo",
+              "device"
+            ],
+            "goal": "能选对 manifest 分支、同步代码，并把驱动包解压到 vendor 目录后再 lunch。"
           },
           "flow": [
             "先装环境",
@@ -121088,6 +121927,18 @@
               "Ninja"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "source build/envsetup.sh && lunch",
+              "printconfig | head",
+              "getprop ro.build.characteristics 2>&1 | head"
+            ],
+            "expect": [
+              "lunch",
+              "aosp"
+            ],
+            "goal": "能解释 aosp_coral_car-userdebug 三段：设备、变体、是否带调试，知道选错会刷不进去。"
           },
           "flow": [
             "先 source 环境",
@@ -121731,6 +122582,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "sudo apt install -y m4 libncurses5",
+              "repo --version",
+              "ls /usr/lib/x86_64-linux-gnu/libncurses* | head"
+            ],
+            "expect": [
+              "m4",
+              "libncurses"
+            ],
+            "goal": "能按报错定位三类环境问题：m4 缺失、libncurses.so.5 缺失、repo 自身损坏，各有不同的修法。"
+          },
           "flow": [
             "先看报错归属",
             "缺命令就装包",
@@ -122039,6 +122902,18 @@
               "Soong"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "lsusb | head",
+              "sudo usermod -aG plugdev $USER",
+              "adb devices"
+            ],
+            "expect": [
+              "plugdev",
+              "device"
+            ],
+            "goal": "能用 udev 规则 + plugdev 组解决设备权限问题，知道 idVendor/idProduct 从哪抄。"
           },
           "flow": [
             "先确认设备被认到",
@@ -122671,6 +123546,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "javac -version",
+              "java -version",
+              "rg -n \"API\" build/soong | head"
+            ],
+            "expect": [
+              "version",
+              "API"
+            ],
+            "goal": "能分清「API 变更」与「模块依赖」两类报错：前者要改代码，后者要改 Android.bp。"
+          },
           "flow": [
             "先读报错对象",
             "API 侧先自问要不要公开",
@@ -122981,6 +123868,18 @@
               "PropertyService"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "m",
+              "mm",
+              "mmm packages/apps/MyApp"
+            ],
+            "expect": [
+              "ninja",
+              "MyApp"
+            ],
+            "goal": "能按改动范围选 m / mm / mmm，并知道完整日志在 out/verbose.log.gz 与 out/error.log。"
           },
           "flow": [
             "先判断改动范围",
@@ -123302,6 +124201,18 @@
               "SELinux"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "grep -E \"CONFIG_\" device/*/android-base.config | head",
+              "ls out/target/product/*/obj/KERNEL_OBJ/.config 2>&1 | head",
+              "grep -E \"CONFIG_DEBUG|CONFIG_KASAN\" out/target/product/*/obj/KERNEL_OBJ/.config 2>&1 | head"
+            ],
+            "expect": [
+              "CONFIG_",
+              "KERNEL"
+            ],
+            "goal": "能指出几个一关就开不了机的 CONFIG（SELinux、Binder、DMA），并知道改完要重新编内核。"
           },
           "flow": [
             "先认文件",
@@ -141639,6 +142550,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell pm list packages | grep -iE \"car|auto\" | head",
+              "adb shell dumpsys activity activities | grep -iE \"CarApp|mResumedActivity\" | head",
+              "adb shell dumpsys car_service --services | head"
+            ],
+            "expect": [
+              "car",
+              "CarApp"
+            ],
+            "goal": "能说清「模型、模板、主机」三角：应用只描述内容和动作，界面由车机主机按模板画。"
+          },
           "flow": [
             "先记住没有 View",
             "分清模型与模板",
@@ -141953,6 +142876,17 @@
               "CarService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"CarAppService|CarAppSession|Screen\" | tail -20",
+              "adb shell dumpsys activity activities | grep -iE \"CarApp|mResumedActivity\" | head"
+            ],
+            "expect": [
+              "CarApp",
+              "Screen"
+            ],
+            "goal": "能按 CarAppService → Session → Screen → CarContext → 模板 讲出五个角色的创建顺序。"
           },
           "flow": [
             "先建 Service",
@@ -142269,6 +143203,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "aapt2 dump xmltree app.apk AndroidManifest.xml | grep -iE \"category|minCarApiLevel|automotive\" | head",
+              "adb shell dumpsys package com.example.app | grep -iE \"category|car\" | head",
+              "adb shell getprop ro.build.characteristics"
+            ],
+            "expect": [
+              "category",
+              "automotive"
+            ],
+            "goal": "能写对清单三要素：应用类别、automotive 特性、minCarApiLevel，缺一个会被主机拒装。"
+          },
           "flow": [
             "写 service 三要素",
             "选对 category",
@@ -142583,6 +143529,18 @@
               "CarPackageManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+              "adb shell logcat -d | grep -iE \"template|quota\" | tail -20",
+              "adb shell dumpsys activity activities | grep -iE \"CarApp|mResumedActivity\" | head"
+            ],
+            "expect": [
+              "template",
+              "ui.xml"
+            ],
+            "goal": "能说清模板配额 5 个的限制与三类特殊情形（导航、通话、弹窗），知道超了会怎样。"
           },
           "flow": [
             "先数模板不数屏幕",
@@ -142899,6 +143857,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"ScreenManager|onNewIntent|Action.BACK\" | tail -20",
+              "adb shell dumpsys activity activities | grep -iE \"CarApp|mResumedActivity\" | head"
+            ],
+            "expect": [
+              "ScreenManager",
+              "CarApp"
+            ],
+            "goal": "能说清屏幕栈的 push/pop 与 Action.BACK，知道深链进来时 onNewIntent 该往栈里塞什么。"
+          },
           "flow": [
             "先看栈顶",
             "push 目标屏",
@@ -143214,6 +144183,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys media_session | head -20",
+              "adb shell cmd media_session --help 2>&1 | head",
+              "adb shell logcat -d | grep -iE \"MediaBrowserService|onGetRoot\" | tail -10"
+            ],
+            "expect": [
+              "MediaSession",
+              "MediaBrowser"
+            ],
+            "goal": "能写媒体三件套：MediaBrowserService、onGetRoot 的权限判断、onLoadChildren 的浏览树。"
+          },
           "flow": [
             "先注册服务",
             "onCreate 建会话",
@@ -143528,6 +144509,18 @@
               "CarPackageManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"onGetRoot|BrowseTree|MediaItem\" | tail -20",
+              "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+              "adb shell dumpsys media_session | grep -iE \"package|active\" | head"
+            ],
+            "expect": [
+              "BrowseTree",
+              "MediaItem"
+            ],
+            "goal": "能守住浏览树四条约束：四个根标签、内容样式、元数据指示符、不允许动态改结构。"
           },
           "flow": [
             "先读提示",
@@ -143849,6 +144842,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"progress|setPlaybackState\" | tail -20",
+              "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+              "adb shell dumpsys media_session | head -10"
+            ],
+            "expect": [
+              "progress",
+              "playback"
+            ],
+            "goal": "能说清进度条自动更新的三个条件（时长已知、状态为播放、元数据完整），缺一个就只剩静态。"
+          },
           "flow": [
             "先给项加完成度",
             "给元数据写同 ID",
@@ -144169,6 +145174,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys activity activities | grep -iE \"navigation|map|mResumedActivity\" | head",
+              "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"navigation|map\" | head"
+            ],
+            "expect": [
+              "navigation",
+              "Surface"
+            ],
+            "goal": "能说清导航三模板（导航、搜索、路口）各自显示什么，地图必须画在 Surface 上交给主机。"
+          },
           "flow": [
             "声明两个权限",
             "接 SurfaceCallback",
@@ -144488,6 +145505,17 @@
               "ActivityManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"SurfaceCallback|onVisibleArea|onStableArea\" | tail -20",
+              "adb shell dumpsys SurfaceFlinger --list | grep -iE \"navigation|surface\" | head"
+            ],
+            "expect": [
+              "SurfaceCallback",
+              "Surface"
+            ],
+            "goal": "能说清 SurfaceCallback 三回调：可见区域、稳定区域、地图交互，知道什么时候该暂停绘制。"
           },
           "flow": [
             "先接两个区域回调",
@@ -145135,6 +146163,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"SignInTemplate|CarText|Input\" | tail -20",
+              "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+              "adb shell dumpsys activity activities | grep -iE \"CarApp|mResumedActivity\" | head"
+            ],
+            "expect": [
+              "SignIn",
+              "CarText"
+            ],
+            "goal": "能写登录流程：SignInTemplate 发起、CarText 做文本变体、回来之后怎么续上原流程。"
+          },
           "flow": [
             "先定登录方式",
             "密码登录要写回调",
@@ -145454,6 +146494,18 @@
               "InputEventReceiver"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell cmd notification --help 2>&1 | head",
+              "adb shell dumpsys notification | grep -iE \"MessagingStyle|reply\" | head",
+              "adb shell logcat -d | grep -iE \"RemoteInput|ACTION_REPLY|MessagingStyle\" | tail -20"
+            ],
+            "expect": [
+              "MessagingStyle",
+              "RemoteInput"
+            ],
+            "goal": "能写即时通信三件套：ACTION_REPLY、RemoteInput、MessagingStyle，知道通知里的回复怎么回到应用。"
           },
           "flow": [
             "先设类别与样式",
@@ -145775,6 +146827,18 @@
               "CarPackageManagerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell cmd package query-activities -a android.intent.action.MAIN 2>&1 | head",
+              "adb shell logcat -d | grep -iE \"App Actions|BII|Assistant\" | tail -10",
+              "adb shell pm list packages | grep -iE \"google|assistant\" | head"
+            ],
+            "expect": [
+              "Activity",
+              "Assistant"
+            ],
+            "goal": "能说清 App Actions 与停车/充电 BII 怎么注册，知道语音助手最终调的是哪个入口。"
           },
           "flow": [
             "声明 shortcuts 资源",
@@ -146489,6 +147553,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell service list | wc -l",
+              "adb shell ps -A | grep -iE \"fdbus|someip\" | head",
+              "adb shell netstat -an | head"
+            ],
+            "expect": [
+              "service",
+              "fdbus"
+            ],
+            "goal": "能说清整车为什么不能只有一个 service registry：跨域、跨 OS、跨节点，中心化注册表会成单点与瓶颈。"
+          },
           "flow": [
             "先画出真实拓扑",
             "把注册中心放上去",
@@ -146804,6 +147880,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"FDBus|Fdb\" | tail -20",
+              "adb shell ps -A | grep -i fdb",
+              "adb shell netstat -an | grep -iE \"tcp|unix\" | head"
+            ],
+            "expect": [
+              "FDBus",
+              "tcp"
+            ],
+            "goal": "能画出 FDBus 四层（SDK、会话、传输、名字服务）与两个角色（Server / Client）的关系。"
+          },
           "flow": [
             "先画同心四层",
             "标出两个角色",
@@ -147118,6 +148206,18 @@
               "CFdbNameServer"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"NameServer|resolve|address\" | tail -20",
+              "adb shell netstat -an | head",
+              "adb shell ps -A | grep -iE \"name|host\" | head"
+            ],
+            "expect": [
+              "NameServer",
+              "address"
+            ],
+            "goal": "能说清服务地址解析与地址分配：名字先落到域名，域名再落到节点地址与端口。"
           },
           "flow": [
             "先注册服务",
@@ -147435,6 +148535,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell netstat -an | grep -E \"unix|tcp\" | head",
+              "adb shell logcat -d | grep -iE \"UDS|INET|socket\" | tail -10",
+              "adb shell ps -A | grep -i fdb"
+            ],
+            "expect": [
+              "unix",
+              "tcp"
+            ],
+            "goal": "能对比 UDS 与 INET 的六点差异：本机/跨机、权限、性能、地址格式、连接建立、故障域。"
+          },
           "flow": [
             "先列三种地址",
             "对照六点差异",
@@ -147749,6 +148861,18 @@
               "CFdbNameServer"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell netstat -an | head -10",
+              "adb shell logcat -d | grep -iE \"forward|dispatch|report\" | tail -20",
+              "adb shell ps -A | grep -iE \"fdbus|host\" | head"
+            ],
+            "expect": [
+              "tcp",
+              "forward"
+            ],
+            "goal": "能分清内部下发、内部上报、外部转发三组方向，知道哪条路径会被 host server 代理。"
           },
           "flow": [
             "先看分发",
@@ -148065,6 +149189,18 @@
               "CFdbNameServer"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"token|PEERCRED|permission\" | tail -20",
+              "adb shell ps -A | grep -i fdb",
+              "adb shell netstat -an | head"
+            ],
+            "expect": [
+              "token",
+              "permission"
+            ],
+            "goal": "能说清三层比对：token 是否有效、PEERCRED 的 uid/pid 是否可信、服务侧 ACL 是否放行。"
           },
           "flow": [
             "服务注册拿 token",
@@ -148398,6 +149534,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell ps -A | grep -iE \"domain|host\" | head",
+              "adb shell netstat -an | grep -iE \"tcp|unix\" | head",
+              "adb shell logcat -d | grep -iE \"DomainHost|domain\" | tail -20"
+            ],
+            "expect": [
+              "host",
+              "domain"
+            ],
+            "goal": "能说清 Domain Host Server 与域内网状直连：同域点对点，跨域才经 host。"
+          },
           "flow": [
             "选部署节点",
             "让 name server 连上来",
@@ -148709,6 +149857,18 @@
               "VehicleHal"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell ps -A | grep -iE \"vehicle|host\" | head",
+              "adb shell netstat -an | head",
+              "adb shell logcat -d | grep -iE \"VehicleHost|domain\" | tail -20"
+            ],
+            "expect": [
+              "host",
+              "vehicle"
+            ],
+            "goal": "能画出整车三级树：域内 host、整车 host、云端 host，知道每一级只代理上一级。"
           },
           "flow": [
             "先把域打通",
@@ -149026,6 +150186,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell ps -A | grep -iE \"cloud|tbox\" | head",
+              "adb shell netstat -an | grep -iE \"tcp\" | head",
+              "adb shell logcat -d | grep -iE \"CloudHost|cloud\" | tail -20"
+            ],
+            "expect": [
+              "cloud",
+              "tcp"
+            ],
+            "goal": "能说清 Cloud Host Server 的按需连接：车端不常连云，有订阅或事件才建链。"
+          },
           "flow": [
             "云端建域",
             "车端连上去",
@@ -149340,6 +150512,18 @@
               "vsomeip"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell logcat -d | grep -iE \"whitelist|blacklist|scope\" | tail -20",
+              "adb shell ps -A | grep -i fdb",
+              "adb shell netstat -an | head"
+            ],
+            "expect": [
+              "whitelist",
+              "fdbus"
+            ],
+            "goal": "能用黑白名单与域范围控制服务可见性，知道「发现不到」和「连不上」是两类不同故障。"
           },
           "flow": [
             "先列需要限制的服务",

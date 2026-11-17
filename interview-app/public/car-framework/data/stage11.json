@@ -323,6 +323,18 @@
           "ActivityTaskManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell dumpsys activity activities | grep -E \"mResumedActivity\" | head",
+          "adb shell pm list packages | wc -l"
+        ],
+        "expect": [
+          "automotive",
+          "mResumedActivity"
+        ],
+        "goal": "能从「系统怎么把桌面拉起来」这条链说明为什么系统源码能力决定定制上限。"
       }
     },
     {
@@ -1717,6 +1729,18 @@
           "ActivityTaskManagerService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "cat Android.bp",
+          "m",
+          "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"flags|privileged\" | head"
+        ],
+        "expect": [
+          "android_app",
+          "flags"
+        ],
+        "goal": "能写对 overrides 与 privileged：前者替换系统应用，后者决定能不能拿系统权限。"
       }
     },
     {
@@ -1997,6 +2021,18 @@
           "车机落点：Launcher 在行车中「卡片不能点、视频不能播」不是 Launcher 自己判断的，是 CarUxRestrictionsManager 下发的限制；排查先看当前 uxr 值。"
         ],
         "u": "https://source.android.google.cn/docs/automotive/driver_distraction/car_uxr?hl=zh-cn"
+      },
+      "practice": {
+        "cmds": [
+          "aapt2 dump xmltree app.apk AndroidManifest.xml | head -30",
+          "adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME",
+          "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"distractionOptimized\" | head"
+        ],
+        "expect": [
+          "HOME",
+          "Manifest"
+        ],
+        "goal": "能写对桌面清单三件套：HOME/LAUNCHER、distractionOptimized、系统权限声明。"
       }
     },
     {
@@ -2267,6 +2303,18 @@
           "Binder"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+          "adb shell dumpsys activity activities | grep -i carlauncher | head",
+          "adb shell screencap -p /sdcard/home.png && adb pull /sdcard/home.png ."
+        ],
+        "expect": [
+          "carlauncher",
+          "ui.xml"
+        ],
+        "goal": "能把地图、音频、天气三块卡片拼成首页，知道每块卡片的数据来源与刷新边界。"
       }
     },
     {
@@ -2560,6 +2608,17 @@
           "ActivityTaskManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity activities | grep -iE \"TaskView|RootTask\" | head",
+          "adb shell dumpsys window | grep -iE \"TaskView|Surface\" | head"
+        ],
+        "expect": [
+          "TaskView",
+          "RootTask"
+        ],
+        "goal": "能说清 TaskView 是把一个活任务嵌进当前界面，知道它和 SurfaceView 的本质区别。"
       }
     },
     {
@@ -2838,6 +2897,18 @@
           "Stage"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity service com.android.systemui 2>&1 | head",
+          "adb shell dumpsys activity activities | grep -iE \"TaskOrganizer|Shell\" | head",
+          "adb shell logcat -d | grep -iE \"TaskOrganizer|TaskView\" | tail -20"
+        ],
+        "expect": [
+          "TaskOrganizer",
+          "TaskView"
+        ],
+        "goal": "能说清 TaskViewManager 与 ShellTaskOrganizer 的分工：谁注册组织者、谁给每个任务建 TaskView。"
       }
     },
     {
@@ -3129,6 +3200,18 @@
           "CarPropertyService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"HomeCardModule\" packages/apps/Car/Launcher | head",
+          "adb shell logcat -d | grep -iE \"HomeCard|ClassNotFound\" | tail -10",
+          "adb shell dumpsys package com.android.car.carlauncher | grep -i version"
+        ],
+        "expect": [
+          "HomeCardModule",
+          "version"
+        ],
+        "goal": "能解释反射加载卡片：类名约定、构造参数、失败时如何降级不影响桌面启动。"
       }
     },
     {
@@ -3436,6 +3519,18 @@
           "ActivityRecord"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell pm list packages -3 | head",
+          "adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1 | head",
+          "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"Activity\" | head"
+        ],
+        "expect": [
+          "package:",
+          "Activity"
+        ],
+        "goal": "能实现全部应用列表：清单怎么筛、排序按什么、点开后怎么带 displayId 启动。"
       }
     },
     {
@@ -3711,6 +3806,18 @@
           "PackageManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell pm list packages -3 | wc -l",
+          "adb shell dumpsys package com.android.car.carlauncher | grep -iE \"permission\" | head",
+          "adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1 | wc -l"
+        ],
+        "expect": [
+          "packages",
+          "permission"
+        ],
+        "goal": "能说清 AppLauncherUtils 的筛选顺序：可启动、有图标、未被隐藏、符合当前用户。"
       }
     },
     {
@@ -4001,6 +4108,18 @@
           "TaskOrganizerController"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys activity recents | head -30",
+          "adb shell dumpsys activity activities | grep -iE \"Recent|mResumedActivity\" | head",
+          "adb shell dumpsys activity recents | grep -iE \"taskId|baseIntent\" | head"
+        ],
+        "expect": [
+          "Recent",
+          "taskId"
+        ],
+        "goal": "能说清最近任务那一行的数据来源：RecentTasks 里的 taskId 与缩略图快照。"
       }
     },
     {
@@ -4276,6 +4395,18 @@
           "ActivityTaskManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screencap -p /sdcard/home.png && adb pull /sdcard/home.png .",
+          "adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml .",
+          "adb shell dumpsys activity activities | grep -i carlauncher | head"
+        ],
+        "expect": [
+          "ui.xml",
+          "carlauncher"
+        ],
+        "goal": "能按「改背景、加卡片、换布局」三步做定制，并用截图 + uiautomator 证明没改坏现有入口。"
       }
     },
     {

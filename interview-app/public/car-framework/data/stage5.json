@@ -1614,6 +1614,18 @@
           "Session"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys window windows | grep -iE \"Window #|mAttrs\" | head -20",
+          "adb shell dumpsys window | grep -iE \"addWindow|Session\" | head",
+          "adb shell logcat -d -b events | grep -i \"wm_\" | tail -20"
+        ],
+        "expect": [
+          "Window",
+          "wm_"
+        ],
+        "goal": "能从 addView 讲到 IWindowSession.add：请求过了 Binder，才在 WMS 里变成 WindowState。"
       }
     },
     {
@@ -4501,6 +4513,18 @@
           "SurfaceControl"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screenrecord --time-limit 5 /data/local/tmp/flash.mp4",
+          "adb shell dumpsys SurfaceFlinger --latency | head -10",
+          "adb shell dumpsys gfxinfo com.android.systemui framestats | head -20"
+        ],
+        "expect": [
+          "latency",
+          "FLAGS"
+        ],
+        "goal": "能给出三条真正有效的闪黑改法，并用录屏 + framestats 证明改前改后的差别。"
       }
     },
     {
@@ -4748,6 +4772,18 @@
           "SurfaceControl"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell screenrecord --time-limit 5 /data/local/tmp/flash.mp4",
+          "adb shell dumpsys SurfaceFlinger --latency",
+          "adb shell dumpsys window | grep -iE \"mCurrentFocus|transition\" | head"
+        ],
+        "expect": [
+          "latency",
+          "transition"
+        ],
+        "goal": "能复用一套判断：先分清是首帧没出、还是首帧出了但被盖住，再决定改应用还是改 WMS。"
       }
     },
     {

@@ -704,6 +704,18 @@
           "repo"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "ss -lntp | grep -E \"8070|8071\"",
+          "./prebuilts/sdk/tools/jack-admin list-server 2>&1 | head",
+          "java -version"
+        ],
+        "expect": [
+          "8070",
+          "version"
+        ],
+        "goal": "遇到 jack-server 报错先分三类：端口被占、JDK 版本不匹配、配置里的内存参数不对；能按这三类逐条排。"
       }
     },
     {

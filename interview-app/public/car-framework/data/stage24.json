@@ -318,6 +318,18 @@
           "vsomeip"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell service list | wc -l",
+          "adb shell ps -A | grep -iE \"fdbus|someip\" | head",
+          "adb shell netstat -an | head"
+        ],
+        "expect": [
+          "service",
+          "fdbus"
+        ],
+        "goal": "能说清整车为什么不能只有一个 service registry：跨域、跨 OS、跨节点，中心化注册表会成单点与瓶颈。"
       }
     },
     {
@@ -593,6 +605,18 @@
           "BluetoothLeScanner"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"FDBus|Fdb\" | tail -20",
+          "adb shell ps -A | grep -i fdb",
+          "adb shell netstat -an | grep -iE \"tcp|unix\" | head"
+        ],
+        "expect": [
+          "FDBus",
+          "tcp"
+        ],
+        "goal": "能画出 FDBus 四层（SDK、会话、传输、名字服务）与两个角色（Server / Client）的关系。"
       }
     },
     {
@@ -868,6 +892,18 @@
           "CFdbNameServer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"NameServer|resolve|address\" | tail -20",
+          "adb shell netstat -an | head",
+          "adb shell ps -A | grep -iE \"name|host\" | head"
+        ],
+        "expect": [
+          "NameServer",
+          "address"
+        ],
+        "goal": "能说清服务地址解析与地址分配：名字先落到域名，域名再落到节点地址与端口。"
       }
     },
     {
@@ -1144,6 +1180,18 @@
           "CFdbNameServer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell netstat -an | grep -E \"unix|tcp\" | head",
+          "adb shell logcat -d | grep -iE \"UDS|INET|socket\" | tail -10",
+          "adb shell ps -A | grep -i fdb"
+        ],
+        "expect": [
+          "unix",
+          "tcp"
+        ],
+        "goal": "能对比 UDS 与 INET 的六点差异：本机/跨机、权限、性能、地址格式、连接建立、故障域。"
       }
     },
     {
@@ -1419,6 +1467,18 @@
           "CFdbNameServer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell netstat -an | head -10",
+          "adb shell logcat -d | grep -iE \"forward|dispatch|report\" | tail -20",
+          "adb shell ps -A | grep -iE \"fdbus|host\" | head"
+        ],
+        "expect": [
+          "tcp",
+          "forward"
+        ],
+        "goal": "能分清内部下发、内部上报、外部转发三组方向，知道哪条路径会被 host server 代理。"
       }
     },
     {
@@ -1695,6 +1755,18 @@
           "CFdbNameServer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"token|PEERCRED|permission\" | tail -20",
+          "adb shell ps -A | grep -i fdb",
+          "adb shell netstat -an | head"
+        ],
+        "expect": [
+          "token",
+          "permission"
+        ],
+        "goal": "能说清三层比对：token 是否有效、PEERCRED 的 uid/pid 是否可信、服务侧 ACL 是否放行。"
       }
     },
     {
@@ -1987,6 +2059,18 @@
           "CFdbNameServer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -iE \"domain|host\" | head",
+          "adb shell netstat -an | grep -iE \"tcp|unix\" | head",
+          "adb shell logcat -d | grep -iE \"DomainHost|domain\" | tail -20"
+        ],
+        "expect": [
+          "host",
+          "domain"
+        ],
+        "goal": "能说清 Domain Host Server 与域内网状直连：同域点对点，跨域才经 host。"
       }
     },
     {
@@ -2258,6 +2342,18 @@
           "VehicleHal"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -iE \"vehicle|host\" | head",
+          "adb shell netstat -an | head",
+          "adb shell logcat -d | grep -iE \"VehicleHost|domain\" | tail -20"
+        ],
+        "expect": [
+          "host",
+          "vehicle"
+        ],
+        "goal": "能画出整车三级树：域内 host、整车 host、云端 host，知道每一级只代理上一级。"
       }
     },
     {
@@ -2534,6 +2630,18 @@
           "CFdbNameServer"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -iE \"cloud|tbox\" | head",
+          "adb shell netstat -an | grep -iE \"tcp\" | head",
+          "adb shell logcat -d | grep -iE \"CloudHost|cloud\" | tail -20"
+        ],
+        "expect": [
+          "cloud",
+          "tcp"
+        ],
+        "goal": "能说清 Cloud Host Server 的按需连接：车端不常连云，有订阅或事件才建链。"
       }
     },
     {
@@ -2809,6 +2917,18 @@
           "vsomeip"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell logcat -d | grep -iE \"whitelist|blacklist|scope\" | tail -20",
+          "adb shell ps -A | grep -i fdb",
+          "adb shell netstat -an | head"
+        ],
+        "expect": [
+          "whitelist",
+          "fdbus"
+        ],
+        "goal": "能用黑白名单与域范围控制服务可见性，知道「发现不到」和「连不上」是两类不同故障。"
       }
     }
   ]

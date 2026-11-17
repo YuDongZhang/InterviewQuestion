@@ -269,6 +269,18 @@
           "RoutingManager"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell dumpsys car_service --services | head",
+          "adb shell getprop ro.product.name"
+        ],
+        "expect": [
+          "automotive",
+          "CarService"
+        ],
+        "goal": "能按 EEA 三代演进说清「软件定义汽车」的底气从哪来：集中式架构 + 以太网 + SOA。"
       }
     },
     {
@@ -472,6 +484,18 @@
           "BluetoothGatt"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service --services | head -20",
+          "adb shell service list | head -15",
+          "adb shell logcat -d | grep -iE \"someip|fdbus\" | tail -10"
+        ],
+        "expect": [
+          "CarService",
+          "service"
+        ],
+        "goal": "能按四层讲 SOA：通信层、服务层、应用层、云端，并指出 AAOS 里哪层对应 CarService。"
       }
     },
     {
@@ -675,6 +699,18 @@
           "SELinux"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell ps -A | grep -iE \"procnto|autosar\" | head",
+          "adb shell dmesg | grep -i hypervisor | head"
+        ],
+        "expect": [
+          "automotive",
+          "procnto"
+        ],
+        "goal": "能说清安全车控 OS 的分层：MCU 上 RTOS + Classic AUTOSAR，SoC 上 Android 只做座舱。"
       }
     },
     {
@@ -870,6 +906,18 @@
           "SIGEV_PULSE"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell ps -A | grep -E \"procnto|system_server\"",
+          "adb shell uname -a"
+        ],
+        "expect": [
+          "automotive",
+          "Linux"
+        ],
+        "goal": "能按实时性、生态、成本三条对比 Linux / QNX / RTOS，说清各自该放在哪个域。"
       }
     },
     {
@@ -1073,6 +1121,18 @@
           "vsomeip"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -iE \"ros|autosar\" | head",
+          "adb shell getprop ro.build.characteristics",
+          "adb shell logcat -d | grep -iE \"ros|autosar\" | tail -10"
+        ],
+        "expect": [
+          "ros",
+          "automotive"
+        ],
+        "goal": "能分清 Adaptive AUTOSAR 与 ROS：前者管车控服务的确定性与安全，后者管智驾算法与感知。"
       }
     },
     {
@@ -1276,6 +1336,18 @@
           "RoutingManager"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell uname -a",
+          "adb shell ps -A | grep -iE \"shadow|tesla\" | head"
+        ],
+        "expect": [
+          "automotive",
+          "Linux"
+        ],
+        "goal": "能说清特斯拉路线：把 Linux/Ubuntu 裁成车控 OS，用影子模式把真实路况回灌训练。"
       }
     },
     {
@@ -1479,6 +1551,18 @@
           "ActivityManagerService"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell dumpsys car_service --services | head",
+          "adb shell pm list packages | wc -l"
+        ],
+        "expect": [
+          "automotive",
+          "CarService"
+        ],
+        "goal": "能按「芯片 + OS + 应用生态」三块积木对比大众 / 华为 / 英伟达 / 百度的平台化路线。"
       }
     },
     {
@@ -1678,6 +1762,18 @@
           "VehicleHal"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell getprop ro.build.version.sdk",
+          "adb shell dumpsys car_service --services | head -10"
+        ],
+        "expect": [
+          "automotive",
+          "CarService"
+        ],
+        "goal": "能说清 AAOS 与 ROM 型两条路：一个从 AOSP 往上加车载，一个从手机 ROM 往下砍改成车机。"
       }
     },
     {
@@ -1877,6 +1973,18 @@
           "ViewRootImpl"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell ps -A | grep -i procnto",
+          "adb shell getprop ro.build.characteristics",
+          "adb shell uname -a"
+        ],
+        "expect": [
+          "procnto",
+          "automotive"
+        ],
+        "goal": "能说清 QNX 三条产品线（RTOS、Hypervisor、车载）各卖给谁，微内核凭什么进仪表。"
       }
     },
     {
@@ -2072,6 +2180,18 @@
           "MsgSend"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell getprop ro.product.brand",
+          "adb shell wm size"
+        ],
+        "expect": [
+          "automotive",
+          "brand"
+        ],
+        "goal": "能说清鸿蒙 HOS 三种合作模式与一芯多屏方案，和 AAOS 的差异落在哪一层。"
       }
     },
     {
@@ -2267,6 +2387,18 @@
           "RoutingManager"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell getprop ro.product.brand",
+          "adb shell uname -a"
+        ],
+        "expect": [
+          "automotive",
+          "Linux"
+        ],
+        "goal": "能按三部曲讲 AliOS 从车机 OS 到整车 OS 的演进，知道每步扩的是哪一层。"
       }
     },
     {
@@ -2466,6 +2598,18 @@
           "VehicleHal"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell dumpsys car_service --services | head",
+          "adb shell pm list packages | grep -iE \"auto|car\" | head"
+        ],
+        "expect": [
+          "automotive",
+          "car"
+        ],
+        "goal": "能说清 AGL 与 CarPlay 各自的位置：AGL 做车机底层，CarPlay 做手机投屏协议。"
       }
     },
     {
@@ -2661,6 +2805,18 @@
           "VehicleHal"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell ps -A | grep -E \"procnto|system_server\"",
+          "adb shell dmesg | grep -iE \"hypervisor|hvisor\" | head"
+        ],
+        "expect": [
+          "automotive",
+          "procnto"
+        ],
+        "goal": "能判断三域集中该用软隔离还是硬隔离：共享内核用软隔离，安全等级差一代就上 Hypervisor。"
       }
     },
     {
@@ -2860,6 +3016,18 @@
           "RoutingManager"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell getprop ro.build.characteristics",
+          "adb shell dumpsys car_service --services | wc -l",
+          "adb shell service list | wc -l"
+        ],
+        "expect": [
+          "automotive",
+          "service"
+        ],
+        "goal": "能把六条能力（系统启动、IPC、显示、音频、电源、诊断）对上课程里的阶段，知道自己的短板在哪。"
       }
     },
     {
@@ -3059,6 +3227,18 @@
           "MotionEvent"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys input | grep -iE \"Keyboard|Touch\" | head",
+          "adb shell dumpsys car_service | grep -iE \"voice|ux\" | head",
+          "adb shell dumpsys activity activities | grep -iE \"mResumedActivity\" | head"
+        ],
+        "expect": [
+          "Touch",
+          "ux"
+        ],
+        "goal": "能按按键、触摸、语音、画像、意识五层讲交互全模态，并指出每层的技术天花板。"
       }
     }
   ]

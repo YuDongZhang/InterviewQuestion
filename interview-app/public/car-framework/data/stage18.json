@@ -329,6 +329,18 @@
           "CarPropertyService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "rg -n \"automotive\" hardware/interfaces | head",
+          "adb shell dumpsys car_service --services | head",
+          "adb shell getprop ro.build.characteristics"
+        ],
+        "expect": [
+          "automotive",
+          "CarService"
+        ],
+        "goal": "能读 AAOS 白皮书时抓住主线：同一份 AOSP 代码库，多出来的是 VHAL、CarService 与车载专属包。"
       }
     },
     {
@@ -598,6 +610,18 @@
           "Soong"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "repo init -u https://android.googlesource.com/platform/manifest -b android-13.0.0_r1",
+          "repo sync -c -j8",
+          "ls device/*/ 2>&1 | head"
+        ],
+        "expect": [
+          "repo",
+          "device"
+        ],
+        "goal": "能选对 manifest 分支、同步代码，并把驱动包解压到 vendor 目录后再 lunch。"
       }
     },
     {
@@ -871,6 +895,18 @@
           "Ninja"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "source build/envsetup.sh && lunch",
+          "printconfig | head",
+          "getprop ro.build.characteristics 2>&1 | head"
+        ],
+        "expect": [
+          "lunch",
+          "aosp"
+        ],
+        "goal": "能解释 aosp_coral_car-userdebug 三段：设备、变体、是否带调试，知道选错会刷不进去。"
       }
     },
     {
@@ -1428,6 +1464,18 @@
           "Ninja"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "sudo apt install -y m4 libncurses5",
+          "repo --version",
+          "ls /usr/lib/x86_64-linux-gnu/libncurses* | head"
+        ],
+        "expect": [
+          "m4",
+          "libncurses"
+        ],
+        "goal": "能按报错定位三类环境问题：m4 缺失、libncurses.so.5 缺失、repo 自身损坏，各有不同的修法。"
       }
     },
     {
@@ -1697,6 +1745,18 @@
           "Soong"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "lsusb | head",
+          "sudo usermod -aG plugdev $USER",
+          "adb devices"
+        ],
+        "expect": [
+          "plugdev",
+          "device"
+        ],
+        "goal": "能用 udev 规则 + plugdev 组解决设备权限问题，知道 idVendor/idProduct 从哪抄。"
       }
     },
     {
@@ -2248,6 +2308,18 @@
           "Ninja"
         ],
         "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+      },
+      "practice": {
+        "cmds": [
+          "javac -version",
+          "java -version",
+          "rg -n \"API\" build/soong | head"
+        ],
+        "expect": [
+          "version",
+          "API"
+        ],
+        "goal": "能分清「API 变更」与「模块依赖」两类报错：前者要改代码，后者要改 Android.bp。"
       }
     },
     {
@@ -2519,6 +2591,18 @@
           "PropertyService"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "m",
+          "mm",
+          "mmm packages/apps/MyApp"
+        ],
+        "expect": [
+          "ninja",
+          "MyApp"
+        ],
+        "goal": "能按改动范围选 m / mm / mmm，并知道完整日志在 out/verbose.log.gz 与 out/error.log。"
       }
     },
     {
@@ -2795,6 +2879,18 @@
           "SELinux"
         ],
         "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+      },
+      "practice": {
+        "cmds": [
+          "grep -E \"CONFIG_\" device/*/android-base.config | head",
+          "ls out/target/product/*/obj/KERNEL_OBJ/.config 2>&1 | head",
+          "grep -E \"CONFIG_DEBUG|CONFIG_KASAN\" out/target/product/*/obj/KERNEL_OBJ/.config 2>&1 | head"
+        ],
+        "expect": [
+          "CONFIG_",
+          "KERNEL"
+        ],
+        "goal": "能指出几个一关就开不了机的 CONFIG（SELinux、Binder、DMA），并知道改完要重新编内核。"
       }
     },
     {
