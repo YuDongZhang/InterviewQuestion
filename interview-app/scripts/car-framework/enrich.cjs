@@ -11,7 +11,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const DATA_DIR = path.join(ROOT, 'public/car-framework/data');
 const CHECK = process.argv.includes('--check');
-const STAGE_FILES = Array.from({ length: 25 }, (_, i) => `stage${i + 1}.json`);
+const STAGE_FILES = Array.from({ length: 30 }, (_, i) => `stage${i + 1}.json`);
 
 const CLASSMAP = fs.existsSync(path.join(DATA_DIR, 'classmap.json'))
   ? JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'classmap.json'), 'utf8')) : {};

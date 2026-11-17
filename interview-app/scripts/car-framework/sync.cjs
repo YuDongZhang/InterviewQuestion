@@ -19,7 +19,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const DATA_DIR = path.join(ROOT, 'public/car-framework/data');
 const OUT_DIR = path.join(ROOT, 'public/car-framework');
-const STAGE_FILES = ['stage1.json', 'stage2.json', 'stage3.json', 'stage4.json', 'stage5.json', 'stage6.json', 'stage7.json', 'stage8.json', 'stage9.json', 'stage10.json', 'stage11.json', 'stage12.json', 'stage13.json', 'stage14.json', 'stage15.json', 'stage16.json', 'stage17.json', 'stage18.json', 'stage19.json', 'stage20.json', 'stage21.json', 'stage22.json', 'stage23.json', 'stage24.json', 'stage25.json'];
+const STAGE_FILES = ['stage1.json', 'stage2.json', 'stage3.json', 'stage4.json', 'stage5.json', 'stage6.json', 'stage7.json', 'stage8.json', 'stage9.json', 'stage10.json', 'stage11.json', 'stage12.json', 'stage13.json', 'stage14.json', 'stage15.json', 'stage16.json', 'stage17.json', 'stage18.json', 'stage19.json', 'stage20.json', 'stage21.json', 'stage22.json', 'stage23.json', 'stage24.json', 'stage25.json', 'stage26.json', 'stage27.json', 'stage28.json', 'stage29.json', 'stage30.json'];
 const CHECK_ONLY = process.argv.includes('--check');
 
 const errors = [];

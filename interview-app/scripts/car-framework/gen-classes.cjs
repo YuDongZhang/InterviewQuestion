@@ -20,7 +20,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const DATA_DIR = path.join(ROOT, 'public/car-framework/data');
 const OUT = path.join(DATA_DIR, 'classmap.json');
-const STAGE_FILES = Array.from({ length: 25 }, (_, i) => `stage${i + 1}.json`);
+const STAGE_FILES = Array.from({ length: 30 }, (_, i) => `stage${i + 1}.json`);
 
 const PROCS = {
   system_server: { n: 'system_server', r: '系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里' },
@@ -44,6 +44,7 @@ const PROCS = {
   device_bootloader: { n: '设备 bootloader', r: '刷机阶段：fastboot 通道，镜像校验与分区写入在这' },
   ecu: { n: 'ECU / 域控制器', r: '整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路' },
   any: { n: '跨进程通用', r: '这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份' },
+  traced: { n: 'traced / perfetto', r: '系统追踪守护进程：Perfetto 与 heapprofd 的数据源在这里汇总' },
 };
 
 /** 类字典：n 类名，p 进程 key，r 一句话职责 */
@@ -232,6 +233,35 @@ const CATALOG = [
   { n: 'OomAdjuster', p: 'system_server', r: '计算 oomAdj：决定谁先被杀' },
   { n: 'PSI', p: 'kernel', r: '内核压力指标（/proc/pressure），lmkd 靠它判断内存吃紧' },
 
+  // ── 性能 / 稳定性
+  { n: 'Watchdog', p: 'system_server', r: 'system_server 内的看门狗：关键线程超时未响应时重启框架' },
+  { n: 'Debuggerd', p: 'debuggerd', r: 'native 崩溃时抓取现场并生成 tombstone 的守护进程' },
+  { n: 'Tombstone', p: 'debuggerd', r: 'native 崩溃现场文件：signal、backtrace、寄存器与内存映射' },
+  { n: 'Perfetto', p: 'traced', r: '系统级追踪：sched / gfx / binder 多数据源统一时间轴' },
+  { n: 'SimplePerf', p: 'app', r: 'CPU 采样工具：按调用栈统计热点函数' },
+  { n: 'Heapprofd', p: 'traced', r: 'native 堆采样守护进程，按调用栈聚合 malloc 记录' },
+  { n: 'BatteryStats', p: 'system_server', r: '功耗统计服务：wake lock、alarm 与唤醒源都记在这里' },
+  { n: 'PowerManagerService', p: 'system_server', r: '电源状态机：汇总 wake lock 并决定何时进入休眠' },
+  { n: 'CarPowerManagementService', p: 'system_server', r: '车机电源策略：与 VMCU 协商熄火、休眠与唤醒' },
+  { n: 'CarPropertyManager', p: 'app', r: '应用侧属性 API：订阅车速、挡位、车门等 VHAL 属性' },
+
+  // ── 总线 / 诊断
+  { n: 'CarDiagnosticManager', p: 'app', r: '应用侧诊断 API：读取 DTC、清码与冻结帧' },
+  { n: 'VehiclePropValue', p: 'system_server', r: 'VHAL 属性值结构：属性 id、区域、时间戳与取值' },
+  { n: 'DiagnosticHalService', p: 'system_server', r: 'CarService 内对接诊断 HAL 的服务端' },
+  { n: 'UdsClient', p: 'any', r: 'UDS 诊断请求的客户端封装：会话、安全访问、读写 DID' },
+
+  // ── OTA / 升级
+  { n: 'UpdateEngine', p: 'system_server', r: 'A/B 升级客户端：把 payload 写入非活动槽并切换' },
+  { n: 'RecoverySystem', p: 'system_server', r: '升级失败时的恢复入口：校验包、回滚与重启' },
+  { n: 'BootControl', p: 'hal', r: 'bootloader 控制 HAL：查询槽位、设置活动槽、标记启动成功' },
+
+  // ── Camera / 影像
+  { n: 'CameraService', p: 'system_server', r: '相机服务：管理设备、会话与 request/result 流转' },
+  { n: 'CameraDeviceClient', p: 'system_server', r: '单个相机客户端的会话与请求队列' },
+  { n: 'CameraProvider', p: 'hal', r: '相机 HAL 提供者：枚举物理相机并加载 provider' },
+  { n: 'ImageReader', p: 'app', r: '图像输出队列：把相机帧交给应用侧消费' },
+
   // ── 构建 / 刷机 / 安全
   { n: 'Soong', p: 'build_host', r: 'AOSP 构建系统：解析 Android.bp，生成 ninja 文件' },
   { n: 'Ninja', p: 'build_host', r: '真正的构建执行器，Soong 把活交给它' },
@@ -271,6 +301,11 @@ const STAGES = {
   23: { procs: ['app', 'system_server'], klass: ['CarAppService', 'ScreenManager', 'CarPackageManagerService', 'CarUxRestrictionsManagerService'] },
   24: { procs: ['app', 'any'], klass: ['CFdbServer', 'CFdbSession', 'CFdbNameServer', 'CBaseWorker'] },
   25: { procs: ['system_server', 'app'], klass: ['NotificationManagerService', 'CarNotificationManager', 'AppOpsService', 'PackageInstallerService'] },
+  26: { procs: ['app', 'system_server', 'surfaceflinger'], klass: ['ActivityManagerService', 'Choreographer', 'SurfaceFlinger', 'Watchdog'] },
+  27: { procs: ['system_server', 'hal', 'ecu'], klass: ['VehicleHal', 'CarPropertyService', 'DiagnosticHalService', 'VehiclePropValue'] },
+  28: { procs: ['system_server', 'hal', 'app'], klass: ['UpdateEngine', 'BootControl', 'RecoverySystem', 'PackageManagerService'] },
+  29: { procs: ['system_server', 'hal', 'app'], klass: ['CameraService', 'CameraDeviceClient', 'CameraProvider', 'SurfaceTexture'] },
+  30: { procs: ['build_host', 'device_bootloader', 'system_server'], klass: ['Soong', 'PackageManagerService', 'SELinux', 'BootControl'] },
 };
 
 /** 每个阶段的候选类池：自动匹配只在这个池里挑，避免「SOA 分层」被匹配成合成用的 Layer 这类误伤 */
@@ -300,6 +335,11 @@ const STAGE_MORE = {
   23: ['CarAppService', 'ScreenManager', 'CarPackageManagerService', 'CarUxRestrictionsManagerService', 'CarNotificationManager', 'Configuration', 'CarOccupantZoneService'],
   24: ['CFdbServer', 'CFdbSession', 'CFdbClient', 'CFdbBaseObject', 'CBaseWorker', 'CFdbNameServer', 'DDS', 'vsomeip'],
   25: ['NotificationManagerService', 'CarNotificationManager', 'NotificationListenerService', 'AppOpsService', 'PackageInstallerService', 'PackageManagerService', 'CarUxRestrictionsManagerService', 'Instrumentation', 'ActivityScenario', 'UiDevice', 'Espresso'],
+  26: ['ActivityManagerService', 'Choreographer', 'SurfaceFlinger', 'Watchdog', 'Debuggerd', 'Tombstone', 'Perfetto', 'SimplePerf', 'Heapprofd', 'BatteryStats', 'lmkd', 'ProcessRecord', 'OomAdjuster', 'RenderThread', 'VSyncDispatch', 'PowerManagerService'],
+  27: ['VehicleHal', 'CarPropertyService', 'DiagnosticHalService', 'VehiclePropValue', 'UdsClient', 'CarService', 'CarDiagnosticManager', 'CarPropertyManager'],
+  28: ['UpdateEngine', 'BootControl', 'RecoverySystem', 'PackageManagerService', 'SELinux', 'avbtool', 'dm-verity', 'SystemServer'],
+  29: ['CameraService', 'CameraDeviceClient', 'CameraProvider', 'ImageReader', 'SurfaceTexture', 'SurfaceFlinger', 'VirtualDisplay', 'Choreographer'],
+  30: ['Soong', 'Ninja', 'PackageManagerService', 'SELinux', 'BootControl', 'avbtool', 'dm-verity', 'SystemServer'],
 };
 
 /** 标题里出现这些词，就把对应的类权重翻倍（避免「测试」「多线程」这类课被通用类挤掉） */
@@ -370,6 +410,13 @@ const OVERRIDES = {
   's16-08': { procs: ['qnx', 'any'], klass: ['MsgSend', 'MsgReceive', 'SIGEV_PULSE'] },
   's20-07': { procs: ['system_server', 'mediaserver', 'app'], klass: ['CarAudioService', 'CarAudioFocus', 'AudioFlinger'] },
   's7-03': { procs: ['system_server', 'hal'], klass: ['InputReader', 'TouchInputMapper', 'InputDispatcher', 'InputManagerService'] },
+  's27-10': { procs: ['system_server', 'hal'], klass: ['VehicleHal', 'CarPropertyService', 'VehiclePropValue'] },
+  's28-04': { procs: ['system_server', 'hal'], klass: ['UpdateEngine', 'BootControl', 'RecoverySystem'] },
+  's29-05': { procs: ['system_server', 'hal'], klass: ['CameraService', 'CameraProvider', 'CarPowerManagementService'] },
+  's29-06': { procs: ['system_server', 'surfaceflinger', 'hal'], klass: ['CameraService', 'SurfaceFlinger', 'CameraProvider'] },
+  's29-07': { procs: ['surfaceflinger', 'system_server'], klass: ['SurfaceFlinger', 'VirtualDisplay', 'DisplayManagerService'] },
+  's30-06': { procs: ['system_server', 'hal'], klass: ['CarService', 'VehicleHal', 'CarPropertyService'] },
+  's30-08': { procs: ['build_host', 'device_bootloader', 'system_server'], klass: ['Soong', 'PackageManagerService', 'BootControl'] },
 };
 
 const lessonText = (l) => [

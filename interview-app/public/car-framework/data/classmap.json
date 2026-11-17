@@ -16645,5 +16645,1645 @@
       }
     ],
     "guessed": false
+  },
+  "s26-01": {
+    "procs": [
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Application",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "WaitTime",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "ThisTime",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-02": {
+    "procs": [
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      },
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "traced",
+        "n": "traced / perfetto",
+        "r": "系统追踪守护进程：Perfetto 与 heapprofd 的数据源在这里汇总"
+      }
+    ],
+    "klass": [
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "Choreographer",
+        "p": "app",
+        "r": "应用侧帧节拍器：VSync 到了才走 measure / layout / draw"
+      },
+      {
+        "n": "Perfetto",
+        "p": "traced",
+        "r": "系统级追踪：sched / gfx / binder 多数据源统一时间轴"
+      },
+      {
+        "n": "RenderThread",
+        "p": "app",
+        "r": "应用侧渲染线程：真正把绘制编成 GPU 命令"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-03": {
+    "procs": [
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "traced",
+        "n": "traced / perfetto",
+        "r": "系统追踪守护进程：Perfetto 与 heapprofd 的数据源在这里汇总"
+      },
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      }
+    ],
+    "klass": [
+      {
+        "n": "RenderThread",
+        "p": "app",
+        "r": "应用侧渲染线程：真正把绘制编成 GPU 命令"
+      },
+      {
+        "n": "Perfetto",
+        "p": "traced",
+        "r": "系统级追踪：sched / gfx / binder 多数据源统一时间轴"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "Choreographer",
+        "p": "app",
+        "r": "应用侧帧节拍器：VSync 到了才走 measure / layout / draw"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-04": {
+    "procs": [
+      {
+        "k": "logd",
+        "n": "logd",
+        "r": "日志守护进程：logcat 背后真正写盘的一层"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "lmkd",
+        "n": "lmkd",
+        "r": "低内存查杀进程：监听 PSI 压力，直接决定杀谁"
+      }
+    ],
+    "klass": [
+      {
+        "n": "logcat",
+        "p": "logd",
+        "r": "日志读取器：从 logd 的缓冲区把各进程日志捞出来"
+      },
+      {
+        "n": "dumpsys",
+        "p": "system_server",
+        "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
+      },
+      {
+        "n": "lmkd",
+        "p": "lmkd",
+        "r": "低内存查杀守护进程（进程名同为 lmkd）"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-05": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Watchdog",
+        "p": "system_server",
+        "r": "system_server 内的看门狗：关键线程超时未响应时重启框架"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-06": {
+    "procs": [
+      {
+        "k": "logd",
+        "n": "logd",
+        "r": "日志守护进程：logcat 背后真正写盘的一层"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "logcat",
+        "p": "logd",
+        "r": "日志读取器：从 logd 的缓冲区把各进程日志捞出来"
+      },
+      {
+        "n": "dumpsys",
+        "p": "system_server",
+        "r": "命令行入口：把某个系统服务的状态 dump 出来，排查第一个命令"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-07": {
+    "procs": [
+      {
+        "k": "lmkd",
+        "n": "lmkd",
+        "r": "低内存查杀进程：监听 PSI 压力，直接决定杀谁"
+      },
+      {
+        "k": "kernel",
+        "n": "内核",
+        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "lmkd",
+        "p": "lmkd",
+        "r": "低内存查杀守护进程（进程名同为 lmkd）"
+      },
+      {
+        "n": "PSI",
+        "p": "kernel",
+        "r": "内核压力指标（/proc/pressure），lmkd 靠它判断内存吃紧"
+      },
+      {
+        "n": "ProcessList",
+        "p": "system_server",
+        "r": "进程清单与优先级维护"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-08": {
+    "procs": [
+      {
+        "k": "traced",
+        "n": "traced / perfetto",
+        "r": "系统追踪守护进程：Perfetto 与 heapprofd 的数据源在这里汇总"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Perfetto",
+        "p": "traced",
+        "r": "系统级追踪：sched / gfx / binder 多数据源统一时间轴"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+      },
+      {
+        "n": "Choreographer",
+        "p": "app",
+        "r": "应用侧帧节拍器：VSync 到了才走 measure / layout / draw"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-09": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Watchdog",
+        "p": "system_server",
+        "r": "system_server 内的看门狗：关键线程超时未响应时重启框架"
+      },
+      {
+        "n": "InputManagerService",
+        "p": "system_server",
+        "r": "输入系统总服务：管 Reader/Dispatcher 启动与分发策略"
+      },
+      {
+        "n": "InputDispatcher",
+        "p": "system_server",
+        "r": "native 线程：按焦点把事件派给目标窗口"
+      }
+    ],
+    "guessed": false
+  },
+  "s26-10": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      }
+    ],
+    "klass": [
+      {
+        "n": "PowerManagerService",
+        "p": "system_server",
+        "r": "电源状态机：汇总 wake lock 并决定何时进入休眠"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+      },
+      {
+        "n": "Choreographer",
+        "p": "app",
+        "r": "应用侧帧节拍器：VSync 到了才走 measure / layout / draw"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-01": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CANoe",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "VehicleProperty",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "SocketCAN",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-02": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Excel",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Intel",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Motorola",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-03": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "VehicleProperty",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Mbps",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "DoIP",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-04": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "vsomeip",
+        "p": "any",
+        "r": "SOME/IP 协议栈实现：服务发现与消息路由"
+      },
+      {
+        "n": "CFdbServer",
+        "p": "any",
+        "r": "FDBus 服务端对象：注册服务名、收请求"
+      },
+      {
+        "n": "CFdbSession",
+        "p": "any",
+        "r": "FDBus 的一条会话：连接上的消息通道"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-05": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Tester",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Present",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "DoIP",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-06": {
+    "procs": [
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "DoIP",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      },
+      {
+        "n": "CarPropertyService",
+        "p": "system_server",
+        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-07": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CANoe",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Trace",
+        "p": "any",
+        "r": "CANoe 的报文窗口，按时间显示 ID、数据与解析后的信号。"
+      },
+      {
+        "n": "Panel",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-08": {
+    "procs": [
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CarDiagnosticManager",
+        "p": "app",
+        "r": "应用侧诊断 API：读取 DTC、清码与冻结帧"
+      },
+      {
+        "n": "DiagnosticHalService",
+        "p": "system_server",
+        "r": "CarService 内对接诊断 HAL 的服务端"
+      },
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-09": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Ethernet",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Measurement",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Calibration",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s27-10": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      },
+      {
+        "n": "CarPropertyService",
+        "p": "system_server",
+        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+      },
+      {
+        "n": "VehiclePropValue",
+        "p": "system_server",
+        "r": "VHAL 属性值结构：属性 id、区域、时间戳与取值"
+      }
+    ]
+  },
+  "s28-01": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "UpdateEngine",
+        "p": "system_server",
+        "r": "A/B 升级客户端：把 payload 写入非活动槽并切换"
+      },
+      {
+        "n": "SystemServer",
+        "p": "system_server",
+        "r": "system_server 的入口，按 bootstrap/core/other 顺序拉服务"
+      },
+      {
+        "n": "Binder",
+        "p": "any",
+        "r": "服务端本地 Binder 基类，onTransact 在这里被调用"
+      }
+    ],
+    "guessed": false
+  },
+  "s28-02": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "UpdateEngine",
+        "p": "system_server",
+        "r": "A/B 升级客户端：把 payload 写入非活动槽并切换"
+      },
+      {
+        "n": "BootControl",
+        "p": "hal",
+        "r": "bootloader 控制 HAL：查询槽位、设置活动槽、标记启动成功"
+      },
+      {
+        "n": "RecoverySystem",
+        "p": "system_server",
+        "r": "升级失败时的恢复入口：校验包、回滚与重启"
+      }
+    ],
+    "guessed": false
+  },
+  "s28-03": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "UpdateEngine",
+        "p": "system_server",
+        "r": "A/B 升级客户端：把 payload 写入非活动槽并切换"
+      },
+      {
+        "n": "BootControl",
+        "p": "hal",
+        "r": "bootloader 控制 HAL：查询槽位、设置活动槽、标记启动成功"
+      },
+      {
+        "n": "RecoverySystem",
+        "p": "system_server",
+        "r": "升级失败时的恢复入口：校验包、回滚与重启"
+      }
+    ],
+    "guessed": false
+  },
+  "s28-04": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "UpdateEngine",
+        "p": "system_server",
+        "r": "A/B 升级客户端：把 payload 写入非活动槽并切换"
+      },
+      {
+        "n": "BootControl",
+        "p": "hal",
+        "r": "bootloader 控制 HAL：查询槽位、设置活动槽、标记启动成功"
+      },
+      {
+        "n": "RecoverySystem",
+        "p": "system_server",
+        "r": "升级失败时的恢复入口：校验包、回滚与重启"
+      }
+    ]
+  },
+  "s28-05": {
+    "procs": [
+      {
+        "k": "kernel",
+        "n": "内核",
+        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+      },
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "init",
+        "n": "init（PID 1）",
+        "r": "1 号进程：解析 .rc、拉起服务、管属性与权限"
+      }
+    ],
+    "klass": [
+      {
+        "n": "dm-verity",
+        "p": "kernel",
+        "r": "启动时校验分区完整性，被改就拒绝启动"
+      },
+      {
+        "n": "avbtool",
+        "p": "build_host",
+        "r": "给镜像加校验与签名（Verified Boot 的底）"
+      },
+      {
+        "n": "init",
+        "p": "init",
+        "r": "解析 .rc、拉起服务、管属性与权限（进程名就叫 init）"
+      }
+    ],
+    "guessed": false
+  },
+  "s28-06": {
+    "procs": [
+      {
+        "k": "kernel",
+        "n": "内核",
+        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "installd",
+        "n": "installd",
+        "r": "装包辅助进程：应用目录创建、权限设置由它动手"
+      }
+    ],
+    "klass": [
+      {
+        "n": "SELinux",
+        "p": "kernel",
+        "r": "强制访问控制：service 在哪个域，决定它能碰什么"
+      },
+      {
+        "n": "PackageManagerService",
+        "p": "system_server",
+        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+      },
+      {
+        "n": "installd",
+        "p": "installd",
+        "r": "装包时的文件操作与权限设置（进程名同为 installd）"
+      }
+    ],
+    "guessed": false
+  },
+  "s28-07": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "DoIP",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "UpdateEngine",
+        "p": "system_server",
+        "r": "A/B 升级客户端：把 payload 写入非活动槽并切换"
+      },
+      {
+        "n": "BootControl",
+        "p": "hal",
+        "r": "bootloader 控制 HAL：查询槽位、设置活动槽、标记启动成功"
+      }
+    ],
+    "guessed": false
+  },
+  "s28-08": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "SHA1",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "AppOpsService",
+        "p": "system_server",
+        "r": "按 op 记录与校验权限使用情况"
+      },
+      {
+        "n": "PackageManagerService",
+        "p": "system_server",
+        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+      }
+    ],
+    "guessed": false
+  },
+  "s28-09": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Garage",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "PowerManager",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "WakeLock",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s29-01": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CameraService",
+        "p": "system_server",
+        "r": "相机服务：管理设备、会话与 request/result 流转"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "CameraProvider",
+        "p": "hal",
+        "r": "相机 HAL 提供者：枚举物理相机并加载 provider"
+      }
+    ],
+    "guessed": false
+  },
+  "s29-02": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CameraService",
+        "p": "system_server",
+        "r": "相机服务：管理设备、会话与 request/result 流转"
+      },
+      {
+        "n": "CameraDeviceClient",
+        "p": "system_server",
+        "r": "单个相机客户端的会话与请求队列"
+      },
+      {
+        "n": "CameraProvider",
+        "p": "hal",
+        "r": "相机 HAL 提供者：枚举物理相机并加载 provider"
+      }
+    ],
+    "guessed": false
+  },
+  "s29-03": {
+    "procs": [
+      {
+        "k": "hypervisor",
+        "n": "Hypervisor 层",
+        "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
+      },
+      {
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "YUV420",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "qvm",
+        "p": "hypervisor",
+        "r": "QNX Hypervisor 的虚拟机管理进程"
+      },
+      {
+        "n": "procnto",
+        "p": "qnx",
+        "r": "QNX 微内核与进程管理器合一的可执行（整个系统的根）"
+      }
+    ],
+    "guessed": false
+  },
+  "s29-04": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Mbps",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "CameraService",
+        "p": "system_server",
+        "r": "相机服务：管理设备、会话与 request/result 流转"
+      },
+      {
+        "n": "CameraDeviceClient",
+        "p": "system_server",
+        "r": "单个相机客户端的会话与请求队列"
+      }
+    ],
+    "guessed": false
+  },
+  "s29-05": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CameraService",
+        "p": "system_server",
+        "r": "相机服务：管理设备、会话与 request/result 流转"
+      },
+      {
+        "n": "CameraProvider",
+        "p": "hal",
+        "r": "相机 HAL 提供者：枚举物理相机并加载 provider"
+      },
+      {
+        "n": "CarPowerManagementService",
+        "p": "system_server",
+        "r": "车机电源策略：与 VMCU 协商熄火、休眠与唤醒"
+      }
+    ]
+  },
+  "s29-06": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CameraService",
+        "p": "system_server",
+        "r": "相机服务：管理设备、会话与 request/result 流转"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "CameraProvider",
+        "p": "hal",
+        "r": "相机 HAL 提供者：枚举物理相机并加载 provider"
+      }
+    ]
+  },
+  "s29-07": {
+    "procs": [
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "VirtualDisplay",
+        "p": "system_server",
+        "r": "虚拟屏对象：投屏、录屏都靠它"
+      },
+      {
+        "n": "DisplayManagerService",
+        "p": "system_server",
+        "r": "显示设备管理：多屏、虚拟屏都在这注册"
+      }
+    ]
+  },
+  "s29-08": {
+    "procs": [
+      {
+        "k": "surfaceflinger",
+        "n": "surfaceflinger",
+        "r": "合成进程：所有图层在这里合成一帧，再交给 HWC 上屏"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "BufferQueue",
+        "p": "any",
+        "r": "生产者与消费者之间的槽位队列，帧就在这排队"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "surfaceflinger",
+        "r": "合成服务：把各图层合成为一帧，再交给 HWC 显示"
+      },
+      {
+        "n": "GrallocMapper",
+        "p": "hal",
+        "r": "Gralloc HAL 的映射接口：把句柄映射成可访问内存"
+      }
+    ],
+    "guessed": false
+  },
+  "s29-09": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "YUV420",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Mbps",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "CameraService",
+        "p": "system_server",
+        "r": "相机服务：管理设备、会话与 request/result 流转"
+      }
+    ],
+    "guessed": false
+  },
+  "s30-01": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Hypervisor",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Framework",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "CarService",
+        "p": "system_server",
+        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+      }
+    ],
+    "guessed": false
+  },
+  "s30-02": {
+    "procs": [
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "device_bootloader",
+        "n": "设备 bootloader",
+        "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "AIoT",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Framework",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "CarService",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s30-03": {
+    "procs": [
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "device_bootloader",
+        "n": "设备 bootloader",
+        "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Framework",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "SurfaceFlinger",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Soong",
+        "p": "build_host",
+        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
+      }
+    ],
+    "guessed": false
+  },
+  "s30-04": {
+    "procs": [
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "device_bootloader",
+        "n": "设备 bootloader",
+        "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Soong",
+        "p": "build_host",
+        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
+      },
+      {
+        "n": "Ninja",
+        "p": "build_host",
+        "r": "真正的构建执行器，Soong 把活交给它"
+      },
+      {
+        "n": "repo",
+        "p": "build_host",
+        "r": "多仓管理工具：几百个 git 仓库靠它统一同步"
+      }
+    ],
+    "guessed": false
+  },
+  "s30-05": {
+    "procs": [
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "device_bootloader",
+        "n": "设备 bootloader",
+        "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Google",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Framework",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "Compatibility",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s30-06": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CarService",
+        "p": "system_server",
+        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+      },
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      },
+      {
+        "n": "CarPropertyService",
+        "p": "system_server",
+        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+      }
+    ]
+  },
+  "s30-07": {
+    "procs": [
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "device_bootloader",
+        "n": "设备 bootloader",
+        "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      },
+      {
+        "k": "any",
+        "n": "跨进程通用",
+        "r": "这类东西不是某一个进程独有：客户端和服务端两侧都有它的一份"
+      }
+    ],
+    "klass": [
+      {
+        "n": "ReqID",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "DesignID",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      },
+      {
+        "n": "TestCaseID",
+        "p": "any",
+        "r": "代码里出现的类/对象：在本课这条链路里负责其中一段"
+      }
+    ],
+    "guessed": false
+  },
+  "s30-08": {
+    "procs": [
+      {
+        "k": "build_host",
+        "n": "编译主机（Linux x86）",
+        "r": "构建机器：repo / Soong / Ninja 都在这里跑，不在设备上"
+      },
+      {
+        "k": "device_bootloader",
+        "n": "设备 bootloader",
+        "r": "刷机阶段：fastboot 通道，镜像校验与分区写入在这"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "Soong",
+        "p": "build_host",
+        "r": "AOSP 构建系统：解析 Android.bp，生成 ninja 文件"
+      },
+      {
+        "n": "PackageManagerService",
+        "p": "system_server",
+        "r": "装包信息与权限的总服务，解析 APK 与权限授予都归它"
+      },
+      {
+        "n": "BootControl",
+        "p": "hal",
+        "r": "bootloader 控制 HAL：查询槽位、设置活动槽、标记启动成功"
+      }
+    ]
   }
 }
