@@ -2,7 +2,7 @@
   "id": "s20",
   "no": 20,
   "title": "AAOS 车载音频与多音区",
-  "subtitle": "声音流模型 / audio_policy 四要素 / AudioControl HAL / 音量组 / 多可用区 / 焦点矩阵与闪避 / 蓝牙音频 / CAN 与 VHAL",
+  "subtitle": "声音流模型 / audio_policy 四要素 / AudioControl HAL / 音量组 / 多可用区 / 焦点矩阵与闪避 / 蓝牙音频 / CAN 与 VHAL / 音频全链路 ALSA · QNX · aDSP",
   "source": "《Android 车载操作系统开发揭秘》基础篇 4–7 章（P68–P106）：车载音频、音频多区、蓝牙、Android Automotive 与车机之间物理互联原理",
   "why": "整个站里唯独缺音频这一块，而车机音频恰恰是最难速成的一层：手机上音频是「一条输出」，车上是「N 条总线 + N 个音区 + 一套焦点裁决」。不懂 bus 与 zone，你连「后排耳机为什么没声音」都无从下手；不懂焦点矩阵，你写的播放器会在导航播报时把音乐掐掉。这一阶段把 AAOS 音频从 XML 配置到焦点裁决完整走一遍。",
   "raw": [
@@ -57,6 +57,10 @@
     {
       "no": 13,
       "title": "CAN 物理层与 VHAL 订阅链路"
+    },
+    {
+      "no": 14,
+      "title": "十四、车载音频全链路：Android Audio → HAL → ALSA → QNX → aDSP"
     }
   ],
   "lessons": [
@@ -3754,6 +3758,223 @@
           "CarService"
         ],
         "goal": "能从 CAN 信号讲到 VHAL 属性、再到 CarPropertyManager 订阅，知道车窗这类带 areaId 的属性怎么按门区分。"
+      }
+    },
+    {
+      "id": "s20-14",
+      "title": "车载音频全链路：Android Audio → HAL → ALSA → QNX → aDSP",
+      "from": [
+        14
+      ],
+      "level": "高阶",
+      "minutes": 35,
+      "hook": "只会看 audio policy 不够：声音从 App 到扬声器要跨 AudioFlinger、Audio HAL、ALSA、QNX io-audio 与 aDSP 五层，任何一层路由错，表现都是「没声音」或「杂音」。",
+      "scene": "多音区车型上，导航播报、媒体、后排通话同时进行，出现提示音被压低、后排耳机无声、倒车雷达提示延迟。你要判断问题在焦点、路由、HAL、ALSA 还是 DSP。",
+      "analogy": "像自来水系统：AudioFlinger 是水厂，AudioPolicy 是调度阀，Audio HAL 是接口，ALSA 是管道阀门，QNX/aDSP 是净水与加压，最后才到水龙头。",
+      "goal": "能画出 App→AudioTrack→AudioFlinger→AudioPolicy→Audio HAL→ALSA→QNX/aDSP→功放的全链路；能按层用命令定位焦点、路由、通路与 DSP 问题。",
+      "terms": [
+        {
+          "k": "AudioFlinger / AudioPolicy",
+          "v": "AudioFlinger 负责混音与输出，AudioPolicy 决定声音走哪条设备与通路。"
+        },
+        {
+          "k": "Audio HAL / ALSA",
+          "v": "Audio HAL 是 Android 与 vendor 的边界，ALSA 的 card/device/pcm/control 是底层通路。"
+        },
+        {
+          "k": "QNX io-audio / aDSP",
+          "v": "QNX 侧音频服务管安全域与仪表音频，aDSP 跑低延迟、音效与多音区处理。"
+        }
+      ],
+      "points": [
+        "全链路顺序：App→AudioTrack→AudioFlinger→AudioPolicy→Audio HAL→ALSA→QNX io-audio/aDSP→功放→扬声器。",
+        "Audio HAL 是边界：audio_policy_configuration.xml 定义设备、路由与混音，HAL 实现决定能不能打开对应 PCM。",
+        "ALSA 管 card/device/pcm/control；`/proc/asound`、`tinymix`、`amixer` 能验证通路与增益，不依赖上层日志。",
+        "QNX 侧 csd/io-audio 管安全域音频，aDSP 管低延迟与音效；Android 与 QNX 的音频路由要跨系统协商。",
+        "定位按层打点：先看焦点与路由，再看 HAL 是否打开 PCM，再看 ALSA 通路，最后看 DSP 状态与功放。"
+      ],
+      "steps": [
+        {
+          "t": "看焦点与路由",
+          "d": "dumpsys audio 看焦点栈、设备与路由，确认声音应该去哪。",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "t": "看混音与音轨",
+          "d": "dumpsys media.audio_flinger 看 track、线程与输出设备。",
+          "from": 1,
+          "to": 2
+        },
+        {
+          "t": "看 HAL 与配置",
+          "d": "核对 audio_policy_configuration 与 HAL 打开的 PCM/设备。",
+          "from": 2,
+          "to": 3
+        },
+        {
+          "t": "看 ALSA 通路",
+          "d": "用 /proc/asound、tinymix、amixer 验证 card、pcm、增益与 mute。",
+          "from": 3,
+          "to": 4
+        },
+        {
+          "t": "看 QNX/aDSP",
+          "d": "查 io-audio/csd 与 DSP 状态，确认低延迟、音效与多音区处理。",
+          "from": 4,
+          "to": 0
+        }
+      ],
+      "actors": [
+        "App/AudioTrack",
+        "AudioFlinger",
+        "Audio HAL",
+        "ALSA",
+        "QNX/aDSP"
+      ],
+      "code": {
+        "title": "音频五层定位命令",
+        "body": "# 1) 焦点、设备与路由\nadb shell dumpsys audio | grep -iE \"focus|device|route\" | head -40\n\n# 2) 混音与音轨\nadb shell dumpsys media.audio_flinger | head -60\n\n# 3) 音频策略与配置\nadb shell dumpsys media.audio_policy | head -60\nadb shell cat /vendor/etc/audio_policy_configuration.xml | head -60\n\n# 4) ALSA 通路\nadb shell cat /proc/asound/cards\nadb shell tinymix -D 0\nadb shell amixer -c 0 controls\n\n# 5) DSP / QNX 侧（平台相关）\nadb shell ps -A | grep -iE \"io-audio|csd|audiod\"\nadb logcat -s AudioFlinger AudioPolicyManager AudioHAL | head -80",
+        "note": "面试按「焦点→路由→HAL→ALSA→DSP」讲，每层给一条验证命令；不要只说「audio policy 配一下」。"
+      },
+      "car": "多音区要同时处理主驾导航、副驾媒体、后排通话与提示音；主动降噪、AVAS、KTV 还要接 aDSP。车机 audio_policy_configuration 常由 vendor 定制，Android 与 QNX 安全域之间的路由要单独协商。定位「提示音延迟」时先看焦点与 ducking，再看 HAL 打开耗时，最后看 DSP 处理链。",
+      "pitfalls": [
+        "只看 dumpsys audio，不看 AudioFlinger 的 track 与输出线程。",
+        "audio_policy_configuration 改了但 HAL 没重新加载，路由不生效。",
+        "ALSA 通路 mute 或增益为 0，却在上层反复查焦点。",
+        "忽略 QNX/aDSP，安全域音频与 Android 音频抢同一功放。"
+      ],
+      "quiz": [
+        {
+          "q": "Android 与 vendor 音频的边界在哪一层？",
+          "o": [
+            "Audio HAL",
+            "Activity",
+            "SurfaceFlinger"
+          ],
+          "a": 0,
+          "w": "Audio HAL 是 Android 与 vendor 的接口边界。"
+        },
+        {
+          "q": "验证 ALSA 通路最直接的命令组合是？",
+          "o": [
+            "/proc/asound + tinymix/amixer",
+            "dumpsys window",
+            "logcat -s Input"
+          ],
+          "a": 0,
+          "w": "ALSA 的 card/pcm/control 要看 /proc/asound 与 mixer 工具。"
+        }
+      ],
+      "deep": [
+        {
+          "h": "Android 音频栈与多音区",
+          "p": "App 通过 AudioTrack 写入 PCM，AudioFlinger 按线程混音，AudioPolicy 决定输出设备与路由。多音区不是简单调音量：每个音区要有独立设备、独立焦点栈与路由策略，提示音要能 ducking 媒体但不能打断通话。audio_policy_configuration.xml 定义 device port、mix port、route 与 attached devices，vendor 常按车型裁剪。焦点问题看 dumpsys audio 的 focus stack，路由问题看 policy 的 output device 与 patch。"
+        },
+        {
+          "h": "HAL、ALSA 与通路验证",
+          "p": "Audio HAL 把 Android 的 stream 映射到 ALSA PCM；HAL 实现通常在 vendor 侧，接口在 hardware/interfaces/audio。ALSA 层看 card、device、pcm、control：/proc/asound/cards 列声卡，/proc/asound/pcm 列出 PCM，tinymix/amixer 看控件与增益。常见故障是 route 配了但 mixer path 没开、PCM 被独占、增益为 0 或 mute。验证顺序是先看 HAL 是否成功 open output stream，再看 ALSA PCM 是否 running，最后看 mixer 控件。"
+        },
+        {
+          "h": "QNX io-audio 与 aDSP",
+          "p": "一芯双系统座舱里，QNX 管仪表与安全域音频，Android 管信息娱乐；两侧可能共享功放或通过 SPDIF/A2B 连接。QNX 侧 io-audio/csd 管设备与路由，aDSP 跑低延迟、主动降噪、AVAS、音效与多音区混音。Android 侧听到「没声音」不一定是 Android 的问题：要确认 QNX 是否占用功放、DSP 是否报错、跨系统路由是否建立。量产还要看 DSP 负载与温度，音效链路过长会带来延迟。"
+        }
+      ],
+      "source": {
+        "ver": "AOSP 13+ / QNX 7.x（vendor 差异大）",
+        "files": [
+          "frameworks/av/services/audioflinger/",
+          "hardware/interfaces/audio/",
+          "external/tinyalsa/"
+        ],
+        "keys": [
+          "AudioFlinger",
+          "AudioPolicyService",
+          "AudioRecord"
+        ],
+        "hint": "Android 侧看 AudioFlinger/AudioPolicy 与 Audio HAL；ALSA 与 QNX/aDSP 在 vendor 侧。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys audio 2>&1 | grep -iE \"focus|route\" | head -20",
+          "adb shell dumpsys media.audio_flinger 2>&1 | head -20",
+          "adb shell cat /proc/asound/cards 2>&1 | head -10"
+        ],
+        "expect": [
+          "focus",
+          "AudioFlinger",
+          "card"
+        ],
+        "goal": "能读出焦点/路由、AudioFlinger 输出与 ALSA 声卡列表。"
+      },
+      "official": {
+        "t": "Android Audio 与 ALSA 的官方分层",
+        "p": [
+          "Android 音频栈由 AudioTrack/AudioRecord、AudioFlinger、AudioPolicyService 与 Audio HAL 组成，HAL 接口在 hardware/interfaces/audio。",
+          "audio_policy_configuration.xml 定义设备、混音端口与路由；修改后要确认 HAL 重新加载。",
+          "ALSA 用 card/device/pcm/control 描述硬件，tinyalsa 提供 tinymix/tinypcm 等用户态工具。",
+          "QNX 侧 io-audio/csd 与 aDSP 属于 vendor 域，AOSP 文档不覆盖，需以平台文档为准。"
+        ],
+        "u": "https://source.android.com/docs/core/audio"
+      },
+      "gap": {
+        "t": "多音区车机的音频定位顺序",
+        "p": [
+          "提示音被压低：先看焦点栈与 ducking，再看 policy 的 strategy 与 volume group。",
+          "后排无声：先看音区设备是否 attached，再看 route 与 HAL PCM，最后看 QNX/功放。",
+          "倒车雷达延迟：看 HAL open 耗时、DSP 处理链与跨系统路由，不要只查 App。",
+          "面试落点：能按五层各给一条命令，并说清「哪层错会表现成什么」。"
+        ],
+        "u": "https://source.android.com/docs/core/audio"
+      },
+      "recap": [
+        "全链路五层：AudioFlinger、AudioPolicy、Audio HAL、ALSA、QNX/aDSP。",
+        "HAL 是边界，ALSA 看 card/pcm/control。",
+        "定位按焦点→路由→HAL→ALSA→DSP 逐层打点。"
+      ],
+      "task": "画一张多音区音频全链路图，标出五层、每层一条验证命令，并给出「提示音延迟、后排无声、倒车雷达延迟」三个现象的定位顺序。",
+      "diagram": {
+        "kind": "seq",
+        "title": "车载音频全链路：Android Audio → HAL → ALSA → QNX → aDSP",
+        "actors": [
+          "App/AudioTrack",
+          "AudioFlinger",
+          "Audio HAL",
+          "ALSA",
+          "QNX/aDSP"
+        ],
+        "steps": [
+          {
+            "label": "看焦点与路由",
+            "detail": "dumpsys audio 看焦点栈、设备与路由，确认声音应该去哪。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "看混音与音轨",
+            "detail": "dumpsys media.audio_flinger 看 track、线程与输出设备。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "看 HAL 与配置",
+            "detail": "核对 audio_policy_configuration 与 HAL 打开的 PCM/设备。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "看 ALSA 通路",
+            "detail": "用 /proc/asound、tinymix、amixer 验证 card、pcm、增益与 mute。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "看 QNX/aDSP",
+            "detail": "查 io-audio/csd 与 DSP 状态，确认低延迟、音效与多音区处理。",
+            "from": 4,
+            "to": 0
+          }
+        ]
       }
     }
   ]

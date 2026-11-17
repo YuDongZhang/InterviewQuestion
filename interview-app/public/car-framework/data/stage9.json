@@ -2,7 +2,7 @@
   "id": "s9",
   "no": 9,
   "title": "手机车机互联投屏",
-  "subtitle": "scrcpy 源码 / 自研音视频与触摸链路 / 虚拟屏幕扩展投屏 / 延时优化",
+  "subtitle": "scrcpy 源码 / 自研音视频与触摸链路 / 虚拟屏幕扩展投屏 / 延时优化 / CarPlay · HiCar · CarLink",
   "source": "截图 9：我的网盘 / 000付费课程 / 千里马 / 9.手机车机互联投屏（按文件名排序，共 50 个文件，均为 .sz）",
   "why": "前八个专题讲的是手机与车机内部怎么跑，这个专题横跨两台设备：手机的画面、声音、触摸怎么实时搬到车机屏幕上。三条线并行——① 先用现成的 scrcpy 把整条链路跑通并读懂它的源码；② 自己动手写一遍 MediaProjection 采集 + H.264 编码传输 + 触摸回注 + 音频内录；③ 再把 MediaProjection 换成虚拟屏幕（VirtualDisplay），做到车机侧独立出一块屏、开自己的应用、还能反向触摸。最后用一整段讲延时：画面延时怎么测怎么优化、音频延时怎么从 300ms 压到能接受。这条链路把 SurfaceFlinger、Input、AudioFlinger、MediaCodec 全串起来了，是面试里最能体现「真做过」的一块。",
   "raw": [
@@ -205,6 +205,10 @@
     {
       "no": 50,
       "title": "投屏相关知识点补充"
+    },
+    {
+      "no": 51,
+      "title": "五十一、座舱互联三套协议：CarPlay、HiCar、CarLink 怎么接"
     }
   ],
   "lessons": [
@@ -10275,6 +10279,223 @@
           "数字支撑"
         ],
         "goal": "学完你能用四条主线（链路、延时、适配、健壮性）组织起整个投屏知识；能对十二个高频追问给出有数字、有条件、有取舍的回答；能自己判断一个陌生投屏问题的排查顺序。"
+      }
+    },
+    {
+      "id": "s9-36",
+      "title": "座舱互联三套协议：CarPlay、HiCar、CarLink 怎么接",
+      "from": [
+        51
+      ],
+      "level": "高阶",
+      "minutes": 33,
+      "hook": "CarPlay、HiCar、CarLink 都是手机投屏，但认证、链路、权限与输入回注完全不同。只会 scrcpy，接到量产互联项目连认证门槛都过不去。",
+      "scene": "同一台车机要同时支持 iPhone 的 CarPlay、华为的 HiCar、安卓多品牌的 CarLink。三套协议栈共存后，出现连接慢、投屏黑边、触摸错位、切换手机后断连。",
+      "analogy": "像三个国家的插座：功能都是供电，但插头、电压、认证标准不同。车机要做的是统一插座面板（LinkService），而不是给每个国家单独拉一根线。",
+      "goal": "能说清三套协议的发现、鉴权、投屏、输入四段差异；能设计统一的 LinkService 抽象；能定位连接、黑边、触摸错位与认证失败。",
+      "terms": [
+        {
+          "k": "CarPlay",
+          "v": "Apple 的手机-车机互联，需 MFi 认证；无线走蓝牙配对 + Wi-Fi，投屏走 AirPlay/H.264。"
+        },
+        {
+          "k": "HiCar",
+          "v": "华为的手机-车机互联，依赖华为生态与分布式能力，蓝牙发现 + Wi-Fi 投屏。"
+        },
+        {
+          "k": "CarLink",
+          "v": "ICCOA 国内车联标准，覆盖多品牌安卓手机，核心在发现、鉴权与投屏协议兼容。"
+        }
+      ],
+      "points": [
+        "三套协议都分四段：发现与配对、鉴权与认证、投屏编码、触摸与音频回注；差别在认证体系与链路参数，不在「能不能投」。",
+        "CarPlay 不是装个 APK 就能用：MFi 认证、AirPlay 证书、无线频段与蓝牙配对都有硬门槛，认证周期要以月计。",
+        "HiCar 依赖华为侧 SDK 与审核，蓝牙发现后切 Wi-Fi，权限与能力受华为生态约束，不能照搬 CarPlay 流程。",
+        "CarLink 走 ICCOA 标准，多品牌安卓手机兼容是关键；同一套代码要处理不同厂商的发现广播、编码能力与权限差异。",
+        "车机侧必须抽象 LinkService：统一会话状态机、音视频通路、触摸回注、音频焦点与断连恢复，三套协议只做适配器。"
+      ],
+      "steps": [
+        {
+          "t": "识别手机与协议",
+          "d": "按 USB/蓝牙/Wi-Fi 发现结果判断走 CarPlay、HiCar 还是 CarLink。",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "t": "建链与鉴权",
+          "d": "完成配对、证书/密钥校验与能力协商，失败要给出可区分错误码。",
+          "from": 1,
+          "to": 2
+        },
+        {
+          "t": "起投屏编码",
+          "d": "协商分辨率、编码格式与帧率，建虚拟屏与编码器，处理黑边与旋转。",
+          "from": 2,
+          "to": 3
+        },
+        {
+          "t": "输入与音频回注",
+          "d": "触摸坐标按屏幕矩阵变换后注入，音频走独立焦点与路由。",
+          "from": 3,
+          "to": 4
+        },
+        {
+          "t": "断连与认证",
+          "d": "处理拔线、切手机、休眠唤醒；认证问题按抓包与日志逐项闭环。",
+          "from": 4,
+          "to": 0
+        }
+      ],
+      "actors": [
+        "手机",
+        "LinkService",
+        "MediaProjection",
+        "InputManager",
+        "AudioFlinger"
+      ],
+      "code": {
+        "title": "互联问题的五条排查命令",
+        "body": "# 1) 看三套互联应用与服务是否在跑\nadb shell pm list packages | grep -iE \"carplay|hicar|carlink|link\"\nadb shell dumpsys activity services | grep -iE \"carplay|hicar|carlink|link\"\n\n# 2) 看投屏会话与虚拟屏\nadb shell dumpsys media.projection | head -40\nadb shell dumpsys display | grep -iE \"virtual|projection\" | head -20\n\n# 3) 看触摸注入与坐标\nadb shell dumpsys input | grep -iE \"touch|inject\" | head -20\nadb shell getevent -lt /dev/input/event* | head -30\n\n# 4) 看音频焦点与路由\nadb shell dumpsys audio | grep -iE \"focus|route|device\" | head -30\n\n# 5) 抓互联日志\nadb logcat -s CarPlay HiCar CarLink LinkService | head -80",
+        "note": "面试按「发现→鉴权→投屏→输入/音频→断连」讲，再讲 LinkService 抽象；不要只说「用 CarPlay SDK 接一下」。"
+      },
+      "car": "岚图、 中电金信等岗位把 CarPlay/CarLink/HiCar 写成独立模块，要求认证、平台化、Crash/ANR 治理与多手机兼容。车机量产要处理无线干扰、Wi-Fi 信道、USB 热插拔、休眠唤醒与多用户切换；认证问题通常要抓协议包、车机日志与手机侧日志三方对齐。",
+      "pitfalls": [
+        "把 CarPlay 当普通投屏，忽略 MFi 认证与 AirPlay 证书。",
+        "三套协议各写一套会话管理，切换手机后状态机互相踩。",
+        "触摸直接透传坐标，不做屏幕矩阵与旋转变换，导致错位。",
+        "只看车机日志，不抓手机侧与空口，认证失败无法闭环。"
+      ],
+      "quiz": [
+        {
+          "q": "CarPlay 量产的硬门槛是什么？",
+          "o": [
+            "MFi 认证与 AirPlay 证书",
+            "只要安卓 APK",
+            "只需要蓝牙"
+          ],
+          "a": 0,
+          "w": "CarPlay 需要 MFi 认证与 AirPlay 证书。"
+        },
+        {
+          "q": "三套协议最应该统一抽象的是哪一层？",
+          "o": [
+            "LinkService 会话与音视频/输入通路",
+            "手机桌面",
+            "应用图标"
+          ],
+          "a": 0,
+          "w": "协议做适配器，会话与通路统一到 LinkService。"
+        }
+      ],
+      "deep": [
+        {
+          "h": "三套协议的认证与生态差异",
+          "p": "CarPlay 是 Apple 闭环：MFi 认证、AirPlay 证书、无线配对流程都由 Apple 定义，车机厂商要过认证实验室，周期长、改动受约束。HiCar 是华为生态：手机侧能力通过华为 SDK 暴露，车机要接华为的发现与鉴权流程，权限与能力清单由华为审核。CarLink 走 ICCOA 标准，目标是多品牌安卓手机互通，但不同厂商在发现广播、编码能力、权限弹窗上仍有差异。三套协议不能共用一套鉴权代码，只能共用会话模型。"
+        },
+        {
+          "h": "投屏链路与输入回注",
+          "p": "投屏本质是「手机编码 → 车机解码 → 虚拟屏显示」。CarPlay 走 AirPlay，HiCar/CarLink 多走私有或标准投屏协议，编码常见 H.264/HEVC。车机侧用 MediaProjection 或厂商虚拟屏承载画面，再按分辨率、DPI、旋转做矩阵变换。触摸回注不是把坐标直接塞给 InputManager：要先从车机屏幕坐标映射到手机屏幕坐标，处理状态栏、黑边、缩放与多指 id，再通过协议通道回传手机。音频则要单独建焦点与路由，避免导航播报被媒体压掉。"
+        },
+        {
+          "h": "LinkService 抽象与量产问题",
+          "p": "LinkService 应该统一四件事：连接状态机（发现/配对/鉴权/投屏/断开）、会话能力协商（分辨率/编码/音频通道）、输入通道（触摸/按键/旋钮）、音频焦点与路由。三套协议只实现适配器，不各自管理 Activity 与音频。量产常见问题包括：Wi-Fi 2.4G 干扰导致花屏、USB 热插拔后会话未释放、休眠唤醒后虚拟屏未重建、切换手机后旧会话残留、认证失败缺少可读错误码。每个问题都要能落到「哪一段、哪条日志、哪个状态」。"
+        }
+      ],
+      "source": {
+        "ver": "AOSP 13+（互联协议栈多为 vendor/第三方 SDK）",
+        "files": [
+          "frameworks/base/media/java/android/media/projection/MediaProjection.java",
+          "frameworks/base/services/core/java/com/android/server/input/InputManagerService.java",
+          "frameworks/av/services/audioflinger/"
+        ],
+        "keys": [
+          "ActivityManagerService",
+          "InputManagerService",
+          "AudioFlinger"
+        ],
+        "hint": "CarPlay/HiCar/CarLink 协议栈不在 AOSP，AOSP 侧看投屏、输入与音频的承载点。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell pm list packages | grep -iE \"carplay|hicar|carlink|link\"",
+          "adb shell dumpsys media.projection 2>&1 | head -20",
+          "adb shell dumpsys audio 2>&1 | grep -iE \"focus|route\" | head -15"
+        ],
+        "expect": [
+          "package",
+          "MediaProjection",
+          "focus"
+        ],
+        "goal": "能列出互联应用、读到投屏会话与音频焦点路由。"
+      },
+      "official": {
+        "t": "三套互联协议的官方边界",
+        "p": [
+          "CarPlay 由 Apple 定义，量产必须过 MFi 认证并使用 AirPlay 证书；无线 CarPlay 依赖蓝牙配对与 Wi-Fi 链路。",
+          "HiCar 由华为定义，车机侧通过华为 SDK 接入，能力清单与审核由华为控制。",
+          "CarLink 由 ICCOA 推动，目标是多品牌安卓手机互通；标准给出框架，厂商实现仍有差异。",
+          "三套协议都涉及投屏编码、触摸回注与音频通道，车机侧应统一到 LinkService 抽象。"
+        ],
+        "u": "https://developer.apple.com/carplay/"
+      },
+      "gap": {
+        "t": "车机 LinkService 的量产抽象",
+        "p": [
+          "统一会话状态机：DISCOVERED / PAIRING / AUTHED / PROJECTING / SUSPENDED / DISCONNECTED。",
+          "统一能力协商：分辨率、DPI、编码、帧率、音频通道、触摸协议。",
+          "统一异常：认证失败、链路超时、黑屏、花屏、触摸错位、音频被抢占。",
+          "面试落点：能画出三套协议适配器 + 一个 LinkService 的架构图，比背协议名更有说服力。"
+        ],
+        "u": "https://www.iccoa.org.cn/"
+      },
+      "recap": [
+        "三套协议都分发现、鉴权、投屏、输入四段。",
+        "CarPlay 要 MFi 认证，HiCar 受华为生态约束，CarLink 多品牌兼容。",
+        "车机侧统一 LinkService，协议只做适配器。"
+      ],
+      "task": "画一张 CarPlay/HiCar/CarLink 共存架构图，标出 LinkService 的状态机、能力协商、输入与音频通道，并列出三类认证失败原因。",
+      "diagram": {
+        "kind": "seq",
+        "title": "座舱互联三套协议：CarPlay、HiCar、CarLink 怎么接",
+        "actors": [
+          "手机",
+          "LinkService",
+          "MediaProjection",
+          "InputManager",
+          "AudioFlinger"
+        ],
+        "steps": [
+          {
+            "label": "识别手机与协议",
+            "detail": "按 USB/蓝牙/Wi-Fi 发现结果判断走 CarPlay、HiCar 还是 CarLink。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "建链与鉴权",
+            "detail": "完成配对、证书/密钥校验与能力协商，失败要给出可区分错误码。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "起投屏编码",
+            "detail": "协商分辨率、编码格式与帧率，建虚拟屏与编码器，处理黑边与旋转。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "输入与音频回注",
+            "detail": "触摸坐标按屏幕矩阵变换后注入，音频走独立焦点与路由。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "断连与认证",
+            "detail": "处理拔线、切手机、休眠唤醒；认证问题按抓包与日志逐项闭环。",
+            "from": 4,
+            "to": 0
+          }
+        ]
       }
     }
   ]

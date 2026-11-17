@@ -2,7 +2,7 @@
   "id": "s24",
   "no": 24,
   "title": "FDBus 分层服务发现：从节点到车云一体",
-  "subtitle": "单一 registry 的六个问题 / 四层两角色 / Name Server 六职责 / UDS 与 INET / token 授权 / 域内网状直连 / 三级树转发 / 车云按需连接 / 黑白名单 / 车控服务原子化 / AI Agent 接口",
+  "subtitle": "单一 registry 的六个问题 / 四层两角色 / Name Server 六职责 / UDS 与 INET / token 授权 / 域内网状直连 / 三级树转发 / 车云按需连接 / 黑白名单 / 车控服务原子化 / AI Agent 接口 / Agent 工程化",
   "source": "《Android 车载操作系统开发揭秘》SOA 架构通信篇（P527–P537）：前言、注册中心 Service Registry、FDBus 的分层服务发现策略、各级服务发现描述、范围控制、关于 FDBus",
   "why": "SOA 转型最容易出错的地方不是写服务，而是「服务怎么被找到」。单一注册中心在整车网络上会同时踩性能、可靠性、安全、协作四个坑，这一章给出 FDBus 的分层解法：节点内 Name Server、域内网状直连、整车三级树、车云按需连接。学完能画出整车服务发现拓扑，也能在设计评审里指出「你这个注册中心部署方案会拖慢启动」。",
   "raw": [
@@ -49,6 +49,10 @@
     {
       "no": 11,
       "title": "十一、车控服务原子化：从 CarService 到 AI Agent 可调用接口"
+    },
+    {
+      "no": 12,
+      "title": "十二、座舱 Agent 工程化：意图、工具调用与多轮兜底"
     }
   ],
   "lessons": [
@@ -3121,6 +3125,222 @@
           "property"
         ],
         "goal": "能列出车控服务、当前属性与 UXR 状态，说明原子能力层要屏蔽哪些差异。"
+      }
+    },
+    {
+      "id": "s24-12",
+      "title": "座舱 Agent 工程化：意图、工具调用与多轮兜底",
+      "from": [
+        12
+      ],
+      "level": "高阶",
+      "minutes": 32,
+      "hook": "接了大模型不等于能做座舱 Agent：用户说「有点冷」，系统要拆成调温、风量、座椅加热，还要在权限不足、行车受限、工具超时时给出可解释的兜底。",
+      "scene": "语音助手接入大模型后，用户说「我有点冷，副驾调高两度，再放点轻音乐」。要同时调车控与媒体，副驾无人、行车状态受限、音乐服务超时，三个问题一起出现。",
+      "analogy": "像餐厅服务员：先听懂几个人、点什么菜，再拆单下单，遇到缺菜要换菜或说明，不能把整桌单子一起退掉。",
+      "goal": "能把自然语言拆成结构化意图与槽位；能把工具目录与 s24-11 原子能力对齐；能处理多工具编排、权限校验、多轮上下文与失败兜底。",
+      "terms": [
+        {
+          "k": "意图与槽位",
+          "v": "意图是用户要做什么，槽位是执行所需参数，如分区、温度、媒体类型。"
+        },
+        {
+          "k": "工具调用",
+          "v": "Agent 按 schema 选择原子能力并传参，车控/导航/媒体都通过工具目录暴露。"
+        },
+        {
+          "k": "兜底",
+          "v": "澄清、拒绝、降级、转人工四类策略，保证失败时用户能听懂、系统可恢复。"
+        }
+      ],
+      "points": [
+        "意图识别先输出结构化结果：intent、slots、confidence、missing_slots，不能直接把自然语言丢给执行层。",
+        "工具目录用 JSON Schema 描述参数、范围、单位、权限与错误码，与 s24-11 的原子能力一一对应。",
+        "多工具编排要定义依赖与事务边界：调温失败不能回滚已播放的音乐，媒体失败也不该阻止安全相关车控。",
+        "权限、用户 profile、UXR 在调用前统一校验；安全相关车控必须二次确认，不能只靠模型判断。",
+        "多轮上下文只保留必要状态，敏感信息不入日志；每次调用留 trace id，失败要能解释、重试或降级。"
+      ],
+      "steps": [
+        {
+          "t": "解析意图",
+          "d": "把自然语言拆成 intent、slots、置信度与缺失槽位，先澄清再执行。",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "t": "匹配工具",
+          "d": "按工具目录与 schema 选择原子能力，校验参数范围与单位。",
+          "from": 1,
+          "to": 2
+        },
+        {
+          "t": "权限与编排",
+          "d": "校验权限、profile、UXR；按依赖顺序编排多工具，划清事务边界。",
+          "from": 2,
+          "to": 3
+        },
+        {
+          "t": "执行与兜底",
+          "d": "处理超时、冲突、部分失败；按澄清/拒绝/降级/转人工四类策略收口。",
+          "from": 3,
+          "to": 4
+        },
+        {
+          "t": "回传与学习",
+          "d": "返回结果码、trace id 与可解释文案；沉淀失败样本用于评测。",
+          "from": 4,
+          "to": 0
+        }
+      ],
+      "actors": [
+        "语音/LLM",
+        "Agent 编排",
+        "工具目录",
+        "CarService",
+        "媒体服务"
+      ],
+      "code": {
+        "title": "Agent 工具目录与调用链",
+        "body": "# 1) 工具 schema（示意）：与 s24-11 原子能力对齐\n{\n  \"name\": \"set_hvac_temperature\",\n  \"params\": { \"zone\": \"DRIVER|PASSENGER|REAR\", \"celsius\": {\"min\": 16, \"max\": 32} },\n  \"permission\": \"car.control.hvac\",\n  \"timeout_ms\": 3000,\n  \"idempotent\": true\n}\n\n# 2) 调用前校验驾驶状态\nadb shell dumpsys car_service | grep -iE \"uxr|driving\" | head -10\n\n# 3) 看语音/Agent 服务\nadb shell dumpsys activity services | grep -iE \"voice|assistant|agent\" | head -20\n\n# 4) 抓编排日志\nadb logcat -s Agent Intent ToolCall | head -80\n\n# 5) 看车控执行结果\nadb shell dumpsys car_service | grep -iE \"property|hvac\" | head -20",
+        "note": "面试先讲「意图→工具→权限→编排→兜底」，再讲大模型；只讲 prompt 不讲工具 schema，会被追问怎么保证车控安全。"
+      },
+      "car": "座舱语音助手、AI 助手、手机远程车控都会走 Agent 编排。车控是安全相关能力，必须受 UXR、用户 profile 与权限三重约束；大模型可能产生不存在的工具或越界参数，执行层必须再做 schema 校验。端侧模型可做意图与简单工具调用，复杂任务走云端，但要设计断网降级与隐私边界。",
+      "pitfalls": [
+        "让大模型直接生成属性 ID 或 CAN 信号，绕过原子能力层。",
+        "多工具执行没有事务边界，媒体失败把车控回滚。",
+        "只做成功路径，没有澄清、拒绝、降级与转人工。",
+        "把对话原文与敏感参数全量写日志。"
+      ],
+      "quiz": [
+        {
+          "q": "Agent 调用车控前必须校验什么？",
+          "o": [
+            "权限、用户 profile 与 UXR",
+            "屏幕分辨率",
+            "字体大小"
+          ],
+          "a": 0,
+          "w": "车控是安全相关能力，三层校验缺一不可。"
+        },
+        {
+          "q": "多工具编排为什么要划事务边界？",
+          "o": [
+            "避免一个工具失败回滚全部动作",
+            "为了减少日志",
+            "为了让模型更快"
+          ],
+          "a": 0,
+          "w": "车控与媒体应独立收口，部分失败不能整体回滚。"
+        }
+      ],
+      "deep": [
+        {
+          "h": "意图与槽位",
+          "p": "座舱 Agent 的第一步不是调用模型，而是把用户话术转成可执行结构：intent、slots、confidence、missing_slots。比如「有点冷」没有明确分区与温度，应该先追问或使用默认策略；「副驾调高两度」要解析出 PASSENGER、当前温度 +2、单位摄氏度。槽位要有类型、范围、单位与默认值，缺失时澄清，冲突时让用户确认。置信度低时不要猜，尤其是车窗、车门、后备箱这类安全相关能力。"
+        },
+        {
+          "h": "工具调用与 schema",
+          "p": "工具目录是 Agent 与车控服务之间的合同：每个工具要有 name、参数 schema、权限、超时、幂等语义与错误码。schema 要与 s24-11 的原子能力一一对应，不能把 CarPropertyManager 的属性 ID 直接暴露给模型。执行层要做二次校验：模型给的 zone 是否合法、温度是否越界、当前 UXR 是否允许。工具返回要结构化，成功给结果，失败给错误码与可解释原因，Agent 才能决定重试、降级还是向用户说明。"
+        },
+        {
+          "h": "多轮、兜底与可观测",
+          "p": "多轮上下文只保留任务必要状态：当前意图、已确认槽位、已执行工具、失败原因。不要把所有对话原文与账号信息塞进上下文。兜底分四类：信息不足要澄清；权限/行车状态不允许要拒绝并解释；工具超时或部分失败要降级，比如只调温不启动座椅；复杂问题转人工或引导到设置页。每次调用留 trace id、工具名、耗时、结果码与调用方，才能做评测、回放与线上问题定位。 评测集要覆盖否定、指代、多人同时说话与安全相关表达，模型升级前先跑回归，不能拿用户当测试。"
+        }
+      ],
+      "source": {
+        "ver": "AOSP 13+（Agent 层多为车厂/语音供应商自研）",
+        "files": [
+          "packages/services/Car/car-lib/src/android/car/hardware/CarPropertyManager.java",
+          "packages/services/Car/service/src/com/android/car/CarService.java"
+        ],
+        "keys": [
+          "CarService",
+          "CarPropertyService",
+          "ActivityManagerService"
+        ],
+        "hint": "Agent 编排不在 AOSP，落地时对接 CarService 的原子能力与 Android 的语音/媒体服务。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell dumpsys car_service | grep -iE \"uxr|driving\" | head -10",
+          "adb shell dumpsys activity services | grep -iE \"voice|assistant|agent\" | head -10",
+          "adb logcat -s Agent Intent ToolCall 2>&1 | head -20"
+        ],
+        "expect": [
+          "uxr",
+          "voice",
+          "Agent"
+        ],
+        "goal": "能读出 UXR 状态、找到语音/Agent 服务，并抓到一次工具调用日志。"
+      },
+      "official": {
+        "t": "座舱 Agent 的能力边界",
+        "p": [
+          "Agent 的工具调用必须经过权限、用户 profile 与驾驶状态校验，安全相关车控还要二次确认。",
+          "工具 schema 要版本化，参数范围、单位、默认值与错误码写清楚，模型不能绕过执行层校验。",
+          "多轮上下文只保留任务必要状态；敏感信息不入日志，端云协同要明确数据边界。",
+          "失败要有澄清、拒绝、降级、转人工四类兜底，不能只返回「执行失败」。"
+        ],
+        "u": "https://developer.android.com/automotive"
+      },
+      "gap": {
+        "t": "座舱 Agent 的量产评测",
+        "p": [
+          "建意图/槽位评测集：覆盖口音、省略、指代、否定、多意图与安全相关表达。",
+          "建工具调用评测：参数越界、权限不足、UXR 限制、超时、部分失败、重复调用。",
+          "线上留 trace 与失败样本，按周回放；模型升级前先跑回归，不拿用户当测试。",
+          "面试落点：能说清「怎么证明 Agent 不会乱开车控」，比会调 API 更重要。"
+        ],
+        "u": "https://developer.android.com/automotive"
+      },
+      "recap": [
+        "意图先结构化，槽位缺失要澄清。",
+        "工具 schema 与原子能力对齐，执行层二次校验。",
+        "多工具划事务边界，失败按四类兜底。"
+      ],
+      "task": "写一份座舱 Agent 工具目录：三个车控 + 两个媒体工具，列 schema、权限、超时、幂等与失败兜底。",
+      "diagram": {
+        "kind": "seq",
+        "title": "座舱 Agent 工程化：意图、工具调用与多轮兜底",
+        "actors": [
+          "语音/LLM",
+          "Agent 编排",
+          "工具目录",
+          "CarService",
+          "媒体服务"
+        ],
+        "steps": [
+          {
+            "label": "解析意图",
+            "detail": "把自然语言拆成 intent、slots、置信度与缺失槽位，先澄清再执行。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "匹配工具",
+            "detail": "按工具目录与 schema 选择原子能力，校验参数范围与单位。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "权限与编排",
+            "detail": "校验权限、profile、UXR；按依赖顺序编排多工具，划清事务边界。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "执行与兜底",
+            "detail": "处理超时、冲突、部分失败；按澄清/拒绝/降级/转人工四类策略收口。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "回传与学习",
+            "detail": "返回结果码、trace id 与可解释文案；沉淀失败样本用于评测。",
+            "from": 4,
+            "to": 0
+          }
+        ]
       }
     }
   ]
