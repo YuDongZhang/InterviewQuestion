@@ -24,7 +24,7 @@ const P = load('lab/probes.js').PROBES || {};
 const CM = JSON.parse(fs.readFileSync(path.join(DATA, 'data/classmap.json'), 'utf8'));
 const wmIds = new Set(W.map((x) => x.id));
 const errors = [];
-const stats = { lessons: 0, wm: 0, flow: 0, nest: 0, official: 0, guessed: 0, source: 0, practice: 0 };
+const stats = { lessons: 0, wm: 0, flow: 0, nest: 0, official: 0, gap: 0, guessed: 0, source: 0, practice: 0 };
 
 course.stages.forEach((st) => {
   st.lessons.forEach((l) => {
@@ -37,7 +37,18 @@ course.stages.forEach((st) => {
     }
     if (l.source) stats.source++;
     if (l.practice) stats.practice++;
+    if (l.gap) {
+      stats.gap++;
+      if (!l.gap.t || !Array.isArray(l.gap.p) || !l.gap.p.length || !/^https?:\/\//.test(l.gap.u)) {
+        errors.push(`${l.id} gap 字段不完整`);
+      }
+    }
     if (CM[l.id] && CM[l.id].guessed) stats.guessed++;
+    if (!CM[l.id]) errors.push(`${l.id} 缺类/进程映射`);
+    else {
+      if (!Array.isArray(CM[l.id].klass) || CM[l.id].klass.length < 3) errors.push(`${l.id} 类少于 3 个`);
+      if (!Array.isArray(CM[l.id].procs) || CM[l.id].procs.length < 2) errors.push(`${l.id} 进程少于 2 个`);
+    }
 
     if (wmIds.has(l.id)) stats.wm++;
     else if (F[l.id]) stats.flow++;
@@ -70,7 +81,7 @@ Object.entries(P).forEach(([id, pr]) => {
 
 console.log('动画覆盖', stats.lessons, '=', stats.wm, 'wm +', stats.flow, 'flow +', stats.nest, 'nest');
 console.log('probe 绑定', Object.keys(P).length, probeKinds);
-console.log('官方口径', stats.official, '源码坐标', stats.source, '跟做任务', stats.practice, '类仍推测', stats.guessed);
+console.log('官方口径', stats.official, '车载延伸', stats.gap, '源码坐标', stats.source, '跟做任务', stats.practice, '类仍推测', stats.guessed);
 if (errors.length) {
   console.error('发现', errors.length, '个问题：');
   errors.forEach((e) => console.error('  -', e));

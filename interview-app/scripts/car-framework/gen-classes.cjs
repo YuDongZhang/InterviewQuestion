@@ -87,6 +87,7 @@ const CATALOG = [
   { n: 'Task', p: 'system_server', r: '任务容器：同一业务栈的 Activity 装在一个 Task 里' },
   { n: 'ActivityRecord', p: 'system_server', r: '一个 Activity 在系统侧的记录，真正挂在 Task 下面' },
   { n: 'ActivityTaskManagerService', p: 'system_server', r: '任务与 Activity 启动总服务，startActivity 最后落到它这' },
+  { n: 'TaskOrganizer', p: 'system_server', r: '客户端侧的任务组织者：接管 Task 的创建、重排与关闭回调' },
   { n: 'TaskOrganizerController', p: 'system_server', r: '把 Task 的组织权交给客户端（Shell / Launcher）的中转' },
   { n: 'WindowContainerTransaction', p: 'any', r: '一批窗口容器改动的集合，apply 一次才整体生效' },
   { n: 'WindowOrganizer', p: 'system_server', r: '接收 WCT 并转给各 Controller 的入口' },
@@ -107,6 +108,7 @@ const CATALOG = [
   { n: 'InputEventReceiver', p: 'app', r: '应用侧事件接收器，收完交给 View 树分发' },
   { n: 'MotionEvent', p: 'any', r: '触摸与鼠标事件对象' },
   { n: 'InputDevice', p: 'system_server', r: '一个输入设备的描述（键盘、触摸屏、旋钮）' },
+  { n: 'TouchInputMapper', p: 'system_server', r: '触摸屏专用 mapper：视口（mViewport）在这里按屏尺寸/端口关联算出来' },
   { n: 'PointerController', p: 'system_server', r: '鼠标指针的位置与显示控制' },
 
   // ── 图形与显示
@@ -362,6 +364,12 @@ const OVERRIDES = {
   's16-05': { procs: ['qnx', 'hypervisor'], klass: ['MsgSend', 'MsgReceive', 'SIGEV_PULSE', 'ChannelCreate'] },
   's9-34': { procs: ['app', 'mediaserver'], klass: ['CarAudioService', 'AudioFlinger', 'AudioRecord'] },
   's11-10': { procs: ['system_server', 'app'], klass: ['ShellTaskOrganizer', 'TaskViewManager', 'TaskOrganizerController', 'Stage'] },
+  's5-15': { procs: ['system_server', 'surfaceflinger', 'app'], klass: ['WindowManagerService', 'SurfaceFlinger', 'SurfaceControl'] },
+  's6-24': { procs: ['system_server', 'app'], klass: ['WindowContainerTransaction', 'TaskOrganizer', 'SurfaceControl'] },
+  's6-29': { procs: ['system_server', 'app'], klass: ['WindowManagerService', 'WindowContainerTransaction', 'TaskOrganizer'] },
+  's16-08': { procs: ['qnx', 'any'], klass: ['MsgSend', 'MsgReceive', 'SIGEV_PULSE'] },
+  's20-07': { procs: ['system_server', 'mediaserver', 'app'], klass: ['CarAudioService', 'CarAudioFocus', 'AudioFlinger'] },
+  's7-03': { procs: ['system_server', 'hal'], klass: ['InputReader', 'TouchInputMapper', 'InputDispatcher', 'InputManagerService'] },
 };
 
 const lessonText = (l) => [
@@ -417,8 +425,9 @@ const build = (stage, lesson) => {
   if (!hits.length) {
     const terms = new Map((lesson.terms || []).map((t) => [t.k, t.v]));
     const stop = new Set(['AOSP', 'Android', 'HAL', 'HIDL', 'AIDL', 'API', 'SDK', 'TODO', 'NOTE', 'Linux', 'QNX', 'CPU', 'GPU', 'RAM', 'ROM', 'USB', 'CAN', 'EVS', 'BSP', 'IPC', 'JSON', 'HTML', 'PNG', 'Log', 'String', 'System', 'Thread', 'Bundle', 'Context', 'Activity', 'Service', 'Intent', 'View', 'Surface', 'Task', 'Window', 'Binder', 'Exception']);
+    const junk = new Set(['Transaction', 'Touch', 'Stage', 'Event', 'Change', 'Mode', 'Status', 'Result', 'Value', 'Data', 'Info', 'Request', 'Response', 'Callback', 'Listener', 'Message', 'Handler', 'Token', 'Type', 'Action', 'Policy', 'Config', 'Record', 'Item', 'Node', 'Client', 'Server', 'Session']);
     const tokens = hay.match(/\b[A-Z][A-Za-z0-9_]{3,}\b/g) || [];
-    [...new Set(tokens)].filter((t) => !stop.has(t) && !/^[A-Z_]+$/.test(t)).slice(0, 3).forEach((n) => {
+    [...new Set(tokens)].filter((t) => !stop.has(t) && !junk.has(t) && !/^[A-Z_]+$/.test(t)).slice(0, 3).forEach((n) => {
       derived.push({ n, p: 'any', r: terms.get(n) || '代码里出现的类/对象：在本课这条链路里负责其中一段' });
     });
   }
