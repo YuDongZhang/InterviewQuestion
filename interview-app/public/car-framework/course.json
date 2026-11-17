@@ -148915,6 +148915,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys notification | head -30",
+              "adb shell dumpsys car_service | grep -iE \"notification|ux\" | head",
+              "adb shell settings get global notification_enabled"
+            ],
+            "expect": [
+              "Notification",
+              "notification"
+            ],
+            "goal": "能说出 AAOS 简化通知的三条限制（驾驶状态、内容模板、交互深度）分别由谁执行，知道哪条是硬拦截。"
+          },
           "flow": [
             "先过交互维度",
             "再过声音维度",
@@ -149237,6 +149249,18 @@
               "AppOpsService"
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys car_service | grep -iA8 \"UxRestriction\" | head -20",
+              "adb shell dumpsys car_service | grep -iE \"driving|parked\" | head",
+              "adb shell dumpsys notification | grep -iE \"block|restrict\" | head"
+            ],
+            "expect": [
+              "UxRestriction",
+              "restrict"
+            ],
+            "goal": "能列出驾驶状态下被允许的通知资源类型，能判断一条通知是被 UX 限制挡住还是被模板挡住。"
           },
           "flow": [
             "先查策略",
@@ -149561,6 +149585,18 @@
             ],
             "hint": "按路径去源码树里打开，再搜右边的类名定位。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys notification | grep -iE \"auto|mute|play\" | head -20",
+              "adb shell cmd notification --help 2>&1 | head -30",
+              "adb shell dumpsys notification | head -10"
+            ],
+            "expect": [
+              "notification",
+              "Notification"
+            ],
+            "goal": "能复述消息通知兼容性的四条要求，说清自动播放与静音按钮在什么条件下才出现。"
+          },
           "flow": [
             "设类别",
             "用 MessagingStyle",
@@ -149882,6 +149918,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys notification | grep -iE \"Builder|action|style\" | head",
+              "adb shell logcat -d | grep -iE \"Notification.Builder|car\" | tail -20"
+            ],
+            "expect": [
+              "Notification",
+              "action"
+            ],
+            "goal": "能列清 AAOS 上 Notification.Builder 的空操作清单，知道哪些设置写了也不生效。"
+          },
           "flow": [
             "先清内容视图",
             "清角标与计时器",
@@ -150201,6 +150248,17 @@
               "NotificationListenerService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys notification | grep -iE \"headsUp|HUN|interruption\" | head -20",
+              "adb shell settings get global heads_up_notifications_enabled"
+            ],
+            "expect": [
+              "headsUp",
+              "heads_up"
+            ],
+            "goal": "能解释 HUN 的触发条件与 8 秒规则，知道为什么车机上 HUN 比手机上更克制。"
           },
           "flow": [
             "先定身份",
@@ -150522,6 +150580,17 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys notification | grep -iE \"group|summary|silent\" | head -20",
+              "adb shell dumpsys notification | grep -i \"NotificationRecord\" | head"
+            ],
+            "expect": [
+              "group",
+              "summary"
+            ],
+            "goal": "能说清自动分组按什么规则合并，哪三类通知在通知中心里默认不显示。"
+          },
           "flow": [
             "先判类别",
             "找替代位置",
@@ -150841,6 +150910,18 @@
               "AppOpsService"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell pm list packages | grep -iE \"car|auto\" | head",
+              "adb shell dumpsys package com.android.car | grep -iE \"category|automotive\" | head",
+              "adb shell getprop ro.build.characteristics"
+            ],
+            "expect": [
+              "package",
+              "automotive"
+            ],
+            "goal": "能对比 Android Auto 与 AAOS 的清单要求差异，知道同一个应用为什么要两套声明。"
           },
           "flow": [
             "先定轨道",
@@ -151162,6 +151243,18 @@
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
           },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.build.type",
+              "adb shell getprop ro.build.version.sdk",
+              "adb shell cmd notification --help 2>&1 | head -20"
+            ],
+            "expect": [
+              "ro.build",
+              "notification"
+            ],
+            "goal": "能列出审核要准备的三类材料（条款、质量测试记录、清单声明），知道哪一项最容易被退回。"
+          },
           "flow": [
             "先做合规自查",
             "两侧都测",
@@ -151481,6 +151574,18 @@
               "SystemServer"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell am start -n com.android.car/.CarLauncher 2>&1 | head",
+              "adb shell getprop ro.build.characteristics",
+              "adb shell dumpsys activity activities | grep -E \"mResumedActivity\" | head"
+            ],
+            "expect": [
+              "CarLauncher",
+              "mResumedActivity"
+            ],
+            "goal": "能用 AVD 或系统镜像验证「Launch Nothing」类问题：先确认入口存在，再确认桌面与前台 Activity。"
           },
           "flow": [
             "先查清单",
@@ -151823,6 +151928,18 @@
               "MediaCodec"
             ],
             "hint": "本课偏实操：用下面的命令在真机上验证，不必硬找源码文件。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell dumpsys package com.android.car.media | grep -iE \"Activity|intent\" | head",
+              "adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1 | head",
+              "adb shell dumpsys media_session | head -20"
+            ],
+            "expect": [
+              "Activity",
+              "media"
+            ],
+            "goal": "能说清媒体应用三个启动场景各自需要哪个 intent-filter，以及视频应用清单四要素缺一会怎样。"
           },
           "flow": [
             "先测冷启动",
