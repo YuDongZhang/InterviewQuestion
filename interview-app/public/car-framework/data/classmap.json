@@ -17370,6 +17370,104 @@
       }
     ]
   },
+  "s27-11": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "ecu",
+        "n": "ECU / 域控制器",
+        "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
+      }
+    ],
+    "klass": [
+      {
+        "n": "DiagnosticHalService",
+        "p": "system_server",
+        "r": "CarService 内对接诊断 HAL 的服务端"
+      },
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      },
+      {
+        "n": "VehiclePropValue",
+        "p": "system_server",
+        "r": "VHAL 属性值结构：属性 id、区域、时间戳与取值"
+      }
+    ]
+  },
+  "s27-12": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      },
+      {
+        "n": "CarPropertyService",
+        "p": "system_server",
+        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+      },
+      {
+        "n": "VehiclePropValue",
+        "p": "system_server",
+        "r": "VHAL 属性值结构：属性 id、区域、时间戳与取值"
+      }
+    ]
+  },
+  "s27-13": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      }
+    ],
+    "klass": [
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      },
+      {
+        "n": "CarDiagnosticManager",
+        "p": "app",
+        "r": "应用侧诊断 API：读取 DTC、清码与冻结帧"
+      },
+      {
+        "n": "VehiclePropValue",
+        "p": "system_server",
+        "r": "VHAL 属性值结构：属性 id、区域、时间戳与取值"
+      }
+    ]
+  },
   "s28-01": {
     "procs": [
       {

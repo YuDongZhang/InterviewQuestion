@@ -7,8 +7,8 @@ const stage = {
   no: 27,
   id: 's27',
   title: '车载总线与诊断',
-  subtitle: 'CAN/CAN FD 帧 / DBC 信号矩阵 / LIN 与车载以太网 / SOME-IP / UDS 服务 / DoIP / CANoe / DTC 与 VHAL / XCP 标定 / 总线故障排查',
-  source: '按当前在招 JD 补写：光庭「CAN/LIN/Ethernet、CANoe」、MediaTek「CAN FD/DoIP/UDS/J1939」、富晟 OTA「UDS/DoIP」、智联「VehicleProperty/CAN」的共同要求，结合 ISO 11898、ISO 14229、ISO 13400 与 AOSP Vehicle HAL 整理',
+  subtitle: 'CAN/CAN FD 帧 / DBC 信号矩阵 / LIN 与车载以太网 / SOME-IP / J1939 / TSN 与 gPTP / UDS 服务 / DoIP / CANoe / DTC 与 VHAL / XCP 标定 / SecOC 与 E2E / 总线故障排查',
+  source: '按当前在招 JD 补写：光庭「CAN/LIN/Ethernet、CANoe」、MediaTek「CAN FD/DoIP/UDS/J1939」、富晟 OTA「UDS/DoIP」、智联「VehicleProperty/CAN」的共同要求，结合 ISO 11898、ISO 14229、ISO 13400、SAE J1939、IEEE 802.1AS 与 AOSP Vehicle HAL 整理',
   why: '座舱 Framework 工程师不必自己写诊断协议栈，但必须能看懂信号矩阵、能和车控/诊断同事对上话、能在问题发生时判断是总线、网关还是 Android 属性层。这个阶段补的就是这条「从车到屏」的链路。',
 };
 
@@ -715,6 +715,224 @@ adb shell dumpsys car_service | grep -i property`,
     },
     recap: ['丢帧、超时、Bus-off 三类故障入口不同。', '负载率超过 70% 就要警惕低优先级延迟。', '端到端排查靠四段时间戳，不靠猜。'],
     task: '设计一个挡位延迟排查表：四个时间戳点、对应命令、正常区间、异常时的下一步。',
+  },
+  {
+    id: 's27-11',
+    title: 'J1939：商用车 29 位 ID 与 PGN 怎么读',
+    level: '进阶',
+    minutes: 27,
+    hook: '乘用车用 11 位 CAN ID，商用车用 29 位 J1939。仪表上的车速、转速、尿素液位，很多是 PGN 报文，不会拆 ID 就只能看供应商的脸色。',
+    scene: '一台轻卡的中控要显示发动机转速与尿素液位。网关把 J1939 转到以太网，但座舱收到的转速始终为 0。你要判断是 PGN 没订阅、ID 拆错，还是多帧没重组。',
+    analogy: '像快递面单：29 位 ID 是整张面单，PGN 是「货物类型」，源地址是「发货仓」。只看面单号不看货物类型，就会把发动机数据当成车门状态。',
+    goal: '能拆 29 位 ID 的优先级、PF、PS、SA；能由 PF/PS 算出 PGN；能区分单帧 PGN 与 TP 多帧；能说明 J1939 与 UDS 的分工。',
+    terms: [
+      { k: 'PGN', v: '参数组编号，定义一组同类型数据；由 DP、PF、PS 组合而成。' },
+      { k: 'SA', v: '源地址，标识发送 ECU，同一 PGN 可由不同源地址发出。' },
+      { k: 'TP', v: 'J1939 传输协议，用 BAM 或 CMDT 把超过 8 字节的数据拆成多帧。' },
+    ],
+    points: [
+      '29 位 ID 依次是优先级 3 位、EDP/DP、PF 8 位、PS 8 位、SA 8 位；先拆字段再谈信号。',
+      'PF 小于 240 时 PGN 不含 PS，PF 大于等于 240 时 PGN 才把 PS 拼进去，这是最常见的算错点。',
+      'J1939 负责应用层参数组，UDS 负责诊断服务；两者可以跑在同一条 CAN 或以太网上，但解决的不是一件事。',
+      '超过 8 字节的 PGN 走 TP 多帧，重组要按包序号拼，丢一包整组数据都不可信。',
+    ],
+    steps: [
+      ['确认 29 位模式', '确认控制器与抓包工具都按 29 位 ID 工作，否则看到的 ID 已经被截断。', 0, 1],
+      ['拆 ID 字段', '按优先级、DP、PF、PS、SA 拆开，记录源地址与目标地址。', 1, 2],
+      ['算 PGN', '按 PF 是否小于 240 决定要不要把 PS 并入 PGN，得到参数组编号。', 2, 3],
+      ['按 PGN 解析', '用 DBC 或 J1939 数据库按 PGN 找信号，注意 SPN 与缩放系数。', 3, 4],
+      ['处理多帧', '遇到 TP 报文先重组再解析；核对包序号与总长度，缺包就丢弃整组。', 4, 0],
+    ],
+    actors: ['J1939 ECU', 'CAN 总线', '网关', 'VHAL', '仪表'],
+    code: {
+      title: '抓 29 位帧并拆 PGN',
+      body: `# 1) 确认接口按 29 位接收
+ip link set can0 up type can bitrate 250000
+
+# 2) 抓 J1939 帧（29 位 ID）
+candump can0,0FFFFFFF:0FFFFFFF
+
+# 3) 拆 29 位 ID：priority/DP/PF/PS/SA
+python3 - <<'PY'
+can_id = 0x18FEEE00
+prio = (can_id >> 26) & 0x7
+dp   = (can_id >> 24) & 0x1
+pf   = (can_id >> 16) & 0xFF
+ps   = (can_id >> 8) & 0xFF
+sa   = can_id & 0xFF
+pgn  = (dp << 16) | (pf << 8) | (ps if pf >= 240 else 0)
+print(hex(prio), hex(pf), hex(ps), hex(sa), hex(pgn))
+PY
+
+# 4) 看座舱属性是否更新
+adb shell dumpsys car_service | grep -i property | head -20`,
+      note: '面试里能说出「PF<240 时 PGN 不含 PS」，比背 PGN 表更能证明你真拆过帧。',
+    },
+    car: '商用车座舱通常不直接挂 J1939 总线，而是由网关把 PGN 转成以太网信号或 Android 属性。座舱侧要确认三件事：订阅的 PGN 是否正确、源地址是否过滤、TP 多帧是否在网关侧已经重组。任何一项错，仪表都只会显示默认值。',
+    pitfalls: [
+      '把 29 位 ID 当 11 位解析，PF/PS 全部错位。',
+      '算 PGN 时无论 PF 大小都拼 PS，导致 PGN 对不上数据库。',
+      'TP 多帧丢包后仍按残包解析，得到周期性跳变。',
+    ],
+    quiz: [
+      { q: 'PF 小于 240 时，PGN 是否包含 PS？', o: ['不包含', '包含', '只看 DP'], a: 0, w: 'PF<240 时 PGN 由 DP+PF 组成，PS 是目标地址。' },
+      { q: 'J1939 的 TP 用来做什么？', o: ['把超过 8 字节的数据拆成多帧', '提高 CAN 速率', '替代 UDS'], a: 0, w: 'TP 负责大数据块的分包与重组。' },
+    ],
+    deep: [
+      { h: '29 位 ID 的字段布局', p: 'J1939 的 29 位标识符从高位到低位依次是 3 位优先级、1 位 EDP、1 位 DP、8 位 PF、8 位 PS、8 位 SA。优先级决定仲裁顺序，DP 区分页，PF 表示参数组大类，PS 在 PF 小于 240 时表示目标地址、在 PF 大于等于 240 时并入 PGN，SA 是发送节点地址。拆错任何一段，后面的 PGN 与信号都会错。抓包工具显示的 0x18FEEE00 就是把这些字段压在一起的十六进制结果。' },
+      { h: 'PGN 的计算与常见参数组', p: 'PGN 的计算规则是：PF 小于 240 时 PGN = (DP<<16) | (PF<<8)，PS 不参与；PF 大于等于 240 时 PGN = (DP<<16) | (PF<<8) | PS。常见参数组如 61444（EEC1，发动机转速）、65262（ET1，发动机温度）、65276（DD，尿素液位）都按这个规则算。数据库里同一个 PGN 可能对应多个 SPN，解析时还要看 SPN 的起始位、长度与缩放，不能只看 PGN 名字。' },
+      { h: 'TP 多帧与诊断分工', p: 'J1939 的 TP 分 BAM 与 CMDT：BAM 广播给所有节点，CMDT 点对点连接。发送方先发 TP.CM 说明总长度与包数，再发 TP.DT 按 1 到 N 的序号装数据，接收方按序号重组。丢一包就必须整组丢弃，不能拿残包继续解析。J1939 管应用层参数，UDS 管诊断服务，二者可以共存：J1939 读实时数据，UDS 读故障码与刷写，不要用一套协议解释另一套。' },
+    ],
+    source: { files: ['hardware/interfaces/automotive/vehicle/2.0/IVehicle.hal', 'packages/services/Car/service/src/com/android/car/hal/VehicleHal.java', 'packages/services/Car/car-lib/src/android/car/hardware/CarPropertyManager.java'], keys: ['VehicleHal', 'CarPropertyManager', 'VehiclePropValue'], hint: 'J1939 协议在 ISO 11783 与 SAE J1939，AOSP 只看到网关转换后的属性。' },
+    practice: {
+      cmds: ['ip link set can0 up type can bitrate 250000 2>&1 | head -5', 'candump can0,0FFFFFFF:0FFFFFFF 2>&1 | head -10', 'adb shell dumpsys car_service | grep -i property | head -10'],
+      expect: ['can0', 'property'],
+      goal: '能抓一帧 29 位报文并算出 PGN，指出它对应哪个参数组。',
+    },
+    recap: ['29 位 ID 先拆优先级、PF、PS、SA。', 'PF<240 时 PGN 不含 PS。', 'TP 多帧丢包就整组丢弃。'],
+    task: '拿一份 J1939 DBC，选三个 PGN 手算出编号，并写出每个信号的 SPN、起始位与缩放。',
+  },
+  {
+    id: 's27-12',
+    title: 'TSN 与 gPTP：车载以太网怎么做到时间同步',
+    level: '高阶',
+    minutes: 29,
+    hook: '环视四路摄像头拼接错位、后排屏与中控音频不同步，很多时候不是算力不够，而是几个节点不在同一个时间轴上。TSN 解决的就是这件事。',
+    scene: '360 环视的四个摄像头分别接到交换机，拼接画面在高速行驶时出现 20ms 错位。你要判断是曝光不同步、gPTP 未锁定，还是调度队列把某一帧压后了。',
+    analogy: '像四个人合唱：gPTP 是先对表，Qbv 是给每个人规定精确到毫秒的开口时间。表不对，唱得再齐也会错拍。',
+    goal: '能说清 gPTP 的主从时钟与 sync/follow-up 流程；能说明 802.1Qbv 时间感知调度的作用；能区分 gPTP、NTP 与普通以太网时钟。',
+    terms: [
+      { k: 'gPTP', v: 'IEEE 802.1AS 定义的时间同步协议，为车载以太网提供统一时基。' },
+      { k: 'Qbv', v: '时间感知整形，用门控列表按时间窗放行不同优先级队列。' },
+      { k: 'Grandmaster', v: 'gPTP 域内的时间基准节点，其他节点向它同步。' },
+    ],
+    points: [
+      'gPTP 靠 sync 与 follow-up 报文传递时间，必须用硬件时间戳，软件时间戳精度不够。',
+      'Qbv 用门控列表把关键流量放进固定时间窗，避免被大包挤占；它解决调度，不解决时钟。',
+      '车载 TSN 常见组合是 802.1AS 对时、802.1Qbv 调度、802.1CB 冗余，三者各管一件事。',
+      '摄像头、音频、域控要在同一时基上打时间戳，应用层做拼接或混音时才有可比性。',
+    ],
+    steps: [
+      ['选主时钟', '确认 grandmaster 与备份主时钟，避免网络里出现两个时间源。', 0, 1],
+      ['跑 gPTP', '在交换机与端节点启动 gPTP，观察 sync/follow-up 与 offset。', 1, 2],
+      ['验锁定', '用 pmc 查当前数据集，确认 offset 在微秒级且持续收敛。', 2, 3],
+      ['配 Qbv', '按流量类别配门控列表，把摄像头与音频放进独立时间窗。', 3, 4],
+      ['端到端验证', '在摄像头曝光、传输、拼接三个点打时间戳，比较偏差。', 4, 0],
+    ],
+    actors: ['Grandmaster', 'TSN 交换机', '摄像头', '域控', '拼接应用'],
+    code: {
+      title: '查 gPTP 锁定与队列配置',
+      body: `# 1) 启动 gPTP（LinuxPTP 示例）
+ptp4l -i eth0 -m -f /etc/linuxptp/gptp.cfg
+
+# 2) 查当前数据集，确认 offset 与主时钟
+pmc -u -b 0 'GET CURRENT_DATA_SET'
+pmc -u -b 0 'GET PARENT_DATA_SET'
+
+# 3) 确认网卡支持硬件时间戳
+ethtool -T eth0
+
+# 4) 看 Qbv 门控与队列
+tc qdisc show dev eth0
+tc -s qdisc show dev eth0
+
+# 5) 看摄像头与音频时间戳偏差（示意）
+adb shell dumpsys media.camera | grep -i timestamp | head -10`,
+      note: '面试里能说出「gPTP 对时、Qbv 调度、FRER 冗余是三件事」，就不会把 TSN 说成一个万能协议。',
+    },
+    car: '环视拼接要求四路摄像头在同一曝光时刻采样，否则高速行驶时拼接缝会错位。做法是 gPTP 给摄像头与域控对时，Qbv 保证图像帧不被大流量压后，应用层再用硬件时间戳对齐。音频同理：后排屏与中控播放同一首歌，时基不一致就会出现可感知的延迟。',
+    pitfalls: [
+      '用 NTP 代替 gPTP，毫秒级误差满足不了摄像头同步。',
+      '只配 Qbv 不对时，队列再整齐也不在同一时间轴。',
+      '网卡没开硬件时间戳，offset 一直在几百微秒以上。',
+    ],
+    quiz: [
+      { q: 'gPTP 属于哪个标准？', o: ['IEEE 802.1AS', 'IEEE 802.3', 'ISO 14229'], a: 0, w: '802.1AS 定义车载以太网时间同步。' },
+      { q: 'Qbv 的作用是什么？', o: ['按时间窗调度队列', '给报文加密', '分配 IP 地址'], a: 0, w: 'Qbv 是时间感知整形，负责门控调度。' },
+    ],
+    deep: [
+      { h: 'gPTP 的报文与时钟链', p: 'gPTP 由 grandmaster 周期发送 sync，随后用 follow-up 带上精确发送时刻；从节点根据这两条报文计算路径延迟与时钟偏差，再用 delay_req/delay_resp 测往返。每个桥都要做透明时钟，把驻留时间累加进报文，否则多跳后误差会叠加。车载场景通常要求微秒级同步，必须依赖网卡的硬件时间戳；软件时间戳受中断与调度影响，抖动大。' },
+      { h: 'Qbv 与流量整形', p: 'Qbv 为每个队列维护门控列表，按 802.1Q 优先级在指定时间窗开门。摄像头帧、音频包、诊断流量可以分到不同队列，关键流量在专属窗口内发送，不被大包阻塞。它只决定「什么时候能发」，不校正时钟；没有 gPTP 统一时基，门控窗口对不齐，同步依然失效。Qav 的信用整形适合带宽平滑，Qbv 更适合确定性周期流量，两者可以叠加。' },
+      { h: '车载 TSN 的落地边界', p: 'TSN 不是单一协议，而是一组标准：802.1AS 对时、802.1Qbv 调度、802.1Qav 整形、802.1CB 帧复制与消除、802.1Qcc 配置。量产车上常见组合是 AS+Qbv+CB，分别解决时间、确定性、冗余。座舱侧通常只做端节点，配交换机的是 Tier1；但你必须能说清每个标准解决什么问题，否则面试官一问「TSN 怎么保证环视同步」就答不上来。' },
+    ],
+    source: { files: ['frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp', 'system/media/audio/include/system/audio.h', 'hardware/interfaces/automotive/vehicle/2.0/IVehicle.hal'], keys: ['SurfaceFlinger', 'AudioFlinger', 'VehicleHal'], hint: 'TSN 协议在 IEEE 802.1，AOSP 侧只体现为时间戳与显示/音频同步。' },
+    practice: {
+      cmds: ['ptp4l -i eth0 -m 2>&1 | head -15', 'pmc -u -b 0 "GET CURRENT_DATA_SET" 2>&1 | head -15', 'ethtool -T eth0 2>&1 | head -15'],
+      expect: ['offset', 'eth0'],
+      goal: '能读出 gPTP 的 offset 与主时钟，判断当前节点是否锁定。',
+    },
+    recap: ['gPTP 负责对时，Qbv 负责调度，FRER 负责冗余。', '硬件时间戳是微秒级同步的前提。', '环视与音频同步都要先统一时基。'],
+    task: '画一张环视同步链路图：grandmaster、交换机、四个摄像头、域控，标出每个节点的时间戳位置与允许偏差。',
+  },
+  {
+    id: 's27-13',
+    title: 'SecOC 与 E2E：报文防篡改和端到端保护',
+    level: '高阶',
+    minutes: 30,
+    hook: 'CAN 报文是明文广播，任何人都能重放一条「挡位=P」的帧。功能安全管「坏了怎么办」，信息安全管「被人改了怎么办」，SecOC 与 E2E 就是后者的两道锁。',
+    scene: '渗透测试往总线注入一条伪造的挡位报文，网关照单全收，仪表显示 P 挡。你要判断是没做 SecOC、新鲜度值没校验，还是校验失败后没有降级策略。',
+    analogy: '像快递加封条：MAC 是封条，新鲜度值是单号。只验封条不验单号，旧包裹可以原样再寄一次；只验单号不验封条，内容被换也发现不了。',
+    goal: '能说清 SecOC 的 MAC 与新鲜度值机制；能区分 SecOC 与 E2E 的保护范围；能说明校验失败后的降级与诊断记录。',
+    terms: [
+      { k: 'SecOC', v: 'AUTOSAR 的板端安全通信，给 PDU 加新鲜度值与 MAC。' },
+      { k: 'Freshness Value', v: '一次性计数值或时间戳，防止旧报文被重放。' },
+      { k: 'E2E', v: '端到端保护，用 CRC 与计数器覆盖整条信号链路。' },
+    ],
+    points: [
+      'SecOC 保护的是「点到点」的报文完整性：数据 + 新鲜度值 + MAC，三者缺一不可。',
+      '只校验 MAC 不校验新鲜度值，攻击者可以把旧报文原样重放，必须两者都验。',
+      'E2E 保护的是端到端信号链路，常用 CRC 加计数器，和 SecOC 的逐跳保护不是替代关系。',
+      '校验失败不能静默接受，要按信号安全策略降级：保持旧值、用替代值或进入故障状态。',
+      'MAC 长度与新鲜度同步会带来带宽和实时性开销，量产要按信号重要性分级启用。',
+    ],
+    steps: [
+      ['识别受保护信号', '按 ASIL 与攻击面列出需要 SecOC/E2E 的信号，不是所有报文都值得加锁。', 0, 1],
+      ['取新鲜度值', '从 freshness manager 取当前计数或时间戳，确认收发双方同步。', 1, 2],
+      ['验 MAC', '用共享密钥与截断 MAC 校验报文，失败则丢弃并记录。', 2, 3],
+      ['执行降级', '按信号策略保持旧值、替代值或故障态，同时上报 DTC。', 3, 4],
+      ['验证重放', '用旧报文重放测试，确认新鲜度窗口能拒绝。', 4, 0],
+    ],
+    actors: ['发送 ECU', 'SecOC 模块', '网关', '接收 ECU', '诊断服务'],
+    code: {
+      title: '验 MAC 与查校验失败日志',
+      body: `# 1) 抓一条受保护报文
+candump can0,0C9:0FFFFF
+
+# 2) 用共享密钥验 MAC（示意，实际在 HSM 内完成）
+printf 'payload+ freshness' | openssl dgst -sha256 -hmac 'test-key'
+
+# 3) 重放旧报文，观察接收端是否拒绝
+cansend can0 0C9#1122334455667788
+cansend can0 0C9#1122334455667788
+
+# 4) 看座舱侧是否记录校验失败
+adb shell logcat -d | grep -i -E 'secoc|freshness|mac' | head -20
+adb shell dumpsys car_service | grep -i diagnostic | head -10`,
+      note: '回答这类问题要区分「防篡改」和「防重放」：MAC 防篡改，新鲜度值防重放，少一个都不算完整。',
+    },
+    car: '座舱收到的挡位、车速、车门状态如果来自受保护信号，VHAL 之前会先过 SecOC 校验。校验失败时不能把可疑值直接显示给驾驶员：常见策略是保持上一帧有效值、切到安全默认值并点亮故障提示。诊断侧要能读到是 MAC 失败还是新鲜度超窗，否则售后无法定位。',
+    pitfalls: [
+      '只做 MAC 不做新鲜度校验，旧报文可以无限重放。',
+      '把 E2E 的 CRC 当成 SecOC，忽略密钥与新鲜度。',
+      '校验失败后直接放行，等于没做保护。',
+    ],
+    quiz: [
+      { q: 'SecOC 靠什么防止重放？', o: ['新鲜度值', 'CRC', 'IP 地址'], a: 0, w: '新鲜度值让旧报文超出窗口而失效。' },
+      { q: 'E2E 与 SecOC 的关系是什么？', o: ['互补，保护范围不同', '完全等价', 'E2E 替代 SecOC'], a: 0, w: 'E2E 管端到端，SecOC 管逐跳报文。' },
+    ],
+    deep: [
+      { h: 'SecOC 的报文结构', p: 'SecOC 在原始 PDU 后追加新鲜度值与消息认证码，接收端用共享密钥重新计算 MAC，并检查新鲜度值是否在允许窗口内。MAC 通常截断到 24 到 64 位，以控制总线带宽；新鲜度值可以来自计数器、时间戳或两者组合，收发双方必须同步。只验 MAC 不验新鲜度，攻击者可以原样重放旧帧；只验新鲜度不验 MAC，内容被替换也发现不了。密钥一般放在 HSM 或 SHE 中，不能明文存于应用分区。' },
+      { h: 'E2E 与 SecOC 的分工', p: 'E2E 保护的是从发送应用 to 接收应用的整条信号链，常用 CRC 加计数器，能发现传输过程中的篡改、丢帧、重复与错序；它不依赖逐跳密钥，部署成本低。SecOC 保护的是单跳总线上的报文真实性，依赖密钥与新鲜度，强度更高但开销更大。量产常见做法是：关键安全信号用 SecOC，跨域信号再加 E2E，两者叠加而不是二选一。' },
+      { h: '降级策略与诊断', p: '校验失败后的行为比校验本身更重要。安全相关信号不能静默接受，通常按信号策略选择保持上一有效值、切换到安全默认值或进入故障态，并点亮对应提示。诊断侧要记录失败类型：MAC 不匹配、新鲜度超窗、密钥未同步、计数器回绕。没有这些区分，售后只会看到「偶发故障」，无法定位是密钥问题还是总线注入。' },
+    ],
+    source: { files: ['hardware/interfaces/automotive/vehicle/2.0/IVehicle.hal', 'packages/services/Car/service/src/com/android/car/hal/VehicleHal.java', 'packages/services/Car/car-lib/src/android/car/diagnostic/CarDiagnosticManager.java'], keys: ['VehicleHal', 'CarDiagnosticManager', 'VehiclePropValue'], hint: 'SecOC 在 AUTOSAR 侧实现，AOSP 只负责消费校验后的属性与诊断码。' },
+    practice: {
+      cmds: ['candump can0 2>&1 | head -10', 'printf "payload+freshness" | openssl dgst -sha256 -hmac "test-key"', 'adb shell dumpsys car_service | grep -i diagnostic | head -10'],
+      expect: ['HMAC', 'diagnostic'],
+      goal: '能算一条 HMAC 并说明接收端校验 MAC 与新鲜度值的顺序。',
+    },
+    recap: ['SecOC = 数据 + 新鲜度值 + MAC。', 'E2E 管端到端，SecOC 管逐跳，二者互补。', '校验失败必须降级并记录诊断。'],
+    task: '选三个座舱可见信号，分别说明是否启用 SecOC、E2E，失败后的降级策略与诊断码。',
   },
 ];
 
