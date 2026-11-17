@@ -7,7 +7,7 @@ const stage = {
   no: 26,
   id: 's26',
   title: '性能与稳定性专项',
-  subtitle: '指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒',
+  subtitle: '指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒 / Kernel Panic 与 ramdump',
   source: '按当前在招 JD 补写：德赛西威「性能与稳定性方向」、滴滴「性能瓶颈」、光庭「基线指标」与嘉定「启动慢/卡顿/进程回收」的共同要求，结合 AOSP 13 的 Perfetto / simpleperf / tombstone / Watchdog 实现整理',
   why: '这是招聘里最常见的硬筛选项，也是课程原来最散的一块：ANR、掉帧、内存散落在十几课里，但没有一条从「定指标」到「定位到修复到回归」的完整链路。这个阶段把面试常问的六类问题——启动慢、卡顿、ANR、Watchdog、Native 崩溃、内存泄漏——各拆成一课。',
 };
@@ -698,6 +698,79 @@ adb shell dumpsys car_service | grep -iE "power|sleep" | head`,
     },
     recap: ['休眠四段，任何一段有锁或外设没关都睡不下去。', 'wake lock 看持续时间，alarm 看唤醒频率。', '待机电流复测必须固定温度、电量、网络条件。'],
     task: '写一份待机功耗排查单：四段链路各一条检查命令、一个常见阻断点、一个修复动作。',
+  },
+  {
+    id: 's26-11',
+    title: 'Kernel Panic 与 ramdump：死机现场怎么保',
+    level: '高阶',
+    minutes: 30,
+    hook: '车机黑屏重启，logcat 什么都没有，最后一行停在内核。不会取 panic 现场，就只能把「偶发死机」交给供应商猜。',
+    scene: '整车路试偶发黑屏重启，复现率不到百分之一。重启后 logcat 只剩开机日志，last_kmsg 里只有半行 Oops。你要判断是内核 panic、watchdog bite，还是内存踩踏。',
+    analogy: '像飞机黑匣子：panic 是坠机瞬间，ramdump 是黑匣子，vmlinux 与符号表是解码钥匙。三样缺一样，现场就只剩猜测。',
+    goal: '能区分 Kernel Panic、Watchdog、ANR 三类死机；能取 pstore/last_kmsg 与 ramdump；能用 vmlinux 还原调用栈并定位模块。',
+    terms: [
+      { k: 'Kernel Panic', v: '内核遇到不可恢复错误后主动停机，通常伴随整机重启。' },
+      { k: 'ramdump', v: '崩溃瞬间把内核内存写到预留分区，供离线解析。' },
+      { k: 'pstore/ramoops', v: '把内核日志落到保留内存，重启后仍可读取的取证机制。' },
+    ],
+    points: [
+      'Kernel Panic 在内核态，整机重启；ANR 在应用态，系统还活着；Watchdog 是超时检测后主动触发 panic 或重启，三者入口不同。',
+      '取证先取 pstore/console-ramoops，再取 ramdump；只有 logcat 的死机记录基本没有价值。',
+      '解析 ramdump 必须用与设备完全匹配的 vmlinux 与符号表，版本错一位，调用栈就会指到错误函数。',
+      '常见签名要分开看：Oops→panic、hung task、hard lockup、watchdog bite、内存踩踏，分别对应驱动、锁、调度、看门狗与越界。',
+      '量产不能把 ramdump 采集口长期暴露给用户，但必须保留 pstore 分区与可回传的崩溃摘要。',
+    ],
+    steps: [
+      ['判定死机类型', '先看重启原因与 bootreason，区分 panic、watchdog、thermal 与硬复位。', 0, 1],
+      ['取持久日志', '读 pstore/console-ramoops 与 last_kmsg，拿到 panic 前的内核调用栈。', 1, 2],
+      ['取 ramdump', '确认 ramdump 分区与采集方式，把内存镜像完整导出。', 2, 3],
+      ['符号化解析', '用匹配版本的 vmlinux、符号表与 crash 工具还原调用栈。', 3, 4],
+      ['定位与复现', '按调用栈落到驱动/子系统，补日志与压力条件做复现。', 4, 0],
+    ],
+    actors: ['内核', 'Watchdog', 'pstore', 'ramdump 分区', '解析主机'],
+    code: {
+      title: '取 panic 现场的三条命令',
+      body: `# 1) 重启原因与持久日志
+adb shell getprop ro.boot.bootreason
+adb shell ls -l /sys/fs/pstore
+adb shell cat /sys/fs/pstore/console-ramoops-0 | tail -80
+
+# 2) 当前内核日志（未重启时）
+adb shell dmesg | tail -100
+
+# 3) ramdump 分区与采集方式（平台相关）
+adb shell getprop | grep -i dump
+# 解析主机上：
+# crash vmlinux ramdump.bin
+# crash> bt
+
+# 4) 看是否由 watchdog 触发
+adb shell dmesg | grep -iE "watchdog|hung task|hard lockup"`,
+      note: '回答死机问题先报「pstore + ramdump + 符号表」三件套，再报四类签名，最后才说复现。',
+    },
+    car: '座舱死机会连带仪表黑屏、倒车影像丢失，属于整车级问题。量产车要把 pstore 放在独立保留内存，崩溃摘要随 TBOX 回传；同时限制 ramdump 采集权限，避免被用于提取用户数据。',
+    pitfalls: [
+      '把内核 panic 当应用 ANR，只抓 logcat。',
+      'ramdump 与 vmlinux 版本不匹配，硬解调用栈。',
+      '只保留重启后的日志，不配置 pstore，现场永久丢失。',
+    ],
+    quiz: [
+      { q: 'Kernel Panic 与 ANR 的关键区别是什么？', o: ['panic 在内核态并重启，ANR 在应用态', '两者一样', 'ANR 更严重'], a: 0, w: 'panic 让整机停机，ANR 只是应用无响应。' },
+      { q: '解析 ramdump 必须匹配什么？', o: ['vmlinux 与符号表版本', '屏幕分辨率', '应用包名'], a: 0, w: '符号版本不匹配，调用栈会错位。' },
+    ],
+    deep: [
+      { h: 'panic 的触发路径', p: '内核遇到 Oops 后，如果配置了 panic_on_oops，就会进入 panic；hung task 检测到进程长时间不可中断睡眠，会打印调用栈并可能触发 panic；soft lockup 与 hard lockup 由 watchdog 线程/NMI 检测 CPU 长时间不调度；硬件看门狗超时则直接复位。不同路径留下的签名不同：Oops 有函数与偏移，hung task 有 D 状态进程栈，lockup 有 CPU 编号与关中断时长。先认签名，再谈模块。' },
+      { h: 'pstore 与 ramdump 的分工', p: 'pstore/ramoops 把 panic 前的 dmesg 写进保留内存，重启后由内核挂载到 /sys/fs/pstore，优点是轻量、默认可用；缺点是只保留日志，不含完整内存。ramdump 把整个或指定范围的内存写到分区，能还原变量、链表、栈，但需要平台支持与足够空间，解析也更重。正确顺序是先读 pstore 判断方向，再决定是否取 ramdump 深挖。' },
+      { h: '符号化与定位', p: 'ramdump 本身是二进制内存镜像，必须用同一构建的 vmlinux、System.map 与模块符号解析。crash 工具加载后，先 bt 看当前 CPU 栈，再 log 看 panic 前日志，再 ps 看 D 状态进程，最后用 dis 与 struct 查变量。若调用栈落在第三方驱动，把模块名、偏移与复现条件一起给供应商；没有符号的裸地址，供应商也无法定位。' },
+    ],
+    source: { files: ['kernel/common/kernel/panic.c', 'system/core/debuggerd/', 'frameworks/base/services/core/java/com/android/server/Watchdog.java'], keys: ['panic', 'Watchdog', 'Debuggerd'], hint: 'panic 与 ramdump 在 kernel/vendor 侧，AOSP 侧看 Watchdog 与 debuggerd 的衔接。' },
+    practice: {
+      cmds: ['adb shell getprop ro.boot.bootreason', 'adb shell ls -l /sys/fs/pstore', 'adb shell cat /sys/fs/pstore/console-ramoops-0 2>&1 | tail -20'],
+      expect: ['pstore', 'ramoops'],
+      goal: '能读出重启原因与 pstore 中的 panic 尾部日志。',
+    },
+    recap: ['panic 在内核，ANR 在应用，Watchdog 是超时检测。', '取证三件套：pstore、ramdump、匹配的符号表。', '先认签名，再定位模块，最后谈复现。'],
+    task: '写一份死机取证单：四类签名各一条判据、pstore 路径、ramdump 采集方式、符号匹配要求。',
   },
 ];
 

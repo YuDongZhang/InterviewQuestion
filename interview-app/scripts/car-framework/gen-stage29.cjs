@@ -7,7 +7,7 @@ const stage = {
   no: 29,
   id: 's29',
   title: '座舱感知：Camera、DVR、AVM 与 HUD',
-  subtitle: 'Camera 架构 / HAL3 请求响应 / DMS·OMS·AVM 多路相机 / DVR 录像 / 哨兵模式 / 环视拼接 / HUD 投影与畸变 / Surface 协同 / 带宽与性能',
+  subtitle: 'Camera 架构 / HAL3 请求响应 / DMS·OMS·AVM 多路相机 / DVR 录像 / 哨兵模式 / 环视拼接 / HUD 投影与畸变 / Surface 协同 / 带宽与性能 / V4L2·GStreamer·Codec2',
   source: '按当前在招 JD 补写：吉利 Camera 岗「Camera HAL、DVR、哨兵、AVM、OpenGL Shader」、滴滴「HUD 畸变校正、倒车影像」、德赛西威「座舱影像」的要求，结合 AOSP CameraService、Camera HAL3、SurfaceFlinger 整理',
   why: '座舱影像已经从「倒车影像」变成「DMS/OMS 监控 + 行车记录 + 环视 + HUD」的多路系统。课程原来只有零散几课提到 Camera，这个阶段把「谁出帧、谁合成、谁显示、谁存盘」讲成一条链。',
 };
@@ -651,6 +651,80 @@ adb shell dumpsys display | grep -iE "refresh|mode"
     },
     recap: ['带宽按分辨率×字节×帧率×路数算。', '瓶颈可能在 ISP、编码器、GPU、内存，不一定是带宽。', '先降帧降分辨率，再分时复用，最后才换芯片。'],
     task: '给一个四路 AVM + DMS + DVR 的方案算四笔账，写出瓶颈判断顺序与裁剪方案。',
+  },
+  {
+    id: 's29-10',
+    title: '座舱影像的 Linux 多媒体栈：V4L2、GStreamer、Codec2',
+    level: '高阶',
+    minutes: 29,
+    hook: 'Camera HAL 不是凭空出图的：底下是 V4L2 驱动、ISP 管线，录像还要过 GStreamer 与 Codec2。只会看 CameraService，黑屏与花屏就永远定位不到层。',
+    scene: '倒车影像挂 R 挡后黑屏约 2 秒，CameraService 显示设备已 OPEN，但首帧一直没上来。你要判断是 sensor 上电慢、V4L2 没出帧、ISP 没配好，还是 Codec2 编码实例没起来。',
+    analogy: '像自来水：V4L2 是水龙头，ISP 是净水器，GStreamer 是管道，Codec2 是装瓶线。任何一段没通，终端都接不到水。',
+    goal: '能说清 V4L2、ISP、GStreamer、Codec2 在座舱影像链路中的位置；能用 v4l2-ctl 验证出帧；能区分「没帧」「格式错」「编码慢」三类问题。',
+    terms: [
+      { k: 'V4L2', v: 'Linux 视频采集接口，负责 sensor/CSI/ISP 到内存 buffer 的出流。' },
+      { k: 'GStreamer', v: '基于 pipeline 的流媒体框架，用 source/filter/sink 组织采集、处理与输出。' },
+      { k: 'Codec2', v: 'Android 的编解码 HAL 接口，MediaCodec 通过它落到硬件编码器。' },
+    ],
+    points: [
+      'V4L2 管「有没有帧」：capture 节点、像素格式、stride、buffer 队列，任何一项配错都出不了图。',
+      'GStreamer 管「帧怎么流」：source→filter→sink 的管线决定预览、录像、推流的路径与延迟。',
+      'Codec2 管「帧怎么压」：MediaCodec 是应用接口，Codec2 是 HAL 实现，硬件编码器实例数有限。',
+      '定位顺序不能反：先确认 V4L2 有帧，再查格式/stride 是否花屏，最后才看 Codec2 实例与码率。',
+      '倒车影像的 2 秒要拆成三段：sensor 上电与 ISP 固件、first frame、编码与上屏，每段单独打时间戳。',
+    ],
+    steps: [
+      ['确认设备节点', '列出 /dev/video* 与 media controller 拓扑，确认 sensor、CSI、ISP 的链接关系。', 0, 1],
+      ['验证出帧', '用 v4l2-ctl 配格式并抓 10 帧，确认 dqbuf 能拿到 buffer 与时间戳。', 1, 2],
+      ['查格式与 stride', '核对 pixelformat、宽高、stride 与 HAL 请求是否一致，排除花屏与绿屏。', 2, 3],
+      ['查管线与编码', '看 GStreamer pipeline 状态与 Codec2 实例，确认编码没有排队或初始化失败。', 3, 4],
+      ['分段计时', '在 sensor 上电、首帧、编码、上屏四个点打时间戳，定位 2 秒花在哪一段。', 4, 0],
+    ],
+    actors: ['Sensor', 'V4L2/ISP', 'GStreamer', 'Codec2', 'CameraService'],
+    code: {
+      title: '从 V4L2 到 Codec2 的四条命令',
+      body: `# 1) 看采集节点与支持格式
+adb shell ls -l /dev/video*
+v4l2-ctl -d /dev/video0 --list-formats-ext
+
+# 2) 直接抓 10 帧，验证有没有帧
+v4l2-ctl -d /dev/video0 --set-fmt-video=width=1920,height=1080,pixelformat=NV12 \\
+  --stream-mmap --stream-count=10
+
+# 3) 用 GStreamer 拼一条最小预览管线
+gst-launch-1.0 v4l2src device=/dev/video0 ! video/x-raw,format=NV12,width=1920,height=1080 \\
+  ! waylandsink
+
+# 4) 看 Codec2 编码实例
+adb shell dumpsys media.codec | grep -iE "c2|instance|encoder" | head -20
+
+# 5) 看 CameraService 的流配置
+adb shell dumpsys media.camera | grep -iE "stream|format|resolution" | head -20`,
+      note: '回答黑屏问题要按「节点→出帧→格式→编码→上屏」顺序，不要一上来就怀疑 Camera HAL。',
+    },
+    car: '倒车影像要求挂 R 挡后快速出图，延迟直接关系安全；DVR 要持续编码，Codec2 实例被占满会让录像断片；AVM 四路同时出流时，V4L2 与 ISP 的通道数往往比 CPU 更先成为瓶颈。',
+    pitfalls: [
+      '只看 CameraService 状态，不验证 V4L2 是否真的出帧。',
+      'pixelformat 或 stride 与 HAL 请求不一致，画面花屏还怪应用。',
+      '把 MediaCodec 当 Codec2，定位不到 HAL 层实例与码率。',
+    ],
+    quiz: [
+      { q: 'V4L2 在影像链路里主要负责什么？', o: ['采集出帧与 buffer 管理', '视频编码', 'UI 合成'], a: 0, w: 'V4L2 管采集节点、格式与 buffer。' },
+      { q: 'MediaCodec 与 Codec2 的关系是什么？', o: ['MediaCodec 是应用接口，Codec2 是 HAL 实现', '两者是同一个东西', 'Codec2 是 UI 框架'], a: 0, w: 'MediaCodec 通过 Codec2 HAL 落到硬件编码器。' },
+    ],
+    deep: [
+      { h: 'V4L2 与 media controller', p: 'V4L2 的 capture 节点只暴露「取帧」能力，真正的链路拓扑在 media controller：sensor→CSI→ISP→video node 通过 entity 与 link 连接。出不了帧时，先用 media-ctl 看 link 是否 enable，再看 v4l2-ctl 的格式与队列。格式要同时满足 width/height/pixelformat/stride，HAL 请求 NV12，驱动却给 YUYV，就会花屏或直接拒绝。' },
+      { h: 'GStreamer 的管线与延迟', p: 'GStreamer 用 source、filter、sink 组成 pipeline，每个 element 有 pad 与 capabilities。车载常见链路是 v4l2src→capsfilter→tee→（预览 sink + 编码 sink）。延迟来自队列深度、拷贝次数与 clock 选择；把 queue 设得太深会增大首帧延迟，设得太浅会丢帧。排查用 GST_DEBUG 看 state 变化与 caps 协商，不要只看应用层日志。' },
+      { h: 'Codec2 与硬件编码器', p: 'Android 的 MediaCodec 是应用层 API，Codec2 是它下面的 HAL 接口，具体编码由芯片的硬件编码器完成。每个编码器实例占资源，实例数超限时新建会失败或排队。DVR 录像、投屏、视频通话同时抢编码器时，要先看 Codec2 的实例数与排队，再谈码率与分辨率。硬件编码器通常只支持有限格式，NV12 比 RGBA 更常见。' },
+    ],
+    source: { files: ['frameworks/av/services/camera/libcameraservice/', 'frameworks/av/media/codec2/', 'hardware/interfaces/media/c2/'], keys: ['CameraService', 'Codec2', 'MediaCodec'], hint: 'V4L2 与 ISP 在 kernel/vendor 侧，AOSP 侧看 CameraService 与 Codec2 HAL 的衔接。' },
+    practice: {
+      cmds: ['adb shell ls -l /dev/video* 2>&1 | head -10', 'v4l2-ctl -d /dev/video0 --list-formats-ext 2>&1 | head -20', 'adb shell dumpsys media.codec | grep -iE "c2|instance" | head -10'],
+      expect: ['video', 'c2'],
+      goal: '能列出采集节点与支持格式，并读出 Codec2 实例状态。',
+    },
+    recap: ['V4L2 管出帧，GStreamer 管管线，Codec2 管编码。', '黑屏先查 V4L2 有没有帧，花屏查格式与 stride。', '倒车影像延迟拆成上电、首帧、编码、上屏四段。'],
+    task: '画一张倒车影像链路图：sensor→CSI→ISP→V4L2→GStreamer→Codec2→显示，标出每段可用的验证命令与正常耗时。',
   },
 ];
 

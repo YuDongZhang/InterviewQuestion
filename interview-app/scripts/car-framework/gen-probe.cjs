@@ -311,7 +311,7 @@ function stepOf(l, sample) {
 const probes = {};
 let bound = 0, stepsBound = 0;
 course.stages.forEach((st) => {
-  if (![4, 5, 6, 7, 8, 21, 22, 26, 27, 28, 29, 30].includes(st.no)) return;
+  if (![4, 5, 6, 7, 8, 21, 22, 24, 26, 27, 28, 29, 30].includes(st.no)) return;
   st.lessons.forEach((l) => {
     const body = (l.code && l.code.body) || '';
     const cmds = (body.match(/(?:adb shell )?(?:dumpsys|cmd|simpleperf|getprop)[^\n|]*/g) || []).map((x) => x.trim());

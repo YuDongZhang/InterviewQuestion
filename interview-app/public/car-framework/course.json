@@ -8,11 +8,11 @@
     "sourceNote": "内容为依据课程目录重新编写的教学讲解，不是视频逐字稿；源码路径与机制以 AOSP 主干为参照，不同 Android 版本细节会有差异。",
     "stats": {
       "stages": 30,
-      "rawSessions": 719,
-      "lessons": 514,
+      "rawSessions": 722,
+      "lessons": 517,
       "mergedLessons": 139,
       "savedSessions": 205,
-      "quizzes": 1493
+      "quizzes": 1499
     }
   },
   "order": [
@@ -181,7 +181,7 @@
       "no": 24,
       "id": "s24",
       "title": "FDBus 分层服务发现：从节点到车云一体",
-      "subtitle": "单一 registry 的六个问题 / 四层两角色 / Name Server 六职责 / UDS 与 INET / token 授权 / 域内网状直连 / 三级树转发 / 车云按需连接 / 黑白名单",
+      "subtitle": "单一 registry 的六个问题 / 四层两角色 / Name Server 六职责 / UDS 与 INET / token 授权 / 域内网状直连 / 三级树转发 / 车云按需连接 / 黑白名单 / 车控服务原子化 / AI Agent 接口",
       "why": "SOA 转型最容易出错的地方不是写服务，而是「服务怎么被找到」。单一注册中心在整车网络上会同时踩性能、可靠性、安全、协作四个坑，这一章给出 FDBus 的分层解法：节点内 Name Server、域内网状直连、整车三级树、车云按需连接。学完能画出整车服务发现拓扑，也能在设计评审里指出「你这个注册中心部署方案会拖慢启动」。"
     },
     {
@@ -195,7 +195,7 @@
       "no": 26,
       "id": "s26",
       "title": "性能与稳定性专项",
-      "subtitle": "指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒",
+      "subtitle": "指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒 / Kernel Panic 与 ramdump",
       "why": "这是招聘里最常见的硬筛选项，也是课程原来最散的一块：ANR、掉帧、内存散落在十几课里，但没有一条从「定指标」到「定位到修复到回归」的完整链路。这个阶段把面试常问的六类问题——启动慢、卡顿、ANR、Watchdog、Native 崩溃、内存泄漏——各拆成一课。"
     },
     {
@@ -216,7 +216,7 @@
       "no": 29,
       "id": "s29",
       "title": "座舱感知：Camera、DVR、AVM 与 HUD",
-      "subtitle": "Camera 架构 / HAL3 请求响应 / DMS·OMS·AVM 多路相机 / DVR 录像 / 哨兵模式 / 环视拼接 / HUD 投影与畸变 / Surface 协同 / 带宽与性能",
+      "subtitle": "Camera 架构 / HAL3 请求响应 / DMS·OMS·AVM 多路相机 / DVR 录像 / 哨兵模式 / 环视拼接 / HUD 投影与畸变 / Surface 协同 / 带宽与性能 / V4L2·GStreamer·Codec2",
       "why": "座舱影像已经从「倒车影像」变成「DMS/OMS 监控 + 行车记录 + 环视 + HUD」的多路系统。课程原来只有零散几课提到 Camera，这个阶段把「谁出帧、谁合成、谁显示、谁存盘」讲成一条链。"
     },
     {
@@ -147271,7 +147271,7 @@
       "id": "s24",
       "no": 24,
       "title": "FDBus 分层服务发现：从节点到车云一体",
-      "subtitle": "单一 registry 的六个问题 / 四层两角色 / Name Server 六职责 / UDS 与 INET / token 授权 / 域内网状直连 / 三级树转发 / 车云按需连接 / 黑白名单",
+      "subtitle": "单一 registry 的六个问题 / 四层两角色 / Name Server 六职责 / UDS 与 INET / token 授权 / 域内网状直连 / 三级树转发 / 车云按需连接 / 黑白名单 / 车控服务原子化 / AI Agent 接口",
       "source": "《Android 车载操作系统开发揭秘》SOA 架构通信篇（P527–P537）：前言、注册中心 Service Registry、FDBus 的分层服务发现策略、各级服务发现描述、范围控制、关于 FDBus",
       "why": "SOA 转型最容易出错的地方不是写服务，而是「服务怎么被找到」。单一注册中心在整车网络上会同时踩性能、可靠性、安全、协作四个坑，这一章给出 FDBus 的分层解法：节点内 Name Server、域内网状直连、整车三级树、车云按需连接。学完能画出整车服务发现拓扑，也能在设计评审里指出「你这个注册中心部署方案会拖慢启动」。",
       "raw": [
@@ -147314,6 +147314,10 @@
         {
           "no": 10,
           "title": "十、服务发现的范围控制与黑白名单"
+        },
+        {
+          "no": 11,
+          "title": "十一、车控服务原子化：从 CarService 到 AI Agent 可调用接口"
         }
       ],
       "lessons": [
@@ -150599,6 +150603,232 @@
               }
             ],
             "guessed": false
+          }
+        },
+        {
+          "id": "s24-11",
+          "title": "车控服务原子化：从 CarService 到 AI Agent 可调用接口",
+          "from": [
+            11
+          ],
+          "level": "高阶",
+          "minutes": 30,
+          "hook": "语音助手说「把空调调到 24 度」，背后要跨语音、Agent、车控服务、VHAL 四层。上层不该直接碰 CarService 的属性 ID，更不该碰 CAN 信号，需要的是一组稳定、可授权、可重试的原子接口。",
+          "scene": "语音 Agent 要控制空调、车窗、座椅加热。直接调 CarPropertyManager 时，属性 ID 随平台变化，权限与驾驶状态也没人管，三个应用并发还会互相覆盖。你要设计一层原子能力接口。",
+          "analogy": "像餐厅点菜：Agent 是顾客，原子接口是菜单，CarService 是后厨，CAN 是供应链。菜单只写菜名、口味、价格，不能把后厨的锅碗瓢盆全暴露给顾客。",
+          "goal": "能说清原子能力的四要素；能设计「能力名 + schema + 权限 + 超时/幂等」的接口；能处理驾驶限制、并发互斥与调用可观测。",
+          "terms": [
+            {
+              "k": "原子能力",
+              "v": "语义单一、可组合、可重试的车控接口，如「设置某分区温度」，而不是「写某个属性 ID」。"
+            },
+            {
+              "k": "能力注册",
+              "v": "把服务名、版本、参数 schema、权限与错误码注册到统一目录，供 Agent 发现。"
+            },
+            {
+              "k": "调用链",
+              "v": "Agent → Binder/AIDL → 车控服务 → CarService/VHAL → CAN/以太网。"
+            }
+          ],
+          "points": [
+            "原子接口四要素：语义单一、参数 schema、权限声明、超时与幂等；缺一项就不适合给 Agent 调用。",
+            "不要直接暴露 CarPropertyManager 的属性 ID：上层依赖能力名与版本，平台差异由车控服务内部消化。",
+            "权限要叠三层：应用权限、用户 profile、驾驶状态（UXR）；安全相关车控还要二次确认。",
+            "并发要串行化或按优先级互斥：多个应用同时调空调/车窗，不能最后写入者覆盖安全策略。",
+            "每次调用留 trace id、耗时、结果码与失败原因，Agent 才能决定重试、降级还是向用户解释。"
+          ],
+          "steps": [
+            {
+              "t": "列原子能力",
+              "d": "按用户语义列能力：调温、风量、车窗、座椅加热；一个能力只做一件事。",
+              "from": 0,
+              "to": 1
+            },
+            {
+              "t": "定 schema 与错误码",
+              "d": "定义参数类型、范围、单位、默认值与错误码，版本化后冻结兼容。",
+              "from": 1,
+              "to": 2
+            },
+            {
+              "t": "接 CarService",
+              "d": "车控服务内部把能力映射到属性/CAN，处理平台差异，不把属性 ID 漏给上层。",
+              "from": 2,
+              "to": 3
+            },
+            {
+              "t": "加权限与限流",
+              "d": "校验应用权限、用户 profile、UXR 与驾驶状态，敏感操作加二次确认。",
+              "from": 3,
+              "to": 4
+            },
+            {
+              "t": "回传与观测",
+              "d": "返回结果码、耗时与 trace id；失败要可重试或可降级，并记录调用链。",
+              "from": 4,
+              "to": 0
+            }
+          ],
+          "code": {
+            "title": "看车控服务、Binder 调用与 UXR",
+            "body": "# 1) 当前车控服务与属性\nadb shell service list | grep -i car\nadb shell dumpsys car_service | grep -i property | head -20\n\n# 2) Binder 调用耗时（高频车控要关注）\nadb shell dumpsys binder_calls_stats | grep -i car | head -20\n\n# 3) 原子接口的 AIDL 定义（示意）\n# frameworks/base/packages/Car/.../ICarControlService.aidl\ninterface ICarControlService {\n  CapabilityResult setHvacTemperature(int zone, float celsius);\n}\n\n# 4) 驾驶状态限制\nadb shell dumpsys car_service | grep -iE \"uxr|driving\" | head -10\n\n# 5) 失败调用与错误码\nadb shell logcat -d | grep -iE \"CarControl|capability\" | tail -20",
+            "note": "面试里先讲「能力名与 schema」，再讲权限与 UXR，最后讲并发与可观测，顺序就是接口设计顺序。"
+          },
+          "car": "座舱语音助手、AI Agent、手机端远程车控都会走这层。车控服务要屏蔽平台差异：同一句「调温」在 8155 与 8295 上映射的属性可能不同，但能力名与参数不能变。失败时给 Agent 明确错误码，例如权限不足、行车受限、执行超时，Agent 才能选择解释、降级或让用户确认。",
+          "pitfalls": [
+            "把 CarPropertyManager 的属性 ID 直接当 API，平台一换就全改。",
+            "没有幂等与超时，Agent 重试一次就重复开窗或重复调温。",
+            "绕过 UXR 与用户 profile，行车中也能执行被限制的车控。"
+          ],
+          "quiz": [
+            {
+              "q": "原子能力接口的四要素是什么？",
+              "o": [
+                "语义、schema、权限、超时/幂等",
+                "界面、动画、颜色、字体",
+                "CPU、GPU、内存、IO"
+              ],
+              "a": 0,
+              "w": "四要素缺一项就不适合给 Agent 调用。"
+            },
+            {
+              "q": "为什么不能把属性 ID 直接暴露给上层？",
+              "o": [
+                "平台差异会让接口不稳定",
+                "属性 ID 太长",
+                "Binder 不支持"
+              ],
+              "a": 0,
+              "w": "能力名与 schema 才能跨平台稳定。"
+            }
+          ],
+          "task": "设计三个车控原子能力（调温、车窗、座椅加热），写出方法签名、参数范围、权限、错误码与失败降级策略。",
+          "recap": [
+            "原子接口 = 语义 + schema + 权限 + 超时/幂等。",
+            "上层依赖能力名，不依赖属性 ID。",
+            "并发、UXR、可观测三项决定能不能量产。"
+          ],
+          "diagram": {
+            "kind": "seq",
+            "title": "车控服务原子化：从 CarService 到 AI Agent 可调用接口",
+            "actors": [
+              "AI Agent",
+              "原子能力层",
+              "CarService",
+              "VHAL",
+              "CAN/以太网"
+            ],
+            "steps": [
+              {
+                "label": "列原子能力",
+                "detail": "按用户语义列能力，一个能力只做一件事。",
+                "from": 0,
+                "to": 1
+              },
+              {
+                "label": "定 schema 与错误码",
+                "detail": "参数类型、范围、单位、默认值与错误码版本化。",
+                "from": 1,
+                "to": 2
+              },
+              {
+                "label": "接 CarService",
+                "detail": "能力映射到属性/CAN，平台差异在内部消化。",
+                "from": 2,
+                "to": 3
+              },
+              {
+                "label": "加权限与限流",
+                "detail": "应用权限、用户 profile、UXR、二次确认。",
+                "from": 3,
+                "to": 4
+              },
+              {
+                "label": "回传与观测",
+                "detail": "结果码、耗时、trace id，失败可重试或降级。",
+                "from": 4,
+                "to": 0
+              }
+            ]
+          },
+          "deep": [
+            {
+              "h": "原子化的边界",
+              "p": "原子能力不是把每个属性都包一层，而是按用户语义切：调温是「设置某分区目标温度」，不是「写 HVAC_TEMPERATURE_SET」。能力内部可以组合多个属性与 CAN 信号，对外只暴露一个稳定方法。schema 要写清类型、范围、单位、默认值与版本；能力名一旦发布就冻结，平台差异通过内部适配层消化。这样 Agent 不需要知道 8155 与 8295 的属性差异，也不需要知道 CAN 帧长什么样。"
+            },
+            {
+              "h": "权限、profile 与 UXR",
+              "p": "一次车控调用至少过三道门：应用是否有权限、当前用户 profile 是否允许、车辆状态是否允许。UXR 在行车中会限制部分操作，安全相关车控（车窗、车门、后备箱）还要二次确认。权限不能只查 manifest，还要看用户是否登录、是否儿童 profile、是否代驾模式。失败要返回可区分的错误码，而不是统一「失败」，否则 Agent 只能反复重试。"
+            },
+            {
+              "h": "并发、幂等与可观测",
+              "p": "多个应用同时调同一个能力，必须有串行化或优先级：安全相关请求优先，普通请求排队，冲突时返回明确冲突码。每个能力要定义幂等语义，例如「设置温度」天然幂等，「切换车窗」要带目标状态而不是 toggle。可观测包括 trace id、调用方、耗时、结果码与失败原因；没有这些，Agent 无法判断该重试、降级还是向用户解释，售后也无法复盘。 落地时先把能力目录、schema 校验、权限矩阵与错误码四件事做成模板，再谈 Agent 编排；否则每接一个能力都要重新定义接口，规模化会失控，测试也无法复用。接口评审还要拉上安全、法务与座舱产品，确认哪些能力允许被语音/远程调用，哪些只能车内确认。"
+            }
+          ],
+          "source": {
+            "ver": "AOSP 13+（CarService 以 vendor 树为准）",
+            "files": [
+              "packages/services/Car/car-lib/src/android/car/hardware/CarPropertyManager.java",
+              "packages/services/Car/service/src/com/android/car/CarService.java",
+              "hardware/interfaces/automotive/vehicle/2.0/IVehicle.hal"
+            ],
+            "keys": [
+              "CarPropertyManager",
+              "CarService",
+              "VehicleHal"
+            ],
+            "hint": "原子能力层通常由车厂/Tier1 自研，AOSP 只提供 CarService 与 VHAL 的底座。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell service list | grep -i car",
+              "adb shell dumpsys car_service | grep -i property | head -10",
+              "adb shell dumpsys car_service | grep -iE \"uxr|driving\" | head -10"
+            ],
+            "expect": [
+              "car",
+              "property"
+            ],
+            "goal": "能列出车控服务、当前属性与 UXR 状态，说明原子能力层要屏蔽哪些差异。"
+          },
+          "flow": [
+            "列原子能力",
+            "定 schema 与错误码",
+            "接 CarService",
+            "加权限与限流",
+            "回传与观测"
+          ],
+          "cls": {
+            "procs": [
+              {
+                "k": "app",
+                "n": "app 进程",
+                "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+              },
+              {
+                "k": "system_server",
+                "n": "system_server",
+                "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+              }
+            ],
+            "klass": [
+              {
+                "n": "CarService",
+                "p": "system_server",
+                "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+              },
+              {
+                "n": "CarPropertyService",
+                "p": "system_server",
+                "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+              },
+              {
+                "n": "VehicleHal",
+                "p": "hal",
+                "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+              }
+            ]
           }
         }
       ]
@@ -154006,7 +154236,7 @@
       "no": 26,
       "id": "s26",
       "title": "性能与稳定性专项",
-      "subtitle": "指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒",
+      "subtitle": "指标基线 / 冷启动拆解 / 卡顿掉帧 / ANR 证据链 / Watchdog / tombstone / 内存与 OOM / simpleperf / 长稳老化 / 功耗与休眠唤醒 / Kernel Panic 与 ramdump",
       "source": "按当前在招 JD 补写：德赛西威「性能与稳定性方向」、滴滴「性能瓶颈」、光庭「基线指标」与嘉定「启动慢/卡顿/进程回收」的共同要求，结合 AOSP 13 的 Perfetto / simpleperf / tombstone / Watchdog 实现整理",
       "why": "这是招聘里最常见的硬筛选项，也是课程原来最散的一块：ANR、掉帧、内存散落在十几课里，但没有一条从「定指标」到「定位到修复到回归」的完整链路。这个阶段把面试常问的六类问题——启动慢、卡顿、ANR、Watchdog、Native 崩溃、内存泄漏——各拆成一课。",
       "raw": [
@@ -154049,6 +154279,10 @@
         {
           "no": 10,
           "title": "功耗与休眠唤醒：待机一晚上掉多少电才算正常"
+        },
+        {
+          "no": 11,
+          "title": "Kernel Panic 与 ramdump：死机现场怎么保"
         }
       ],
       "lessons": [
@@ -156330,6 +156564,226 @@
               }
             ],
             "guessed": false
+          }
+        },
+        {
+          "id": "s26-11",
+          "title": "Kernel Panic 与 ramdump：死机现场怎么保",
+          "from": [
+            11
+          ],
+          "level": "高阶",
+          "minutes": 30,
+          "hook": "车机黑屏重启，logcat 什么都没有，最后一行停在内核。不会取 panic 现场，就只能把「偶发死机」交给供应商猜。",
+          "scene": "整车路试偶发黑屏重启，复现率不到百分之一。重启后 logcat 只剩开机日志，last_kmsg 里只有半行 Oops。你要判断是内核 panic、watchdog bite，还是内存踩踏。",
+          "analogy": "像飞机黑匣子：panic 是坠机瞬间，ramdump 是黑匣子，vmlinux 与符号表是解码钥匙。三样缺一样，现场就只剩猜测。",
+          "goal": "能区分 Kernel Panic、Watchdog、ANR 三类死机；能取 pstore/last_kmsg 与 ramdump；能用 vmlinux 还原调用栈并定位模块。",
+          "terms": [
+            {
+              "k": "Kernel Panic",
+              "v": "内核遇到不可恢复错误后主动停机，通常伴随整机重启。"
+            },
+            {
+              "k": "ramdump",
+              "v": "崩溃瞬间把内核内存写到预留分区，供离线解析。"
+            },
+            {
+              "k": "pstore/ramoops",
+              "v": "把内核日志落到保留内存，重启后仍可读取的取证机制。"
+            }
+          ],
+          "points": [
+            "Kernel Panic 在内核态，整机重启；ANR 在应用态，系统还活着；Watchdog 是超时检测后主动触发 panic 或重启，三者入口不同。",
+            "取证先取 pstore/console-ramoops，再取 ramdump；只有 logcat 的死机记录基本没有价值。",
+            "解析 ramdump 必须用与设备完全匹配的 vmlinux 与符号表，版本错一位，调用栈就会指到错误函数。",
+            "常见签名要分开看：Oops→panic、hung task、hard lockup、watchdog bite、内存踩踏，分别对应驱动、锁、调度、看门狗与越界。",
+            "量产不能把 ramdump 采集口长期暴露给用户，但必须保留 pstore 分区与可回传的崩溃摘要。"
+          ],
+          "steps": [
+            {
+              "t": "判定死机类型",
+              "d": "先看重启原因与 bootreason，区分 panic、watchdog、thermal 与硬复位。"
+            },
+            {
+              "t": "取持久日志",
+              "d": "读 pstore/console-ramoops 与 last_kmsg，拿到 panic 前的内核调用栈。"
+            },
+            {
+              "t": "取 ramdump",
+              "d": "确认 ramdump 分区与采集方式，把内存镜像完整导出。"
+            },
+            {
+              "t": "符号化解析",
+              "d": "用匹配版本的 vmlinux、符号表与 crash 工具还原调用栈。"
+            },
+            {
+              "t": "定位与复现",
+              "d": "按调用栈落到驱动/子系统，补日志与压力条件做复现。"
+            }
+          ],
+          "code": {
+            "title": "取 panic 现场的三条命令",
+            "body": "# 1) 重启原因与持久日志\nadb shell getprop ro.boot.bootreason\nadb shell ls -l /sys/fs/pstore\nadb shell cat /sys/fs/pstore/console-ramoops-0 | tail -80\n\n# 2) 当前内核日志（未重启时）\nadb shell dmesg | tail -100\n\n# 3) ramdump 分区与采集方式（平台相关）\nadb shell getprop | grep -i dump\n# 解析主机上：\n# crash vmlinux ramdump.bin\n# crash> bt\n\n# 4) 看是否由 watchdog 触发\nadb shell dmesg | grep -iE \"watchdog|hung task|hard lockup\"",
+            "note": "回答死机问题先报「pstore + ramdump + 符号表」三件套，再报四类签名，最后才说复现。"
+          },
+          "car": "座舱死机会连带仪表黑屏、倒车影像丢失，属于整车级问题。量产车要把 pstore 放在独立保留内存，崩溃摘要随 TBOX 回传；同时限制 ramdump 采集权限，避免被用于提取用户数据。",
+          "pitfalls": [
+            "把内核 panic 当应用 ANR，只抓 logcat。",
+            "ramdump 与 vmlinux 版本不匹配，硬解调用栈。",
+            "只保留重启后的日志，不配置 pstore，现场永久丢失。"
+          ],
+          "quiz": [
+            {
+              "q": "Kernel Panic 与 ANR 的关键区别是什么？",
+              "o": [
+                "panic 在内核态并重启，ANR 在应用态",
+                "两者一样",
+                "ANR 更严重"
+              ],
+              "a": 0,
+              "w": "panic 让整机停机，ANR 只是应用无响应。"
+            },
+            {
+              "q": "解析 ramdump 必须匹配什么？",
+              "o": [
+                "vmlinux 与符号表版本",
+                "屏幕分辨率",
+                "应用包名"
+              ],
+              "a": 0,
+              "w": "符号版本不匹配，调用栈会错位。"
+            }
+          ],
+          "deep": [
+            {
+              "h": "panic 的触发路径",
+              "p": "内核遇到 Oops 后，如果配置了 panic_on_oops，就会进入 panic；hung task 检测到进程长时间不可中断睡眠，会打印调用栈并可能触发 panic；soft lockup 与 hard lockup 由 watchdog 线程/NMI 检测 CPU 长时间不调度；硬件看门狗超时则直接复位。不同路径留下的签名不同：Oops 有函数与偏移，hung task 有 D 状态进程栈，lockup 有 CPU 编号与关中断时长。先认签名，再谈模块。"
+            },
+            {
+              "h": "pstore 与 ramdump 的分工",
+              "p": "pstore/ramoops 把 panic 前的 dmesg 写进保留内存，重启后由内核挂载到 /sys/fs/pstore，优点是轻量、默认可用；缺点是只保留日志，不含完整内存。ramdump 把整个或指定范围的内存写到分区，能还原变量、链表、栈，但需要平台支持与足够空间，解析也更重。正确顺序是先读 pstore 判断方向，再决定是否取 ramdump 深挖。"
+            },
+            {
+              "h": "符号化与定位",
+              "p": "ramdump 本身是二进制内存镜像，必须用同一构建的 vmlinux、System.map 与模块符号解析。crash 工具加载后，先 bt 看当前 CPU 栈，再 log 看 panic 前日志，再 ps 看 D 状态进程，最后用 dis 与 struct 查变量。若调用栈落在第三方驱动，把模块名、偏移与复现条件一起给供应商；没有符号的裸地址，供应商也无法定位。"
+            },
+            {
+              "h": "阶段 26 落地检查",
+              "p": "座舱死机会连带仪表黑屏、倒车影像丢失，属于整车级问题。量产车要把 pstore 放在独立保留内存，崩溃摘要随 TBOX 回传；同时限制 ramdump 采集权限，避免被用于提取用户数据。 把这条链路落到项目里，先按要点逐项检查：Kernel Panic 在内核态，整机重启；ANR 在应用态，系统还活着；Watchdog 是超时检测后主动触发 panic 或重启，三者入口不同。 取证先取 pstore/console-ramoops，再取 ramdump；只有 logcat 的死机记录基本没有价值。 解析 ramdump 必须用与设备完全匹配的 vmlinux 与符号表，版本错一位，调用栈就会指到错误函数。 常见签名要分开看：Oops→panic、hung task、hard lockup、watchdog bite、内存踩踏，分别对应驱动、锁、调度、看门狗与越界。 量产不能把 ramdump 采集口长期暴露给用户，但必须保留 pstore 分区与可回传的崩溃摘要。 最容易踩的坑是：把内核 panic 当应用 ANR，只抓 logcat。；ramdump 与 vmlinux 版本不匹配，硬解调用栈。；只保留重启后的日志，不配置 pstore，现场永久丢失。。排查时先拿证据再改代码，改完用同一场景复测，确认指标或现象真的回退，而不是换了一个测试条件。"
+            }
+          ],
+          "recap": [
+            "panic 在内核，ANR 在应用，Watchdog 是超时检测。",
+            "取证三件套：pstore、ramdump、匹配的符号表。",
+            "先认签名，再定位模块，最后谈复现。"
+          ],
+          "task": "写一份死机取证单：四类签名各一条判据、pstore 路径、ramdump 采集方式、符号匹配要求。",
+          "source": {
+            "ver": "AOSP 13+（车机 ROM 以 vendor 树为准，方法名可能随版本漂移）",
+            "files": [
+              "kernel/common/kernel/panic.c",
+              "system/core/debuggerd/",
+              "frameworks/base/services/core/java/com/android/server/Watchdog.java"
+            ],
+            "keys": [
+              "panic",
+              "Watchdog",
+              "Debuggerd"
+            ],
+            "hint": "panic 与 ramdump 在 kernel/vendor 侧，AOSP 侧看 Watchdog 与 debuggerd 的衔接。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell getprop ro.boot.bootreason",
+              "adb shell ls -l /sys/fs/pstore",
+              "adb shell cat /sys/fs/pstore/console-ramoops-0 2>&1 | tail -20"
+            ],
+            "expect": [
+              "pstore",
+              "ramoops"
+            ],
+            "goal": "能读出重启原因与 pstore 中的 panic 尾部日志。"
+          },
+          "diagram": {
+            "kind": "seq",
+            "title": "Kernel Panic 与 ramdump：死机现场怎么保",
+            "actors": [
+              "内核",
+              "Watchdog",
+              "pstore",
+              "ramdump 分区",
+              "解析主机"
+            ],
+            "steps": [
+              {
+                "label": "判定死机类型",
+                "detail": "先看重启原因与 bootreason，区分 panic、watchdog、thermal 与硬复位。",
+                "from": 0,
+                "to": 1
+              },
+              {
+                "label": "取持久日志",
+                "detail": "读 pstore/console-ramoops 与 last_kmsg，拿到 panic 前的内核调用栈。",
+                "from": 1,
+                "to": 2
+              },
+              {
+                "label": "取 ramdump",
+                "detail": "确认 ramdump 分区与采集方式，把内存镜像完整导出。",
+                "from": 2,
+                "to": 3
+              },
+              {
+                "label": "符号化解析",
+                "detail": "用匹配版本的 vmlinux、符号表与 crash 工具还原调用栈。",
+                "from": 3,
+                "to": 4
+              },
+              {
+                "label": "定位与复现",
+                "detail": "按调用栈落到驱动/子系统，补日志与压力条件做复现。",
+                "from": 4,
+                "to": 0
+              }
+            ]
+          },
+          "flow": [
+            "判定死机类型",
+            "取持久日志",
+            "取 ramdump",
+            "符号化解析",
+            "定位与复现"
+          ],
+          "cls": {
+            "procs": [
+              {
+                "k": "kernel",
+                "n": "内核",
+                "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+              },
+              {
+                "k": "system_server",
+                "n": "system_server",
+                "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+              }
+            ],
+            "klass": [
+              {
+                "n": "Watchdog",
+                "p": "system_server",
+                "r": "system_server 内的看门狗：关键线程超时未响应时重启框架"
+              },
+              {
+                "n": "Debuggerd",
+                "p": "debuggerd",
+                "r": "native 崩溃时抓取现场并生成 tombstone 的守护进程"
+              },
+              {
+                "n": "Tombstone",
+                "p": "debuggerd",
+                "r": "native 崩溃现场文件：signal、backtrace、寄存器与内存映射"
+              }
+            ]
           }
         }
       ]
@@ -161436,7 +161890,7 @@
       "no": 29,
       "id": "s29",
       "title": "座舱感知：Camera、DVR、AVM 与 HUD",
-      "subtitle": "Camera 架构 / HAL3 请求响应 / DMS·OMS·AVM 多路相机 / DVR 录像 / 哨兵模式 / 环视拼接 / HUD 投影与畸变 / Surface 协同 / 带宽与性能",
+      "subtitle": "Camera 架构 / HAL3 请求响应 / DMS·OMS·AVM 多路相机 / DVR 录像 / 哨兵模式 / 环视拼接 / HUD 投影与畸变 / Surface 协同 / 带宽与性能 / V4L2·GStreamer·Codec2",
       "source": "按当前在招 JD 补写：吉利 Camera 岗「Camera HAL、DVR、哨兵、AVM、OpenGL Shader」、滴滴「HUD 畸变校正、倒车影像」、德赛西威「座舱影像」的要求，结合 AOSP CameraService、Camera HAL3、SurfaceFlinger 整理",
       "why": "座舱影像已经从「倒车影像」变成「DMS/OMS 监控 + 行车记录 + 环视 + HUD」的多路系统。课程原来只有零散几课提到 Camera，这个阶段把「谁出帧、谁合成、谁显示、谁存盘」讲成一条链。",
       "raw": [
@@ -161475,6 +161929,10 @@
         {
           "no": 9,
           "title": "影像带宽与性能：四路 1080p 为什么带不动"
+        },
+        {
+          "no": 10,
+          "title": "座舱影像的 Linux 多媒体栈：V4L2、GStreamer、Codec2"
         }
       ],
       "lessons": [
@@ -163499,6 +163957,231 @@
               }
             ],
             "guessed": false
+          }
+        },
+        {
+          "id": "s29-10",
+          "title": "座舱影像的 Linux 多媒体栈：V4L2、GStreamer、Codec2",
+          "from": [
+            10
+          ],
+          "level": "高阶",
+          "minutes": 29,
+          "hook": "Camera HAL 不是凭空出图的：底下是 V4L2 驱动、ISP 管线，录像还要过 GStreamer 与 Codec2。只会看 CameraService，黑屏与花屏就永远定位不到层。",
+          "scene": "倒车影像挂 R 挡后黑屏约 2 秒，CameraService 显示设备已 OPEN，但首帧一直没上来。你要判断是 sensor 上电慢、V4L2 没出帧、ISP 没配好，还是 Codec2 编码实例没起来。",
+          "analogy": "像自来水：V4L2 是水龙头，ISP 是净水器，GStreamer 是管道，Codec2 是装瓶线。任何一段没通，终端都接不到水。",
+          "goal": "能说清 V4L2、ISP、GStreamer、Codec2 在座舱影像链路中的位置；能用 v4l2-ctl 验证出帧；能区分「没帧」「格式错」「编码慢」三类问题。",
+          "terms": [
+            {
+              "k": "V4L2",
+              "v": "Linux 视频采集接口，负责 sensor/CSI/ISP 到内存 buffer 的出流。"
+            },
+            {
+              "k": "GStreamer",
+              "v": "基于 pipeline 的流媒体框架，用 source/filter/sink 组织采集、处理与输出。"
+            },
+            {
+              "k": "Codec2",
+              "v": "Android 的编解码 HAL 接口，MediaCodec 通过它落到硬件编码器。"
+            }
+          ],
+          "points": [
+            "V4L2 管「有没有帧」：capture 节点、像素格式、stride、buffer 队列，任何一项配错都出不了图。",
+            "GStreamer 管「帧怎么流」：source→filter→sink 的管线决定预览、录像、推流的路径与延迟。",
+            "Codec2 管「帧怎么压」：MediaCodec 是应用接口，Codec2 是 HAL 实现，硬件编码器实例数有限。",
+            "定位顺序不能反：先确认 V4L2 有帧，再查格式/stride 是否花屏，最后才看 Codec2 实例与码率。",
+            "倒车影像的 2 秒要拆成三段：sensor 上电与 ISP 固件、first frame、编码与上屏，每段单独打时间戳。"
+          ],
+          "steps": [
+            {
+              "t": "确认设备节点",
+              "d": "列出 /dev/video* 与 media controller 拓扑，确认 sensor、CSI、ISP 的链接关系。"
+            },
+            {
+              "t": "验证出帧",
+              "d": "用 v4l2-ctl 配格式并抓 10 帧，确认 dqbuf 能拿到 buffer 与时间戳。"
+            },
+            {
+              "t": "查格式与 stride",
+              "d": "核对 pixelformat、宽高、stride 与 HAL 请求是否一致，排除花屏与绿屏。"
+            },
+            {
+              "t": "查管线与编码",
+              "d": "看 GStreamer pipeline 状态与 Codec2 实例，确认编码没有排队或初始化失败。"
+            },
+            {
+              "t": "分段计时",
+              "d": "在 sensor 上电、首帧、编码、上屏四个点打时间戳，定位 2 秒花在哪一段。"
+            }
+          ],
+          "code": {
+            "title": "从 V4L2 到 Codec2 的四条命令",
+            "body": "# 1) 看采集节点与支持格式\nadb shell ls -l /dev/video*\nv4l2-ctl -d /dev/video0 --list-formats-ext\n\n# 2) 直接抓 10 帧，验证有没有帧\nv4l2-ctl -d /dev/video0 --set-fmt-video=width=1920,height=1080,pixelformat=NV12 \\\n  --stream-mmap --stream-count=10\n\n# 3) 用 GStreamer 拼一条最小预览管线\ngst-launch-1.0 v4l2src device=/dev/video0 ! video/x-raw,format=NV12,width=1920,height=1080 \\\n  ! waylandsink\n\n# 4) 看 Codec2 编码实例\nadb shell dumpsys media.codec | grep -iE \"c2|instance|encoder\" | head -20\n\n# 5) 看 CameraService 的流配置\nadb shell dumpsys media.camera | grep -iE \"stream|format|resolution\" | head -20",
+            "note": "回答黑屏问题要按「节点→出帧→格式→编码→上屏」顺序，不要一上来就怀疑 Camera HAL。"
+          },
+          "car": "倒车影像要求挂 R 挡后快速出图，延迟直接关系安全；DVR 要持续编码，Codec2 实例被占满会让录像断片；AVM 四路同时出流时，V4L2 与 ISP 的通道数往往比 CPU 更先成为瓶颈。",
+          "pitfalls": [
+            "只看 CameraService 状态，不验证 V4L2 是否真的出帧。",
+            "pixelformat 或 stride 与 HAL 请求不一致，画面花屏还怪应用。",
+            "把 MediaCodec 当 Codec2，定位不到 HAL 层实例与码率。"
+          ],
+          "quiz": [
+            {
+              "q": "V4L2 在影像链路里主要负责什么？",
+              "o": [
+                "采集出帧与 buffer 管理",
+                "视频编码",
+                "UI 合成"
+              ],
+              "a": 0,
+              "w": "V4L2 管采集节点、格式与 buffer。"
+            },
+            {
+              "q": "MediaCodec 与 Codec2 的关系是什么？",
+              "o": [
+                "MediaCodec 是应用接口，Codec2 是 HAL 实现",
+                "两者是同一个东西",
+                "Codec2 是 UI 框架"
+              ],
+              "a": 0,
+              "w": "MediaCodec 通过 Codec2 HAL 落到硬件编码器。"
+            }
+          ],
+          "deep": [
+            {
+              "h": "V4L2 与 media controller",
+              "p": "V4L2 的 capture 节点只暴露「取帧」能力，真正的链路拓扑在 media controller：sensor→CSI→ISP→video node 通过 entity 与 link 连接。出不了帧时，先用 media-ctl 看 link 是否 enable，再看 v4l2-ctl 的格式与队列。格式要同时满足 width/height/pixelformat/stride，HAL 请求 NV12，驱动却给 YUYV，就会花屏或直接拒绝。"
+            },
+            {
+              "h": "GStreamer 的管线与延迟",
+              "p": "GStreamer 用 source、filter、sink 组成 pipeline，每个 element 有 pad 与 capabilities。车载常见链路是 v4l2src→capsfilter→tee→（预览 sink + 编码 sink）。延迟来自队列深度、拷贝次数与 clock 选择；把 queue 设得太深会增大首帧延迟，设得太浅会丢帧。排查用 GST_DEBUG 看 state 变化与 caps 协商，不要只看应用层日志。"
+            },
+            {
+              "h": "Codec2 与硬件编码器",
+              "p": "Android 的 MediaCodec 是应用层 API，Codec2 是它下面的 HAL 接口，具体编码由芯片的硬件编码器完成。每个编码器实例占资源，实例数超限时新建会失败或排队。DVR 录像、投屏、视频通话同时抢编码器时，要先看 Codec2 的实例数与排队，再谈码率与分辨率。硬件编码器通常只支持有限格式，NV12 比 RGBA 更常见。"
+            },
+            {
+              "h": "阶段 29 落地检查",
+              "p": "倒车影像要求挂 R 挡后快速出图，延迟直接关系安全；DVR 要持续编码，Codec2 实例被占满会让录像断片；AVM 四路同时出流时，V4L2 与 ISP 的通道数往往比 CPU 更先成为瓶颈。 把这条链路落到项目里，先按要点逐项检查：V4L2 管「有没有帧」：capture 节点、像素格式、stride、buffer 队列，任何一项配错都出不了图。 GStreamer 管「帧怎么流」：source→filter→sink 的管线决定预览、录像、推流的路径与延迟。 Codec2 管「帧怎么压」：MediaCodec 是应用接口，Codec2 是 HAL 实现，硬件编码器实例数有限。 定位顺序不能反：先确认 V4L2 有帧，再查格式/stride 是否花屏，最后才看 Codec2 实例与码率。 倒车影像的 2 秒要拆成三段：sensor 上电与 ISP 固件、first frame、编码与上屏，每段单独打时间戳。 最容易踩的坑是：只看 CameraService 状态，不验证 V4L2 是否真的出帧。；pixelformat 或 stride 与 HAL 请求不一致，画面花屏还怪应用。；把 MediaCodec 当 Codec2，定位不到 HAL 层实例与码率。。排查时先拿证据再改代码，改完用同一场景复测，确认指标或现象真的回退，而不是换了一个测试条件。"
+            }
+          ],
+          "recap": [
+            "V4L2 管出帧，GStreamer 管管线，Codec2 管编码。",
+            "黑屏先查 V4L2 有没有帧，花屏查格式与 stride。",
+            "倒车影像延迟拆成上电、首帧、编码、上屏四段。"
+          ],
+          "task": "画一张倒车影像链路图：sensor→CSI→ISP→V4L2→GStreamer→Codec2→显示，标出每段可用的验证命令与正常耗时。",
+          "source": {
+            "ver": "AOSP 13+ / Camera HAL3 / 车规影像",
+            "files": [
+              "frameworks/av/services/camera/libcameraservice/",
+              "frameworks/av/media/codec2/",
+              "hardware/interfaces/media/c2/"
+            ],
+            "keys": [
+              "CameraService",
+              "Codec2",
+              "MediaCodec"
+            ],
+            "hint": "V4L2 与 ISP 在 kernel/vendor 侧，AOSP 侧看 CameraService 与 Codec2 HAL 的衔接。"
+          },
+          "practice": {
+            "cmds": [
+              "adb shell ls -l /dev/video* 2>&1 | head -10",
+              "v4l2-ctl -d /dev/video0 --list-formats-ext 2>&1 | head -20",
+              "adb shell dumpsys media.codec | grep -iE \"c2|instance\" | head -10"
+            ],
+            "expect": [
+              "video",
+              "c2"
+            ],
+            "goal": "能列出采集节点与支持格式，并读出 Codec2 实例状态。"
+          },
+          "diagram": {
+            "kind": "seq",
+            "title": "座舱影像的 Linux 多媒体栈：V4L2、GStreamer、Codec2",
+            "actors": [
+              "Sensor",
+              "V4L2/ISP",
+              "GStreamer",
+              "Codec2",
+              "CameraService"
+            ],
+            "steps": [
+              {
+                "label": "确认设备节点",
+                "detail": "列出 /dev/video* 与 media controller 拓扑，确认 sensor、CSI、ISP 的链接关系。",
+                "from": 0,
+                "to": 1
+              },
+              {
+                "label": "验证出帧",
+                "detail": "用 v4l2-ctl 配格式并抓 10 帧，确认 dqbuf 能拿到 buffer 与时间戳。",
+                "from": 1,
+                "to": 2
+              },
+              {
+                "label": "查格式与 stride",
+                "detail": "核对 pixelformat、宽高、stride 与 HAL 请求是否一致，排除花屏与绿屏。",
+                "from": 2,
+                "to": 3
+              },
+              {
+                "label": "查管线与编码",
+                "detail": "看 GStreamer pipeline 状态与 Codec2 实例，确认编码没有排队或初始化失败。",
+                "from": 3,
+                "to": 4
+              },
+              {
+                "label": "分段计时",
+                "detail": "在 sensor 上电、首帧、编码、上屏四个点打时间戳，定位 2 秒花在哪一段。",
+                "from": 4,
+                "to": 0
+              }
+            ]
+          },
+          "flow": [
+            "确认设备节点",
+            "验证出帧",
+            "查格式与 stride",
+            "查管线与编码",
+            "分段计时"
+          ],
+          "cls": {
+            "procs": [
+              {
+                "k": "hal",
+                "n": "vendor HAL 进程 / 服务",
+                "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+              },
+              {
+                "k": "mediaserver",
+                "n": "mediaserver / audioserver",
+                "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
+              },
+              {
+                "k": "app",
+                "n": "app 进程",
+                "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+              }
+            ],
+            "klass": [
+              {
+                "n": "CameraService",
+                "p": "system_server",
+                "r": "相机服务：管理设备、会话与 request/result 流转"
+              },
+              {
+                "n": "MediaCodec",
+                "p": "app",
+                "r": "编解码客户端：投屏转码、录屏压帧都靠它"
+              },
+              {
+                "n": "CameraDeviceClient",
+                "p": "system_server",
+                "r": "单个相机客户端的会话与请求队列"
+              }
+            ]
           }
         }
       ]
