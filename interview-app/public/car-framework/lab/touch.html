@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一次触摸，六次转译 · 预览</title>
+<style>
+  :root{
+    --ink:#172033; --muted:#667085; --line:#d9dee8; --paper:#f4f1e9;
+    --kernel:#2563eb; --sys:#0f9d8a; --ipc:#f59e0b; --app:#e05252;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(900px 520px at 78% -8%, rgba(15,157,138,.14), transparent 60%),
+      radial-gradient(700px 420px at 8% 110%, rgba(245,158,11,.12), transparent 60%),
+      var(--paper);
+    color:var(--ink);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .shell{max-width:1240px;margin:0 auto;padding:26px 28px 24px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:16px}
+  .eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#0f9d8a;font-weight:700}
+  h1{font-size:30px;line-height:1.1;margin:6px 0 8px;letter-spacing:-.02em}
+  .sub{margin:0;max-width:760px;color:var(--muted);font-size:13.5px;line-height:1.7}
+  .route{margin-top:9px;font-size:11px;color:#7b8496;line-height:1.7;background:#fff;border:1px dashed #dbe2ee;border-radius:9px;padding:6px 10px;display:inline-block}
+  .route b{color:#172033}
+  .route em{font-style:normal;color:#0f9d8a;font-weight:700}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:280px}
+  .lg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 9px}
+  .lg i{width:8px;height:8px;border-radius:50%;display:block}
+  main{display:grid;grid-template-columns:238px minmax(0,1fr);gap:18px;align-items:start}
+  .rail{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 10px 30px rgba(23,32,51,.06)}
+  .rail-head{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 10px;border-bottom:1px solid #edf0f5;color:var(--muted);font-size:11px}
+  .rail-head b{color:var(--ink);font-size:12px}
+  .steps{display:flex;flex-direction:column;gap:7px;padding-top:10px}
+  .step{
+    appearance:none;border:1px solid transparent;background:#f8faff;border-radius:11px;
+    display:flex;gap:9px;align-items:flex-start;text-align:left;padding:9px 9px;cursor:pointer;
+    transition:.18s ease;color:var(--ink);font:inherit;
+  }
+  .step:hover{border-color:#cbd5e1;transform:translateX(2px)}
+  .step.on{background:#172033;color:#fff;border-color:#172033;box-shadow:0 6px 16px rgba(23,32,51,.18)}
+  .step .n{width:22px;height:22px;flex:0 0 22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:#e8edf5;color:#475467}
+  .step.on .n{background:#fbbf24;color:#172033}
+  .step .t{font-size:11.8px;line-height:1.35;font-weight:600}
+  .step .d{display:block;font-size:10px;color:#98a2b3;margin-top:3px;font-weight:400}
+  .step.on .d{color:#cbd5e1}
+  .stage{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 46px rgba(23,32,51,.09);overflow:hidden}
+  .stage-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;background:#172033;color:#fff}
+  .stage-head .left{display:flex;align-items:center;gap:9px;font-size:12px}
+  .pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 9px}
+  .stage-head .hint{font-size:11px;color:#b9c3d6}
+  .canvas{padding:18px 22px 6px;position:relative;background:
+    linear-gradient(90deg,#fbfcfe 0,#fff 18%,#fff 82%,#fbfcfe 100%)}
+  .stack{position:relative;max-width:760px;margin:0 auto}
+  .layer{position:relative;z-index:2;display:flex;align-items:center;gap:12px}
+  .layer .idx{width:26px;flex:0 0 26px;text-align:center;font-size:11px;color:#98a2b3;font-weight:700}
+  .card{
+    flex:1;display:grid;grid-template-columns:1.2fr 1.05fr .85fr;gap:12px;align-items:center;
+    min-height:62px;padding:10px 14px;border:1px solid #e2e7f0;border-left:5px solid var(--c);
+    border-radius:12px;background:#fff;transition:.22s ease;position:relative;
+  }
+  .card .name{font-size:13px;font-weight:750;line-height:1.25}
+  .card .io{font-size:10.5px;color:#7b8496;margin-top:3px;line-height:1.4}
+  .card .val{font-family:Consolas,"SFMono-Regular",monospace;font-size:10px;color:#475467;background:#f7f9fc;border:1px dashed #dbe2ee;border-radius:7px;padding:6px 7px;line-height:1.45;word-break:break-all}
+  .proc{position:absolute;right:9px;top:-8px;font-size:9px;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+  .layer.on .card{border-color:var(--c);border-left-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent),0 10px 24px rgba(23,32,51,.10);transform:translateX(3px)}
+  .layer.on .card .name{color:var(--c)}
+  .layer.recv .card{border-style:dashed;border-color:var(--c);background:color-mix(in srgb,var(--c) 7%,#fff)}
+  .layer.dim .card{opacity:.42;filter:saturate(.55)}
+  .connector{position:relative;height:24px;margin-left:38px;width:3px;z-index:1}
+  .connector:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#dfe5ef;border-radius:2px}
+  .connector .arrow{position:absolute;left:-4px;bottom:-2px;width:11px;height:11px;border-right:2px solid #cbd5e1;border-bottom:2px solid #cbd5e1;transform:rotate(45deg)}
+  .connector .dot{position:absolute;left:-4px;top:0;width:11px;height:11px;border-radius:50%;background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.28);opacity:0}
+  .connector.hot:before{background:linear-gradient(#fbbf24,#f59e0b);box-shadow:0 0 12px rgba(245,158,11,.5)}
+  .connector.hot .arrow{border-color:#f59e0b}
+  .connector.hot .dot{opacity:1;animation:drop .9s cubic-bezier(.4,0,.2,1) infinite}
+  @keyframes drop{0%{top:0;opacity:1}70%{top:14px;opacity:1}100%{top:20px;opacity:0}}
+  .boundary{display:flex;align-items:center;gap:10px;margin:4px 0 4px 38px;color:#8a94a6;font-size:10px;letter-spacing:.02em}
+  .boundary:before,.boundary:after{content:"";height:1px;background:repeating-linear-gradient(90deg,#f59e0b 0 6px,transparent 6px 11px);flex:1}
+  .boundary b{color:#b45309;font-weight:700}
+  .params{display:grid;grid-template-columns:1.1fr 1.2fr 1.2fr .8fr;gap:9px;margin:14px 18px 18px;padding-top:12px;border-top:1px solid #edf0f5}
+  .p{background:#f8fafc;border:1px solid #e5eaf2;border-radius:10px;padding:8px 10px;min-width:0}
+  .p .k{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#98a2b3;margin-bottom:4px}
+  .p .v{font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p .v code{font-family:Consolas,monospace;font-size:10px;color:#334155}
+  .cap{display:flex;gap:10px;align-items:baseline;padding:0 22px 18px;color:var(--muted);font-size:11.5px;line-height:1.6}
+  .cap b{color:#172033;white-space:nowrap}
+  body.embed .shell{padding:12px 14px 10px}
+  body.embed header{margin-bottom:9px}
+  body.embed h1{font-size:22px;margin:2px 0 4px}
+  body.embed .sub{font-size:11.5px;line-height:1.5;max-width:100%}
+  body.embed .route{display:none}
+  body.embed .legend{display:none}
+  body.embed main{grid-template-columns:186px minmax(0,1fr);gap:12px}
+  body.embed .rail{padding:8px;border-radius:12px}
+  body.embed .rail-head{padding:2px 4px 8px}
+  body.embed .steps{gap:4px;padding-top:7px}
+  body.embed .step{padding:6px 7px;border-radius:8px}
+  body.embed .step .t{font-size:10.5px}
+  body.embed .step .d{font-size:9px;margin-top:1px}
+  body.embed .stage-head{padding:8px 12px}
+  body.embed .canvas{padding:9px 12px 3px}
+  body.embed .card{min-height:46px;padding:6px 10px;grid-template-columns:1.25fr .95fr;gap:8px}
+  body.embed .card .name{font-size:11.5px}
+  body.embed .card .io{font-size:9.5px;margin-top:1px}
+  body.embed .card .val{font-size:8.8px;padding:4px 5px}
+  body.embed .layer .idx{width:20px;flex-basis:20px;font-size:9px}
+  body.embed .connector{height:12px;margin-left:30px}
+  body.embed .connector .dot{width:9px;height:9px;left:-3px}
+  body.embed .boundary{margin:2px 0 2px 30px;font-size:8.5px;gap:6px}
+  body.embed .params{grid-template-columns:1fr 1fr 1fr .7fr;margin:8px 12px 12px;padding-top:8px;gap:6px}
+  body.embed .p{padding:5px 7px}
+  body.embed .p .k{font-size:8px;margin-bottom:2px}
+  body.embed .p .v{font-size:9.5px}
+  body.embed .cap{display:none}
+  @media (max-width:980px){main{grid-template-columns:1fr}.legend{display:none}.card{grid-template-columns:1fr .9fr}.card .val{display:none}}
+</style>
+</head>
+<body>
+<script>if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');</script>
+<div class="shell">
+  <header>
+    <div>
+      <div class="eyebrow">INPUT · 一次触摸的旅程</div>
+      <h1>一次触摸，七层、六次转译</h1>
+      <p class="sub">手指只做了一件事：让屏幕某处的电容变了。系统却要把它变成 <b>MotionEvent</b>，最后变成你写的 <b>onClick()</b>。每一层都在换一种“语言”。</p>
+      <div class="route"><b>整条链：</b>电容 → 中断 → input_event → RawEvent → NotifyMotionArgs → 目标窗口 → <em>socketpair</em> → MotionEvent → onClick</div>
+    </div>
+    <div class="legend">
+      <span class="lg"><i style="background:#2563eb"></i>硬件 / 内核</span>
+      <span class="lg"><i style="background:#0f9d8a"></i>system_server</span>
+      <span class="lg"><i style="background:#f59e0b"></i>跨进程通道</span>
+      <span class="lg"><i style="background:#e05252"></i>App 进程</span>
+    </div>
+  </header>
+  <main>
+    <aside class="rail">
+      <div class="rail-head"><b>操作序列</b><span>点一步，看一层</span></div>
+      <div class="steps" id="steps"></div>
+    </aside>
+    <section class="stage">
+      <div class="stage-head">
+        <div class="left"><span class="pill" id="pos">第 1 / 6 步</span><span id="stageTitle">触摸 IC 检测电容变化</span></div>
+        <div class="hint">黄点 = 这次事件 · 所在层高亮</div>
+      </div>
+      <div class="canvas"><div class="stack" id="stack"></div></div>
+      <div class="params">
+        <div class="p"><div class="k">这一步落在</div><div class="v" id="pLayer">—</div></div>
+        <div class="p"><div class="k">输入</div><div class="v" id="pIn">—</div></div>
+        <div class="p"><div class="k">输出</div><div class="v" id="pOut">—</div></div>
+        <div class="p"><div class="k">进程</div><div class="v" id="pProc">—</div></div>
+      </div>
+      <div class="cap"><b>为什么值得看：</b><span id="cap">排查输入问题时，先判断“事件有没有到这一层”，再决定往上游还是下游查，比直接翻源码快一个数量级。</span></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const nodes = [
+  {name:'触摸屏 / 触摸 IC', io:'电容变化 → 中断', val:'ΔC = 2.1 pF', proc:'硬件', c:'#2563eb', tag:'硬件'},
+  {name:'内核 input 驱动', io:'中断 → input_event', val:'EV_ABS / ABS_MT_POSITION_X = 812', proc:'内核', c:'#2563eb', tag:'kernel'},
+  {name:'EventHub', io:'/dev/input/eventX → RawEvent', val:'device = /dev/input/event2', proc:'system_server', c:'#0f9d8a', tag:'inputflinger'},
+  {name:'InputReader', io:'RawEvent → NotifyMotionArgs', val:'ACTION_DOWN  x=812  y=430', proc:'system_server', c:'#0f9d8a', tag:'ReaderThread'},
+  {name:'InputDispatcher', io:'NotifyMotionArgs → 目标窗口', val:'target = Window{42 u0 com.demo}', proc:'system_server', c:'#0f9d8a', tag:'DispatcherThread'},
+  {name:'InputChannel', io:'socketpair → App 的 InputEventReceiver', val:'fd = 17  →  app', proc:'跨进程', c:'#f59e0b', tag:'socketpair'},
+  {name:'App / ViewRootImpl / View 树', io:'MotionEvent → dispatchTouchEvent → onClick', val:'DecorView → Button#ok', proc:'App 进程', c:'#e05252', tag:'app'}
+];
+const steps = [
+  {from:0,to:1,title:'触摸 IC 检测电容变化',in:'ΔC = 2.1 pF',out:'硬件中断',proc:'硬件',cap:'第一步不在操作系统里：触摸 IC 把电容变化判成一次按下，再拉中断线。'},
+  {from:1,to:2,title:'内核驱动写成 input_event',in:'硬件中断',out:'/dev/input/eventX',proc:'内核',cap:'驱动把坐标、压力、时间戳按 input_event 结构写进设备节点；这里是排查的第一站。'},
+  {from:2,to:3,title:'EventHub 读出原始事件',in:'/dev/input/eventX',out:'RawEvent',proc:'system_server',cap:'EventHub 负责打开节点、读事件，也负责热插拔发现。getevent 看到的就是这一层。'},
+  {from:3,to:4,title:'InputReader 翻译成 NotifyMotionArgs',in:'RawEvent',out:'NotifyMotionArgs',proc:'system_server',cap:'Reader 做坐标变换、多指合成、去抖，把“原始码”翻译成系统能理解的动作。'},
+  {from:4,to:5,title:'InputDispatcher 选目标窗口',in:'NotifyMotionArgs',out:'目标窗口 + InputChannel',proc:'system_server',cap:'Dispatcher 按焦点窗口和触摸区域选目标，并做超时检测；ANR 的一个来源就在这里。'},
+  {from:5,to:6,title:'InputChannel 送进 App 进程',in:'socketpair',out:'MotionEvent',proc:'App 进程',cap:'注意：这里不是 Binder，是一对 socket。事件跨过进程边界后，才进入 Java 世界。'}
+];
+
+const stepsEl = document.getElementById('steps');
+const stackEl = document.getElementById('stack');
+let active = 0;
+
+function build(){
+  nodes.forEach((n,i)=>{
+    const layer = document.createElement('div');
+    layer.className = 'layer';
+    layer.dataset.i = i;
+    layer.style.setProperty('--c', n.c);
+    layer.innerHTML =
+      `<div class="idx">${String(i+1).padStart(2,'0')}</div>
+       <div class="card">
+         <div><div class="name">${n.name}</div><div class="io">${n.io}</div></div>
+         <div class="val">${n.val}</div>
+         <span class="proc">${n.tag}</span>
+       </div>`;
+    stackEl.appendChild(layer);
+    if(i < nodes.length-1){
+      const line = document.createElement('div');
+      line.className = 'connector'; line.dataset.i = i;
+      line.innerHTML = '<span class="arrow"></span><span class="dot"></span>';
+      stackEl.appendChild(line);
+      if(i === 4){
+        const b = document.createElement('div');
+        b.className='boundary';
+        b.innerHTML='<b>进程边界</b> system_server → App · InputChannel 是 socketpair，不是 Binder';
+        stackEl.appendChild(b);
+      }
+    }
+  });
+
+  steps.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.type='button'; b.className='step'; b.dataset.i=i;
+    b.innerHTML=`<span class="n">${i+1}</span><span><span class="t">${s.title}</span><span class="d">${nodes[s.from].name} → ${nodes[s.to].name}</span></span>`;
+    b.onclick=()=>select(i);
+    stepsEl.appendChild(b);
+  });
+}
+
+function select(i){
+  active=i;
+  const s=steps[i];
+  document.querySelectorAll('.step').forEach(b=>b.classList.toggle('on', +b.dataset.i===i));
+  document.querySelectorAll('.layer').forEach(el=>{
+    const idx=+el.dataset.i;
+    el.classList.toggle('on', idx===s.from);
+    el.classList.toggle('recv', idx===s.to);
+    el.classList.toggle('dim', idx!==s.from && idx!==s.to);
+  });
+  document.querySelectorAll('.connector').forEach(el=>el.classList.toggle('hot', +el.dataset.i===i));
+  document.getElementById('pos').textContent=`第 ${i+1} / ${steps.length} 步`;
+  document.getElementById('stageTitle').textContent=s.title;
+  document.getElementById('pLayer').textContent=nodes[s.to].name;
+  document.getElementById('pIn').innerHTML='<code>'+s.in+'</code>';
+  document.getElementById('pOut').innerHTML='<code>'+s.out+'</code>';
+  document.getElementById('pProc').textContent=s.proc;
+  document.getElementById('cap').textContent=s.cap;
+}
+
+build(); select(0);
+</script>
+</body>
+</html>

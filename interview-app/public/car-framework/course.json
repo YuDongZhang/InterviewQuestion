@@ -3,7 +3,7 @@
     "title": "千里马 · 汽车（车机）Android Framework 体系课",
     "subtitle": "按网盘课程顺序整理 · 同名分集合并 · 每课讲透并落到车机场景",
     "headline": "从「会用 Android」到「能改车机系统」",
-    "intro": "整站 25 个阶段，来自「千里马」车机 Android 系统课程的九张目录截图，加上后续补充的七套配套资料，以及《Android 车载操作系统开发揭秘》全书。前九个阶段打地基：入门与开发环境、Binder 与跨进程、开机启动链、Input 输入子系统、WMS 窗口系统、分屏/PIP/自由窗口、车载多屏互动实战、Framework 底层与显示、手机车机互联投屏——前四个讲「系统怎么跑起来、事件怎么进来」，中间两个讲「画面怎么摆上去」，第七个是一条多屏互动项目线，第八个一路下沉到 HAL、SurfaceFlinger、VSYNC 与硬件合成，第九个横跨两台设备，把画面、声音、触摸在手机与车机之间搬来搬去。后六个阶段补上真正「上车」才需要的那部分：编译 AOSP 并把自研 App 预置进系统镜像、按车机场景重写 Launcher、用 USB 与 U 盘/外设通信并逐字节读 FAT32、在 QNX 与 Android 混合座舱里用 SOA/FDBus 做跨系统调用、用蓝牙 BLE 连车钥匙与胎压计、以及从 Surface 到 SurfaceFlinger 再到 VSYNC 与 Fence 的多屏显示链路。十五层连起来，就是一台车机从开机、到画面显示、到与手机和外设通信的完整路径。第十六个阶段回到最底层：Android 在座舱里从来不是单独运行的，它和 QNX 一起被装在同一颗芯片上，中间隔着一层 Hypervisor。这一层讲 QNX 微内核怎么用消息传递把驱动赶到用户态、Hypervisor 怎么用 stage-2 页表把一颗芯片切成两个互不可见的世界、两个系统又怎么靠 host-server 把服务列表互相打通。再往后的九个阶段，来自《Android 车载操作系统开发揭秘》全书 537 页的逐页转写：先讲整车 EEA 从分布式 ECU 走向中央集中式与 SOA，把线束从 5 公里压到 100 米的那笔账算清楚；再进 AAOS 本体——repo 构建与内核配置、init 三段式到 CarServiceHelperService 的启动链、车载音频的多可用区与焦点矩阵、Android 12 上基于 PSI 的 LMKD 查杀；然后下沉到图形：BufferQueue 三端状态机、BLASTBufferQueue 的反向释放链、Gralloc 四级架构、GraphicBuffer 跨进程共享、VSync 三件套与 EventThread；最后转向应用与通信：Car App Library 的模型/模板/主机三角与 5 个模板配额、Android Auto 与 AAOS 的分发双轨要求、FDBus 从节点到车云一体的四层服务发现。车机 Android 就是 AOSP + 汽车扩展（CarService / Vehicle HAL），这些基础机制与手机完全同源；每一课都额外给出「车机视角」，把机制对应到真实座舱场景。",
+    "intro": "整站 30 个阶段，来自「千里马」车机 Android 系统课程的九张目录截图，加上后续补充的七套配套资料，以及《Android 车载操作系统开发揭秘》全书。前九个阶段打地基：入门与开发环境、Binder 与跨进程、开机启动链、Input 输入子系统、WMS 窗口系统、分屏/PIP/自由窗口、车载多屏互动实战、Framework 底层与显示、手机车机互联投屏——前四个讲「系统怎么跑起来、事件怎么进来」，中间两个讲「画面怎么摆上去」，第七个是一条多屏互动项目线，第八个一路下沉到 HAL、SurfaceFlinger、VSYNC 与硬件合成，第九个横跨两台设备，把画面、声音、触摸在手机与车机之间搬来搬去。后六个阶段补上真正「上车」才需要的那部分：编译 AOSP 并把自研 App 预置进系统镜像、按车机场景重写 Launcher、用 USB 与 U 盘/外设通信并逐字节读 FAT32、在 QNX 与 Android 混合座舱里用 SOA/FDBus 做跨系统调用、用蓝牙 BLE 连车钥匙与胎压计、以及从 Surface 到 SurfaceFlinger 再到 VSYNC 与 Fence 的多屏显示链路。十五层连起来，就是一台车机从开机、到画面显示、到与手机和外设通信的完整路径。第十六个阶段回到最底层：Android 在座舱里从来不是单独运行的，它和 QNX 一起被装在同一颗芯片上，中间隔着一层 Hypervisor。这一层讲 QNX 微内核怎么用消息传递把驱动赶到用户态、Hypervisor 怎么用 stage-2 页表把一颗芯片切成两个互不可见的世界、两个系统又怎么靠 host-server 把服务列表互相打通。再往后的九个阶段，来自《Android 车载操作系统开发揭秘》全书 537 页的逐页转写：先讲整车 EEA 从分布式 ECU 走向中央集中式与 SOA，把线束从 5 公里压到 100 米的那笔账算清楚；再进 AAOS 本体——repo 构建与内核配置、init 三段式到 CarServiceHelperService 的启动链、车载音频的多可用区与焦点矩阵、Android 12 上基于 PSI 的 LMKD 查杀；然后下沉到图形：BufferQueue 三端状态机、BLASTBufferQueue 的反向释放链、Gralloc 四级架构、GraphicBuffer 跨进程共享、VSync 三件套与 EventThread；最后转向应用与通信：Car App Library 的模型/模板/主机三角与 5 个模板配额、Android Auto 与 AAOS 的分发双轨要求、FDBus 从节点到车云一体的四层服务发现。最后五个阶段转向量产落地：性能与稳定性专项怎么把启动、帧率、内存与功耗量化治理，CAN/LIN/车载以太网与 UDS 诊断怎么从总线信号走到整车服务，OTA 与升级安全怎么保证刷写可回退、可验证、不被降级攻击，座舱感知把 Camera、DVR、AVM 与 HUD 串成一条采集与显示链，平台适配与量产合规收口到不同芯片平台的移植、认证与产线要求。车机 Android 就是 AOSP + 汽车扩展（CarService / Vehicle HAL），这些基础机制与手机完全同源；每一课都额外给出「车机视角」，把机制对应到真实座舱场景。",
     "note": "课程标题按原目录（截图与配套资料文档）抄录并按顺序编号；标题相同、分多讲的内容已合并为一课，并在每课标注「原第 X 讲」；原目录完整清单保留在「原目录与合并对照」页。少量截图字迹模糊的条目按 Android 术语语境做了规范化还原。阶段 16（QNX 与一芯双系统）的条目是本专题的知识点清单：资料只覆盖到「QNX 是仪表 OS」「Hypervisor 让一个 SOC 上出现两个节点」这一层，QNX 微内核 API、shell 命令与 Hypervisor 原理资料中并未展开，已依据 QNX Neutrino / QNX Hypervisor 官方文档与 ARMv8 虚拟化架构补充编写，条目前缀 [资料] / [QNX] / [Hypervisor] / [行业] 标明每条的真实来源。",
     "sourceNote": "内容为依据课程目录重新编写的教学讲解，不是视频逐字稿；源码路径与机制以 AOSP 主干为参照，不同 Android 版本细节会有差异。",
     "stats": {
@@ -18233,10 +18233,10 @@
           ],
           "level": "入门",
           "minutes": 14,
-          "hook": "你手指按下的那一瞬间，发生的物理事实只有一个：屏幕某处的电容变了。但你看到的却是「按钮被点击了」——中间隔着五道转译，每一道都可能出问题。",
+          "hook": "你手指按下的那一瞬间，发生的物理事实只有一个：屏幕某处的电容变了。但你看到的却是「按钮被点击了」——中间隔着六次转译，每一道都可能出问题。",
           "scene": "车机屏幕上「空调温度 +」按钮偶尔要点两下才生效。你第一反应是改 onClick，改完毫无变化。因为事件可能压根没到 View：要么驱动没上报，要么 InputReader 把坐标映射到了别处，要么 InputDispatcher 把事件给了另一个窗口。不知道链路，就只能靠猜。",
           "analogy": "一次触摸像一封跨国外交电报：传感器写的是原始码（input_event），翻译官（InputReader）把它译成本国语言（MotionEvent），邮局（InputDispatcher）按地址投递到某个窗口，收件人（ViewRootImpl）拆封，最后才轮到具体科室（View）处理。任何一环出错，你都会以为是收件人没看信。",
-          "goal": "能画出 Input 的五层链路图，并说出每一层的输入与输出分别是什么；能用一条命令验证每一层是否正常工作；遇到「点了没反应」知道该从哪一端开始查。",
+          "goal": "能画出 Input 的七层链路图，并说出每一层的输入与输出分别是什么；能用一条命令验证每一层是否正常工作；遇到「点了没反应」知道该从哪一端开始查。",
           "terms": [
             {
               "k": "input_event",
@@ -18260,7 +18260,7 @@
             }
           ],
           "points": [
-            "完整五层，从上往下：内核 /dev/input/eventX 上报 input_event → EventHub 读取并做设备发现（热插拔也归它管）→ InputReader 把原始事件映射成 KeyEvent/MotionEvent（涉及坐标变换、多指、去抖）→ InputDispatcher 按焦点与窗口区域选目标并投递 → InputChannel 送进 App 进程 → ViewRootImpl 收到后通过 DecorView 向 View 树分发。每一层的输入输出格式都不同，这是排查时定位层次的基础。",
+            "完整七层，从上往下：触摸屏 / 触摸 IC 把电容变化判成一次按下 → 内核 input 驱动把坐标、压力、时间戳写成 input_event 塞进 /dev/input/eventX → EventHub 读取并做设备发现（热插拔也归它管）→ InputReader 把原始事件映射成 KeyEvent/MotionEvent（涉及坐标变换、多指、去抖）→ InputDispatcher 按焦点与窗口区域选目标并投递 → InputChannel 通过一对 socket 送进 App 进程 → ViewRootImpl 收到后通过 DecorView 向 View 树分发。每一层的输入输出格式都不同，这是排查时定位层次的基础。",
             "两条线程，不是一条：InputReaderThread 只负责「读与加工」，InputDispatcherThread 只负责「选目标与投递」。两者通过 Queue 里的 NotifyMotionArgs / NotifyKeyArgs 解耦。这个设计的意义在于：加工慢不会直接卡住投递，但如果 dispatcher 的队列堆积，表现就是「滑动不跟手」——那时该看的是投递队列长度，而不是 Reader。",
             "关键分界线在进程边界：InputReader 与 InputDispatcher 都跑在 system_server 进程内的 native 层（inputflinger），事件跨过 InputChannel 之后才进入应用的 Java 世界。所以「是不是系统的问题」这句话有明确判据——看 dumpsys input 里有没有投递记录，有就是 App 侧，没有就往上游查。",
             "排查第一原则是定位层次，而不是定位代码：先 getevent 看有没有原始事件（没有 → 驱动/设备节点问题），再看 dumpsys input 的 Dispatcher 段有没有待处理事件（没有 → Reader 到 Dispatcher 之间），最后看 App 有没有收到 MotionEvent。三步下去，问题区域立刻缩小一个数量级，比直接读源码快得多。",
@@ -18268,15 +18268,15 @@
           ],
           "steps": [
             {
-              "t": "内核驱动上报 input_event",
-              "d": "触摸 IC 检测到电容变化，驱动把坐标、压力、时间戳写成 input_event 塞进 /dev/input/eventX。"
+              "t": "触摸 IC 判成按下，驱动写成 input_event",
+              "d": "电容变化超过阈值，触摸 IC 拉中断；内核驱动把坐标、压力、时间戳写成 input_event 塞进 /dev/input/eventX。"
             },
             {
-              "t": "EventHub 从 /dev/input 读取",
+              "t": "EventHub 从 /dev/input 读出 RawEvent",
               "d": "EventHub 打开设备节点、读取原始事件，并负责设备热插拔的发现与移除。"
             },
             {
-              "t": "InputReader 映射为 NotifyArgs",
+              "t": "InputReader 翻译成 NotifyMotionArgs",
               "d": "把原始码翻译成 KeyEvent/MotionEvent 语义，做坐标变换、多指合成、去抖。"
             },
             {
@@ -18284,18 +18284,18 @@
               "d": "按焦点窗口与触摸区域决定事件给谁，并负责超时检测（超时就是 ANR 的来源之一）。"
             },
             {
-              "t": "InputChannel 送进 App",
-              "d": "通过一对 socket 把事件跨进程送到应用侧，App 的 InputEventReceiver 收下。"
+              "t": "InputChannel 跨进程送进 App",
+              "d": "通过一对 socket 把事件送到应用侧，App 的 InputEventReceiver 收下。注意这里不是 Binder。"
             },
             {
-              "t": "ViewRootImpl 到 View 树分发",
-              "d": "ViewRootImpl 收到后交给 DecorView，再沿 View 树 dispatchTouchEvent 逐层下传。"
+              "t": "ViewRootImpl 分发到 View 树",
+              "d": "ViewRootImpl 收到后交给 DecorView，再沿 View 树 dispatchTouchEvent 逐层下传，最后到 onClick。"
             }
           ],
           "code": {
-            "title": "五层链路，每层一条验证命令",
+            "title": "七层链路，分层验证命令",
             "body": "# 第 1 层：内核有没有上报（最底层，先看这个）\nadb shell getevent -lt\nadb shell cat /proc/bus/input/devices          # 认清哪个 eventX 对应哪个物理设备\n\n# 第 2 层：EventHub 读到的设备表与能力\nadb shell dumpsys input | head -40            # Device 段：轴、范围、分辨率\n\n# 第 3 层：InputReader 加工后的结果（坐标是否合理、多指是否正确）\nadb shell dumpsys input | grep -A20 \"Reader\"\n\n# 第 4 层：InputDispatcher 的焦点与待处理队列（超时/丢事件看这里）\nadb shell dumpsys input | grep -A15 \"FocusedWindow\"\nadb shell dumpsys input | grep -iE \"PendingEvent|InboundQueue|OutboundQueue\"\n\n# 第 5 层：App 侧有没有收到（应用内埋点最可靠）\n# @Override public boolean dispatchTouchEvent(MotionEvent ev) {\n#     Log.d(\"TOUCH\", ev.getActionMasked() + \" \" + ev.getX() + \",\" + ev.getY());\n#     return super.dispatchTouchEvent(ev);\n# }\n\n# 顺带看一眼输入设备的中断与丢包（驱动层问题的信号）\nadb shell cat /proc/interrupts | grep -i touch",
-            "note": "这五条不要一起跑，按顺序一条条排除。能定位到「哪一层开始断了」，就已经解决了一半问题——剩下的一半是读那一层的代码。"
+            "note": "这些命令不要一起跑，按顺序一条条排除。能定位到「哪一层开始断了」，就已经解决了一半问题——剩下的一半是读那一层的代码。"
           },
           "car": "车机上常见的一类「点了没反应」根本不在 App 层：面板按键经 MCU 上报，再由 CarInputService 转成 KeyEvent 注入，中间任何一环（CAN 信号丢失、映射表没配、注入权限不足）都会表现为「App 没收到」。所以车机排查要在这条标准链路前面再加一段：先确认物理输入有没有被车控侧接收到。",
           "pitfalls": [
@@ -18336,69 +18336,71 @@
               "w": "原始事件已到，说明上游正常，故障在中间这一段。"
             }
           ],
-          "task": "画出五层链路图，在每一层旁边写一条你实际跑过的验证命令，并用一句话说明「这一层的输出长什么样」。然后拿一个真实的手势（比如双指缩放），在 getevent 与 App 埋点两处各抓一份数据，对比同一个动作在两端看到的时间差与坐标差——这张图会成为你后面所有排查的地图。",
+          "task": "画出七层链路图，在每一层旁边写一条你实际跑过的验证命令，并用一句话说明「这一层的输出长什么样」。然后拿一个真实的手势（比如双指缩放），在 getevent 与 App 埋点两处各抓一份数据，对比同一个动作在两端看到的时间差与坐标差——这张图会成为你后面所有排查的地图。",
           "recap": [
-            "五层链路：input_event → EventHub → InputReader → InputDispatcher → InputChannel → ViewRootImpl → View 树。",
+            "七层链路：input_event → EventHub → InputReader → InputDispatcher → InputChannel → ViewRootImpl → View 树。",
             "Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦，都在 system_server 的 native 层。",
             "排查顺序永远是自底向上：getevent → dumpsys input → App 埋点，先把层次定位出来再读代码。"
           ],
           "diagram": {
             "kind": "seq",
-            "title": "一次触摸要走过六层：谁把坐标交给谁",
+            "title": "一次触摸走过七层：六次转译，谁把坐标交给谁",
             "steps": [
               {
-                "label": "内核驱动上报 input_event",
-                "detail": "触摸 IC 检测到电容变化，驱动把坐标、压力、时间戳写成 input_event 塞进 /dev/input/eventX。",
+                "label": "触摸 IC 判成按下，拉中断",
+                "detail": "电容变化超过阈值，触摸 IC 把物理变化判成一次按下，通知内核。",
                 "from": 0,
                 "to": 1
               },
               {
-                "label": "EventHub 从 /dev/input 读取",
-                "detail": "EventHub 打开设备节点、读取原始事件，并负责设备热插拔的发现与移除。",
+                "label": "驱动写成 input_event",
+                "detail": "内核 input 驱动把坐标、压力、时间戳写进 /dev/input/eventX。",
                 "from": 1,
                 "to": 2
               },
               {
-                "label": "InputReader 映射为 NotifyArgs",
-                "detail": "把原始码翻译成 KeyEvent/MotionEvent 语义，做坐标变换、多指合成、去抖。",
+                "label": "EventHub 读出 RawEvent",
+                "detail": "EventHub 打开设备节点、读取原始事件，也负责热插拔发现。",
                 "from": 2,
                 "to": 3
               },
               {
+                "label": "InputReader 翻成 NotifyMotionArgs",
+                "detail": "做坐标变换、多指合成、去抖，把原始码翻译成系统语义。",
+                "from": 3,
+                "to": 4
+              },
+              {
                 "label": "InputDispatcher 选目标窗口",
-                "detail": "按焦点窗口与触摸区域决定事件给谁，并负责超时检测（超时就是 ANR 的来源之一）。",
-                "from": 3,
-                "to": 3
-              },
-              {
-                "label": "InputChannel 送进 App",
-                "detail": "通过一对 socket 把事件跨进程送到应用侧，App 的 InputEventReceiver 收下。",
-                "from": 3,
-                "to": 4
-              },
-              {
-                "label": "ViewRootImpl 到 View 树分发",
-                "detail": "ViewRootImpl 收到后交给 DecorView，再沿 View 树 dispatchTouchEvent 逐层下传。",
+                "detail": "按焦点窗口与触摸区域选择目标，并做超时检测。",
                 "from": 4,
-                "to": 4
+                "to": 5
+              },
+              {
+                "label": "InputChannel 送进 App，View 树分发",
+                "detail": "socketpair 跨进程送出 MotionEvent，ViewRootImpl 再逐层分发到 onClick。",
+                "from": 5,
+                "to": 6
               }
             ],
             "actors": [
-              "内核 driver",
+              "触摸屏 / IC",
+              "内核 input 驱动",
               "EventHub",
               "InputReader",
               "InputDispatcher",
+              "InputChannel",
               "App / View 树"
             ]
           },
           "deep": [
             {
               "h": "一句话模型",
-              "p": "这一课只解决一件事：一次触摸要走过哪些层。\n\n一句话记住：完整五层，从上往下：内核 /dev/input/eventX 上报 input_event → EventHub 读取并做设备发现（热插拔也归它管）→ InputReader 把原始事件映射成 KeyEvent/MotionEvent（涉及坐标变换、多指…\n\n合上笔记自测：内核驱动上报 input_event 之后系统里多了什么？InputDispatcher 选… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+              "p": "这一课只解决一件事：一次触摸要走过哪些层。\n\n一句话记住：完整七层，从上往下：触摸屏 / IC 判成按下 → 内核 /dev/input/eventX 上报 input_event → EventHub 读取并做设备发现（热插拔也归它管）→ InputReader 把原始事件映射成 KeyEvent/MotionEvent（涉及坐标变换、多指…\n\n合上笔记自测：内核驱动上报 input_event 之后系统里多了什么？InputDispatcher 选… 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
             },
             {
               "h": "这一课在链路里的位置",
-              "p": "往上接这一阶段的开头，往下交「课表与学习路径」。\n\n真实场景：你手指按下的那一瞬间，发生的物理事实只有一个：屏幕某处的电容变了。但你看到的却是「按钮被点击了」——中间隔着五道转译，每一道都可能出问题。",
+              "p": "往上接这一阶段的开头，往下交「课表与学习路径」。\n\n真实场景：你手指按下的那一瞬间，发生的物理事实只有一个：屏幕某处的电容变了。但你看到的却是「按钮被点击了」——中间隔着六次转译，每一道都可能出问题。",
               "nest": {
                 "kind": "tree",
                 "title": "这一课的结构：三段 · 6 步",
@@ -18425,19 +18427,19 @@
                   },
                   {
                     "id": "st0",
-                    "label": "1. 内核驱动上报 input_event",
+                    "label": "1. 触摸 IC 判成按下，驱动写成 input_event",
                     "parent": "g0",
                     "note": "触摸 IC 检测到电容变化，驱动把坐标…"
                   },
                   {
                     "id": "st1",
-                    "label": "2. EventHub 从 /dev/input 读取",
+                    "label": "2. EventHub 读出 RawEvent",
                     "parent": "g0",
                     "note": "EventHub 打开设备节点…"
                   },
                   {
                     "id": "st2",
-                    "label": "3. InputReader 映射为 NotifyArgs",
+                    "label": "3. InputReader 翻译成 NotifyMotionArgs",
                     "parent": "g1",
                     "note": "把原始码翻译成 KeyEvent/Moti…"
                   },
@@ -18449,13 +18451,13 @@
                   },
                   {
                     "id": "st4",
-                    "label": "5. InputChannel 送进 App",
+                    "label": "5. InputChannel 跨进程送进 App",
                     "parent": "g2",
                     "note": "通过一对 socket 把事件跨进程送到应…"
                   },
                   {
                     "id": "st5",
-                    "label": "6. ViewRootImpl 到 View 树分发",
+                    "label": "6. ViewRootImpl 分发到 View 树",
                     "parent": "g2",
                     "note": "ViewRootImpl 收到后交给 De…"
                   }
@@ -18464,11 +18466,11 @@
             },
             {
               "h": "按顺序拆开：每一步为什么必须在这里",
-              "p": "**第 1 步 · 内核驱动上报 input_event**\n触摸 IC 检测到电容变化，驱动把坐标、压力、时间戳写成 input_event 塞进 /dev/input/eventX。\n为什么放在这个位置：至少验两种状态：正常路径一次、异常或关闭一次，只测顺利路径等于没测。\n这一步做错的典型后果：没验就交付，问题留到联调或上车才暴露。\n\n**第 2 步 · EventHub 从 /dev/input 读取**\nEventHub 打开设备节点、读取原始事件，并负责设备热插拔的发现与移除。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 3 步 · InputReader 映射为 NotifyArgs**\n把原始码翻译成 KeyEvent/MotionEvent 语义，做坐标变换、多指合成、去抖。\n为什么放在这个位置：判断依据必须写清（哪个字段、什么阈值、优先级谁高），否则同一现象两个人会得出两个结论。\n这一步做错的典型后果：默认分支没定义，未命中任何规则时行为随机。\n\n**第 4 步 · InputDispatcher 选目标窗口**\n按焦点窗口与触摸区域决定事件给谁，并负责超时检测（超时就是 ANR 的来源之一）。\n为什么放在这个位置：这一步的结论会被下游当既成事实使用，所以宁可在这里多花时间把判据说全。\n这一步做错的典型后果：选错分支，后面每一步都在正确答案的反面执行。\n\n**第 5 步 · InputChannel 送进 App**\n通过一对 socket 把事件跨进程送到应用侧，App 的 InputEventReceiver 收下。\n为什么放在这个位置：这是「落到系统里」的动作：写进去的东西才是后面 dump 得到的，写在错的层级等于没写。\n这一步做错的典型后果：写在了默认值上，覆盖不到实际路径，只有新装设备才对。\n\n**第 6 步 · ViewRootImpl 到 View 树分发**\nViewRootImpl 收到后交给 DecorView，再沿 View 树 dispatchTouchEvent 逐层下传。\n为什么放在这个位置：写之前先想清楚写到哪一层：默认值、单例、每实例、每用户，改错层级表现是「有时生效有时不生效」。\n这一步做错的典型后果：写了一半的状态被下游读到，行为介于新旧之间。"
+              "p": "**第 1 步 · 触摸 IC 判成按下，驱动写成 input_event**\n触摸 IC 检测到电容变化，驱动把坐标、压力、时间戳写成 input_event 塞进 /dev/input/eventX。\n为什么放在这个位置：至少验两种状态：正常路径一次、异常或关闭一次，只测顺利路径等于没测。\n这一步做错的典型后果：没验就交付，问题留到联调或上车才暴露。\n\n**第 2 步 · EventHub 从 /dev/input 读取**\nEventHub 打开设备节点、读取原始事件，并负责设备热插拔的发现与移除。\n为什么放在这个位置：读的时候只读你要判的那几列，长输出里从头读会淹掉真正的异常。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 3 步 · InputReader 映射为 NotifyArgs**\n把原始码翻译成 KeyEvent/MotionEvent 语义，做坐标变换、多指合成、去抖。\n为什么放在这个位置：判断依据必须写清（哪个字段、什么阈值、优先级谁高），否则同一现象两个人会得出两个结论。\n这一步做错的典型后果：默认分支没定义，未命中任何规则时行为随机。\n\n**第 4 步 · InputDispatcher 选目标窗口**\n按焦点窗口与触摸区域决定事件给谁，并负责超时检测（超时就是 ANR 的来源之一）。\n为什么放在这个位置：这一步的结论会被下游当既成事实使用，所以宁可在这里多花时间把判据说全。\n这一步做错的典型后果：选错分支，后面每一步都在正确答案的反面执行。\n\n**第 5 步 · InputChannel 送进 App**\n通过一对 socket 把事件跨进程送到应用侧，App 的 InputEventReceiver 收下。\n为什么放在这个位置：这是「落到系统里」的动作：写进去的东西才是后面 dump 得到的，写在错的层级等于没写。\n这一步做错的典型后果：写在了默认值上，覆盖不到实际路径，只有新装设备才对。\n\n**第 6 步 · ViewRootImpl 到 View 树分发**\nViewRootImpl 收到后交给 DecorView，再沿 View 树 dispatchTouchEvent 逐层下传。\n为什么放在这个位置：写之前先想清楚写到哪一层：默认值、单例、每实例、每用户，改错层级表现是「有时生效有时不生效」。\n这一步做错的典型后果：写了一半的状态被下游读到，行为介于新旧之间。"
             },
             {
               "h": "代码怎么读",
-              "p": "这一段是「五层链路，每层一条验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第 1 层：内核有没有上报（最底层，先看这个）\nadb shell getevent -lt\nadb shell cat /proc/bus/input/devices          # 认清哪个 eventX 对应哪个物理设备\n\n# 第 2 层：EventHub 读到的设备表与能力\nadb shell dumpsys input | head -40            # Device 段：轴、范围、分辨率\n\n# 第 3 层：InputReader 加工后的结果（坐标是否合理、多指是否正确）\n```\n\n原书对这一段的提醒：这五条不要一起跑，按顺序一条条排除。能定位到「哪一层开始断了」，就已经解决了一半问题——剩下的一半是读那一层的代码。"
+              "p": "这一段是「七层链路，每层一条验证命令」，不用逐行背（完整版本见下方第 8 节「代码 / 命令」）：\n\n```text\n# 第 1 层：内核有没有上报（最底层，先看这个）\nadb shell getevent -lt\nadb shell cat /proc/bus/input/devices          # 认清哪个 eventX 对应哪个物理设备\n\n# 第 2 层：EventHub 读到的设备表与能力\nadb shell dumpsys input | head -40            # Device 段：轴、范围、分辨率\n\n# 第 3 层：InputReader 加工后的结果（坐标是否合理、多指是否正确）\n```\n\n原书对这一段的提醒：这些命令不要一起跑，按顺序一条条排除。能定位到「哪一层开始断了」，就已经解决了一半问题——剩下的一半是读那一层的代码。"
             },
             {
               "h": "压成一张对照表",
@@ -18476,11 +18478,11 @@
             },
             {
               "h": "踩坑与验证",
-              "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 一上来就怀疑 App 的 onClick，跳过了内核与 native 层的验证，改了也白改。 | 关键分界线在进程边界：InputReader 与 InputDispatcher 都跑在 system_server 进程内的 native 层（inpu… | Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦… |\n| 以为触摸事件由 Activity 直接接收，忽略 Window 与 InputChannel 这一层。 | 关键分界线在进程边界：InputReader 与 InputDispatcher 都跑在 system_server 进程内的 native 层（inpu… | 五层链路：input_event → EventHub → InputReader → InputDispatcher → Inp… |\n| 把 Reader 与 Dispatcher 当成一条线程，看到「滑动卡」就去查 Reader，方向就错了。 | 两条线程，不是一条：InputReaderThread 只负责「读与加工」，InputDispatcherThread 只负责「选目标与投递」… | Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦… |\n| 只看 dumpsys 的 Device 段，不看 Dispatcher 的待处理队列，漏掉投递侧堆积。 | 排查第一原则是定位层次，而不是定位代码：先 getevent 看有没有原始事件（没有 → 驱动/设备节点问题）… | Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦… |\n\n动手验证：画出五层链路图，在每一层旁边写一条你实际跑过的验证命令，并用一句话说明「这一层的输出长什么样」。然后拿一个真实的手势（比如双指缩放），在 getevent 与 App 埋点两处各抓一份数据，对比同一个动作在两端看到的时间差与坐标差——这张图会成为你后面所有排查的地图。"
+              "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 一上来就怀疑 App 的 onClick，跳过了内核与 native 层的验证，改了也白改。 | 关键分界线在进程边界：InputReader 与 InputDispatcher 都跑在 system_server 进程内的 native 层（inpu… | Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦… |\n| 以为触摸事件由 Activity 直接接收，忽略 Window 与 InputChannel 这一层。 | 关键分界线在进程边界：InputReader 与 InputDispatcher 都跑在 system_server 进程内的 native 层（inpu… | 七层链路：input_event → EventHub → InputReader → InputDispatcher → Inp… |\n| 把 Reader 与 Dispatcher 当成一条线程，看到「滑动卡」就去查 Reader，方向就错了。 | 两条线程，不是一条：InputReaderThread 只负责「读与加工」，InputDispatcherThread 只负责「选目标与投递」… | Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦… |\n| 只看 dumpsys 的 Device 段，不看 Dispatcher 的待处理队列，漏掉投递侧堆积。 | 排查第一原则是定位层次，而不是定位代码：先 getevent 看有没有原始事件（没有 → 驱动/设备节点问题）… | Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦… |\n\n动手验证：画出七层链路图，在每一层旁边写一条你实际跑过的验证命令，并用一句话说明「这一层的输出长什么样」。然后拿一个真实的手势（比如双指缩放），在 getevent 与 App 埋点两处各抓一份数据，对比同一个动作在两端看到的时间差与坐标差——这张图会成为你后面所有排查的地图。"
             },
             {
               "h": "一句话带走",
-              "p": "1. 五层链路：input_event → EventHub → InputReader → InputDispatcher → InputChannel → ViewRootImpl → View 树。\n\n2. Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦，都在 system_server 的 native 层。\n\n3. 排查顺序永远是自底向上：getevent → dumpsys input → App 埋点，先把层次定位出来再读代码。"
+              "p": "1. 七层链路：input_event → EventHub → InputReader → InputDispatcher → InputChannel → ViewRootImpl → View 树。\n\n2. Reader 管加工、Dispatcher 管投递，两条线程靠 NotifyArgs 队列解耦，都在 system_server 的 native 层。\n\n3. 排查顺序永远是自底向上：getevent → dumpsys input → App 埋点，先把层次定位出来再读代码。"
             }
           ],
           "source": {
@@ -18507,12 +18509,12 @@
             "goal": "能画出 Input 的五层链路图，并说出每一层的输入与输出分别是什么；能用一条命令验证每一层是否正常工作；遇到「点了没反应」知道该从哪一端开始查。"
           },
           "flow": [
-            "内核驱动上报 input_event",
-            "EventHub 从 /dev/input 读取",
-            "InputReader 映射为 NotifyArgs",
+            "触摸 IC 判成按下，驱动写成 input_event",
+            "EventHub 从 /dev/input 读出 RawEvent",
+            "InputReader 翻译成 NotifyMotionArgs",
             "InputDispatcher 选目标窗口",
-            "InputChannel 送进 App",
-            "ViewRootImpl 到 View 树分发"
+            "InputChannel 跨进程送进 App",
+            "ViewRootImpl 分发到 View 树"
           ],
           "cls": {
             "procs": [

@@ -132,7 +132,7 @@
         '<p class="lede">' + esc(meta.subtitle) + '</p>' +
         '<div class="hero-note"><strong>这是什么：</strong>' + esc(meta.intro) +
           '<br><strong>关于「汽车」：</strong>原目录名多为「Android 手机大厂…」「高级架构师系列」，是 AOSP 通用基础专题；车机 Framework 正是建立在这套机制之上，CarService / Vehicle HAL 属于上层扩展。因此本教程保留原课程顺序，并给每一课补上「车机视角」，告诉你它在真实座舱里对应什么。' +
-          '<br><strong>本次范围：</strong>共 ' + st.stages + ' 个阶段、' + st.lessons + ' 课、' + st.rawSessions + ' 个条目。前 9 个阶段是 AOSP 通用机制与项目线；10~15 阶段补上编译预置、Car Launcher、USB、SOA、蓝牙 BLE、多屏显示；第 16 阶段补上 QNX 与一芯双系统这套底座。17~25 阶段是《Android 车载操作系统开发揭秘》的补充线：EEA 与车载 OS 版图、AAOS 构建与内核、启动链与 CarService、车载音频与多音区、LMKD 查杀、图形缓冲与 VSync、Car App Library 应用开发、FDBus 分层服务发现、AAOS 通知与分发测试。阶段 16 的条目为专题知识点整理（QNX 微内核与 Hypervisor 部分资料未覆盖，依官方文档补充），条目前缀标注了来源。后续新增资料只需再加一个阶段数据文件，页面会自动扩展。' +
+          '<br><strong>本次范围：</strong>共 ' + st.stages + ' 个阶段、' + st.lessons + ' 课、' + st.rawSessions + ' 个条目。前 9 个阶段是 AOSP 通用机制与项目线；10~15 阶段补上编译预置、Car Launcher、USB、SOA、蓝牙 BLE、多屏显示；第 16 阶段补上 QNX 与一芯双系统这套底座。17~25 阶段是《Android 车载操作系统开发揭秘》的补充线：EEA 与车载 OS 版图、AAOS 构建与内核、启动链与 CarService、车载音频与多音区、LMKD 查杀、图形缓冲与 VSync、Car App Library 应用开发、FDBus 分层服务发现、AAOS 通知与分发测试。26~30 阶段补上量产落地那一段：性能与稳定性专项、CAN/LIN/以太网与诊断、OTA 与升级安全、座舱感知（Camera / DVR / AVM / HUD）、平台适配与量产合规。阶段 16 的条目为专题知识点整理（QNX 微内核与 Hypervisor 部分资料未覆盖，依官方文档补充），条目前缀标注了来源。后续新增资料只需再加一个阶段数据文件，页面会自动扩展。' +
         '</div>' +
         '<div class="stat-grid">' +
           '<div class="stat"><b>' + st.stages + '</b><span>阶段</span></div>' +
@@ -1095,6 +1095,13 @@
 
   // 其余章节的流程动画入口（lab/flow.html，从图解步骤自动生成，424 课）
   function flowHtml(id) {
+    if (id === 's4-01') {
+      return '<div class="anim-card touch">' +
+        '<iframe src="lab/touch.html?embed=1&amp;id=s4-01" loading="lazy" title="s4-01 触摸七层链路"></iframe>' +
+        '<div class="anim-cap"><span>七层、六次转译：黄点从触摸 IC 逐层落到 App；每一步都显示“这一层输入什么、输出什么、在哪个进程”。</span>' +
+        '<span class="anim-links"><a href="lab/touch.html?id=s4-01" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
+        '</div>';
+    }
     return '<div class="anim-card">' +
       '<iframe src="lab/flow.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 流程动画"></iframe>' +
       '<div class="anim-cap"><span>消息一颗一颗飞过去：黄点是这次调用，起点是发起方、终点是接收方；参数 / 类 / 方法随步骤变</span>' +
@@ -1237,7 +1244,7 @@
         return '<div class="point"><span class="pn">' + (i + 1) + '</span><p>' + esc(p) + '</p></div>';
       }).join('') + '</div>');
 
-    if (l.diagram) html += nfHtml(l);
+    if (l.diagram && l.id !== 's4-01') html += nfHtml(l);
     if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
     else if (l.diagram && l.diagram.kind === 'seq') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
     else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
