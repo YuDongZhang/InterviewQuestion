@@ -428,6 +428,10 @@ const OVERRIDES = {
   's29-10': { procs: ['hal', 'mediaserver', 'app'], klass: ['CameraService', 'MediaCodec', 'CameraDeviceClient'] },
   's30-06': { procs: ['system_server', 'hal'], klass: ['CarService', 'VehicleHal', 'CarPropertyService'] },
   's30-08': { procs: ['build_host', 'device_bootloader', 'system_server'], klass: ['Soong', 'PackageManagerService', 'BootControl'] },
+  's30-09': { procs: ['system_server', 'hal', 'ecu'], klass: ['CarService', 'VehicleHal', 'ActivityManagerService'] },
+  's16-19': { procs: ['qnx', 'hypervisor', 'system_server'], klass: ['procnto', 'CarService', 'VehicleHal'] },
+  's24-13': { procs: ['app', 'system_server', 'traced'], klass: ['CarService', 'CarPropertyService', 'ActivityManagerService'] },
+  's20-15': { procs: ['mediaserver', 'hal', 'kernel'], klass: ['AudioFlinger', 'AudioPolicyService', 'AudioRecord'] },
 };
 
 const lessonText = (l) => [

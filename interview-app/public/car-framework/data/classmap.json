@@ -12750,6 +12750,42 @@
     ],
     "guessed": false
   },
+  "s16-19": {
+    "procs": [
+      {
+        "k": "qnx",
+        "n": "QNX 侧进程",
+        "r": "QNX 用户态进程：procnto 微内核 + 各服务进程，消息传递通信"
+      },
+      {
+        "k": "hypervisor",
+        "n": "Hypervisor 层",
+        "r": "虚拟化层：把一颗 SoC 切成互不可见的两个世界（qvm 等）"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "procnto",
+        "p": "qnx",
+        "r": "QNX 微内核与进程管理器合一的可执行（整个系统的根）"
+      },
+      {
+        "n": "CarService",
+        "p": "system_server",
+        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+      },
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      }
+    ]
+  },
   "s17-01": {
     "procs": [
       {
@@ -14499,6 +14535,42 @@
     "guessed": false
   },
   "s20-14": {
+    "procs": [
+      {
+        "k": "mediaserver",
+        "n": "mediaserver / audioserver",
+        "r": "音视频 native 进程：AudioFlinger、AudioPolicy、编解码服务在这"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "kernel",
+        "n": "内核",
+        "r": "内核层：Binder 驱动、Gralloc/HWC 驱动、PSI 指标都在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "AudioFlinger",
+        "p": "mediaserver",
+        "r": "音频混音与输出：所有音轨最后在这里混"
+      },
+      {
+        "n": "AudioPolicyService",
+        "p": "mediaserver",
+        "r": "音频路由策略：声音该走哪条通路"
+      },
+      {
+        "n": "AudioRecord",
+        "p": "app",
+        "r": "录音入口（投屏时采集声音就用它）"
+      }
+    ]
+  },
+  "s20-15": {
     "procs": [
       {
         "k": "mediaserver",
@@ -16390,6 +16462,42 @@
         "k": "system_server",
         "n": "system_server",
         "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CarService",
+        "p": "system_server",
+        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+      },
+      {
+        "n": "CarPropertyService",
+        "p": "system_server",
+        "r": "车辆属性读写（车速、挡位、车门），往下经 VehicleHal 到车"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
+      }
+    ]
+  },
+  "s24-13": {
+    "procs": [
+      {
+        "k": "app",
+        "n": "app 进程",
+        "r": "普通应用进程：一个 App 一个进程，自己的 View / Surface 在自己这边建"
+      },
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "traced",
+        "n": "traced / perfetto",
+        "r": "系统追踪守护进程：Perfetto 与 heapprofd 的数据源在这里汇总"
       }
     ],
     "klass": [
@@ -18654,6 +18762,42 @@
         "n": "BootControl",
         "p": "hal",
         "r": "bootloader 控制 HAL：查询槽位、设置活动槽、标记启动成功"
+      }
+    ]
+  },
+  "s30-09": {
+    "procs": [
+      {
+        "k": "system_server",
+        "n": "system_server",
+        "r": "系统服务主进程：WMS / AMS / PMS 等 Java 层服务都跑在这里"
+      },
+      {
+        "k": "hal",
+        "n": "vendor HAL 进程 / 服务",
+        "r": "厂商侧 HAL：passthrough 或 binderized 服务，硬件能力都从这上来"
+      },
+      {
+        "k": "ecu",
+        "n": "ECU / 域控制器",
+        "r": "整车计算节点：服务部署在哪个 ECU，就决定了通信走哪条链路"
+      }
+    ],
+    "klass": [
+      {
+        "n": "CarService",
+        "p": "system_server",
+        "r": "车载服务集合体（CarService 内各 Service 都跑在系统进程）"
+      },
+      {
+        "n": "VehicleHal",
+        "p": "hal",
+        "r": "车辆 HAL 的 Java 侧封装：属性订阅与 set 都从这里下发"
+      },
+      {
+        "n": "ActivityManagerService",
+        "p": "system_server",
+        "r": "应用与进程生命周期总管：启动、杀进程、任务栈都在它这"
       }
     ]
   }

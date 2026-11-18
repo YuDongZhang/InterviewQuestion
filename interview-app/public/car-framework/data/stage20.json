@@ -2,7 +2,7 @@
   "id": "s20",
   "no": 20,
   "title": "AAOS 车载音频与多音区",
-  "subtitle": "声音流模型 / audio_policy 四要素 / AudioControl HAL / 音量组 / 多可用区 / 焦点矩阵与闪避 / 蓝牙音频 / CAN 与 VHAL / 音频全链路 ALSA · QNX · aDSP",
+  "subtitle": "声音流模型 / audio_policy 四要素 / AudioControl HAL / 音量组 / 多可用区 / 焦点矩阵与闪避 / 蓝牙音频 / CAN 与 VHAL / 音频全链路 ALSA · QNX · aDSP / 音频 ASoC 驱动与调音",
   "source": "《Android 车载操作系统开发揭秘》基础篇 4–7 章（P68–P106）：车载音频、音频多区、蓝牙、Android Automotive 与车机之间物理互联原理",
   "why": "整个站里唯独缺音频这一块，而车机音频恰恰是最难速成的一层：手机上音频是「一条输出」，车上是「N 条总线 + N 个音区 + 一套焦点裁决」。不懂 bus 与 zone，你连「后排耳机为什么没声音」都无从下手；不懂焦点矩阵，你写的播放器会在导航播报时把音乐掐掉。这一阶段把 AAOS 音频从 XML 配置到焦点裁决完整走一遍。",
   "raw": [
@@ -61,6 +61,10 @@
     {
       "no": 14,
       "title": "十四、车载音频全链路：Android Audio → HAL → ALSA → QNX → aDSP"
+    },
+    {
+      "no": 15,
+      "title": "十五、音频 ASoC 驱动与调音：Machine、Platform、Codec 与 mixer_paths"
     }
   ],
   "lessons": [
@@ -3971,6 +3975,223 @@
           {
             "label": "看 QNX/aDSP",
             "detail": "查 io-audio/csd 与 DSP 状态，确认低延迟、音效与多音区处理。",
+            "from": 4,
+            "to": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "s20-15",
+      "title": "音频 ASoC 驱动与调音：Machine、Platform、Codec 与 mixer_paths",
+      "from": [
+        15
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "系统层看到的是 PCM，驱动层看到的是 DAI、DAPM 与 mixer 控件。不会 ASoC，底噪、POP 音、通话回声就只能靠换板子猜。",
+      "scene": "8155 平台换了一颗 Codec 与数字功放后，媒体有声但导航无声；急加速时出现 POP 音，通话还有回声。你要从 dts、ASoC 三层、mixer_paths 与 A2B 逐层查。",
+      "analogy": "像调音台：Machine 是接线图，Platform 是传送带，Codec 是话筒与功放，DAPM 是电源开关顺序，mixer_paths 是旋钮与路由。",
+      "goal": "能说清 ASoC 的 Machine/Platform/Codec 三层；能读 dts 与 mixer_paths 配通路；能用 tinyalsa/amixer 验证 PCM 与控件；能定位底噪、POP 音与回声。",
+      "terms": [
+        {
+          "k": "ASoC 三层",
+          "v": "Machine 绑 CPU DAI 与 Codec DAI，Platform 管 DMA/DAI，Codec 管寄存器、增益与 DAPM。"
+        },
+        {
+          "k": "DAPM / mixer_paths",
+          "v": "DAPM 管上下电顺序，mixer_paths 配路由与增益，决定声音走哪条通路。"
+        },
+        {
+          "k": "A2B / SoundWire",
+          "v": "车载音频总线，A2B 常接功放与麦克风，SoundWire 传控制与音频数据。"
+        }
+      ],
+      "points": [
+        "ASoC 三层分工：Machine 描述板级连接，Platform 管 DMA 与 CPU DAI，Codec 管 Codec DAI、寄存器与增益。",
+        "dts 定义 sound card、CPU DAI、Codec、功放与 A2B；mixer_paths 配 route 与 gain，改错就出现「有设备无声」。",
+        "总线时序要看 I2S/TDM/PDM/SLIMBus/SoundWire 的时钟、slot、DMA；TDM slot 错会导致声道错位。",
+        "tinyalsa/libasound 验证 PCM 与控件：/proc/asound、tinypcminfo、tinymix、amixer 是驱动层的第一手证据。",
+        "底噪/POP/回声分开查：底噪看增益与地，POP 看 DAPM 上下电顺序，回声看麦克风通路与 AEC 参考信号。"
+      ],
+      "steps": [
+        {
+          "t": "读 dts 与声卡",
+          "d": "确认 sound card、CPU DAI、Codec、功放与 A2B 的连接关系。",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "t": "查 ASoC 三层",
+          "d": "看 Machine/Platform/Codec 驱动是否 probe 成功，DAI link 是否匹配。",
+          "from": 1,
+          "to": 2
+        },
+        {
+          "t": "配 mixer_paths",
+          "d": "按场景配 route 与 gain，确认 DAPM 上下电顺序正确。",
+          "from": 2,
+          "to": 3
+        },
+        {
+          "t": "验证 PCM 与控件",
+          "d": "用 /proc/asound、tinypcminfo、tinymix、amixer 验证通路与增益。",
+          "from": 3,
+          "to": 4
+        },
+        {
+          "t": "查底噪与 POP",
+          "d": "分底噪、POP、回声三条线，查增益、上下电、A2B 与 AEC 参考。",
+          "from": 4,
+          "to": 0
+        }
+      ],
+      "actors": [
+        "Machine driver",
+        "Platform DMA",
+        "Codec",
+        "A2B/功放",
+        "Audio HAL"
+      ],
+      "code": {
+        "title": "ASoC 与调音的六条命令",
+        "body": "# 1) 声卡与 PCM\nadb shell cat /proc/asound/cards\nadb shell cat /proc/asound/pcm\n\n# 2) PCM 能力与参数\nadb shell tinypcminfo -D 0 -d 0\n\n# 3) mixer 控件与路由\nadb shell tinymix -D 0\nadb shell amixer -c 0 controls\n\n# 4) 看 ASoC probe 与 DAI link\nadb shell dmesg | grep -iE \"asoc|dai|codec|a2b\" | tail -60\n\n# 5) 看 mixer_paths 配置\nadb shell cat /vendor/etc/mixer_paths.xml | head -80\n\n# 6) 播放/录音验证\nadb shell tinyplay /data/local/tmp/test.wav -D 0 -d 0\nadb shell tinycap /data/local/tmp/rec.wav -D 0 -d 0 -c 2",
+        "note": "面试按「dts→三层 probe→mixer_paths→PCM 验证→底噪/POP」讲；只讲 AudioFlinger 会被认为没下过驱动层。"
+      },
+      "car": "8155/8295 座舱常有多 Codec、数字功放、A2B 麦克风阵列与 ANC/AVAS。换 Codec 或功放要同步改 dts 与 mixer_paths；A2B 链路要关注节点上下电与时钟。底噪多来自增益过大或地环路，POP 音多来自 DAPM 上下电顺序，回声要查 AEC 参考信号是否走对通路。",
+      "pitfalls": [
+        "只改 mixer_paths 不改 dts，DAI link 对不上。",
+        "TDM slot/clock 配错，声道错位还怪应用。",
+        "POP 音靠加延时掩盖，不查 DAPM 上下电顺序。",
+        "底噪直接换功放，不先看增益与地环路。"
+      ],
+      "quiz": [
+        {
+          "q": "ASoC 的 Machine driver 主要负责什么？",
+          "o": [
+            "绑定 CPU DAI 与 Codec DAI 的板级连接",
+            "UI 绘制",
+            "网络协议"
+          ],
+          "a": 0,
+          "w": "Machine 描述板级连接与 DAI link。"
+        },
+        {
+          "q": "POP 音优先查什么？",
+          "o": [
+            "DAPM 上下电顺序与增益",
+            "屏幕刷新率",
+            "蓝牙版本"
+          ],
+          "a": 0,
+          "w": "POP 多与上下电顺序和增益突变有关。"
+        }
+      ],
+      "deep": [
+        {
+          "h": "ASoC 三层与 dts",
+          "p": "ASoC 把音频驱动拆成 Machine、Platform、Codec。Machine 描述板级连接：哪个 CPU DAI 接哪个 Codec DAI、用 I2S 还是 TDM、谁做 clock master；Platform 管 DMA、DMA buffer 与 CPU DAI；Codec 管寄存器、增益、DAPM 与 jack。dts 里 sound card 节点把 cpu-dai、codec-dai、mclk、fmt 串起来，A2B/功放也作为链路节点。dts 与驱动不匹配，probe 就会失败或 DAI link 找不到。"
+        },
+        {
+          "h": "mixer_paths、DAPM 与调音",
+          "p": "mixer_paths 是场景化路由表：媒体、导航、通话、语音助手各走哪条 FE/BE、经过哪个 mixer、增益多少。DAPM 根据路径自动上下电，顺序错就会 POP；增益过大底噪明显，过小信噪比不够。调音不是把音量拉满，而是按场景做增益分级、避免频繁上下电、保证 AEC 参考信号正确。验证要用 tinymix/amixer 看控件真实值，不能只看上层音量条。"
+        },
+        {
+          "h": "A2B、SoundWire 与故障定位",
+          "p": "A2B 是车载音频总线，功放、麦克风、ANC 常挂在上面；SoundWire 传控制与音频数据，SLIMBus/PDM 也有各自场景。A2B 关注节点枚举、上下电、时钟与延迟；SoundWire 关注 frame/slot 与中断。底噪先查增益与地，POP 查 DAPM 与功放 enable 时序，回声查麦克风通路与 AEC 参考；断流查 DMA 与总线时钟。每类问题落到不同层，不能都归因于 Codec。A2B 节点要按链路顺序上电，功放 enable 必须晚于时钟稳定；底噪用频谱与增益对照，POP 用示波器看上下电时序，回声则核对 AEC 参考信号是否在播放通路上。"
+        }
+      ],
+      "source": {
+        "ver": "Linux 5.x/6.x ASoC + vendor BSP",
+        "files": [
+          "sound/soc/soc-core.c",
+          "sound/soc/soc-dapm.c",
+          "external/tinyalsa/"
+        ],
+        "keys": [
+          "AudioFlinger",
+          "AudioPolicyService",
+          "AudioRecord"
+        ],
+        "hint": "ASoC 在 kernel/sound/soc，HAL 在 hardware/interfaces/audio，调音配置在 vendor。"
+      },
+      "practice": {
+        "cmds": [
+          "adb shell cat /proc/asound/cards 2>&1 | head -10",
+          "adb shell tinymix -D 0 2>&1 | head -20",
+          "adb shell dmesg 2>&1 | grep -iE \"asoc|codec|dai\" | tail -20"
+        ],
+        "expect": [
+          "card",
+          "Mixer",
+          "asoc"
+        ],
+        "goal": "能列出声卡、读出 mixer 控件、看到 ASoC probe 日志。"
+      },
+      "official": {
+        "t": "ASoC 与 ALSA 官方分层",
+        "p": [
+          "ASoC 将驱动分为 Machine、Platform、Codec 三层，Machine 负责板级 DAI link，Platform 负责 DMA/DAI，Codec 负责寄存器与 DAPM。",
+          "dts 的 sound card 节点描述 CPU DAI、Codec DAI、clock 与格式；mixer_paths 描述场景路由与增益。",
+          "tinyalsa 提供 tinymix/tinypcminfo/tinyplay/tinycap，用于用户态验证 PCM 与控件。",
+          "DAPM 负责音频路径的动态上下电，顺序与增益直接影响 POP 与底噪。"
+        ],
+        "u": "https://source.android.com/docs/core/audio"
+      },
+      "gap": {
+        "t": "车机换 Codec/功放后的 bring-up 顺序",
+        "p": [
+          "先改 dts：sound card、CPU DAI、Codec DAI、clock master、A2B/功放节点。",
+          "再确认 ASoC 三层 probe 与 DAI link，看 dmesg 是否有 asoc/codec 报错。",
+          "再配 mixer_paths：媒体、导航、通话、语音助手各一条 route 与增益。",
+          "最后用 tinyplay/tinycap 验证，再查底噪、POP 与回声；不要先调应用音量。"
+        ],
+        "u": "https://source.android.com/docs/core/audio"
+      },
+      "recap": [
+        "ASoC 三层：Machine 连接、Platform DMA、Codec 寄存器与 DAPM。",
+        "dts 定链路，mixer_paths 定路由与增益。",
+        "底噪查增益/地，POP 查 DAPM 顺序，回声查 AEC 参考。"
+      ],
+      "task": "画一张 ASoC 音频链路图：CPU DAI→Machine→Codec→A2B/功放→扬声器，标出 dts 节点、mixer 控件与三条故障定位路径。",
+      "diagram": {
+        "kind": "seq",
+        "title": "音频 ASoC 驱动与调音：Machine、Platform、Codec 与 mixer_paths",
+        "actors": [
+          "Machine driver",
+          "Platform DMA",
+          "Codec",
+          "A2B/功放",
+          "Audio HAL"
+        ],
+        "steps": [
+          {
+            "label": "读 dts 与声卡",
+            "detail": "确认 sound card、CPU DAI、Codec、功放与 A2B 的连接关系。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "查 ASoC 三层",
+            "detail": "看 Machine/Platform/Codec 驱动是否 probe 成功，DAI link 是否匹配。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "配 mixer_paths",
+            "detail": "按场景配 route 与 gain，确认 DAPM 上下电顺序正确。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "验证 PCM 与控件",
+            "detail": "用 /proc/asound、tinypcminfo、tinymix、amixer 验证通路与增益。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "查底噪与 POP",
+            "detail": "分底噪、POP、回声三条线，查增益、上下电、A2B 与 AEC 参考。",
             "from": 4,
             "to": 0
           }

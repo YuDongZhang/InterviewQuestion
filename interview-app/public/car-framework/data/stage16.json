@@ -2,7 +2,7 @@
   "id": "s16",
   "no": 16,
   "title": "QNX 与一芯双系统（Hypervisor）座舱",
-  "subtitle": "QNX 微内核 / 消息传递与资源管理器 / Hypervisor 虚拟化 / 一芯双 VM 架构 / 显示音频仲裁 / 启动时序 / host-server 跨系统通信 / 功能安全 FFI",
+  "subtitle": "QNX 微内核 / 消息传递与资源管理器 / Hypervisor 虚拟化 / 一芯双 VM 架构 / 显示音频仲裁 / 启动时序 / host-server 跨系统通信 / 功能安全 FFI / QNX 开发实战",
   "source": "本机资料：E://BaiduNetdiskDownload//00.资料//9-10章 车载系统通信，SOA架构通信设计 —— 其中 AOSP跨系统通信.md 的 QNX 与 Hypervisor 段落、三大OS/座舱/跨系统 三张架构图、fdbus-master.zip（server/CHostServer.cpp、server/CNameServer.cpp、fdbus-name-server.rc、common_defs.h）。QNX 微内核 API、shell 命令与 Hypervisor 原理资料中未覆盖，依据 QNX Neutrino / QNX Hypervisor 官方文档与 ARMv8 虚拟化架构补充编写；raw 中每条已用 [资料] / [QNX] / [Hypervisor] / [行业] 标注来源。",
   "why": "这是车机 Android Framework 的最后一块拼图。Android 在座舱里从来不是单独运行的：它和 QNX 一起被装在同一颗芯片上。不懂 QNX，就不知道仪表为什么一秒都不能卡；不懂 Hypervisor，就不知道两个系统凭什么互不干扰；不懂 host-server，跨系统服务就永远调不通。补上这一层，前面 15 个阶段的知识才真正落到「一台车」上。",
   "raw": [
@@ -85,6 +85,10 @@
     {
       "no": 20,
       "title": "[实战] 综合：QNX 温度服务被 Android 调用（五环链路）"
+    },
+    {
+      "no": 21,
+      "title": "二十一、QNX 开发实战：Neutrino、Momentics 与跨域通信"
     }
   ],
   "lessons": [
@@ -5347,6 +5351,223 @@
           "pidin"
         ],
         "goal": "能自己搭一个 QNX 温度服务：name_attach 注册、MsgReceive 收请求、MsgReply 回温度，Android 侧用 socket 或共享内存取。"
+      }
+    },
+    {
+      "id": "s16-19",
+      "title": "QNX 开发实战：Neutrino、Momentics 与跨域通信",
+      "from": [
+        21
+      ],
+      "level": "高阶",
+      "minutes": 36,
+      "hook": "只会说 QNX 是微内核不够：岗位要能写资源管理器、配启动脚本、用 Momentics/qcc 编译，还能让 Android 通过 host-server 调过来。",
+      "scene": "仪表温度服务要跑在 QNX 侧，Android 中控要实时读取；出现服务起不来、路径打不开、跨域调用超时、共享内存踩踏。你要从进程、资源管理器、启动脚本与跨域链路逐层排。",
+      "analogy": "像一栋双塔楼：QNX 是安全塔，Android 是生态塔，Hypervisor 是地基，host-server 是连廊。塔内 IPC 走通道，跨塔走连廊，不能把两套电梯混用。",
+      "goal": "能写一个 QNX 资源管理器服务；能用 qcc/Momentics 编译并配启动顺序；能打通 Android↔QNX 的 host-server 调用；能用 slog2/pidin 定位跨域问题。",
+      "terms": [
+        {
+          "k": "Neutrino / procnto",
+          "v": "QNX 微内核与进程管理器合一，负责调度、IPC、路径管理与进程创建。"
+        },
+        {
+          "k": "资源管理器",
+          "v": "用 resmgr_attach 把服务暴露成 /dev/xxx 路径，客户端用 open/read/devctl 访问。"
+        },
+        {
+          "k": "Momentics / qcc",
+          "v": "QNX 的 IDE 与编译器，qcc 按目标架构生成 aarch64le 等平台二进制。"
+        }
+      ],
+      "points": [
+        "QNX 进程间通信靠 Channel + MsgSend/MsgReceive/MsgReply，优先级继承决定实时性；共享内存只做大数据，控制面仍走消息。",
+        "资源管理器用 dispatch + resmgr_attach 注册路径，把 read/write/devctl 映射到服务逻辑；权限与安全域决定谁能打开。",
+        "编译用 qcc/Momentics，启动用 .build/启动脚本按 order 拉起；服务依赖没起来，客户端就会 open 失败。",
+        "跨域通信走 host-server、共享内存或虚拟网卡；Android 与 QNX 时钟域不同，日志与超时必须先对齐。",
+        "调试靠 pidin、slog2info、top、dumper；共享内存踩踏要看地址、长度与生命周期，不能只看应用日志。"
+      ],
+      "steps": [
+        {
+          "t": "建 QNX 服务",
+          "d": "用 Channel 与消息循环建服务，定义请求/回复结构与超时。",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "t": "注册资源路径",
+          "d": "用 resmgr_attach 暴露 /dev/xxx，处理 open/read/devctl 与权限。",
+          "from": 1,
+          "to": 2
+        },
+        {
+          "t": "编译与启动",
+          "d": "qcc 编 aarch64le，配启动脚本与 order，确认依赖服务先起。",
+          "from": 2,
+          "to": 3
+        },
+        {
+          "t": "打通跨域",
+          "d": "host-server/共享内存建链路，Android 侧封装客户端并做超时与重试。",
+          "from": 3,
+          "to": 4
+        },
+        {
+          "t": "调试与量产",
+          "d": "用 pidin/slog2info/dumper 定位，补看门狗、降级与日志回传。",
+          "from": 4,
+          "to": 0
+        }
+      ],
+      "actors": [
+        "QNX 服务",
+        "procnto",
+        "Android 客户端",
+        "host-server",
+        "仪表"
+      ],
+      "code": {
+        "title": "QNX 服务与跨域排查命令",
+        "body": "# 1) 看进程、线程与优先级\npidin ar\npidin th\ntop\n\n# 2) 看资源管理器路径与权限\nls -l /dev/\ncat /proc/mounts\n\n# 3) 编译（Momentics 里等价配置）\nqcc -V gcc_ntoaarch64le -o temp_service temp_service.c\n\n# 4) 看启动脚本与服务顺序\ncat /proc/boot/.build\ncat /proc/1/cmdline\n\n# 5) 日志与崩溃\nslog2info -w\nslog2info -b 200\nls /tmp/*.core\n\n# 6) Android 侧看跨域客户端\nadb shell dumpsys activity services | grep -iE \"host|qnx|tempservice\"\nadb logcat -s HostServer QnxClient | head -60",
+        "note": "面试按「进程→资源管理器→编译启动→跨域链路→调试」讲；只说 QNX 微内核，会被追问有没有写过 resmgr。"
+      },
+      "car": "仪表、HUD、倒车影像常跑在 QNX 安全域，中控生态在 Android。QNX 侧服务要满足实时性与功能安全，启动顺序错会导致仪表黑屏；跨域共享内存踩踏会同时影响两个系统，必须做边界校验与生命周期管理。量产还要考虑看门狗、core dump 回传与安全启动。",
+      "pitfalls": [
+        "把 QNX 当 Linux 用，直接依赖 fork/exec 与文件锁。",
+        "资源管理器路径注册了但权限不对，客户端 open 失败还查应用。",
+        "启动脚本没写 order，客户端比服务先起。",
+        "共享内存不做长度与生命周期校验，双系统一起崩。"
+      ],
+      "quiz": [
+        {
+          "q": "QNX 资源管理器对外暴露服务靠什么？",
+          "o": [
+            "resmgr_attach 注册路径",
+            "Activity",
+            "Binder"
+          ],
+          "a": 0,
+          "w": "资源管理器把服务映射成 /dev 路径。"
+        },
+        {
+          "q": "QNX 跨域调用超时，第一步先看什么？",
+          "o": [
+            "服务是否启动、路径与权限",
+            "屏幕分辨率",
+            "字体"
+          ],
+          "a": 0,
+          "w": "先确认服务在跑、路径存在、权限允许。"
+        }
+      ],
+      "deep": [
+        {
+          "h": "Neutrino 的 IPC 与实时性",
+          "p": "QNX 的核心是微内核 procnto：调度、消息传递、路径管理都在内核里，驱动与服务在用户态。客户端用 MsgSend 发到服务端 Channel，服务端 MsgReceive 后 MsgReply；优先级继承可以避免高优先级客户端被低优先级服务拖住。共享内存适合传大块图像/音频，但控制面仍要走消息，否则生命周期与权限无法管理。实时性调优要看线程优先级、调度策略、中断延迟与锁竞争，不是只看 CPU 占用。"
+        },
+        {
+          "h": "资源管理器与启动",
+          "p": "资源管理器用 dispatch 循环 + resmgr_attach 把 /dev/xxx 暴露给客户端，open/read/write/devctl 分别落到回调。权限由 QNX 安全域与路径权限共同决定，Android 侧看到的是 host-server 封装后的接口。启动由 .build 与启动脚本按顺序拉起，服务依赖必须显式排序；仪表类服务起晚了，显示端会先报错。编译用 qcc 指定目标架构，Momentics 只是 IDE 外壳，产物仍是 QNX 二进制。"
+        },
+        {
+          "h": "跨域通信与调试",
+          "p": "Android↔QNX 常见三条链路：host-server（消息）、共享内存（大数据）、虚拟网卡（网络协议）。跨域第一坑是时钟：两个系统时基不同，日志与超时必须换算。第二坑是共享内存：长度、对齐、生命周期、谁释放都要约定；一端重启会导致另一端踩空。调试用 pidin 看进程线程，slog2info 看 QNX 日志，dumper 抓 core；Android 侧 logcat 只能看到客户端，必须两边日志一起对齐。"
+        }
+      ],
+      "source": {
+        "ver": "QNX 7.x/8.0（以平台 BSP 为准）",
+        "files": [
+          "QNX SDK: services/system/",
+          "QNX SDK: libs/resmgr/",
+          "vendor/qnx/boot/"
+        ],
+        "keys": [
+          "procnto",
+          "CarService",
+          "VehicleHal"
+        ],
+        "hint": "QNX 源码在 QNX SDK/BSP，不在 AOSP；交叉点看 host-server 与共享内存封装。"
+      },
+      "practice": {
+        "cmds": [
+          "pidin ar 2>&1 | head -20",
+          "slog2info -b 50 2>&1 | tail -20",
+          "ls -l /dev/ 2>&1 | head -20"
+        ],
+        "expect": [
+          "procnto",
+          "slog2",
+          "dev"
+        ],
+        "goal": "能列出 QNX 进程、读到 slog2 日志、确认资源路径存在。"
+      },
+      "official": {
+        "t": "QNX Neutrino 与资源管理器官方口径",
+        "p": [
+          "QNX Neutrino 是微内核 RTOS，procnto 负责调度、IPC、路径管理与进程创建。",
+          "资源管理器通过 resmgr_attach 把服务暴露为路径，客户端用 POSIX open/read/devctl 访问。",
+          "Momentics 是 IDE，qcc 是编译器；目标架构决定产物，如 gcc_ntoaarch64le。",
+          "跨域通信常用 host-server、共享内存与虚拟网卡；时钟、权限与生命周期必须先约定。"
+        ],
+        "u": "https://www.qnx.com/developers/docs/"
+      },
+      "gap": {
+        "t": "仪表 QNX 服务与 Android 中控的跨域落地",
+        "p": [
+          "服务启动顺序：procnto → 基础服务 → host-server → 仪表服务 → Android 客户端。",
+          "接口约定：请求/回复结构、超时、错误码、版本号；共享内存另附长度与校验。",
+          "异常处理：QNX 侧重启、Android 侧重连、共享内存失效后的降级与提示。",
+          "面试落点：能画出「QNX 服务→host-server→Android」三段链路，比背 QNX 概念更有说服力。"
+        ],
+        "u": "https://www.qnx.com/developers/docs/"
+      },
+      "recap": [
+        "QNX 用 Channel + 消息做 IPC，资源管理器暴露路径。",
+        "qcc 编译、启动脚本定顺序，依赖必须先起。",
+        "跨域先对齐时钟与共享内存契约，再谈性能。"
+      ],
+      "task": "设计一个仪表温度服务：QNX 侧资源路径、消息结构、启动顺序、Android 客户端超时与降级，写成一张跨域链路图。",
+      "diagram": {
+        "kind": "seq",
+        "title": "QNX 开发实战：Neutrino、Momentics 与跨域通信",
+        "actors": [
+          "QNX 服务",
+          "procnto",
+          "Android 客户端",
+          "host-server",
+          "仪表"
+        ],
+        "steps": [
+          {
+            "label": "建 QNX 服务",
+            "detail": "用 Channel 与消息循环建服务，定义请求/回复结构与超时。",
+            "from": 0,
+            "to": 1
+          },
+          {
+            "label": "注册资源路径",
+            "detail": "用 resmgr_attach 暴露 /dev/xxx，处理 open/read/devctl 与权限。",
+            "from": 1,
+            "to": 2
+          },
+          {
+            "label": "编译与启动",
+            "detail": "qcc 编 aarch64le，配启动脚本与 order，确认依赖服务先起。",
+            "from": 2,
+            "to": 3
+          },
+          {
+            "label": "打通跨域",
+            "detail": "host-server/共享内存建链路，Android 侧封装客户端并做超时与重试。",
+            "from": 3,
+            "to": 4
+          },
+          {
+            "label": "调试与量产",
+            "detail": "用 pidin/slog2info/dumper 定位，补看门狗、降级与日志回传。",
+            "from": 4,
+            "to": 0
+          }
+        ]
       }
     }
   ]

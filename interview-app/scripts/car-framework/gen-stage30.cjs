@@ -7,7 +7,7 @@ const stage = {
   no: 30,
   id: 's30',
   title: '平台适配与量产合规',
-  subtitle: '高通 8155/8295 / MTK·瑞芯微·芯驰差异 / BSP 与设备树 / Yocto 与 AOSP 混合构建 / CTS·VTS·GTS·GAS / ISO 26262 / ASPICE / 量产交付',
+  subtitle: '高通 8155/8295 / MTK·瑞芯微·芯驰差异 / BSP 与设备树 / Yocto 与 AOSP 混合构建 / CTS·VTS·GTS·GAS / ISO 26262 / ASPICE / 量产交付 / 架构总装',
   source: '按当前在招 JD 补写：智联「8155/8295、芯驰、MTK、瑞芯微、Yocto/Buildroot」、光庭「芯片平台适配范围、CTS/VTS/GAS」、奔驰「ASPICE SYS.2–SYS.5」、一汽/嘉定「ISO 26262」的要求，结合 AOSP BSP、Yocto 与行业流程整理',
   why: '同样的 Framework 代码，换一颗芯片就要重做 BSP、HAL、显示与电源适配；量产还要过 CTS/VTS、功能安全与 ASPICE。这个阶段补的是「从能跑到能交付」的那部分，也是 8 年以上岗位必问的内容。',
 };
@@ -577,6 +577,84 @@ adb shell getprop ro.build.display.id`,
     },
     recap: ['量产交付三件事：可复现、可追溯、可回滚。', '基线固定代码、配置、工具链与依赖。', '交付包带清单、签名、报告与回滚包。'],
     task: '设计一个交付包清单：版本命名、基线内容、五类交付物、问题闭环字段。',
+  },
+  {
+    id: 's30-09',
+    title: '座舱软件架构总装：跨域、安全、复用与预算',
+    level: '架构',
+    minutes: 38,
+    hook: '架构师不是把模块名报一遍，而是把 OS 选型、域间接口、安全等级、复用率与资源预算装成一张能被评审的图。',
+    scene: '一个座舱域控要同时跑仪表、中控、HUD、后排；整车问：Linux/QNX 怎么分、座舱/智驾/车控怎么协同、ASIL 怎么分、平台复用怎么做到 80%、CPU/内存/启动预算怎么定。你要给出可评审的架构方案。',
+    analogy: '像装修总包：先划户型（域与接口），再定承重（安全等级），再算水电（OS/驱动），最后给预算（CPU/内存/带宽/启动时间）和可复用家具（平台化）。',
+    goal: '能画出座舱-智驾-车控的域间接口矩阵；能按安全/生态/实时性选 OS 与虚拟化；能把 ASIL、FFI、E2E、监控降级装进架构；能给出资源预算与平台复用率的可验证指标。',
+    terms: [
+      { k: '域间接口矩阵', v: '座舱、智驾、车控之间谁提供什么服务、延迟/带宽/安全等级是多少，一表说清。' },
+      { k: 'ASIL / FFI', v: '功能安全等级与免于干扰；不同等级模块共享资源时必须做时间、空间、通信隔离。' },
+      { k: '平台复用率', v: '跨车型复用的模块、配置与接口占比，必须能用代码、配置与验证报告证明。' },
+    ],
+    points: [
+      '先划边界：座舱负责交互与生态，智驾负责感知决策，车控负责执行；跨域只走定义好的服务接口，避免座舱域控背整车。',
+      'OS 选型按安全、生态、实时性三分：QNX 放仪表与安全显示，Android 放生态应用，Hypervisor 做隔离与资源分区。',
+      '安全架构要把 ASIL 分解、FFI、E2E、看门狗、降级策略一起设计；ISO 26262 与 ISO 21434 不能分开做。',
+      '资源预算先于模块：CPU/GPU/DDR/带宽/启动时序/热预算先定额，再做模块，否则量产必然超。',
+      '平台化看接口矩阵、配置化与复用率；架构评审要有可验证指标，而不是只讲分层图。',
+    ],
+    steps: [
+      ['划域与接口', '明确座舱/智驾/车控职责，输出服务矩阵与延迟、带宽、安全等级。', 0, 1],
+      ['选 OS 与虚拟化', '按安全/生态/实时性分 QNX、Android 与 Hypervisor，定资源分区。', 1, 2],
+      ['定安全与降级', '做 ASIL 分解、FFI、E2E、看门狗与故障降级路径。', 2, 3],
+      ['算资源预算', '给 CPU/GPU/DDR/带宽/启动时序/热预算定额与验收方法。', 3, 4],
+      ['平台化与评审', '用接口矩阵、配置化与复用率做架构评审与供应商整合。', 4, 0],
+    ],
+    actors: ['座舱域控', 'QNX 安全域', 'Android 生态域', '智驾/车控域', '供应商'],
+    code: {
+      title: '架构评审要拿得出的证据',
+      body: `# 1) 资源与热点：预算是否被吃掉
+adb shell dumpsys cpuinfo
+adb shell dumpsys meminfo
+adb shell dumpsys SurfaceFlinger --latency
+
+# 2) 启动时序：谁拖慢了首帧
+adb logcat -b events | grep -iE "boot|sf|ams" | head -80
+adb shell dumpsys activity activities | grep -i "mResumed"
+
+# 3) 域间服务与车控接口
+adb shell dumpsys car_service | grep -iE "property|service" | head -40
+adb shell service list | grep -iE "car|vehicle|audio"
+
+# 4) 稳定性与降级证据
+adb shell dumpsys activity processes | grep -i "crash"
+adb bugreport | head -40`,
+      note: '架构课代码不是炫技，是用来证明预算、启动、域间接口与降级真的落地。',
+    },
+    car: '8155/8295 座舱常见 QNX 仪表 + Android 中控 + Hypervisor 隔离；高端车型再加 HUD、后排与副驾。架构师要处理座舱与智驾的感知结果共享、与车控的硬线/总线接口、供应商平台整合，以及 ASIL-B/D 与信息安全。量产还要面对变型车配置、OTA 回滚与售后诊断。',
+    pitfalls: [
+      '只画分层图，不定义接口延迟、带宽与安全等级。',
+      '把仪表和生态应用放同一 OS，靠「小心一点」做隔离。',
+      '先堆功能再算预算，最后靠降分辨率与杀进程补。',
+      '平台复用只报百分比，没有代码、配置与验证证据。',
+    ],
+    quiz: [
+      { q: '座舱与智驾跨域接口首先必须定义什么？', o: ['服务、延迟/带宽与安全等级', '图标颜色', '字体大小'], a: 0, w: '接口矩阵要带非功能指标，否则无法评审。' },
+      { q: 'ASIL 分解后共享资源还必须做什么？', o: ['FFI 免于干扰隔离', '只加注释', '只换主题'], a: 0, w: '不同等级共享 CPU/内存/通信必须做 FFI。' },
+    ],
+    deep: [
+      { h: '域划分与接口矩阵', p: '座舱域控不是整车大脑：它管交互、显示、音频、生态应用，智驾域管感知决策，车控域管执行与安全。跨域接口要写成矩阵：服务名、提供方、消费方、方向、周期/延迟、带宽、安全等级、失效策略。常见接口包括感知结果、车速/挡位、空调/车窗控制、诊断与 OTA。座舱内部再分安全域（仪表/HUD）与生态域（Android 应用），通过 Hypervisor 或跨域通道隔离。接口矩阵的价值是让评审能问「这条链路超时谁降级」，而不是只看模块清单。' },
+      { h: '安全架构与降级', p: '安全架构从危害分析出发：仪表黑屏、挡位误显、倒车影像丢失分别是什么 ASIL，能不能分解到独立模块。FFI 要求时间、空间、通信、执行四条隔离：CPU 分区、内存 MPU、通信 E2E、执行看门狗。E2E 保护关键信号端到端完整性，SecOC 保护总线真实性。降级要分 fail-safe 与 fail-operational：仪表降级到固定画面，车控降级到安全默认值，座舱应用可被杀。ISO 26262 管功能安全，ISO 21434 管信息安全，两者共用 TARA 与接口清单，不能各写一套。' },
+      { h: '资源预算与平台化', p: '资源预算要在架构阶段定额：CPU 核与负载、GPU 渲染预算、DDR 带宽与容量、存储 IO、启动各阶段时限、热设计功耗。每个模块申请预算时要带测量方法与验收标准，量产前用 dumpsys、ftrace、SurfaceFlinger latency 验证。平台化不是口号：接口矩阵、配置化、变型车差异、供应商 SDK 版本都要纳入复用率统计。80% 复用要有代码行、配置文件与验证报告支撑。架构师还要评估供应商能力整合：谁能提供 BSP、谁做 HMI、谁负责认证，接口边界与责任必须写进合同。' },
+    ],
+    source: {
+      files: ['packages/services/Car/', 'frameworks/base/services/core/', 'device/'],
+      keys: ['CarService', 'VehicleHal', 'ActivityManagerService'],
+      hint: '架构证据来自 dumpsys、启动日志、服务列表与资源预算表；AOSP 只是底座，域划分在整车架构文档。',
+    },
+    practice: {
+      cmds: ['adb shell dumpsys cpuinfo | head -15', 'adb shell dumpsys meminfo | head -20', 'adb shell service list | grep -iE "car|vehicle|audio" | head -15'],
+      expect: ['CPU', 'Total', 'car'],
+      goal: '能拿出 CPU、内存与服务清单三类证据，支撑一次架构评审。',
+    },
+    recap: ['架构总装四件事：划域、选 OS、定安全、算预算。', '接口矩阵必须带延迟、带宽与安全等级。', '平台化要用复用率与验证报告证明，不靠口号。'],
+    task: '画一张座舱架构总装图：座舱/智驾/车控三域、QNX/Android/Hypervisor、五条关键接口、ASIL 与降级路径、CPU/内存/启动预算，并列出三条评审问题。',
   },
 ];
 
