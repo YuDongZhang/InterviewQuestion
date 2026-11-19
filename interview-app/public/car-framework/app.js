@@ -1094,6 +1094,26 @@
   }
 
   // 其余章节的流程动画入口（lab/flow.html，从图解步骤自动生成，424 课）
+  function inputHtml(id) {
+    if (id === 's4-01') return flowHtml(id);
+    return '<div class="anim-card input">' +
+      '<iframe src="lab/input.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' Input 分层动画"></iframe>' +
+      '<div class="anim-cap"><span>浅色分层图：左侧点一步，右侧标出源层 / 目标层；方法、结构、参数变化和进程边界都跟着这一步换。</span>' +
+      '<span class="anim-links"><a href="lab/input.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
+      '</div>';
+  }
+
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type !== 'fw-frame-height') return;
+    var frames = document.querySelectorAll('.anim-card.input iframe');
+    for (var i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === e.source) {
+        frames[i].style.height = Math.max(560, parseInt(d.height, 10) || 0) + 'px';
+      }
+    }
+  });
+
   function flowHtml(id) {
     if (id === 's4-01') {
       return '<div class="anim-card touch">' +
@@ -1244,10 +1264,14 @@
         return '<div class="point"><span class="pn">' + (i + 1) + '</span><p>' + esc(p) + '</p></div>';
       }).join('') + '</div>');
 
-    if (l.diagram && l.id !== 's4-01') html += nfHtml(l);
-    if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
-    else if (l.diagram && l.diagram.kind === 'seq') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
-    else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
+    var isInputStage = /^s4-\d+$/.test(l.id || '');
+    if (isInputStage) html += block('配套动画 · 点一步，看一层', inputHtml(l.id));
+    else {
+      if (l.diagram) html += nfHtml(l);
+      if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
+      else if (l.diagram && l.diagram.kind === 'seq') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
+      else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
+    }
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
     if (l.source) html += block('源码坐标 · 去哪个文件看', srcHtml(l.source));
     if (l.official) html += block('官方口径 · 文档怎么说', offHtml(l.official));
