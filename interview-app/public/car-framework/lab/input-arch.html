@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Input 客户端 / 服务端架构动画</title>
+<style>
+:root{
+  --ink:#22302f; --muted:#64706d; --line:#e4ddd0; --paper:#fbf8f1;
+  --cyan:#43b8ad; --cyan-bg:#dff7f4; --pink:#e78b94; --pink-bg:#fde5e7;
+  --cream:#d8c98b; --cream-bg:#fbf6df; --yellow:#f2d46b; --yellow-bg:#fff3bd;
+  --purple:#b9a7ee; --purple-bg:#ece6fb; --red:#e9857c; --red-bg:#ffe1de;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper)}
+.shell{max-width:1120px;margin:0 auto;padding:18px 18px 22px}
+header{margin-bottom:12px}
+.eyebrow{font:700 10px/1.4 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#16736b}
+h1{font-size:23px;line-height:1.25;margin:6px 0 5px}
+.sub{margin:0;color:var(--muted);font-size:12px;line-height:1.65}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font-size:11px;cursor:pointer;color:#43524f;transition:.16s}
+.chip:hover{border-color:#9fc7bd}
+.chip.on{background:#16736b;color:#fff;border-color:#16736b}
+.arch-grid{position:relative;display:grid;grid-template-columns:1fr 1.08fr 1.08fr;gap:26px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 16px 12px;box-shadow:0 12px 34px rgba(63,55,38,.07)}
+.col-title{font-size:13px;font-weight:700;text-align:center;margin-bottom:9px;color:#3c4a47}
+.col{min-width:0}
+.box{position:relative;border:1.5px solid #d9e0df;border-radius:13px;padding:10px 11px;background:#fff;transition:.18s}
+.box b{display:block;font-size:12.5px;line-height:1.3}
+.box span{display:block;margin-top:3px;font-size:10px;color:var(--muted);line-height:1.45}
+.app{background:var(--cyan-bg);border-color:var(--cyan);min-height:118px;display:flex;flex-direction:column;justify-content:center}
+.app .loop{font-size:20px;color:var(--cyan);margin:4px 0}
+.disp{background:var(--pink-bg);border-color:var(--pink);min-height:104px;display:flex;flex-direction:column;justify-content:center}
+.disp .loop{font-size:20px;color:var(--pink);margin:4px 0}
+.reader{background:var(--cream-bg);border-color:var(--cream);min-height:104px;display:flex;flex-direction:column;justify-content:center}
+.reader .loop{font-size:20px;color:#b7a456;margin:4px 0}
+.ims{margin:10px 0 8px;background:#fff;border-color:#d9e0df}
+.eventhub{margin-top:10px;background:var(--red-bg);border-color:var(--red)}
+.win{background:#eceff1;border:1px solid #d8dee2;border-radius:10px;padding:8px 9px;margin-bottom:8px}
+.win b{font-size:11.5px}
+.chan{margin-top:7px;background:var(--yellow-bg);border:1px solid var(--yellow);border-radius:9px;padding:7px 8px}
+.chan span{font-size:10px;color:#7a6828;display:block}
+.chan b{display:inline-block;margin-top:3px;background:var(--purple-bg);border:1px solid var(--purple);color:#5d4b9b;border-radius:7px;padding:3px 7px;font:700 10.5px/1.3 ui-monospace,monospace}
+.readbar{margin:10px 0 0;height:22px;border-radius:7px;background:var(--purple-bg);border:1px solid var(--purple);display:flex;align-items:center;justify-content:center;font-size:10px;color:#5d4b9b}
+.devices{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}
+.devices div{background:var(--yellow-bg);border:1px solid var(--yellow);border-radius:9px;min-height:58px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;line-height:1.35;padding:4px 3px}
+.arrow{position:relative;height:28px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#7b6a4e}
+.arrow .line{position:absolute;background:#cbd2cf;border-radius:999px}
+.arrow.down .line{width:2px;height:20px}
+.arrow.down .line:after{content:"";position:absolute;bottom:-1px;left:-4px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid #cbd2cf}
+.h-arrow{position:absolute;z-index:3;display:flex;align-items:center;gap:6px;font-size:10px;color:#7b6a4e}
+.h-arrow .line{height:2px;background:#cbd2cf;border-radius:999px;flex:1}
+.h-arrow.left .line:after{content:"";position:absolute;left:-1px;border-top:5px solid transparent;border-bottom:5px solid transparent;border-right:7px solid #cbd2cf}
+.h-arrow.right .line:after{content:"";position:absolute;right:-1px;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid #cbd2cf}
+.h-arrow.notify{top:78px;left:38%;right:34%}
+.h-arrow.socket{top:250px;left:17%;right:57%}
+.h-arrow.finish{top:292px;left:17%;right:57%}
+.on{border-color:#16736b !important;box-shadow:0 0 0 3px rgba(22,115,107,.12),0 8px 20px rgba(22,115,107,.1)}
+.on .chan,.on .devices div,.on .win{border-color:#16736b}
+.hot .line{background:#f4b63d !important}
+.hot .line:after{border-top-color:#f4b63d !important;border-bottom-color:#f4b63d !important;border-left-color:#f4b63d !important;border-right-color:#f4b63d !important}
+.hot .dot{position:absolute;width:9px;height:9px;border-radius:50%;background:#f4b63d;border:2px solid #fff;box-shadow:0 0 0 2px #f4d28c;animation:move 1.2s ease-in-out infinite}
+@keyframes move{0%{transform:translateX(0);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(28px);opacity:0}}
+.detail{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:12px 14px}
+.detail h2{font-size:15px;margin:0 0 5px}
+.detail p{margin:0;color:#5e6b66;font-size:11.5px;line-height:1.7}
+.chips2{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.chips2 span{background:#f8f4eb;border:1px solid #ece3d3;border-radius:8px;padding:4px 7px;font:10px/1.35 ui-monospace,monospace;color:#3c4a47}
+.controls{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.controls button{border:1px solid #ded6c7;background:#fff;border-radius:9px;padding:6px 10px;font:600 10.5px/1.2 inherit;color:#5e6b68;cursor:pointer}
+.controls button.play{background:#edf6f2;border-color:#b9d9cf;color:#166c64}
+.controls .stepno{margin-left:auto;font:10px/1.3 ui-monospace,monospace;color:#8b9089}
+body.embed .shell{padding:10px 10px 12px}
+body.embed h1{font-size:18px;margin:3px 0 3px}
+body.embed .sub{font-size:10.5px;line-height:1.5}
+body.embed .chips{gap:5px;margin:8px 0}
+body.embed .chip{font-size:9.5px;padding:5px 8px}
+body.embed .arch-grid{gap:14px;padding:11px 10px 8px;border-radius:14px}
+body.embed .box{padding:7px 8px}
+body.embed .box b{font-size:11px}
+body.embed .box span{font-size:9px}
+body.embed .app,.body.embed .disp,.body.embed .reader{min-height:88px}
+body.embed .chan{padding:5px 6px}
+body.embed .devices div{min-height:48px;font-size:9.5px}
+body.embed .detail{padding:9px 11px}
+body.embed .detail h2{font-size:12.5px}
+body.embed .detail p{font-size:10px;line-height:1.55}
+body.embed .chips2 span{font-size:8.8px}
+@media(max-width:760px){
+  .arch-grid{grid-template-columns:1fr;gap:18px}
+  .h-arrow.notify{position:static;left:auto;right:auto;margin:0 0 6px}
+  .h-arrow.socket,.h-arrow.finish{position:static;left:auto;right:auto;margin:6px 0}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="eyebrow">INPUT ARCHITECTURE · 客户端 / 服务端</div>
+    <h1>一个触摸事件，怎么穿过 Socket 对到 App</h1>
+    <p class="sub">左栏是应用进程，中右两栏是 system_server 里的输入服务；紫色 Socket(S) / Socket(C) 是一对 socketpair，跨进程不是 Binder。</p>
+  </header>
+  <div class="chips" id="chips"></div>
+  <div class="arch-grid" id="grid">
+    <section class="col col-client">
+      <div class="col-title">客户端 · APP 进程</div>
+      <div class="box app" data-el="app">
+        <b>APP</b>
+        <div class="loop">↻</div>
+        <span>ViewRootImpl 读取事件并分发给 View 树</span>
+      </div>
+      <div class="win" data-el="winA">
+        <b>窗口 A</b>
+        <div class="chan"><span>inputChannel</span><b>Socket(C)</b></div>
+      </div>
+      <div class="win" data-el="winB">
+        <b>窗口 B</b>
+        <div class="chan"><span>inputChannel</span><b>Socket(C)</b></div>
+      </div>
+    </section>
+
+    <section class="col col-mid">
+      <div class="col-title">服务端 · system_server</div>
+      <div class="box disp" data-el="dispatcher">
+        <b>InputDispatcher 派发线程</b>
+        <div class="loop">↻</div>
+        <span>找目标窗口、写入等待队列、等回执</span>
+      </div>
+      <div class="arrow down" data-el="dispatch"><span>派发</span><i class="line"></i></div>
+      <div class="box ims" data-el="ims">
+        <b>InputManagerService</b>
+        <span>Java 门面，持有 native 输入服务</span>
+      </div>
+      <div class="chan" data-el="chanA"><span>inputChannel</span><b>Socket(S)</b></div>
+      <div class="chan" data-el="chanB"><span>inputChannel</span><b>Socket(S)</b></div>
+    </section>
+
+    <section class="col col-reader">
+      <div class="col-title">服务端 · system_server</div>
+      <div class="box reader" data-el="reader">
+        <b>InputReader 读取线程</b>
+        <div class="loop">↻</div>
+        <span>读取原始事件，加工成语义事件</span>
+      </div>
+      <div class="readbar" data-el="readbar">读取</div>
+      <div class="box eventhub" data-el="eventhub">
+        <b>EventHub 监听</b>
+        <span>epoll 监听 /dev/input/eventX</span>
+      </div>
+      <div class="devices" data-el="devices">
+        <div>按钮</div><div>USB</div><div>触摸屏</div><div>…</div>
+      </div>
+    </section>
+
+    <div class="h-arrow left notify" data-el="notify"><span>通知派发</span><i class="line"></i><i class="dot"></i></div>
+    <div class="h-arrow left socket" data-el="socket"><span>Socket(S) → Socket(C)</span><i class="line"></i><i class="dot"></i></div>
+    <div class="h-arrow right finish" data-el="finish"><span>finishInputEvent 回执</span><i class="line"></i><i class="dot"></i></div>
+  </div>
+
+  <div class="detail" id="detail"></div>
+  <div class="controls">
+    <button type="button" id="prev">← 上一步</button>
+    <button type="button" class="play" id="play">▶ 自动</button>
+    <button type="button" id="next">下一步 →</button>
+    <span class="stepno" id="stepNo"></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search);
+  if (q.get('embed')) document.body.classList.add('embed');
+
+  var STEPS = [
+    {
+      title: '设备产生原始事件',
+      text: '按钮、USB 设备、触摸屏各自通过驱动向上写 input_event；这一步还在系统底层，App 完全看不到。',
+      els: ['devices'], arrows: [],
+      chips: ['input_event', 'EV_KEY / EV_ABS', '/dev/input/eventX']
+    },
+    {
+      title: 'EventHub 监听并读出事件',
+      text: 'EventHub 用 epoll_wait 等待设备节点就绪，读到单条原始事件后交给 Reader 线程。',
+      els: ['eventhub'], arrows: [],
+      chips: ['EventHub::getEvents', 'epoll_wait', 'RawEvent']
+    },
+    {
+      title: 'InputReader 加工成语义事件',
+      text: 'Reader 按设备类型走对应 Mapper，做坐标变换、多指合成、去抖，打包成 NotifyMotionArgs 或 NotifyKeyArgs。',
+      els: ['reader', 'readbar'], arrows: [],
+      chips: ['TouchInputMapper', 'NotifyMotionArgs', 'NotifyKeyArgs']
+    },
+    {
+      title: 'Reader 通知 Dispatcher',
+      text: '加工好的事件进入 Dispatcher 的 inbound 队列，Dispatcher 线程被唤醒后开始选目标窗口。',
+      els: ['dispatcher'], arrows: ['notify'],
+      chips: ['enqueueInboundEventLocked', 'InputDispatcherThread']
+    },
+    {
+      title: 'Dispatcher 找目标窗口',
+      text: 'Dispatcher 按焦点、坐标和 z 序找到窗口，再通过 IMS 找到这个窗口对应的 InputChannel。',
+      els: ['dispatcher', 'ims'], arrows: ['dispatch'],
+      chips: ['findTouchedWindowTargetsLocked', 'InputChannel']
+    },
+    {
+      title: 'Socket(S) 写入 Socket(C)',
+      text: '系统侧 Socket(S) 把事件写进 socketpair；事件跨进 App 进程后，由窗口里的 Socket(C) 收到。这条链路不是 Binder。',
+      els: ['chanA', 'chanB'], arrows: ['socket'],
+      chips: ['socketpair', 'Socket(S)', 'Socket(C)']
+    },
+    {
+      title: 'App 读取并处理事件',
+      text: 'ViewRootImpl 的 InputEventReceiver 从 Socket(C) 读到事件，先入主线程输入队列，再经过 InputStage 链走到 DecorView / ViewGroup / 目标 View。',
+      els: ['app', 'winA', 'winB'], arrows: [],
+      chips: ['ViewRootImpl', 'ViewPostImeInputStage', 'dispatchTouchEvent']
+    },
+    {
+      title: 'App 回执，Dispatcher 收尾',
+      text: 'View 消费完成后，事件回执沿 Socket 对回到 Dispatcher；等待队列里的这条记录才被移除。超时未回执就可能进入 ANR 判定。',
+      els: ['ims', 'dispatcher'], arrows: ['finish'],
+      chips: ['finishInputEvent', 'waitQueue', 'ANR timeout']
+    }
+  ];
+
+  var cur = 0, timer = null, playing = false;
+  var chipsEl = document.getElementById('chips');
+  var detailEl = document.getElementById('detail');
+  var stepNo = document.getElementById('stepNo');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  STEPS.forEach(function (s, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = (i + 1) + '. ' + s.title;
+    b.addEventListener('click', function () { stopPlay(); select(i); });
+    chipsEl.appendChild(b);
+  });
+
+  function clear() {
+    document.querySelectorAll('.on').forEach(function (el) { el.classList.remove('on'); });
+    document.querySelectorAll('.hot').forEach(function (el) { el.classList.remove('hot'); });
+  }
+
+  function select(i) {
+    cur = Math.max(0, Math.min(STEPS.length - 1, i));
+    var s = STEPS[cur];
+    clear();
+    s.els.forEach(function (id) {
+      var el = document.querySelector('[data-el="' + id + '"]');
+      if (el) el.classList.add('on');
+    });
+    s.arrows.forEach(function (id) {
+      var el = document.querySelector('[data-el="' + id + '"]');
+      if (el) el.classList.add('hot');
+    });
+    document.querySelectorAll('.chip').forEach(function (el, k) {
+      el.classList.toggle('on', k === cur);
+    });
+    detailEl.innerHTML = '<h2>' + esc(s.title) + '</h2><p>' + esc(s.text) + '</p>' +
+      '<div class="chips2">' + s.chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>';
+    stepNo.textContent = '第 ' + (cur + 1) + ' / ' + STEPS.length + ' 步';
+    reportHeight();
+  }
+
+  function reportHeight() {
+    if (window.parent === window) return;
+    requestAnimationFrame(function () {
+      var h = Math.ceil(document.body.scrollHeight + 12);
+      try { window.parent.postMessage({ type: 'fw-frame-height', frame: 'arch', height: h }, '*'); } catch (e) {}
+    });
+  }
+
+  function stopPlay() {
+    playing = false;
+    if (timer) { clearInterval(timer); timer = null; }
+    document.getElementById('play').textContent = '▶ 自动';
+  }
+  function startPlay() {
+    stopPlay();
+    playing = true;
+    document.getElementById('play').textContent = '❚❚ 暂停';
+    timer = setInterval(function () { select((cur + 1) % STEPS.length); }, 3800);
+  }
+  document.getElementById('prev').addEventListener('click', function () { stopPlay(); select(cur - 1); });
+  document.getElementById('next').addEventListener('click', function () { stopPlay(); select(cur + 1); });
+  document.getElementById('play').addEventListener('click', function () { playing ? stopPlay() : startPlay(); });
+  window.addEventListener('resize', reportHeight);
+
+  select(0);
+  setTimeout(reportHeight, 300);
+  setTimeout(reportHeight, 900);
+})();
+</script>
+</body>
+</html>

@@ -807,11 +807,13 @@ html[data-theme="dark"] pre { background: #0a1115; }
 .anim-card.touch iframe{height:660px}
 .anim-card.input{background:#fbf8f1;border-color:#e4ddd0}
 .anim-card.input iframe{height:760px;background:#fbf8f1}
+.anim-card.arch{background:#fbf8f1;border-color:#e4ddd0}
+.anim-card.arch iframe{height:720px;background:#fbf8f1}
 .anim-cap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.5}
 .anim-cap a{color:#2563eb;text-decoration:none;white-space:nowrap}
 .anim-links{display:flex;gap:14px;flex-wrap:wrap}
 .anim-cap a:hover{text-decoration:underline}
-@media (max-width:760px){.anim-card iframe{height:520px}.anim-card.touch iframe{height:760px}.anim-card.input iframe{height:900px}}
+@media (max-width:760px){.anim-card iframe{height:520px}.anim-card.touch iframe{height:760px}.anim-card.input iframe{height:900px}.anim-card.arch iframe{height:920px}}
 
 /* 源码坐标 + 跟做任务 */
 .src-card{display:flex;flex-direction:column;gap:9px}

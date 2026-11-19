@@ -1103,10 +1103,18 @@
       '</div>';
   }
 
+  function archHtml() {
+    return '<div class="anim-card arch">' +
+      '<iframe src="lab/input-arch.html?embed=1" loading="lazy" title="Input 客户端服务端架构动画"></iframe>' +
+      '<div class="anim-cap"><span>按参考架构重绘：设备 → EventHub → Reader → Dispatcher → Socket 对 → App；点步骤看高亮和回执。</span>' +
+      '<span class="anim-links"><a href="lab/input-arch.html" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
+      '</div>';
+  }
+
   window.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type !== 'fw-frame-height') return;
-    var frames = document.querySelectorAll('.anim-card.input iframe');
+    var frames = document.querySelectorAll('.anim-card.input iframe, .anim-card.arch iframe');
     for (var i = 0; i < frames.length; i++) {
       if (frames[i].contentWindow === e.source) {
         frames[i].style.height = Math.max(560, parseInt(d.height, 10) || 0) + 'px';
@@ -1265,7 +1273,10 @@
       }).join('') + '</div>');
 
     var isInputStage = /^s4-\d+$/.test(l.id || '');
-    if (isInputStage) html += block('配套动画 · 点一步，看一层', inputHtml(l.id));
+    if (isInputStage) {
+      html += block('配套动画 · 点一步，看一层', inputHtml(l.id));
+      if (l.id === 's4-12') html += block('架构总览 · 客户端 / 服务端怎么配对', archHtml());
+    }
     else {
       if (l.diagram) html += nfHtml(l);
       if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
