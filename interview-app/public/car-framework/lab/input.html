@@ -105,6 +105,61 @@ main{display:grid;grid-template-columns:236px minmax(0,1fr);gap:18px;align-items
 .chip v{font:11px/1.35 ui-monospace,monospace;color:#3c4a47;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .boundary{display:flex;align-items:flex-start;gap:8px;margin-top:9px;background:#fdf6e8;border:1px dashed #e5c788;border-radius:9px;padding:7px 9px;font-size:10.5px;line-height:1.55;color:#7c5b18}
 .boundary b{font-weight:700}
+/* pipeline mode */
+.pipe{padding:14px 16px 6px;position:relative}
+.pline{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;transition:opacity .18s,transform .18s}
+.pidx{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 10px/1 ui-monospace,monospace;color:#7b6a4e;background:#f0eadc;border:1px solid #e5dccb;position:relative;z-index:2}
+.pcard{position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:8px 11px 9px;background:#fff;border:1px solid #e6dfd2;border-left:4px solid var(--accent);border-radius:11px;transition:border-color .18s,box-shadow .18s,background .18s}
+.pmain{min-width:0}
+.pmain b{display:block;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmain span{display:block;margin-top:2px;font-size:10px;line-height:1.45;color:#7b837d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pproc{font:9px/1.3 ui-monospace,monospace;padding:3px 7px;border-radius:999px;white-space:nowrap;align-self:start}
+.pio{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0}
+.pio i{font-style:normal;font:8px/1.3 ui-monospace,monospace;letter-spacing:.08em;color:#9a8c72;text-transform:uppercase;white-space:nowrap}
+.pio code{font:10px/1.3 ui-monospace,monospace;color:#3d4a47;background:#f8f4eb;border:1px solid #ece3d3;border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pipe .layer{transition:opacity .18s,transform .18s}
+.pipe .layer.dim{opacity:.38;filter:saturate(.55)}
+.pipe.layer.on .pcard,.pipe .layer.on .pcard{border-color:var(--accent);background:linear-gradient(90deg,var(--soft),#fff 62%);box-shadow:0 6px 18px rgba(60,70,55,.09);transform:translateX(2px)}
+.pipe .layer.recv .pcard{border-style:dashed;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);animation:recvPulse 1.8s ease-in-out infinite}
+@keyframes recvPulse{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 10%,transparent)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 4%,transparent)}}
+.pipe .layer.on .pidx,.pipe .layer.recv .pidx{background:var(--accent);border-color:var(--accent);color:#fff}
+.pipe .layer.looping .loop{display:inline-flex}
+.loop{position:absolute;top:auto;right:9px;bottom:-8px;display:none;align-items:center;gap:3px;background:#fff7e7;border:1px solid #e8c987;color:#8b6114;font:600 8.5px/1.2 ui-monospace,monospace;border-radius:999px;padding:2px 6px;z-index:3}
+.pconn{position:relative;height:22px;margin-left:13px;width:2px}
+.pconn:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#e3e9ef;border-radius:2px}
+.pconn .dot{position:absolute;left:-4px;top:0;width:10px;height:10px;border-radius:50%;background:#f4b63d;border:2px solid #fff;box-shadow:0 0 0 2px #f4d28c;opacity:0;z-index:2}
+.pconn .flow{position:absolute;left:-2px;top:0;width:6px;height:6px;border-radius:50%;background:#e8b24a;opacity:0;animation:idleFlow 3.4s linear infinite}
+@keyframes idleFlow{0%{top:0;opacity:0}12%{opacity:.38}78%{opacity:.38}100%{top:14px;opacity:0}}
+.pconn .arrow{position:absolute;left:-3px;bottom:-1px;width:8px;height:8px;border-right:2px solid #cbd5e1;border-bottom:2px solid #cbd5e1;transform:rotate(45deg)}
+.pconn.hot:before{background:linear-gradient(#fbbf24,#f59e0b);box-shadow:0 0 10px rgba(245,158,11,.35)}
+.pconn.hot .arrow{border-color:#d99416}
+.pconn.hot .dot{opacity:1;animation:pipeTravel 1.15s cubic-bezier(.4,0,.2,1) infinite}
+.pconn.up .arrow{top:-1px;bottom:auto;transform:rotate(-135deg)}
+.pconn.up.hot .dot{animation-name:pipeTravelUp}
+@keyframes pipeTravel{0%{top:0;opacity:1}68%{top:12px;opacity:1}100%{top:14px;opacity:0}}
+@keyframes pipeTravelUp{0%{top:14px;opacity:1}68%{top:2px;opacity:1}100%{top:0;opacity:0}}
+.pboundary{display:flex;align-items:center;gap:7px;margin:0 0 0 41px;font:9px/1.4 ui-monospace,monospace;color:#9a7a38;height:18px;transition:opacity .18s}
+.pboundary:before{content:"";height:1px;flex:1;background:repeating-linear-gradient(90deg,#e5c788 0 5px,transparent 5px 9px)}
+.pboundary:after{content:"";height:1px;flex:1;background:repeating-linear-gradient(90deg,#e5c788 0 5px,transparent 5px 9px)}
+.pboundary b{font-weight:700;white-space:nowrap}
+.pboundary.dim{opacity:.35}
+.xfer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding:6px 8px;background:#fbf7ee;border:1px solid #eee4d3;border-radius:8px;font:9.5px/1.3 ui-monospace,monospace}
+.xfer span{color:#7c6a4c}
+.xfer code{background:#fff;border:1px solid #e7ddca;border-radius:5px;padding:2px 5px;color:#33413e;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xfer .arr{color:#c08a24;font-weight:700}
+body.embed .pipe{padding:9px 9px 4px 11px;max-height:352px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+body.embed .pline{grid-template-columns:22px minmax(0,1fr);gap:7px}
+body.embed .pidx{width:21px;height:21px;font-size:8.5px}
+body.embed .pcard{padding:6px 8px 7px;gap:2px 6px}
+body.embed .pmain b{font-size:11.5px}
+body.embed .pmain span{font-size:9px}
+body.embed .pproc{font-size:7.5px;padding:2px 5px}
+body.embed .pio i{font-size:7px}
+body.embed .pio code{font-size:8.6px}
+body.embed .pconn{height:16px;margin-left:10px}
+body.embed .pconn .dot{width:8px;height:8px;left:-3px}
+body.embed .pboundary{margin-left:32px;font-size:8px;height:15px}
+body.embed .xfer{margin-top:6px;padding:4px 6px;font-size:8.5px}
 /* tree mode */
 .tree-wrap{padding:16px 18px 6px;position:relative}
 .tree-wrap::before{content:"";position:absolute;left:42px;top:36px;bottom:30px;width:2px;background:#e8e1d3}
@@ -160,18 +215,30 @@ body.embed .tree-wrap{padding:10px 10px 4px}
 body.embed .tnode{padding:8px 10px 8px 38px;margin-bottom:6px}
 body.embed .tnode b{font-size:11.5px}
 body.embed .tnode em{font-size:9px}
+@media(max-width:760px){
+  .shell{padding:16px 12px 18px}
+  h1{font-size:24px}
+  body.embed main{grid-template-columns:minmax(0,1fr);gap:9px}
+  body.embed .rail{position:static;padding:8px;min-width:0;width:100%}
+  body.embed .rail-head{padding:0 3px 7px}
+  body.embed .rail-head span{display:none}
+  body.embed .steps{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none;gap:5px;padding:0 1px 4px;width:100%;min-width:0}
+  body.embed .step{flex:0 0 148px;min-width:148px;padding:6px 7px}
+  body.embed .rail-foot{padding:6px 1px 1px;margin-top:5px;display:grid;grid-template-columns:auto auto auto;justify-content:end;gap:6px}
+  body.embed .rail-foot button{flex:none;padding:5px 8px}
+  body.embed .stage-head{padding:10px 12px 9px}
+  body.embed .stage-head h2{font-size:16px}
+  .lanes{padding-left:54px}
+  .lane b{max-width:50%}
+  body.embed .rail{position:static}
+  body.embed .steps{max-height:none}
+  body.embed .step{flex-basis:148px;min-width:148px}
+}
 @media(max-width:620px){
   body.embed .lane{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
   body.embed .lane b{max-width:none;white-space:nowrap}
   body.embed .lane .lrole{display:none}
   body.embed .lane .lproc{margin-left:0}
-}
-@media(max-width:760px){
-  .shell{padding:16px 12px 18px}
-  h1{font-size:24px}
-  main{grid-template-columns:190px minmax(0,1fr);gap:10px}
-  .lanes{padding-left:54px}
-  .lane b{max-width:50%}
 }
 </style>
 </head>
@@ -204,7 +271,7 @@ body.embed .tnode em{font-size:9px}
         <h2 id="stepTitle">加载中</h2>
         <p class="stage-sub" id="stepSub"></p>
       </div>
-      <div class="lanes" id="lanes"></div>
+      <div class="pipe" id="lanes"></div>
       <div class="tree-wrap" id="tree" style="display:none"></div>
       <div class="detail" id="detail"></div>
     </section>
@@ -260,9 +327,9 @@ body.embed .tnode em{font-size:9px}
   function norm(s) { return String(s || '').toLowerCase().replace(/[\s（）()·/→-]/g, ''); }
 
   function procKey(name, hit) {
-    if (hit && hit.p) return hit.p;
     name = String(name || '');
     if (/dumpsys|getevent|logcat|adb|源码日志|日志|命令|工具/i.test(name)) return 'tool';
+    if (hit && hit.p) return hit.p;
     if (/\/dev\/input|eventX|input_event|SYN_REPORT|kernel|驱动|硬件|触摸屏|触摸 IC|器件|设备节点/i.test(name)) return 'kernel';
     if (/InputChannel|socket|跨进程|client|server/i.test(name) && !/system_server|SystemServer|NativeInputManager|IMS/i.test(name)) return 'cross';
     if (/system_server|SystemServer|NativeInputManager|IMS|InputManager|InputReader|InputDispatcher|EventHub|Mapper|Notify|inputflinger/i.test(name)) return 'system_server';
@@ -296,6 +363,9 @@ body.embed .tnode em{font-size:9px}
       '源码日志': 'ALOG / logcat · 看代码走到哪一步'
     };
     var role = (hit && hit.r) || fallback[name] || '';
+    if (/dumpsys/i.test(name)) role = '命令行快照 · 设备 / 焦点 / 队列一次看全';
+    else if (/getevent/i.test(name)) role = '命令行观察 · 原始 input_event';
+    else if (/源码日志|logcat|ALOG/i.test(name)) role = 'ALOG / logcat · 看代码走到哪一步';
     if (!role) {
       if (/InputReaderThread|InputReader/i.test(name)) role = 'native 读线程 · 取事件、加工、入队';
       else if (/EventHub/i.test(name)) role = 'epoll 监听 /dev/input · 读原始事件';
@@ -319,6 +389,34 @@ body.embed .tnode em{font-size:9px}
   function actorShort(name) {
     name = String(name || '');
     return name.replace(/（.*?）/g, '').replace(/\s*\/(.*)$/, '').trim() || name;
+  }
+
+  function ioOf(name) {
+    name = String(name || '');
+    if (/InputChannel/i.test(name)) return 'socketpair → MotionEvent';
+    if (/EventHub/i.test(name)) return 'RawEvent 原始事件';
+    if (/Dispatcher/i.test(name)) return 'NotifyMotionArgs → 目标窗口';
+    if (/NotifyMotionArgs/i.test(name)) return 'NotifyMotionArgs';
+    if (/Mapper|InputReader/i.test(name)) return 'NotifyMotionArgs / 语义事件';
+    if (/App|ViewRoot|ViewGroup|InputStage|finishInputEvent/i.test(name)) return 'MotionEvent';
+    if (/按压|追踪器|状态/i.test(name)) return '按压态 / 追踪器状态';
+    if (/后续|MOVE|UP/i.test(name)) return '后续 MOVE / UP';
+    if (/目标窗口/i.test(name)) return 'WindowHandle + InputChannel';
+    if (/dumpsys/i.test(name)) return '设备 / 焦点 / 队列快照';
+    if (/getevent/i.test(name)) return 'input_event 原始流';
+    if (/日志|logcat|ALOG/i.test(name)) return 'logcat / ALOG';
+    if (/inputflinger/i.test(name)) return 'libinputflinger.so';
+    if (/system_server|SystemServer|IMS/i.test(name)) return 'Java 服务 / 进程对象';
+    if (/kernel|驱动|触摸 IC|触摸屏|\/dev\/input|input_event/i.test(name)) return 'input_event';
+    return '这一层处理的数据';
+  }
+
+  function procGap(a, b) {
+    var pa = actorInfo(a, lesson).proc, pb = actorInfo(b, lesson).proc;
+    if (pa.label === pb.label) return '';
+    var realBoundary = /跨进程通道|app 进程/.test(pa.label) || /跨进程通道|app 进程/.test(pb.label);
+    if (!realBoundary) return '';
+    return '<div class="pboundary" data-k="__K__"><b>进程边界</b>' + esc(pa.label) + ' → ' + esc(pb.label) + '</div>';
   }
 
   function methodOf(s) {
@@ -368,8 +466,8 @@ body.embed .tnode em{font-size:9px}
 
   document.getElementById('title').textContent = d.title || lesson.title;
   document.getElementById('sub').textContent = mode === 'tree'
-    ? lesson.title + ' · 点左侧任意一步，右侧路径节点同步高亮；看这一步为什么放在这里、前后依赖是什么。'
-    : lesson.title + ' · 点左侧任意一步，看它从哪一层走到哪一层，方法叫什么，参数变了什么。';
+    ? lesson.title + ' · 点任意一步，路径节点同步高亮；看这一步为什么放在这里、前后依赖是什么。'
+    : lesson.title + ' · 点任意一步，看它从哪一层走到哪一层，方法叫什么，数据变了什么。';
   if (mode === 'tree') document.getElementById('stepMethod').style.display = 'none';
   document.getElementById('meta').innerHTML =
     '<span>' + esc(lesson.id.toUpperCase()) + '</span><span>第 ' + (stage.lessons.indexOf(lesson) + 1) + ' / ' + stage.lessons.length + ' 课</span>' +
@@ -397,17 +495,34 @@ body.embed .tnode em{font-size:9px}
   }
 
   if (mode === 'seq') {
+    lanesEl.style.display = 'block';
     lanesEl.innerHTML = actors.map(function (a, i) {
       var info = actorInfo(a, lesson);
       var pair = PALETTE[i % PALETTE.length];
-      return '<div class="lane" data-i="' + i + '" style="--accent:' + pair[0] + ';--soft:' + pair[1] + '">' +
-        '<span class="lnode"></span>' +
-        '<b>' + esc(a) + '</b>' +
-        '<span class="lrole">' + esc(info.role) + '</span>' +
-        '<span class="lproc" style="color:' + info.proc.color + ';background:' + info.proc.bg + '">' + esc(info.proc.label) + '</span>' +
-        '<span class="loop">↻ 本层内部</span>' +
+      var html = '<div class="layer" data-i="' + i + '" style="--accent:' + pair[0] + ';--soft:' + pair[1] + '">' +
+        '<div class="pidx">' + String(i + 1).padStart(2, '0') + '</div>' +
+        '<div class="pcard">' +
+          '<div class="pmain"><b>' + esc(a) + '</b><span>' + esc(info.role) + '</span></div>' +
+          '<span class="pproc" style="color:' + info.proc.color + ';background:' + info.proc.bg + '">' + esc(info.proc.label) + '</span>' +
+          '<div class="pio"><i>携带</i><code>' + esc(ioOf(a)) + '</code></div>' +
+          '<span class="loop">↻ 本层</span>' +
+        '</div>' +
       '</div>';
-    }).join('') + '<div class="conn" id="conn"><span class="dot"></span><span class="head"></span></div>';
+      if (i < actors.length - 1) {
+        html += '<div class="pconn" data-k="' + i + '"><span class="flow" style="animation-delay:-' + (i * 0.8) + 's"></span><span class="dot"></span><span class="arrow"></span></div>';
+        html += procGap(a, actors[i + 1]).replace('__K__', String(i));
+      }
+      return html;
+    }).join('');
+    Array.prototype.forEach.call(lanesEl.querySelectorAll('.layer'), function (el) {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', function () {
+        var idx = parseInt(el.getAttribute('data-i'), 10);
+        var hit = seqSteps.findIndex(function (x) { return x.to === idx; });
+        if (hit < 0) hit = seqSteps.findIndex(function (x) { return x.from === idx; });
+        if (hit >= 0) { stopPlay(); select(hit); }
+      });
+    });
   } else {
     lanesEl.style.display = 'none';
     treeEl.style.display = 'block';
@@ -446,25 +561,23 @@ body.embed .tnode em{font-size:9px}
   });
 
   function clearHighlights() {
-    Array.prototype.forEach.call(lanesEl.querySelectorAll('.lane'), function (el) {
-      el.classList.remove('src', 'dst', 'active', 'on-loop');
+    Array.prototype.forEach.call(lanesEl.querySelectorAll('.layer'), function (el) {
+      el.classList.remove('src', 'dst', 'active', 'on', 'recv', 'dim', 'looping');
+    });
+    Array.prototype.forEach.call(lanesEl.querySelectorAll('.pconn'), function (el) {
+      el.classList.remove('hot', 'up');
+    });
+    Array.prototype.forEach.call(lanesEl.querySelectorAll('.pboundary'), function (el) {
+      el.classList.add('dim');
     });
   }
-  function drawConn(s) {
-    var conn = document.getElementById('conn');
-    if (!conn) return;
-    if (s.from === s.to) { conn.style.display = 'none'; return; }
-    var lanesRect = lanesEl.getBoundingClientRect();
-    var a = lanesEl.querySelector('.lane[data-i="' + s.from + '"]');
-    var b = lanesEl.querySelector('.lane[data-i="' + s.to + '"]');
-    if (!a || !b) { conn.style.display = 'none'; return; }
-    var ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
-    var y1 = ar.top - lanesRect.top + ar.height / 2;
-    var y2 = br.top - lanesRect.top + br.height / 2;
-    conn.style.display = 'block';
-    conn.style.top = Math.min(y1, y2) + 'px';
-    conn.style.height = Math.max(6, Math.abs(y2 - y1)) + 'px';
-    conn.classList.toggle('up', y2 < y1);
+
+  function revealLayer(idx) {
+    var el = lanesEl.querySelector('.layer[data-i="' + idx + '"]');
+    if (!el || lanesEl.scrollHeight <= lanesEl.clientHeight + 4) return;
+    var pr = lanesEl.getBoundingClientRect(), ar = el.getBoundingClientRect();
+    if (ar.top < pr.top + 6) lanesEl.scrollTop += ar.top - pr.top - 10;
+    else if (ar.bottom > pr.bottom - 6) lanesEl.scrollTop += ar.bottom - pr.bottom + 10;
   }
 
   function select(i) {
@@ -475,7 +588,12 @@ body.embed .tnode em{font-size:9px}
       el.classList.toggle('on', k === cur);
     });
     var activeStep = stepsEl.querySelector('.step[data-i="' + cur + '"]');
-    if (activeStep && activeStep.scrollIntoView) activeStep.scrollIntoView({ block: 'nearest' });
+    if (activeStep && stepsEl.scrollWidth > stepsEl.clientWidth + 4) {
+      var sr = stepsEl.getBoundingClientRect(), ar = activeStep.getBoundingClientRect();
+      if (ar.left < sr.left || ar.right > sr.right) {
+        stepsEl.scrollLeft += ar.left - sr.left - 8;
+      }
+    }
 
     document.getElementById('stepNo').textContent = 'STEP ' + (cur + 1) + ' / ' + seqSteps.length;
     document.getElementById('stepFlow').textContent = flowLabel(s);
@@ -485,18 +603,37 @@ body.embed .tnode em{font-size:9px}
 
     if (mode === 'seq') {
       clearHighlights();
-      var a = lanesEl.querySelector('.lane[data-i="' + s.from + '"]');
-      var b = lanesEl.querySelector('.lane[data-i="' + s.to + '"]');
-      if (a) a.classList.add('src');
-      if (b) { b.classList.add('dst'); b.classList.add('active'); }
-      if (s.from === s.to && a) { a.classList.add('active', 'on-loop'); }
-      drawConn(s);
+      var layers = lanesEl.querySelectorAll('.layer');
+      var lo = Math.min(s.from, s.to), hi = Math.max(s.from, s.to);
+      Array.prototype.forEach.call(layers, function (el) {
+        var idx = parseInt(el.getAttribute('data-i'), 10);
+        if (idx === s.from) el.classList.add('on');
+        else if (idx === s.to) el.classList.add('recv');
+        else el.classList.add('dim');
+        if (s.from === s.to && idx === s.from) el.classList.add('looping');
+      });
+      Array.prototype.forEach.call(lanesEl.querySelectorAll('.pconn'), function (el) {
+        var k = parseInt(el.getAttribute('data-k'), 10);
+        if (s.from !== s.to && k >= lo && k < hi) {
+          el.classList.add('hot');
+          if (s.to < s.from) el.classList.add('up');
+        }
+      });
+      Array.prototype.forEach.call(lanesEl.querySelectorAll('.pboundary'), function (el) {
+        var k = parseInt(el.getAttribute('data-k'), 10);
+        if (s.from !== s.to && k >= lo && k < hi) el.classList.remove('dim');
+      });
+      revealLayer(s.to);
       var fa = actors[s.from], fb = actors[s.to];
       var pa = actorInfo(fa, lesson).proc, pb = actorInfo(fb, lesson).proc;
       var boundary = (s.from !== s.to && pa.label !== pb.label)
         ? '<div class="boundary"><b>进程边界</b><span>' + esc(pa.label) + ' → ' + esc(pb.label) + ' · 这一跳跨了进程，不是普通函数调用。</span></div>'
         : '';
+      var xfer = s.from === s.to
+        ? '<div class="xfer"><span>数据</span><code>' + esc(ioOf(fa)) + '</code><span class="arr">↻</span><span>本层加工，不换层</span></div>'
+        : '<div class="xfer"><span>数据</span><code>' + esc(ioOf(fa)) + '</code><span class="arr">→</span><code>' + esc(ioOf(fb)) + '</code></div>';
       detailEl.innerHTML = '<div class="dhead"><span class="dno">第 ' + (cur + 1) + ' 步</span><span class="dname">' + esc(s.label) + '</span></div>' +
+        xfer +
         '<p class="dtext">' + esc(s.detail || '') + '</p>' +
         '<div class="chips">' + chipsFor(s).map(function (c) { return '<span class="chip"><k>' + esc(c.k) + '</k><v>' + esc(c.v) + '</v></span>'; }).join('') + '</div>' + boundary;
     } else {
@@ -536,7 +673,7 @@ body.embed .tnode em{font-size:9px}
   document.getElementById('prev').addEventListener('click', function () { stopPlay(); select(cur - 1); });
   document.getElementById('next').addEventListener('click', function () { stopPlay(); select(cur + 1); });
   document.getElementById('play').addEventListener('click', function () { playing ? stopPlay() : startPlay(); });
-  window.addEventListener('resize', function () { if (mode === 'seq') drawConn(seqSteps[cur]); reportHeight(); });
+  window.addEventListener('resize', function () { reportHeight(); });
 
   var want = parseInt(q.get('step'), 10);
   select(isNaN(want) ? 0 : Math.max(0, Math.min(seqSteps.length - 1, want - 1)));
