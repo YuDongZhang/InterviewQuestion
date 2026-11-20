@@ -1098,7 +1098,7 @@
     if (id === 's4-01') return flowHtml(id);
     return '<div class="anim-card input">' +
       '<iframe src="lab/input.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' Input 分层动画"></iframe>' +
-      '<div class="anim-cap"><span>浅色流水线：点一步，源层 / 目标层高亮，事件沿连接线移动；方法、数据形态和进程边界都跟着换。</span>' +
+      '<div class="anim-cap"><span>浅色分层：点一步，看当前环节高亮；链路地图、方法、数据形态和进程边界都跟着换。</span>' +
       '<span class="anim-links"><a href="lab/input.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
       '</div>';
   }

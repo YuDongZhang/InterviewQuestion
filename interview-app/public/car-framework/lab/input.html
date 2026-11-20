@@ -72,6 +72,64 @@ main{display:grid;grid-template-columns:236px minmax(0,1fr);gap:18px;align-items
 .kicker .method{margin-left:auto;font:600 10px/1.4 ui-monospace,monospace;color:#785514;background:var(--amber-soft);border:1px solid #ecd9ad;border-radius:999px;padding:3px 8px;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stage-head h2{font-size:19px;line-height:1.35;margin:6px 0 0;letter-spacing:-.01em}
 .stage-sub{margin:4px 0 0;font-size:11.5px;line-height:1.6;color:#737b75}
+/* route map */
+.route-wrap{padding:12px 16px 0;border-bottom:1px solid #f0eadf}
+.route-label{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+.route-label b{font-size:12px}
+.route-label span{font-size:10px;color:#8b9089}
+.route{display:flex;gap:6px;overflow-x:auto;padding:0 1px 9px;scrollbar-width:thin}
+.rgroup{flex:0 0 auto;min-width:112px;background:#fff;border:1px solid #e7e0d3;border-radius:12px;padding:6px 7px 7px}
+.rgroup .rlabel{display:flex;align-items:center;gap:5px;font:600 8.5px/1.3 ui-monospace,monospace;letter-spacing:.04em;color:#8b7a5c;margin-bottom:4px;white-space:nowrap}
+.rgroup .rlabel i{width:6px;height:6px;border-radius:50%;background:var(--pc)}
+.rpills{display:flex;gap:4px;flex-wrap:wrap}
+.rpill{display:inline-flex;align-items:center;gap:4px;border:1px solid #eee5d7;background:#faf7ef;border-radius:8px;padding:3px 6px;font-size:9.5px;line-height:1.25;color:#4d5a56;transition:.18s;cursor:pointer;max-width:150px}
+.rpill b{font:700 7.5px/1 ui-monospace,monospace;color:#9a8a6b}
+.rpill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rpill.on{background:var(--pc);border-color:var(--pc);color:#fff}
+.rpill.on b{color:rgba(255,255,255,.85)}
+.rpill.recv{border-color:var(--pc);border-style:dashed;background:var(--pbg);color:var(--pc)}
+.rgroup.on{box-shadow:0 4px 12px rgba(60,70,55,.08);border-color:var(--pc)}
+/* lesson scenes */
+.scene-wrap{padding:12px 16px 4px}
+.scene{padding:10px 11px 11px;background:#fffdf8;border:1px solid #e8e1d4;border-radius:15px}
+.scene-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.scene-head b{font-size:13px}
+.scene-head span{font-size:10px;line-height:1.55;color:#7b837d}
+.scene-grid{display:grid;grid-template-columns:1fr;gap:8px}
+.scene-flow{display:grid;grid-template-columns:1fr;gap:6px;align-items:stretch}
+.scene-card{position:relative;background:#fff;border:1px solid #e7e0d3;border-radius:11px;padding:8px 10px;transition:.2s;min-width:0}
+.scene-card.focus{border-color:#16736b;background:linear-gradient(90deg,#eaf6f2,#fff 70%);box-shadow:0 5px 16px rgba(22,115,107,.12);transform:translateY(-1px)}
+.scene-card .tag{display:inline-block;font:600 8px/1.3 ui-monospace,monospace;letter-spacing:.05em;color:#8b7a5c;background:#f7f1e5;border:1px solid #eee4d2;border-radius:999px;padding:2px 6px;margin-bottom:4px}
+.scene-card b{display:block;font-size:11px;line-height:1.35}
+.scene-card p{margin:3px 0 0;font-size:9px;line-height:1.55;color:#727c76}
+.scene-card code,.scene-card .cmd{display:block;margin-top:4px;font:8.5px/1.45 ui-monospace,monospace;color:#3f4d49;background:#f8f4eb;border:1px solid #eee4d3;border-radius:6px;padding:4px 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.scene-arrow{display:flex;align-items:center;justify-content:center;gap:5px;font-size:9px;color:#9b8a6d;line-height:1.2}
+.scene-arrow i{display:block;width:1px;height:13px;background:#d9cfbd;position:relative}
+.scene-arrow i:after{content:"";position:absolute;bottom:-1px;left:-3px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #d9cfbd}
+.scene-cols{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.scene-cols.three{grid-template-columns:1fr}
+.scene-box{background:#fff;border:1px solid #e7e0d3;border-radius:11px;padding:8px;transition:.2s}
+.scene-box.focus{border-color:#16736b;box-shadow:0 0 0 3px rgba(22,115,107,.1)}
+.scene-box h4{margin:0 0 5px;font-size:10px;line-height:1.4}
+.scene-box p{margin:0;font-size:8.5px;line-height:1.55;color:#78817a}
+.scene-chip{display:inline-block;font:8.5px/1.3 ui-monospace,monospace;background:#f4efe4;border:1px solid #ebe1cf;border-radius:6px;padding:2px 5px;margin:3px 3px 0 0;color:#4b5855}
+.scene-table{width:100%;border-collapse:collapse;font:8.5px/1.4 ui-monospace,monospace}
+.scene-table th,.scene-table td{border-bottom:1px solid #f0eadd;padding:3px 4px;text-align:left;color:#525f5b}
+.scene-table th{font-size:7.5px;color:#9a8a6b;font-weight:600}
+.scene-terminal{font:8.5px/1.55 ui-monospace,monospace;background:#fbf8f1;border:1px solid #eee4d3;border-radius:8px;padding:6px 8px;color:#4b5a55;white-space:pre-wrap;overflow-wrap:anywhere}
+.scene-terminal .g{color:#4d7d3f}
+.scene-terminal .o{color:#b87912}
+.scene-badge{display:inline-block;border-radius:999px;padding:2px 6px;font:700 7.5px/1.3 ui-monospace,monospace}
+.scene-timer{position:relative;height:8px;border-radius:999px;background:#f2e9dc;margin:7px 0 3px;overflow:hidden}
+.scene-timer i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#c25b43,#e8b24a);border-radius:999px}
+.scene-timer-labels{display:flex;justify-content:space-between;font:7.5px/1.3 ui-monospace,monospace;color:#9a8a6b}
+.scene-note{margin-top:7px;background:#fdf6e8;border:1px dashed #e5c788;border-radius:8px;padding:5px 7px;font-size:8.5px;line-height:1.55;color:#7c5b18}
+.scene-skip{background:#fbf8f1;border:1px dashed #d8cfc0;border-radius:9px;padding:6px 8px;font:8.5px/1.45 ui-monospace,monospace;color:#8b8478}
+.scene-skip b{color:#6f675c}
+@media(min-width:760px){
+  .scene-flow{grid-template-columns:1fr}
+  .scene-cols.three{grid-template-columns:1fr 1fr 1fr}
+}
 .lanes{position:relative;padding:14px 16px 10px 62px;min-height:60px}
 .lanes::before{content:"";position:absolute;left:31px;top:44px;bottom:30px;width:2px;background:linear-gradient(#e7e0d3,#eee8dc);border-radius:2px}
 .lane{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;margin:0 0 8px;padding:8px 12px 8px 11px;background:#fff;border:1px solid #e8e1d4;border-radius:12px;transition:.18s;z-index:1}
@@ -193,6 +251,27 @@ body.embed .stage-head{padding:10px 12px 9px}
 body.embed .stage-head h2{font-size:16px}
 body.embed .kicker .method{font-size:8.5px;max-width:44%}
 body.embed .stage-sub{font-size:10px}
+body.embed .route-wrap{padding:8px 10px 0}
+body.embed .route-label{margin-bottom:5px}
+body.embed .route-label b{font-size:10.5px}
+body.embed .route-label span{display:none}
+body.embed .route{gap:5px;padding-bottom:7px}
+body.embed .rgroup{min-width:96px;padding:5px 6px 6px;border-radius:10px}
+body.embed .rgroup .rlabel{font-size:7.5px;margin-bottom:3px}
+body.embed .rpill{font-size:8.5px;padding:2px 5px}
+body.embed .rpill b{font-size:6.8px}
+body.embed .scene-wrap{padding:8px 10px 2px}
+body.embed .scene{padding:8px 9px 9px;border-radius:12px}
+body.embed .scene-head{margin-bottom:7px}
+body.embed .scene-head b{font-size:11px}
+body.embed .scene-head span{font-size:8.5px}
+body.embed .scene-card{padding:6px 8px}
+body.embed .scene-card b{font-size:10px}
+body.embed .scene-card p{font-size:8.2px}
+body.embed .scene-card code,body.embed .scene-card .cmd{font-size:7.8px;padding:3px 5px}
+body.embed .scene-table{font-size:7.7px}
+body.embed .scene-terminal{font-size:7.7px;padding:5px 6px}
+body.embed .scene-note,body.embed .scene-skip{font-size:7.8px;padding:4px 6px}
 body.embed .lanes{padding:10px 10px 6px 48px}
 body.embed .lanes::before{left:24px;top:34px;bottom:24px}
 body.embed .lane{min-height:38px;margin-bottom:6px;padding:6px 9px;gap:6px}
@@ -269,6 +348,11 @@ body.embed .tnode em{font-size:9px}
         <h2 id="stepTitle">加载中</h2>
         <p class="stage-sub" id="stepSub"></p>
       </div>
+      <div class="route-wrap" id="routeWrap">
+        <div class="route-label"><b>链路地图</b><span>当前这一步在整条输入链的哪个位置</span></div>
+        <div class="route" id="route"></div>
+      </div>
+      <div class="scene-wrap" id="scene" style="display:none"></div>
       <div class="pipe" id="lanes"></div>
       <div class="tree-wrap" id="tree" style="display:none"></div>
       <div class="detail" id="detail"></div>
@@ -409,6 +493,230 @@ body.embed .tnode em{font-size:9px}
     return '这一层处理的数据';
   }
 
+  function sceneCard(f, tag, title, body) {
+    return '<div class="scene-card" data-f="' + f + '"><span class="tag">' + tag + '</span><b>' + title + '</b>' + (body || '') + '</div>';
+  }
+  function sceneArrow(label) {
+    return '<div class="scene-arrow"><i></i>' + (label ? '<span>' + label + '</span>' : '') + '</div>';
+  }
+  function sceneFor(id, lesson) {
+    if (id === 's4-03') {
+      return {
+        title: '调试定位台',
+        desc: '不要一上来就改代码：先用 dumpsys 建立全局印象，再用 getevent 确认最底层，最后才决定改哪一层。',
+        focus: ['snapshot', 'raw', 'judge', 'log', 'build', 'push', 'timestamps', 'retest'],
+        html: '<div class="scene-flow">' +
+          sceneCard('snapshot', '全局快照', 'dumpsys input', '<code>adb shell dumpsys input</code><p>先看 Devices、FocusedWindow、waitQueue，确认系统认为现在发生了什么。</p>') +
+          sceneCard('raw', '原始输入', 'getevent -lt', '<code>getevent -lt /dev/input/eventX</code><p>确认设备节点有上报、type/code/value 正常；这一层没数据就先查驱动。</p>') +
+          sceneCard('judge', '判断分层', 'Reader 还是 Dispatcher', '<p>原始事件有、Dispatcher 队列没有 → 问题在加工；Dispatcher 有、App 没收到 → 问题在投递或应用。</p>') +
+          sceneCard('log', '源码日志', 'ALOGW 而不是 ALOGD', '<code>ALOGW("InputReader", "...")</code><p>在怀疑的 Mapper / Dispatcher 关键路径加日志，注意 release 版本可能裁掉 ALOGD。</p>') +
+          sceneCard('build', '单编模块', 'mmm inputflinger', '<code>mmm frameworks/native/services/inputflinger</code><p>只编 libinputflinger.so，确认与当前系统版本匹配。</p>') +
+          sceneCard('push', '推送重启', 'push + restart system_server', '<code>adb push libinputflinger.so /system/lib64/</code><p>替换后重启 system_server，短暂黑屏属正常。</p>') +
+          sceneCard('timestamps', '四层对时', '同一次触摸取四份数据', '<p>Driver / EventHub / Reader / Dispatcher 各取一份时间戳与坐标，比对差异，把问题锁到具体一层。</p>') +
+          sceneCard('retest', '回归复测', '同一动作再走一遍', '<p>用完全相同的操作路径复测，确认修复，并确认没有引入新的坐标偏差。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-05') {
+      return {
+        title: 'input_event 结构台',
+        desc: 'getevent 打印的不是“一个触摸”，而是一条条 input_event；SYN_REPORT 才是这一帧的提交边界。',
+        focus: ['open', 'read', 'type', 'syn', 'motion'],
+        html: '<div class="scene-flow">' +
+          sceneCard('open', '打开节点', 'open("/dev/input/eventX")', '<p>先 getevent -i 确认节点对应哪个设备，不要写死 event 编号。</p>') +
+          sceneCard('read', '循环读取', 'read(fd, buffer, n)', '<code>struct input_event ev[64];\nread(fd, ev, sizeof(ev));</code><p>一次 read 可能拿到多条事件，getevent 逐行打印。</p>') +
+          '<div class="scene-card" data-f="type"><span class="tag">按 type 分类</span><b>input_event { time, type, code, value }</b>' +
+            '<table class="scene-table"><tr><th>type</th><th>看什么</th><th>例子</th></tr><tr><td>EV_KEY</td><td>按键状态</td><td>BTN_TOUCH 0/1</td></tr><tr><td>EV_ABS</td><td>绝对坐标 / 压力</td><td>ABS_MT_POSITION_X</td></tr><tr><td>EV_REL</td><td>相对位移</td><td>REL_X</td></tr></table>' +
+          '</div>' +
+          sceneCard('syn', '收帧边界', 'EV_SYN / SYN_REPORT', '<p>同一帧里的所有变化在 SYN_REPORT 时一起提交；没有 SYN 就不要提前判动作。</p>') +
+          sceneCard('motion', '上层语义', 'MotionEvent', '<p>InputReader 根据整帧数据算出 pointerCount、坐标和 action，生成 MotionEvent。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-06') {
+      return {
+        title: '多指 slot 状态台',
+        desc: '固件用 slot 增量上报：ABS_MT_SLOT 先选槽，再在该槽里更新 tracking id、坐标和压力。',
+        focus: ['fw', 'slot', 'id', 'syn', 'mapper', 'motion'],
+        html: '<div class="scene-flow">' +
+          sceneCard('fw', '固件上报', '只报变化的手指', '<p>触摸 IC 不再每帧重报全部手指，只在状态变化时上报对应 slot。</p>') +
+          sceneCard('slot', '选槽', 'ABS_MT_SLOT', '<code>EV_ABS ABS_MT_SLOT 1</code><p>先声明“接下来这段说第 1 个槽”，后续事件归属这个槽。</p>') +
+          '<div class="scene-card" data-f="id"><span class="tag">槽内更新</span><b>TRACKING_ID / POSITION / PRESSURE</b>' +
+            '<table class="scene-table"><tr><th>slot</th><th>trackingId</th><th>X / Y</th><th>状态</th></tr><tr><td>0</td><td>7</td><td>420 / 880</td><td>按下</td></tr><tr><td>1</td><td>8</td><td>760 / 640</td><td>移动</td></tr><tr><td>2</td><td>—</td><td>—</td><td>空</td></tr></table>' +
+          '</div>' +
+          sceneCard('syn', '一帧提交', 'SYN_REPORT', '<p>所有槽位的变化提交为一帧，系统据此更新全部手指状态。</p>') +
+          sceneCard('mapper', '汇总槽位', 'TouchInputMapper', '<p>把各槽整理成每个 pointer 一份完整状态，并维护 trackingId 与 pointerIndex 的映射。</p>') +
+          sceneCard('motion', '多指事件', 'pointerCount / actionIndex', '<p>产出 POINTER_DOWN / POINTER_UP，带 actionIndex，告诉应用是哪根手指变了。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-13') {
+      return {
+        title: '按键两道安检',
+        desc: '按键在 Dispatcher 里要过两道策略：入队前先问系统要不要直接处理，投递前再问窗口策略。',
+        focus: ['recv', 'gate1', 'queue', 'gate2', 'decision', 'channel', 'app'],
+        html: '<div class="scene-flow">' +
+          sceneCard('recv', '收到按键', 'NotifyKeyArgs', '<p>按键从 InputReader 过来，进入 Dispatcher；这时还没决定给谁。</p>') +
+          sceneCard('gate1', '第一道 · 入队前', 'interceptKeyBeforeQueueing', '<p>电源键、唤醒键在这里被系统直接拿走，不进入普通窗口队列。</p>') +
+          sceneCard('queue', '进入队列', 'inboundQueue', '<p>通过第一道安检的按键进入 inboundQueue，等待分发时机。</p>') +
+          sceneCard('gate2', '第二道 · 投递前', 'interceptKeyBeforeDispatching', '<p>音量 / 返回 / HOME 在这里由 PhoneWindowManager 决断。</p>') +
+          sceneCard('decision', '策略返回', '位掩码 / 延时 / 系统动作', '<p>返回值决定是否交给 App、是否延时、是否触发系统行为。</p>') +
+          sceneCard('channel', '跨进程投递', 'InputChannel', '<p>确定交给窗口后，按焦点窗口写入它的 InputChannel。</p>') +
+          sceneCard('app', 'App 处理', 'dispatchKeyEvent', '<p>ViewRootImpl 收到后走 dispatchKeyEvent → onKeyDown/onKeyUp，或继续交给 View 树。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-16') {
+      return {
+        title: '5 秒等待与 ANR 计时',
+        desc: 'Dispatcher 投递后不是“发出去就结束”，它要等 App 回 finishInputEvent；等待超时才会进入 ANR 流程。',
+        focus: ['deliver', 'queue', 'timeout', 'anr', 'ams', 'traces', 'log', 'classify'],
+        html: '<div class="scene-flow">' +
+          sceneCard('deliver', '投递', '写入目标 InputChannel', '<p>事件进入 Socket，同时记入 waitQueue，准备收尾。</p>') +
+          '<div class="scene-card" data-f="queue"><span class="tag">等待队列</span><b>waitQueue · 开始计时</b>' +
+            '<table class="scene-table"><tr><th>目标窗口</th><th>事件</th><th>状态</th></tr><tr><td>MainActivity</td><td>ACTION_DOWN</td><td>等待回执</td></tr></table>' +
+            '<div class="scene-timer"><i></i></div><div class="scene-timer-labels"><span>投递</span><span>5s</span></div>' +
+          '</div>' +
+          sceneCard('timeout', '超时', '5 秒未收到 finishInputEvent', '<p>Dispatcher 认定这次投递失败，进入 ANR 流程。</p>') +
+          sceneCard('anr', '触发 ANR', '记录原因 / 窗口 / 队列', '<p>把超时原因、等待的窗口、队列内容作为分析材料。</p>') +
+          sceneCard('ams', '上报 AMS', 'InputManagerService → AMS', '<p>通过 IMS 把超时信息交给 ActivityManagerService。</p>') +
+          sceneCard('traces', '抓栈', '/data/anr/ + bugreport', '<p>AMS 抓取各进程栈写入 /data/anr/，并在 logcat 打印 ANR in 记录。</p>') +
+          sceneCard('log', '日志入口', 'logcat 出现 ANR in', '<p>紧随其后的 Reason 往往比栈顶更重要：是输入超时，还是别的 ANR 类型。</p>') +
+          sceneCard('classify', '按栈分类', '同步 Binder / 主线程重活 / 焦点问题', '<p>看主线程栈顶，判断是等锁、等 IPC，还是根本没有焦点窗口。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-19') {
+      return {
+        title: 'Show taps 观察层',
+        desc: '小圈不是应用画的，也不是改了输入链路；它是在对应 Display 上挂了一层透明观察视图，复制事件用于绘制。',
+        focus: ['setting', 'observer', 'overlay', 'deliver', 'copy', 'draw', 'consume'],
+        html: '<div class="scene-flow">' +
+          sceneCard('setting', '打开开关', 'settings put system show_touches 1', '<p>立即生效，不需要重启 system_server 或应用。</p>') +
+          sceneCard('observer', '监听变化', 'ContentObserver', '<p>常驻进程注册观察者，设置一变就创建或移除叠加视图。</p>') +
+          sceneCard('overlay', '挂观察层', '透明覆盖视图 · DisplayContent', '<p>观察层属于某块 Display，小圈只会出现在那一块屏上。</p>') +
+          sceneCard('deliver', '正常投递', 'Dispatcher → 真实窗口', '<p>事件流完全不变，仍按坐标与 z 序投给真正的目标窗口。</p>') +
+          sceneCard('copy', '观察者副本', '同一批事件 · 只读', '<p>叠加视图收到事件副本，不消费、不改写，不影响原事件。</p>') +
+          sceneCard('draw', '画小圈', '按坐标绘制圆点 / 轨迹', '<p>纯视觉反馈，没有业务副作用。</p>') +
+          sceneCard('consume', '应用照常消费', 'onTouchEvent', '<p>真实窗口正常处理，因此手感、性能和行为都不受影响。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-21') {
+      return {
+        title: '注入通道',
+        desc: 'injectInputEvent 从 Dispatcher 的 inboundQueue 进入，跳过 EventHub 和 InputReader；后面找窗口的流程与真实触摸完全一致。',
+        focus: ['build', 'perm', 'inject', 'queue', 'find', 'finish'],
+        html: '<div class="scene-flow">' +
+          sceneCard('build', '构造事件', 'MotionEvent / KeyEvent', '<p>填好 downTime、eventTime、action、坐标、source 与 displayId，缺一项都可能异常。</p>') +
+          sceneCard('perm', '过权限门', 'INJECT_EVENTS + displayId', '<p>确认调用方有 INJECT_EVENTS，且 displayId 指向真正想操作的那块屏。</p>') +
+          sceneCard('inject', '调用注入', 'InputManager.injectInputEvent', '<p>常用 ASYNC 模式，不阻塞等结果。</p>') +
+          '<div class="scene-skip"><b>本次跳过</b> /dev/input → EventHub → InputReader；注入直接进入 Dispatcher。</div>' +
+          sceneCard('queue', '进入队列', 'inboundQueue', '<p>事件直接进队列，跳过 EventHub 与 InputReader 两层。</p>') +
+          sceneCard('find', '找窗口', '按坐标与 z 序', '<p>后续与真实触摸完全一致：选目标窗口并投递。</p>') +
+          sceneCard('finish', 'App 回执', 'finishInputEvent', '<p>应用消费并回执，链路闭环。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-22') {
+      return {
+        title: '无 system_server 降级读设备',
+        desc: '系统输入服务不可用时，只能自己打开 /dev/input，维护 slot 状态表，产出最小可用的事件语义。',
+        focus: ['scan', 'open', 'read', 'slot', 'down', 'map', 'ui', 'handoff'],
+        html: '<div class="scene-flow">' +
+          sceneCard('scan', '找设备', 'EVIOCGNAME / 能力位图', '<p>遍历 /dev/input，按设备名和能力位找出真正的触摸屏，不要写死 event 编号。</p>') +
+          sceneCard('open', '注册 epoll', 'open + epoll_ctl', '<p>把 fd 加进 epoll，等内核通知有数据，避免空转轮询。</p>') +
+          sceneCard('read', '分帧', 'read → SYN_REPORT', '<p>累积 input_event，遇到 SYN_REPORT 才提交一帧，这是状态判定边界。</p>') +
+          '<div class="scene-card" data-f="slot"><span class="tag">状态表</span><b>slot → trackingId / X / Y</b>' +
+            '<table class="scene-table"><tr><th>slot</th><th>id</th><th>坐标</th><th>动作</th></tr><tr><td>0</td><td>3</td><td>512 / 900</td><td>DOWN</td></tr><tr><td>1</td><td>4</td><td>800 / 700</td><td>MOVE</td></tr></table>' +
+          '</div>' +
+          sceneCard('down', '判动作', 'DOWN / MOVE / UP', '<p>按存活手指数量与状态变化推导动作，产出最小事件语义。</p>') +
+          sceneCard('map', '坐标映射', '轴范围 → 屏幕像素', '<p>按设备轴范围与屏幕分辨率线性换算，先支持单一方向。</p>') +
+          sceneCard('ui', '喂给降级 UI', '临时界面', '<p>只支持必要交互，不要试图复刻完整手势体系。</p>') +
+          sceneCard('handoff', '系统回来交棒', '让出设备 / 退出进程', '<p>避免与 Framework 同时读同一设备造成状态竞争。</p>') +
+        '</div>'
+      };
+    }
+    if (id === 's4-18') {
+      return {
+        title: '从采样点到速度值',
+        desc: '触摸轨迹不是一条事件，而是一串按固定频率采样的点；中间点会被打包进 historical，App 取出来才算完整轨迹。',
+        focus: ['sample', 'syn', 'hub', 'slot', 'vsync', 'dispatch', 'history', 'velocity'],
+        html: '<div class="scene-flow">' +
+          sceneCard('sample', '硬件采样', 'ABS_MT_POSITION_X/Y', '<p>触摸 IC 按固定频率采样，采样率通常高于屏幕刷新率。</p>') +
+          sceneCard('syn', '一次完整采样', '坐标对 + SYN_REPORT', '<p>一对坐标加一个 SYN 构成原始层的最小单位。</p>') +
+          sceneCard('hub', '读出一批', 'EventHub / epoll', '<p>一次就绪可能返回多个采样，EventHub 原样交出，不做合并。</p>') +
+          sceneCard('slot', '按槽整理', 'MultiTouchInputMapper', '<p>把连续采样整理成每个 pointer 的状态序列。</p>') +
+          sceneCard('vsync', '按刷新边界打包', 'NotifyMotionArgs + historical', '<p>两次刷新之间的多个采样打包成一个事件，中间点进入 historical。</p>') +
+          sceneCard('dispatch', '投递', 'InputChannel → MotionEvent', '<p>打包后的事件送到应用，成为一次 onTouchEvent 的输入。</p>') +
+          sceneCard('history', '取中间点', 'getHistoricalX/Y', '<p>用 getHistorySize 还原被合并的轨迹点。</p>') +
+          sceneCard('velocity', '算速度', 'VelocityTracker', '<p>用各点自带的时间戳计算速度；历史点越完整，甩动越跟手。</p>') +
+        '</div>'
+      };
+    }
+    return null;
+  }
+
+  function sceneForLesson() {
+    return mode === 'seq' ? sceneFor(lesson.id, lesson) : null;
+  }
+  var SCENE = sceneForLesson();
+
+  function buildRoute() {
+    var routeWrap = document.getElementById('routeWrap');
+    var route = document.getElementById('route');
+    if (mode !== 'seq' || !actors.length) { routeWrap.style.display = 'none'; return; }
+    var groups = [], map = {};
+    actors.forEach(function (a, i) {
+      var info = actorInfo(a, lesson), key = info.proc.label;
+      if (!map[key]) { map[key] = { label: key, p: info.proc, items: [] }; groups.push(map[key]); }
+      map[key].items.push({ a: a, i: i });
+    });
+    route.innerHTML = groups.map(function (g) {
+      return '<div class="rgroup" style="--pc:' + g.p.color + ';--pbg:' + g.p.bg + '">' +
+        '<div class="rlabel"><i></i>' + esc(g.label) + '</div><div class="rpills">' +
+        g.items.map(function (it) {
+          return '<span class="rpill" data-i="' + it.i + '" title="' + esc(it.a) + '"><b>' + (it.i + 1) + '</b><span>' + esc(actorShort(it.a)) + '</span></span>';
+        }).join('') + '</div></div>';
+    }).join('');
+    Array.prototype.forEach.call(route.querySelectorAll('.rpill'), function (el) {
+      el.addEventListener('click', function () {
+        var idx = parseInt(el.getAttribute('data-i'), 10);
+        var hit = seqSteps.findIndex(function (x) { return x.to === idx; });
+        if (hit < 0) hit = seqSteps.findIndex(function (x) { return x.from === idx; });
+        if (hit >= 0) { stopPlay(); select(hit); }
+      });
+    });
+  }
+
+  function updateRoute(s) {
+    var route = document.getElementById('route');
+    if (!route || mode !== 'seq') return;
+    Array.prototype.forEach.call(route.querySelectorAll('.rpill'), function (el) {
+      var i = parseInt(el.getAttribute('data-i'), 10);
+      el.classList.toggle('on', i === s.from);
+      el.classList.toggle('recv', i === s.to && s.to !== s.from);
+      var group = el.closest('.rgroup');
+      if (group) group.classList.toggle('on', i === s.from || i === s.to);
+    });
+    var active = route.querySelector('.rpill.on') || route.querySelector('.rpill.recv');
+    if (active && route.scrollWidth > route.clientWidth + 4) {
+      var rr = route.getBoundingClientRect(), ar = active.getBoundingClientRect();
+      if (ar.left < rr.left || ar.right > rr.right) route.scrollLeft += ar.left - rr.left - 8;
+    }
+  }
+
+  function focusScene(i) {
+    var scene = document.getElementById('scene');
+    if (!scene || !SCENE) return;
+    var keys = SCENE.focus[i];
+    if (typeof keys === 'string') keys = [keys];
+    if (!keys) keys = [];
+    Array.prototype.forEach.call(scene.querySelectorAll('[data-f]'), function (el) {
+      var fs = (el.getAttribute('data-f') || '').split(/\s+/);
+      el.classList.toggle('focus', fs.some(function (k) { return keys.indexOf(k) >= 0; }));
+    });
+  }
   function procGap(a, b) {
     var pa = actorInfo(a, lesson).proc, pb = actorInfo(b, lesson).proc;
     if (pa.label === pb.label) return '';
@@ -485,14 +793,20 @@ body.embed .tnode em{font-size:9px}
   var stepsEl = document.getElementById('steps');
   var lanesEl = document.getElementById('lanes');
   var treeEl = document.getElementById('tree');
+  var sceneEl = document.getElementById('scene');
   var detailEl = document.getElementById('detail');
+  buildRoute();
 
   function stepLabel(s, i) {
     if (mode === 'tree') return s.label;
     return s.label;
   }
 
-  if (mode === 'seq') {
+  if (SCENE) {
+    sceneEl.style.display = 'block';
+    sceneEl.innerHTML = '<div class="scene"><div class="scene-head"><b>' + esc(SCENE.title) + '</b><span>' + esc(SCENE.desc) + '</span></div>' + SCENE.html + '</div>';
+    lanesEl.style.display = 'none';
+  } else if (mode === 'seq') {
     lanesEl.style.display = 'block';
     lanesEl.innerHTML = actors.map(function (a, i) {
       var info = actorInfo(a, lesson);
@@ -597,23 +911,28 @@ body.embed .tnode em{font-size:9px}
     document.getElementById('stepSub').textContent = d.title || '';
 
     if (mode === 'seq') {
-      clearHighlights();
-      var layers = lanesEl.querySelectorAll('.layer');
-      var lo = Math.min(s.from, s.to), hi = Math.max(s.from, s.to);
-      Array.prototype.forEach.call(layers, function (el) {
-        var idx = parseInt(el.getAttribute('data-i'), 10);
-        if (idx === s.from) el.classList.add('on');
-        else if (idx === s.to) el.classList.add('recv');
-        if (s.from === s.to && idx === s.from) el.classList.add('looping');
-      });
-      Array.prototype.forEach.call(lanesEl.querySelectorAll('.pconn'), function (el) {
-        var k = parseInt(el.getAttribute('data-k'), 10);
-        if (s.from !== s.to && k >= lo && k < hi) {
-          el.classList.add('hot');
-          if (s.to < s.from) el.classList.add('up');
-        }
-      });
-      revealLayer(s.to);
+      updateRoute(s);
+      if (SCENE) {
+        focusScene(cur);
+      } else {
+        clearHighlights();
+        var layers = lanesEl.querySelectorAll('.layer');
+        var lo = Math.min(s.from, s.to), hi = Math.max(s.from, s.to);
+        Array.prototype.forEach.call(layers, function (el) {
+          var idx = parseInt(el.getAttribute('data-i'), 10);
+          if (idx === s.from) el.classList.add('on');
+          else if (idx === s.to) el.classList.add('recv');
+          if (s.from === s.to && idx === s.from) el.classList.add('looping');
+        });
+        Array.prototype.forEach.call(lanesEl.querySelectorAll('.pconn'), function (el) {
+          var k = parseInt(el.getAttribute('data-k'), 10);
+          if (s.from !== s.to && k >= lo && k < hi) {
+            el.classList.add('hot');
+            if (s.to < s.from) el.classList.add('up');
+          }
+        });
+        revealLayer(s.to);
+      }
       var fa = actors[s.from], fb = actors[s.to];
       var pa = actorInfo(fa, lesson).proc, pb = actorInfo(fb, lesson).proc;
       var boundary = (s.from !== s.to && pa.label !== pb.label)
