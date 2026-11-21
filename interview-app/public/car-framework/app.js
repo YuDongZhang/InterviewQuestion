@@ -1165,6 +1165,16 @@
       '</div>';
   }
 
+  // 第三章：开机链每一课都画成“进程框 + 内部组件 + 真实连接”，而不是通用时序图
+  function bootFlowHtml(id) {
+    return '<div class="anim-card bootflow">' +
+      '<iframe src="lab/boot-flow.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 开机链进程图"></iframe>' +
+      '<div class="anim-cap"><span>三列进程横向排开：框里是真正干活的类 / 服务，框与框之间是 Binder、Socket、属性或 EGL 连接；点一步只亮这一步的组件和连线。</span>' +
+      '<span class="anim-links"><a href="lab/boot-flow.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a>' +
+      '<a href="lab/boot-flow.html" target="_blank" rel="noopener">第三章 18 课开机链 →</a></span></div>' +
+      '</div>';
+  }
+
   // 系统内置应用课：一次车速读取跨了哪些进程，进程内部组件与 Binder 连接
   function sysAppFlowHtml() {
     return '<div class="anim-card sysapp">' +
@@ -1306,6 +1316,7 @@
     else {
       if (l.diagram && l.id !== 's1-08') html += nfHtml(l);
       if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
+      if (/^s3-\d+$/.test(l.id || '')) html += block('配套动画 · 进程、组件与连接', bootFlowHtml(l.id));
       else if (l.diagram && l.diagram.kind === 'seq' && l.id !== 's1-02' && l.id !== 's1-08') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
       else if (l.id === 's1-11') html += block('配套动画 · 进程与 Binder 连接', sysAppFlowHtml());
       else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
