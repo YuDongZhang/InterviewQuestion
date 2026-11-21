@@ -773,10 +773,11 @@ html[data-theme="dark"] pre { background: #0a1115; }
 /* Activity 启动流程参考图 */
 .act-figs { display: grid; gap: 14px; }
 .act-fig { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
-.act-fig a { display: block; background: #fff; }
-.act-fig img { display: block; width: 100%; height: auto; }
+.act-fig a { display: block; background: #fff; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.act-fig img { display: block; width: 100%; min-width: 900px; height: auto; }
 .act-fig figcaption { padding: 10px 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--muted); }
 .act-fig figcaption b { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 2px; }
+.act-fig figcaption i { display: block; margin: 1px 0 3px; font-style: normal; font-size: 10.5px; font-weight: 500; color: #8b6b3f; }
 .act-src { font-size: 11.5px; line-height: 1.7; color: var(--muted); }
 .act-src a { color: #2563eb; text-decoration: none; }
 .act-src a:hover { text-decoration: underline; }

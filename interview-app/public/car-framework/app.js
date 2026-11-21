@@ -1087,16 +1087,16 @@
     var base = 'assets/activity/';
     var article = 'https://juejin.cn/post/6878190001012604936';
     return '<div class="act-figs">' +
-      '<figure class="act-fig"><a href="' + base + 'activity-launch-flow.jpeg" target="_blank" rel="noopener">' +
-        '<img src="' + base + 'activity-launch-flow.jpeg" alt="Activity 启动主链路：Launcher 到 ATMS，再到新 App 进程" loading="lazy">' +
-      '</a><figcaption><b>图 1 · 进程启动主链路</b>Launcher → ActivityManagerProxy → ActivityManagerService / ATMS → ActivityStackSupervisor → ApplicationThreadProxy → 新进程 ActivityThread。图中两处红色虚线都是跨进程 Binder 调用。</figcaption></figure>' +
-      '<figure class="act-fig"><a href="' + base + 'activity-ipc.jpeg" target="_blank" rel="noopener">' +
-        '<img src="' + base + 'activity-ipc.jpeg" alt="Activity 启动涉及的进程间通信：Binder 与 Socket" loading="lazy">' +
-      '</a><figcaption><b>图 2 · 启动涉及的进程间通信</b>Launcher 与 AMS 走 Binder；system_server 与 Zygote 走 Socket；Zygote fork 出新 App 进程后，App 再通过 Binder 回到 AMS。</figcaption></figure>' +
-      '<figure class="act-fig"><a href="' + base + 'activity-binder.jpeg" target="_blank" rel="noopener">' +
-        '<img src="' + base + 'activity-binder.jpeg" alt="attachApplication：App 获取 AMS 代理并传 ApplicationThread Binder" loading="lazy">' +
-      '</a><figcaption><b>图 3 · attachApplication 的两次 Binder</b>App 先用 ActivityManager.getService() 拿到 AMS 代理，再调用 attachApplication(mAppThread) 把自己的 ApplicationThread Binder 交给 AMS，AMS 将它存进 ProcessRecord。</figcaption></figure>' +
-      '<div class="act-src">图源：<a href="' + article + '" target="_blank" rel="noopener">掘金《Activity 启动流程》 · 佐佐佑佑</a>（基于 Android 10 源码整理，版权归原作者；仅作课程参考）</div>' +
+      '<figure class="act-fig"><a href="' + base + 'activity-launch-flow-hd.webp" target="_blank" rel="noopener">' +
+        '<img src="' + base + 'activity-launch-flow-hd.webp" alt="Activity 启动主链路：Launcher 到 ATMS，再到新 App 进程" loading="lazy">' +
+      '</a><figcaption><b>图 1 · 进程启动主链路</b><i>原尺寸 · 可左右滑动 · 点图放大</i>Launcher → ActivityManagerProxy → ActivityManagerService / ATMS → ActivityStackSupervisor → ApplicationThreadProxy → 新进程 ActivityThread。图中两处红色虚线都是跨进程 Binder 调用。</figcaption></figure>' +
+      '<figure class="act-fig"><a href="' + base + 'activity-ipc-hd.webp" target="_blank" rel="noopener">' +
+        '<img src="' + base + 'activity-ipc-hd.webp" alt="Activity 启动涉及的进程间通信：Binder 与 Socket" loading="lazy">' +
+      '</a><figcaption><b>图 2 · 启动涉及的进程间通信</b><i>原尺寸 · 可左右滑动 · 点图放大</i>Launcher 与 AMS 走 Binder；system_server 与 Zygote 走 Socket；Zygote fork 出新 App 进程后，App 再通过 Binder 回到 AMS。</figcaption></figure>' +
+      '<figure class="act-fig"><a href="' + base + 'activity-binder-hd.webp" target="_blank" rel="noopener">' +
+        '<img src="' + base + 'activity-binder-hd.webp" alt="attachApplication：App 获取 AMS 代理并传 ApplicationThread Binder" loading="lazy">' +
+      '</a><figcaption><b>图 3 · attachApplication 的两次 Binder</b><i>原尺寸 · 可左右滑动 · 点图放大</i>App 先用 ActivityManager.getService() 拿到 AMS 代理，再调用 attachApplication(mAppThread) 把自己的 ApplicationThread Binder 交给 AMS，AMS 将它存进 ProcessRecord。</figcaption></figure>' +
+      '<div class="act-src">图源：<a href="' + article + '" target="_blank" rel="noopener">掘金《Activity 启动流程》 · 佐佐佑佑</a>（基于 Android 10 源码整理，版权归原作者；仅作课程参考）<br>窄屏可左右滑动查看，点图可打开原图。</div>' +
       '</div>';
   }
 
