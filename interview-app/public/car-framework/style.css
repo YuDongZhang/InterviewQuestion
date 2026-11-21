@@ -814,8 +814,8 @@ html[data-theme="dark"] pre { background: #0a1115; }
 
 
 /* 阶段 6 配套动画（lab/wm.html iframe） */
-.anim-card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1017}
-.anim-card iframe{display:block;width:100%;height:340px;border:0;background:#0d1017}
+.anim-card{border:1px solid #dbe3ee;border-radius:12px;overflow:hidden;background:#f4f7fb}
+.anim-card iframe{display:block;width:100%;height:340px;border:0;background:#f4f7fb}
 .anim-card.touch iframe{height:660px}
 .anim-card.input{background:#fbf8f1;border-color:#e4ddd0}
 .anim-card.input iframe{height:760px;background:#fbf8f1}

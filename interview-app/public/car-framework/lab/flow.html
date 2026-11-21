@@ -6,74 +6,74 @@
 <title>流程动画 · 一环一环走给你看</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  :root { --bg:#0d1017; --line:#262d3a; --ink:#e7edf7; --dim:#8d99ad; }
+  :root { --bg:#f5f7fb; --line:#dde4ee; --ink:#182131; --dim:#667386; }
   body { background: var(--bg); color: var(--ink); font-family: -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; min-height: 100vh; }
-  .top { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: #10141c; position: sticky; top: 0; z-index: 20; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: #fff; position: sticky; top: 0; z-index: 20; }
   .top h1 { font-size: 15px; }
   .top .meta { font-size: 11.5px; color: var(--dim); }
   .top .spacer { flex: 1; }
-  .sel { font-size: 12px; padding: 6px 10px; border-radius: 7px; background: #1b2230; color: #cbd5e1; border: 1px solid #2a3342; cursor: pointer; max-width: 330px; }
+  .sel { font-size: 12px; padding: 6px 10px; border-radius: 7px; background: #fff; color: #334155; border: 1px solid #d7dee9; cursor: pointer; max-width: 330px; }
 
   .layout { display: flex; min-height: calc(100vh - 52px); }
-  .list { width: 210px; flex: 0 0 auto; border-right: 1px solid var(--line); padding: 8px 6px 20px; overflow-y: auto; max-height: calc(100vh - 52px); }
-  .item { display: flex; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 11px; line-height: 1.4; color: #8e9bb0; }
-  .item:hover { background: #151b25; color: #cbd5e1; }
-  .item.on { background: rgba(59,130,246,.14); color: #bfdbfe; }
-  .item .i { font-family: ui-monospace,Menlo,monospace; font-size: 9.5px; color: #566275; flex: 0 0 32px; }
-  .item.on .i { color: #60a5fa; }
+  .list { width: 210px; flex: 0 0 auto; border-right: 1px solid var(--line); padding: 8px 6px 20px; overflow-y: auto; max-height: calc(100vh - 52px); background: #fff; }
+  .item { display: flex; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 11px; line-height: 1.4; color: #5b6779; }
+  .item:hover { background: #f1f5f9; color: #1e293b; }
+  .item.on { background: #e8f0fe; color: #1d4ed8; }
+  .item .i { font-family: ui-monospace,Menlo,monospace; font-size: 9.5px; color: #8a95a6; flex: 0 0 32px; }
+  .item.on .i { color: #2563eb; }
 
   .wrap { flex: 1; padding: 14px 18px 22px; display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
-  .canvas { position: relative; width: 520px; height: 340px; flex: 0 0 auto; background: radial-gradient(circle at 50% 46%, #131a25, #0a0e15 70%); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .canvas { position: relative; width: 520px; height: 340px; flex: 0 0 auto; background: linear-gradient(145deg,#fbfdff 0%,#eef4fb 100%); border: 1px solid #dbe4ef; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 26px rgba(15,23,42,.06); }
   .canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .node { position: absolute; width: 134px; padding: 7px 6px; border-radius: 9px; text-align: center; transform: translate(-50%,-50%); transition: box-shadow .18s, opacity .18s, transform .18s; }
-  .node .nm { font-size: 11.5px; font-weight: 700; line-height: 1.3; }
-  .node .pr { font-size: 8.5px; color: rgba(226,232,240,.66); margin-top: 2px; font-family: ui-monospace,Menlo,monospace; }
-  .node.dim { opacity: .55; }
-  .node.on { box-shadow: 0 0 0 2px rgba(253,224,71,.75), 0 0 22px rgba(253,224,71,.28); z-index: 6; }
-  .node.recv { box-shadow: 0 0 0 2px rgba(96,165,250,.7), 0 0 18px rgba(96,165,250,.2); }
-  .n0 { background: linear-gradient(160deg,rgba(59,130,246,.3),rgba(59,130,246,.12)); border: 1.3px solid #3b82f6; }
-  .n1 { background: linear-gradient(160deg,rgba(34,197,94,.3),rgba(34,197,94,.12)); border: 1.3px solid #22c55e; }
-  .n2 { background: linear-gradient(160deg,rgba(249,115,22,.3),rgba(249,115,22,.12)); border: 1.3px solid #f97316; }
-  .n3 { background: linear-gradient(160deg,rgba(168,85,247,.3),rgba(168,85,247,.12)); border: 1.3px solid #a855f7; }
-  .n4 { background: linear-gradient(160deg,rgba(20,184,166,.3),rgba(20,184,166,.12)); border: 1.3px solid #14b8a6; }
-  .n5 { background: linear-gradient(160deg,rgba(236,72,153,.3),rgba(236,72,153,.12)); border: 1.3px solid #ec4899; }
-  .n6 { background: linear-gradient(160deg,rgba(148,163,184,.3),rgba(148,163,184,.12)); border: 1.3px solid #94a3b8; }
-  .pkt { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #fde047; box-shadow: 0 0 0 4px rgba(253,224,71,.22); transform: translate(-50%,-50%); z-index: 8; }
-  .msgtag { position: absolute; font-size: 9px; color: #fde047; background: rgba(0,0,0,.6); border: 1px solid rgba(253,224,71,.42); border-radius: 4px; padding: 1px 5px; transform: translate(-50%,-50%); z-index: 9; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .node .nm { font-size: 11.5px; font-weight: 700; line-height: 1.3; color:#162033; }
+  .node .pr { font-size: 8.5px; color: #5b6779; margin-top: 2px; font-family: ui-monospace,Menlo,monospace; }
+  .node.dim { opacity: .9; }
+  .node.on { box-shadow: 0 0 0 2px #f59e0b, 0 0 0 6px rgba(245,158,11,.14); z-index: 6; }
+  .node.recv { box-shadow: 0 0 0 2px #2563eb, 0 0 0 6px rgba(37,99,235,.1); }
+  .n0 { background: linear-gradient(160deg,#e8f1ff,#f7fbff); border: 1.3px solid #2563eb; }
+  .n1 { background: linear-gradient(160deg,#e9f8ef,#f7fdf9); border: 1.3px solid #15803d; }
+  .n2 { background: linear-gradient(160deg,#fff0e6,#fffaf7); border: 1.3px solid #c2410c; }
+  .n3 { background: linear-gradient(160deg,#f3eaff,#fbf8ff); border: 1.3px solid #7e22ce; }
+  .n4 { background: linear-gradient(160deg,#e6f7f4,#f8fffd); border: 1.3px solid #0f766e; }
+  .n5 { background: linear-gradient(160deg,#fdecf4,#fff8fb); border: 1.3px solid #be185d; }
+  .n6 { background: linear-gradient(160deg,#eef2f8,#fafcff); border: 1.3px solid #64748b; }
+  .pkt { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 4px rgba(245,158,11,.2); transform: translate(-50%,-50%); z-index: 8; }
+  .msgtag { position: absolute; font-size: 9px; color: #92400e; background: #fff8e8; border: 1px solid #e7bb78; border-radius: 4px; padding: 1px 5px; transform: translate(-50%,-50%); z-index: 9; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 
   .info { flex: 1 1 340px; min-width: 300px; }
-  .nm { font-size: 14px; font-weight: 700; line-height: 1.4; }
-  .stepno { display: inline-block; font-family: ui-monospace,Menlo,monospace; font-size: 10px; color: #7dd3fc; border: 1px solid rgba(125,211,252,.4); border-radius: 5px; padding: 1px 7px; margin-bottom: 6px; }
-  .lab { font-size: 13px; font-weight: 600; color: #e2e8f0; margin-top: 4px; }
-  .det { font-size: 12px; line-height: 1.7; color: #b6c2d4; margin-top: 4px; min-height: 58px; }
+  .nm { font-size: 14px; font-weight: 700; line-height: 1.4; color:#111827; }
+  .stepno { display: inline-block; font-family: ui-monospace,Menlo,monospace; font-size: 10px; color: #0f6fa8; border: 1px solid rgba(15,111,168,.32); border-radius: 5px; padding: 1px 7px; margin-bottom: 6px; background:#fff; }
+  .lab { font-size: 13px; font-weight: 600; color: #1f2937; margin-top: 4px; }
+  .det { font-size: 12px; line-height: 1.7; color: #4b5563; margin-top: 4px; min-height: 58px; }
   .params { display: flex; gap: 7px; flex-wrap: wrap; margin: 10px 0 8px; }
-  .p { font-family: ui-monospace,Menlo,monospace; font-size: 10.5px; color: #a7f3d0; background: rgba(20,184,166,.12); border: 1px solid rgba(20,184,166,.35); border-radius: 6px; padding: 3px 7px; }
-  .p.w { color: #fcd34d; background: rgba(253,224,71,.1); border-color: rgba(253,224,71,.3); }
+  .p { font-family: ui-monospace,Menlo,monospace; font-size: 10.5px; color: #0f766e; background: #e9f7f4; border: 1px solid #a8dcd2; border-radius: 6px; padding: 3px 7px; }
+  .p.w { color: #92400e; background: #fff8e7; border-color: #f0d49a; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
-  .chip { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; background: #1a212c; color: #94a3b8; border: 1px solid #2a3342; cursor: pointer; user-select: none; }
-  .chip.on { background: rgba(168,85,247,.18); color: #e9d5ff; border-color: rgba(168,85,247,.55); }
+  .chip { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; background: #f4f6fa; color: #5b6779; border: 1px solid #dde4ee; cursor: pointer; user-select: none; }
+  .chip.on { background: #efe7ff; color: #6b21a8; border-color: #c4a5f5; }
   .chip.m { font-family: ui-monospace,Menlo,monospace; font-size: 10px; }
-  .hint { font-size: 11px; color: #6f7d92; margin-top: 2px; }
+  .hint { font-size: 11px; color: #7b8798; margin-top: 2px; }
   .ctl { display: flex; align-items: center; gap: 9px; margin-top: 12px; flex-wrap: wrap; }
-  .btn { font-size: 11.5px; padding: 6px 11px; border-radius: 7px; background: #1a212c; color: #cbd5e1; border: 1px solid #2a3342; cursor: pointer; user-select: none; }
-  .btn:hover { background: #222a37; }
-  .btn.primary { background: rgba(59,130,246,.18); border-color: rgba(59,130,246,.55); color: #bfdbfe; }
-  .bar { flex: 1 1 140px; height: 5px; background: #1a212c; border-radius: 999px; overflow: hidden; min-width: 110px; }
-  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#3b82f6,#a855f7); transition: width .25s; }
+  .btn { font-size: 11.5px; padding: 6px 11px; border-radius: 7px; background: #fff; color: #374151; border: 1px solid #d7dee9; cursor: pointer; user-select: none; }
+  .btn:hover { background: #f3f6fa; }
+  .btn.primary { background: #e8f0fe; border-color: #a9c4f5; color: #1d4ed8; }
+  .bar { flex: 1 1 140px; height: 5px; background: #e8edf5; border-radius: 999px; overflow: hidden; min-width: 110px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#2563eb,#7c3aed); transition: width .25s; }
 
   .probe { margin-top: 8px; font-size: 11px; }
-  .probe summary { cursor: pointer; color: #7dd3fc; user-select: none; }
-  .probe.now summary { color: #fde047; }
-  .probe pre { margin-top: 6px; background: #05080d; border: 1px solid #223040; color: #a9bdd2; padding: 8px 10px; border-radius: 8px; font-family: ui-monospace,Menlo,Consolas,monospace; font-size: 10px; line-height: 1.55; white-space: pre-wrap; max-height: 180px; overflow: auto; }
-  .probe-note { color: #6f7d92; font-size: 10px; margin-top: 4px; line-height: 1.5; }
+  .probe summary { cursor: pointer; color: #0f6fa8; user-select: none; }
+  .probe.now summary { color: #b45309; }
+  .probe pre { margin-top: 6px; background: #f7f9fc; border: 1px solid #dde4ee; color: #334155; padding: 8px 10px; border-radius: 8px; font-family: ui-monospace,Menlo,Consolas,monospace; font-size: 10px; line-height: 1.55; white-space: pre-wrap; max-height: 180px; overflow: auto; }
+  .probe-note { color: #7b8798; font-size: 10px; margin-top: 4px; line-height: 1.5; }
 
   body.embed .top { display: none; }
   body.embed .list { display: none; }
   body.embed .layout { min-height: 0; }
-  body.embed .wrap { padding: 10px 12px; gap: 14px; flex-wrap: nowrap; align-items: flex-start; }
-  body.embed .canvas { width: 380px; height: 268px; }
-  body.embed .node { width: 104px; padding: 5px 5px; }
-  body.embed .node .nm { font-size: 10px; }
+  body.embed .wrap { padding: 8px 10px; gap: 10px; flex-wrap: nowrap; align-items: flex-start; overflow: hidden; }
+  body.embed .canvas { width: 320px; height: 250px; }
+  body.embed .node { width: 96px; padding: 5px 5px; }
+  body.embed .node .nm { font-size: 9.5px; }
   body.embed .node .pr { font-size: 7.5px; }
   body.embed .info { min-width: 0; flex: 1 1 210px; }
   body.embed .nm { font-size: 12.5px; }
@@ -99,10 +99,10 @@
       <svg id="svg" viewBox="0 0 520 340" preserveAspectRatio="none">
         <defs>
           <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M0,0 L10,5 L0,10 z" fill="#fde047" opacity=".85"></path>
+            <path d="M0,0 L10,5 L0,10 z" fill="#d97706" opacity=".9"></path>
           </marker>
         </defs>
-        <path id="arc" d="" fill="none" stroke="rgba(253,224,71,.55)" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)"></path>
+        <path id="arc" d="" fill="none" stroke="rgba(180,83,9,.62)" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)"></path>
       </svg>
     </div>
     <div class="info">
@@ -186,9 +186,25 @@
     var W = el.canvas.clientWidth || 520;
     var H = el.canvas.clientHeight || 340;
     el.svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    var cardW = document.body.classList.contains('embed') ? 104 : 134;
+    var cardW = document.body.classList.contains('embed') ? 96 : 134;
     var halfW = cardW / 2 + 6, halfH = 30;
     geom = [];
+    if (document.body.classList.contains('embed') && n >= 4) {
+      // 嵌入态画布窄：两列多行，箭头更长、名字也不容易挤在一起
+      var cols = 2;
+      var rows = Math.ceil(n / cols);
+      var rowY = rows === 2 ? [0.34, 0.74] : (rows === 3 ? [0.28, 0.5, 0.72] : [0.2, 0.42, 0.63, 0.84]);
+      for (var gi = 0; gi < n; gi++) {
+        var gr = Math.floor(gi / cols), gc = gi % cols;
+        var cnt = Math.min(cols, n - gr * cols);
+        geom.push([W * (gc + 0.5) / cnt, H * (rowY[gr] || 0.5)]);
+      }
+      return;
+    }
+    if (document.body.classList.contains('embed') && n === 3) {
+      for (var t = 0; t < 3; t++) geom.push([W * (t + 0.5) / 3, H * 0.45]);
+      return;
+    }
     if (n <= 3) {
       for (var i = 0; i < n; i++) geom.push([W * (i + 1) / (n + 1), H * 0.42 + (i % 2) * 54]);
       return;
@@ -258,7 +274,7 @@
       '<span class="p w">to=' + (scene.a[t] ? scene.a[t][0] : '?') + '</span>' +
       '<span class="p">累计交互 ' + (step + 1) + ' 次</span>' +
       '<span class="p">参与方 ' + scene.a.length + ' 个</span>' +
-      (cross ? '<span class="p">跨进程 · Binder / IPC</span>' : '<span class="p">进程内</span>') +
+      (cross ? '<span class="p">跨进程步骤</span>' : '<span class="p">进程内步骤</span>') +
       '<span class="p">进度 ' + Math.round((step + 1) / scene.s.length * 100) + '%</span>';
 
     nodes.forEach(function (n, i) {

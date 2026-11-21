@@ -71,8 +71,9 @@ course.stages.forEach((st, si) => {
     const steps = d.steps.map((s2) => {
       const lab = CLIP(s2.label, 40);
       const det = CLIP(s2.detail, 150);
-      // 这步是不是跨进程：看正文措辞，不臆造
-      const cross = /binder|跨进程|ipc|ioctl|socket|hwbinder|aidl/i.test((s2.detail || '') + ' ' + lab) ? 1 : 0;
+      // 这步是不是跨进程：优先采用数据里显式标注，否则按正文措辞判断
+      const cross = s2.cross === true ? 1 : (s2.cross === false ? 0 :
+        (/binder|跨进程|ipc|ioctl|socket|hwbinder|aidl/i.test((s2.detail || '') + ' ' + lab) ? 1 : 0));
       return [lab, det, Number(s2.from) || 0, Number(s2.to) || 0, cross];
     });
     const kls = ((l.cls && l.cls.klass) || []).slice(0, 6).map((k) => [CLIP(k.n, 26), CLIP(k.r, 44)]);

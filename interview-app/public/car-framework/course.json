@@ -12752,13 +12752,15 @@
                 "label": "init 拉起显示基础",
                 "detail": "SurfaceFlinger 先启动，建立显示与合成能力；没有它，任何画面都上不去。",
                 "from": 0,
-                "to": 3
+                "to": 3,
+                "cross": true
               },
               {
                 "label": "init 拉起 bootanim",
                 "detail": "按 .rc 里的定义启动 bootanim 进程，它打开自己的 surface 开始绘制。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "读取资源包",
@@ -12773,9 +12775,9 @@
                 "to": 3
               },
               {
-                "label": "等待退出信号",
-                "detail": "每帧检查 service.bootanim.exit；置 1 时结束播放并释放 surface。",
-                "from": 4,
+                "label": "SurfaceFlinger 置退出属性",
+                "detail": "SurfaceFlinger::bootFinished 把 service.bootanim.exit 置 1；BootAnimation 每帧检查这个属性，读到 1 就结束播放。",
+                "from": 3,
                 "to": 1
               },
               {
@@ -12786,7 +12788,7 @@
               }
             ],
             "actors": [
-              "init / 内核",
+              "init（PID 1）",
               "bootanim 进程",
               "bootanimation.zip",
               "SurfaceFlinger",
@@ -13072,38 +13074,42 @@
             "steps": [
               {
                 "label": "init 启动进程",
-                "detail": "init.rc 里 service bootanim 定义可执行文件与 class，早期 boot 阶段拉起。",
+                "detail": "init.rc 里 service bootanim 由 init fork/exec 拉起；bootanim 是 native 服务，不经过 Zygote。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "main 创建对象",
                 "detail": "BootAnimation.cpp 的 main 里 new BootAnimation()，随后 run() 启动线程。",
                 "from": 1,
-                "to": 2
+                "to": 1,
+                "cross": false
               },
               {
                 "label": "readyToRun 准备资源",
                 "detail": "初始化 EGL/Surface，打开 bootanimation.zip，读 desc.txt 建立动画结构。",
-                "from": 2,
-                "to": 3
+                "from": 1,
+                "to": 2,
+                "cross": false
               },
               {
                 "label": "进入 movie 循环",
                 "detail": "threadLoop 调用 movie()，按 desc 播放各 part，每帧等待 vsync 或 sleep 控制节奏。",
-                "from": 2,
-                "to": 4
+                "from": 1,
+                "to": 3,
+                "cross": false
               },
               {
                 "label": "失败回退",
                 "detail": "zip 或 desc 解析失败时置 mAndroidAnimation 并播放内置动画，表现为「没生效」。",
-                "from": 2,
-                "to": 2
+                "from": 1,
+                "to": 1,
+                "cross": false
               }
             ],
             "actors": [
               "init（rc 触发）",
-              "zygote fork",
               "BootAnimation 进程",
               "zip 资源",
               "SurfaceFlinger"
@@ -13386,7 +13392,8 @@
                 "label": "每帧检查退出属性",
                 "detail": "BootAnimation 在循环里检查 service.bootanim.exit，为 1 则准备结束。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "清理绘制资源",
@@ -13398,19 +13405,22 @@
                 "label": "进程退出",
                 "detail": "线程结束、main 返回，进程退出；init 会把服务状态标为 stopped。",
                 "from": 0,
-                "to": 2
+                "to": 2,
+                "cross": true
               },
               {
-                "label": "系统侧确认已退出",
-                "detail": "SurfaceFlinger 在完成启动流程时等待动画线程结束，避免两层内容竞争。",
-                "from": 2,
-                "to": 3
+                "label": "SurfaceFlinger 置退出属性",
+                "detail": "SurfaceFlinger::bootFinished 置 service.bootanim.exit=1，通知 bootanim 退出；init 只负责回收已经退出的服务进程。",
+                "from": 5,
+                "to": 0,
+                "cross": false
               },
               {
                 "label": "桌面首帧上屏",
                 "detail": "Launcher 窗口成为可见内容；这一步的时间决定了用户是否看到黑屏空档。",
                 "from": 3,
-                "to": 4
+                "to": 4,
+                "cross": true
               }
             ],
             "actors": [
@@ -13418,7 +13428,8 @@
               "属性系统",
               "init",
               "WMS",
-              "Launcher"
+              "Launcher",
+              "SurfaceFlinger"
             ]
           },
           "deep": [
@@ -15353,7 +15364,8 @@
                 "label": "准备阶段",
                 "detail": "readyToRun 里做初始化（打开设备、建 socket、初始化 EGL），失败返回 false。",
                 "from": 1,
-                "to": 1
+                "to": 1,
+                "cross": false
               },
               {
                 "label": "循环体",
@@ -15973,49 +15985,57 @@
                 "label": "init 读 rc 文件",
                 "detail": "init 解析 init.zygote64_32.rc，知道要起 64 位主 zygote 与 32 位副 zygote，并把 socket 名写进环境变量。",
                 "from": 0,
-                "to": 0
+                "to": 0,
+                "cross": false
               },
               {
                 "label": "起 app_process64",
                 "detail": "实际命令是 /system/bin/app_process64 -Xzygote /system/bin --zygote --start-system-server，后面两个参数决定了它的身份。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "app_main 解析参数",
                 "detail": "壳程序在 app_main.cpp 里识别 --zygote 与 --start-system-server，决定是普通 Java 程序还是 Zygote 模式。",
                 "from": 1,
-                "to": 2
+                "to": 2,
+                "cross": false
               },
               {
                 "label": "进入 ZygoteInit",
                 "detail": "AndroidRuntime::start 加载 libandroid_runtime、创建 ART 虚拟机，再反射调用 ZygoteInit.main，从此进入 Java 世界。",
                 "from": 2,
-                "to": 2
+                "to": 2,
+                "cross": false
               },
               {
                 "label": "registerZygoteSocket",
                 "detail": "取名为 ANDROID_SOCKET_zygote 的 LocalSocket 监听，这是后续所有 fork 请求的唯一入口。",
                 "from": 2,
-                "to": 3
+                "to": 3,
+                "cross": true
               },
               {
                 "label": "预加载类与资源",
                 "detail": "preloadClasses 按清单把上万个类装进堆，preloadResources 把 framework 资源读进内存，随后立刻 gc 清掉临时垃圾。",
                 "from": 2,
-                "to": 2
+                "to": 2,
+                "cross": false
               },
               {
                 "label": "fork 出 system_server",
                 "detail": "带 --start-system-server 参数时，Zygote 马上 fork 出第一个克隆体 system_server，系统服务全在里面。",
                 "from": 2,
-                "to": 4
+                "to": 4,
+                "cross": true
               },
               {
                 "label": "runSelectLoop 待命",
                 "detail": "主循环阻塞在 select 上，之后每来一个连接就 fork 一个应用进程，Zygote 自身几乎不再干活。",
                 "from": 2,
-                "to": 2
+                "to": 2,
+                "cross": false
               }
             ],
             "actors": [
@@ -16343,55 +16363,64 @@
                 "label": "AMS 发 fork 请求",
                 "detail": "startProcessLocked 判断需要新进程后，通过 ZygoteProcess 连 zygote 的 socket，同步写参数并等 pid。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "runSelectLoop 收到连接",
                 "detail": "select 返回可读，accept 出 ZygoteConnection，交给 processOneCommand 处理。",
                 "from": 1,
-                "to": 1
+                "to": 1,
+                "cross": false
               },
               {
                 "label": "processOneCommand 解析参数",
                 "detail": "读出 uid/gid、附加组、targetSdk、nice name 与目标类名，任何一项异常都会回错误码。",
                 "from": 1,
-                "to": 2
+                "to": 2,
+                "cross": false
               },
               {
                 "label": "forkAndSpecializeCommon 调 fork",
                 "detail": "native 层真正复制进程，此后父子分道扬镳，子进程开始给自己换身份。",
                 "from": 2,
-                "to": 3
+                "to": 3,
+                "cross": true
               },
               {
                 "label": "子进程切身份",
                 "detail": "setsid 脱离会话、设置 uid/gid 与附加组、打上 SELinux 上下文、重置信号处理、改进程名。",
                 "from": 3,
-                "to": 3
+                "to": 3,
+                "cross": false
               },
               {
                 "label": "handleChildProc 关 socket",
                 "detail": "关闭继承来的 zygote socket，避免父进程等不到 EOF 而泄漏连接。",
                 "from": 3,
-                "to": 3
+                "to": 3,
+                "cross": false
               },
               {
                 "label": "invokeStaticMain 反射入口",
                 "detail": "用反射调用目标类的 main：应用是 ActivityThread，system_server 是 SystemServer。",
                 "from": 3,
-                "to": 4
+                "to": 4,
+                "cross": false
               },
               {
                 "label": "ActivityThread.main",
                 "detail": "prepareMainLooper 建主线程 Looper，new ActivityThread，然后调 attach(true) 向 AMS 报备。",
                 "from": 4,
-                "to": 4
+                "to": 4,
+                "cross": false
               },
               {
                 "label": "attach 与 Looper.loop",
-                "detail": "attach 通过 Binder 换回 ApplicationThread 代理，随后 Looper.loop 进入消息循环，进程开始接活。",
+                "detail": "ActivityThread.attach 通过 Binder 把 ApplicationThread 交给 AMS；随后 Looper.loop 进入消息循环，进程开始接活。",
                 "from": 4,
-                "to": 4
+                "to": 4,
+                "cross": true
               }
             ],
             "actors": [
@@ -16734,61 +16763,71 @@
                 "label": "Zygote fork 出 system_server",
                 "detail": "带 --start-system-server 参数时，Zygote 预加载完成后立刻 fork 出这第一个克隆体。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "SystemServer.main → run",
                 "detail": "入口只有一句 new SystemServer().run()，所有启动逻辑都收在 run 里，方便一眼看清顺序。",
                 "from": 1,
-                "to": 1
+                "to": 1,
+                "cross": false
               },
               {
                 "label": "Looper.prepareMainLooper",
                 "detail": "先建立 system_server 主线程的消息循环，因为后面大量服务初始化要靠 Handler 投递。",
                 "from": 1,
-                "to": 2
+                "to": 2,
+                "cross": false
               },
               {
                 "label": "加载 libandroid_servers",
                 "detail": "加载 native 库，为后续服务里的 JNI 调用（如 Sensor、Input、电源）铺路。",
                 "from": 1,
-                "to": 1
+                "to": 1,
+                "cross": false
               },
               {
                 "label": "createSystemContext",
                 "detail": "调 ActivityThread.systemMain 造出系统侧上下文，后面所有服务的 Context 都源于它。",
                 "from": 1,
-                "to": 1
+                "to": 1,
+                "cross": false
               },
               {
                 "label": "startBootstrapServices",
                 "detail": "起 AMS、PowerManagerService、PackageManagerService 等最底层服务，彼此依赖强、顺序固定。",
                 "from": 1,
-                "to": 3
+                "to": 3,
+                "cross": false
               },
               {
                 "label": "startCoreServices",
                 "detail": "起 Battery、UsageStats、WebViewUpdate 等通用能力，依赖 Bootstrap 但被 Other 依赖。",
                 "from": 1,
-                "to": 3
+                "to": 3,
+                "cross": false
               },
               {
                 "label": "startOtherServices",
                 "detail": "起 WMS、InputManagerService、以及车机的 CarServiceHelperService 等上层业务服务。",
                 "from": 1,
-                "to": 3
+                "to": 3,
+                "cross": false
               },
               {
                 "label": "systemReady 回调",
                 "detail": "逐个通知服务「系统就绪」，AMS 的 systemReady 里才会去启动 Home，这是能进桌面的分水岭。",
                 "from": 3,
-                "to": 4
+                "to": 4,
+                "cross": false
               },
               {
                 "label": "Looper.loop 进入常态",
                 "detail": "主线程进入消息循环，之后 system_server 只处理消息与 Binder 调用，不再有启动逻辑。",
                 "from": 2,
-                "to": 1
+                "to": 1,
+                "cross": false
               }
             ],
             "actors": [
@@ -17125,7 +17164,8 @@
                 "label": "SystemServer systemReady",
                 "detail": "所有系统服务完成启动并回调 systemReady，AMS 在这个回调里开始准备启动桌面。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "AMS 解析 CATEGORY_HOME",
@@ -17137,7 +17177,8 @@
                 "label": "拉起 FallbackHome 顶住画面",
                 "detail": "若用户尚未解锁，被选中的是 directBootAware 的 FallbackHome，它先让屏幕有内容。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "等待用户解锁",
@@ -17147,27 +17188,31 @@
               },
               {
                 "label": "FallbackHome 收广播并 finish",
-                "detail": "收到 ACTION_USER_UNLOCKED 等广播后，FallbackHome 调用 finish() 主动让位。",
+                "detail": "FallbackHome 收到 ACTION_USER_UNLOCKED 后调用 finish()；这个请求通过 Binder 回到 AMS，由 AMS 重新解析 HOME。",
                 "from": 1,
-                "to": 1
+                "to": 0,
+                "cross": true
               },
               {
                 "label": "启动真实 Launcher",
                 "detail": "系统重新解析 HOME，此时普通 Launcher 已可运行，由 ActivityStarter 拉起。",
-                "from": 1,
-                "to": 2
+                "from": 0,
+                "to": 2,
+                "cross": true
               },
               {
                 "label": "Launcher 首帧上屏",
                 "detail": "Launcher 完成 onCreate 到首帧渲染，屏幕上第一次出现真正的桌面。",
                 "from": 2,
-                "to": 3
+                "to": 3,
+                "cross": true
               },
               {
                 "label": "系统进入可用状态",
-                "detail": "Home 稳定显示，开机动画退出，sys.boot_completed 置 1，用户可正常操作。",
-                "from": 3,
-                "to": 3
+                "detail": "ActivityManagerService.finishBooting 在 Home 稳定后置 sys.boot_completed=1，此时系统才进入可统计的「开机完成」状态。",
+                "from": 0,
+                "to": 0,
+                "cross": false
               }
             ],
             "actors": [
@@ -17836,13 +17881,15 @@
                 "label": "UserController 发解锁广播",
                 "detail": "SystemServer 侧的 UserController 完成流程后发出 ACTION_USER_UNLOCKED 等广播。",
                 "from": 0,
-                "to": 1
+                "to": 1,
+                "cross": true
               },
               {
                 "label": "FallbackHome 收广播并 finish",
                 "detail": "它的广播接收器只做一件事：调用 finish()，把 Home 的位置空出来。",
                 "from": 1,
-                "to": 2
+                "to": 2,
+                "cross": true
               },
               {
                 "label": "系统重新解析 HOME",
@@ -17854,25 +17901,28 @@
                 "label": "ActivityStarter 启动 Launcher",
                 "detail": "AMS 通过 ActivityStarter 执行启动，走标准的进程创建与 Activity 启动流程。",
                 "from": 2,
-                "to": 3
+                "to": 3,
+                "cross": true
               },
               {
                 "label": "Launcher 首帧上屏",
                 "detail": "走完 onCreate 到 draw，屏幕第一次出现真正的桌面内容，这才算接管。",
                 "from": 3,
-                "to": 4
+                "to": 4,
+                "cross": true
               },
               {
                 "label": "SurfaceFlinger bootFinished",
-                "detail": "系统就绪且首个窗口可显示，通知 bootanim 退出，开机动画结束。",
+                "detail": "SurfaceFlinger::bootFinished 把 service.bootanim.exit 置 1，通知 bootanim 结束动画并释放自己的 surface。",
                 "from": 4,
-                "to": 4
+                "to": 5,
+                "cross": true
               },
               {
                 "label": "sys.boot_completed=1",
-                "detail": "开机完成标志置位，此后系统进入常态，各类开机统计也以此为界。",
-                "from": 4,
-                "to": 4
+                "detail": "ActivityManagerService.finishBooting 置 sys.boot_completed=1；这是系统服务侧的完成标志，不是 SurfaceFlinger 置的。",
+                "from": 2,
+                "to": 2
               }
             ],
             "actors": [
@@ -17880,7 +17930,8 @@
               "FallbackHome",
               "AMS",
               "Launcher",
-              "SurfaceFlinger"
+              "SurfaceFlinger",
+              "bootanim 进程"
             ]
           },
           "deep": [
