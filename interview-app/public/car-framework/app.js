@@ -1167,9 +1167,9 @@
 
   // 系统内置应用课：一次车速读取跨了哪些进程，进程内部组件与 Binder 连接
   function sysAppFlowHtml() {
-    return '<div class="anim-card">' +
+    return '<div class="anim-card sysapp">' +
       '<iframe src="lab/system-app-flow.html?embed=1" loading="lazy" title="系统内置应用：进程与 Binder 连接"></iframe>' +
-      '<div class="anim-cap"><span>三个进程横向排开：APP 进程里的代理 → system_server 的 CarPropertyService / 权限校验 → Vehicle HAL 的 IVehicle；四段连接逐段点亮。</span>' +
+      '<div class="anim-cap"><span>三个进程横向排开：APP 里的代理 → system_server 的 CarPropertyService / 权限校验 → Vehicle HAL；Socket fork 加四条 Binder，箭头锚在真实组件上。</span>' +
       '<span class="anim-links"><a href="lab/system-app-flow.html" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
       '</div>';
   }

@@ -819,6 +819,8 @@ html[data-theme="dark"] pre { background: #0a1115; }
 .anim-card.touch iframe{height:660px}
 .anim-card.input{background:#fbf8f1;border-color:#e4ddd0}
 .anim-card.input iframe{height:760px;background:#fbf8f1}
+.anim-card.sysapp{background:#f4f7fb;border-color:#dbe3ee}
+.anim-card.sysapp iframe{height:540px;background:#f4f7fb}
 .anim-card.arch{background:#fbf8f1;border-color:#e4ddd0}
 .anim-card.arch iframe{height:720px;background:#fbf8f1}
 .anim-cap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.5}
