@@ -1280,7 +1280,7 @@
     else {
       if (l.diagram) html += nfHtml(l);
       if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
-      else if (l.diagram && l.diagram.kind === 'seq' && l.id !== 's1-02') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
+      else if (l.diagram && l.diagram.kind === 'seq' && l.id !== 's1-02' && l.id !== 's1-08') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
       else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
     }
     if (l.cls) html += block('谁在干这活 · 进程与类', clsHtml(l.cls));
@@ -1298,7 +1298,7 @@
         }).join('') + '</div>');
     }
 
-    html += block('流程动画 · 一步步走一遍',
+    if (l.id !== 's1-08') html += block('流程动画 · 一步步走一遍',
       '<div class="flow-card"><div class="flow-box" id="flowBox"></div>' +
       '<div class="flow-caption" id="flowCaption"></div>' +
       '<div class="flow-controls">' +
