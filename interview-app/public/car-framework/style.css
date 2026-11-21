@@ -770,6 +770,17 @@ html[data-theme="dark"] pre { background: #0a1115; }
 .nf-children > .nf-node.nf-d2 { flex: 1 1 100%; }
 .nf-cap { padding: 11px 15px; background: var(--panel-2); border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.72; overflow-wrap: anywhere; }
 .nf-cap b { color: var(--accent-text); }
+/* Activity 启动流程参考图 */
+.act-figs { display: grid; gap: 14px; }
+.act-fig { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.act-fig a { display: block; background: #fff; }
+.act-fig img { display: block; width: 100%; height: auto; }
+.act-fig figcaption { padding: 10px 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--muted); }
+.act-fig figcaption b { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 2px; }
+.act-src { font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+.act-src a { color: #2563eb; text-decoration: none; }
+.act-src a:hover { text-decoration: underline; }
+@media (max-width: 760px) { .act-fig figcaption { font-size: 11.5px; padding: 9px 10px; } }
 .nf-commit-tag {
   margin: 0 6px; padding: 1px 6px; border-radius: 4px; background: #dbeafe; color: #1d4ed8;
   font-size: 10.5px; font-weight: 700; vertical-align: 1px;
