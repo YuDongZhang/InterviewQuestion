@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系统内置应用 · 进程与 Binder 连接</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f4f7fb; --panel:#ffffff; --line:#dbe3ee; --ink:#182131; --muted:#647286;
+    --blue:#2563eb; --blue-soft:#eaf1ff; --amber:#b45309; --amber-soft:#fff6e6;
+    --teal:#0f766e; --teal-soft:#e9f7f4; --shadow:0 10px 24px rgba(15,23,42,.07);
+  }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; min-height:100vh; }
+  .top { display:flex; align-items:center; gap:14px; padding:12px 18px; border-bottom:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:30; }
+  .top h1 { font-size:15px; }
+  .top .meta { font-size:11.5px; color:var(--muted); }
+  .top .spacer { flex:1; }
+
+  .page { padding:14px 16px 20px; }
+  .head { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; }
+  .head .t { font-size:14px; font-weight:800; line-height:1.35; }
+  .head .s { font-size:11px; color:var(--muted); line-height:1.55; margin-top:3px; }
+  .head .badge { margin-left:auto; flex:0 0 auto; font-size:10px; color:#92400e; background:var(--amber-soft); border:1px solid #f0d49a; border-radius:999px; padding:2px 8px; }
+
+  .shell { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:10px; }
+
+  .stage { position:relative; width:520px; max-width:100%; height:330px; margin:0 auto; background:linear-gradient(145deg,#fbfdff,#eef4fb); border:1px solid #dbe4ef; border-radius:10px; overflow:hidden; }
+  .edges { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
+  .edges path { fill:none; stroke:#a9b9cc; stroke-width:1.8; transition:stroke .25s, opacity .25s; }
+  .edges path.dash { stroke-dasharray:5 4; }
+  .edges path.on { stroke:#d97706; stroke-width:2.6; }
+  .edge-dot { fill:#f59e0b; stroke:#fff; stroke-width:1.2; opacity:0; }
+
+  .proc { position:absolute; top:0; bottom:0; border:1.3px solid; border-radius:11px; padding:0 7px 7px; z-index:3; transition:border-color .25s, box-shadow .25s; }
+  .proc.app { left:0; width:150px; border-color:#7ea6ee; background:rgba(234,241,255,.56); }
+  .proc.sys { left:170px; width:195px; border-color:#e0a665; background:rgba(255,246,230,.64); }
+  .proc.hal { left:390px; width:130px; border-color:#79bfb6; background:rgba(233,247,244,.7); }
+  .proc.on { box-shadow:0 0 0 2px rgba(245,158,11,.28); }
+
+  .proc-h { display:flex; align-items:center; gap:5px; padding:8px 1px 7px; border-bottom:1px dashed rgba(100,116,139,.24); }
+  .pdot { width:7px; height:7px; border-radius:50%; background:#2563eb; flex:0 0 auto; }
+  .proc.sys .pdot { background:#c2410c; }
+  .proc.hal .pdot { background:#0f766e; }
+  .pname { font-size:11.5px; font-weight:800; letter-spacing:.1px; line-height:1.2; }
+  .proc.app .pname { color:#1d4ed8; }
+  .proc.sys .pname { color:#9a3412; }
+  .proc.hal .pname { color:#0f766e; }
+  .proc-sub { display:block; font-size:8.5px; font-weight:500; color:var(--muted); line-height:1.35; margin-top:2px; }
+  .fork { display:inline-block; margin-top:3px; font-size:8px; color:#0f766e; background:#fff; border:1px solid #b9ded8; border-radius:4px; padding:0 4px; }
+
+  .proc-body { display:flex; flex-direction:column; gap:7px; padding-top:9px; }
+  .comp { border:1px solid #d5deea; border-radius:7px; background:#fff; padding:6px 6px 5px; transition:border-color .2s, box-shadow .2s, background .2s, opacity .2s; }
+  .comp b { display:block; font-size:10px; line-height:1.25; color:#1f2937; word-break:break-word; }
+  .comp small { display:block; font-size:8.5px; line-height:1.35; color:#6b7280; margin-top:2px; }
+  .comp.on { border-color:#d97706; background:#fff8ea; box-shadow:0 0 0 2px rgba(245,158,11,.18); }
+  .comp.dim { opacity:.84; }
+
+  .comp.slim { padding:5px 6px; }
+  .comp.perm { background:#fbfaf7; }
+  .comp.settings { background:#fbfcff; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 0; }
+  .cn { font-size:9.5px; line-height:1.3; color:#5b6779; background:#f5f8fc; border:1px solid #dbe3ee; border-radius:999px; padding:2px 7px; transition:all .2s; }
+  .cn.on { color:#92400e; background:#fff6e6; border-color:#e7bb78; font-weight:700; }
+  .cn i { font-style:normal; font-family:ui-monospace,Menlo,monospace; }
+
+  .detail { display:flex; gap:8px; align-items:flex-start; margin-top:9px; padding-top:8px; border-top:1px dashed #dbe3ee; }
+  .stepno { flex:0 0 auto; font-family:ui-monospace,Menlo,monospace; font-size:9.5px; color:#0f6fa8; background:#fff; border:1px solid #bcd5ef; border-radius:5px; padding:1px 6px; }
+  .dt { font-size:11px; line-height:1.6; color:#374151; min-height:36px; }
+  .dt b { color:#111827; }
+
+  .ctl { display:flex; align-items:center; gap:7px; margin-top:8px; flex-wrap:wrap; }
+  .btn { font-size:10.5px; padding:5px 9px; border-radius:6px; background:#fff; color:#374151; border:1px solid #d7dee9; cursor:pointer; user-select:none; }
+  .btn:hover { background:#f3f6fa; }
+  .btn.primary { background:#e8f0fe; border-color:#a9c4f5; color:#1d4ed8; }
+  .bar { flex:1 1 110px; height:5px; min-width:80px; background:#e8edf5; border-radius:999px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#2563eb,#7c3aed); transition:width .25s; }
+  .pos { font-size:9.5px; color:#7b8798; font-family:ui-monospace,Menlo,monospace; }
+
+  body.embed .top { display:none; }
+  body.embed .page { padding:8px 10px 10px; }
+  body.embed .head { margin-bottom:7px; }
+  body.embed .head .t { font-size:12.5px; }
+  body.embed .head .s { font-size:10px; margin-top:2px; }
+  body.embed .shell { padding:7px; border-radius:11px; }
+  body.embed .stage { height:270px; }
+  body.embed .proc-body { gap:6px; padding-top:8px; }
+  body.embed .comp { padding:5px 5px 4px; }
+  body.embed .comp b { font-size:9.5px; }
+  body.embed .detail { margin-top:7px; padding-top:6px; }
+  body.embed .dt { font-size:10.5px; line-height:1.5; min-height:30px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>系统内置应用 · 进程与 Binder 连接</h1>
+  <span class="meta">APP / system_server / Vehicle HAL</span>
+  <span class="spacer"></span>
+</div>
+
+<div class="page">
+  <div class="head">
+    <div>
+      <div class="t">一次车速读取，跨了哪几个进程</div>
+      <div class="s">App 进程里的 <b>CarPropertyManager</b>，只是 system_server 里 <b>CarPropertyService</b> 的代理；真正读属性还要再进 Vehicle HAL 进程。</div>
+    </div>
+    <span class="badge" id="badge">7 步 · 自动播放</span>
+  </div>
+
+  <div class="shell">
+    <div class="stage" id="stage">
+      <svg class="edges" viewBox="0 0 520 330" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#d97706" opacity=".9"></path>
+          </marker>
+          <marker id="arrow-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#c9d4e2" opacity=".9"></path>
+          </marker>
+        </defs>
+
+        <!-- ① App 取属性：CarPropertyManager -> CarPropertyService -->
+        <path id="p1" d="M150,158 C160,158 162,148 170,148" marker-end="url(#arrow-dim)"></path>
+        <!-- ② system_server 下发 HAL：CarPropertyService -> VehicleHalService -->
+        <path id="p2" d="M365,148 C378,148 380,139 390,139" marker-end="url(#arrow-dim)"></path>
+        <!-- ③ HAL 回传：VehicleHalService -> CarPropertyService -->
+        <path id="p3" class="dash" d="M390,182 C378,182 378,205 365,205" marker-end="url(#arrow-dim)"></path>
+        <!-- ④ 写系统设置：Settings.Global -> SettingsProvider -->
+        <path id="p4" d="M150,252 C160,252 162,272 170,272" marker-end="url(#arrow-dim)"></path>
+
+        <circle id="dot" class="edge-dot" cx="0" cy="0" r="4.2"></circle>
+      </svg>
+
+      <div class="proc app" data-proc="app">
+        <div class="proc-h">
+          <span class="pdot"></span>
+          <span class="pname">APP 进程<span class="proc-sub">com.example.carseat</span><span class="fork">Zygote fork</span></span>
+        </div>
+        <div class="proc-body">
+          <div class="comp" data-k="activity"><b>CarSeatMemoryActivity</b><small>业务入口，读车速刷座椅记忆</small></div>
+          <div class="comp" data-k="cpm"><b>CarPropertyManager</b><small>客户端代理，不直接碰 HAL</small></div>
+          <div class="comp settings" data-k="settings"><b>Settings.Global</b><small>写系统设置的另一条 Binder</small></div>
+        </div>
+      </div>
+
+      <div class="proc sys" data-proc="sys">
+        <div class="proc-h">
+          <span class="pdot"></span>
+          <span class="pname">system_server<span class="proc-sub">AMS / PMS / CarService</span></span>
+        </div>
+        <div class="proc-body">
+          <div class="comp slim" data-k="pms"><b>PackageManagerService</b><small>扫 priv-app、验平台签名、白名单</small></div>
+          <div class="comp" data-k="cps"><b>CarPropertyService</b><small>车机属性服务，Binder 的落点</small></div>
+          <div class="comp perm" data-k="perm"><b>CarPermissionService</b><small>校验 android.car.permission.*</small></div>
+          <div class="comp settings" data-k="sp"><b>SettingsProvider</b><small>Settings.Global 真正的存储方</small></div>
+        </div>
+      </div>
+
+      <div class="proc hal" data-proc="hal">
+        <div class="proc-h">
+          <span class="pdot"></span>
+          <span class="pname">VEHICLE HAL<span class="proc-sub">vendor 进程</span></span>
+        </div>
+        <div class="proc-body">
+          <div class="comp" data-k="vhs"><b>VehicleHalService</b><small>车辆属性服务端</small></div>
+          <div class="comp" data-k="iveh"><b>IVehicle</b><small>getPropertyValue() · 读 CAN / 车控信号</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend" id="legend">
+      <span class="cn"><i>①</i> Binder 取属性</span>
+      <span class="cn"><i>②</i> Binder 下发 HAL</span>
+      <span class="cn"><i>③</i> Binder 回传</span>
+      <span class="cn"><i>④</i> Binder 写设置</span>
+    </div>
+
+    <div class="detail">
+      <span class="stepno" id="stepno">第 1 / 7 步</span>
+      <div class="dt" id="detail"></div>
+    </div>
+
+    <div class="ctl">
+      <div class="btn" id="prev">← 上一步</div>
+      <div class="btn primary" id="play">❚❚ 暂停</div>
+      <div class="btn" id="next">下一步 →</div>
+      <div class="btn" id="replay">↺ 重放</div>
+      <div class="bar"><i id="fill"></i></div>
+      <span class="pos" id="pos">1 / 7</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var steps = [
+    {
+      label: '启动时 PMS 先验身份',
+      detail: '<b>PackageManagerService</b> 扫 <b>/system/priv-app</b>：平台签名、<b>privapp-permissions</b> 白名单、包名一致。三样都过，才给签名级权限；缺白名单会直接拒绝启动。',
+      comps: ['pms'], path: null, conns: []
+    },
+    {
+      label: 'Zygote fork 出 App 进程',
+      detail: 'AMS 通过 Socket 让 <b>Zygote</b> fork 出 <b>com.example.carseat</b> 进程。系统应用也跑在独立 App 进程里，不是 system_server 的一部分。',
+      comps: ['activity'], path: null, conns: []
+    },
+    {
+      label: 'App 调 CarPropertyManager',
+      detail: 'App 里的 <b>CarPropertyManager.getProperty()</b> 只是代理；调用通过 <b>Binder ①</b> 进入 system_server 的 <b>CarPropertyService</b>，参数和返回值都要跨进程。',
+      comps: ['cpm','cps'], path: 'p1', conns: [1]
+    },
+    {
+      label: 'CarPermissionService 校验车机权限',
+      detail: '<b>CarPermissionService</b> 检查 <b>android.car.permission.CAR_POWERTRAIN</b>。清单声明、privapp 白名单、CarService 配置三处都要有；少一处就返回拒绝。',
+      comps: ['perm','cps'], path: null, conns: []
+    },
+    {
+      label: 'CarPropertyService 下发 Vehicle HAL',
+      detail: '权限通过后，<b>CarPropertyService</b> 通过 <b>Binder ②</b> 调 Vehicle HAL 进程的 <b>IVehicle.getPropertyValue</b>。这一段已经出了 system_server。',
+      comps: ['cps','vhs','iveh'], path: 'p2', conns: [2]
+    },
+    {
+      label: 'CarPropertyValue 沿原路回传',
+      detail: '<b>VehicleHalService</b> 读到车速，封装成 <b>CarPropertyValue</b>；先经 <b>Binder ③</b> 回 system_server，再经 Binder ① 回 App。App 拿到值，UI 才能刷新。',
+      comps: ['vhs','cps','cpm'], path: 'p3', conns: [3]
+    },
+    {
+      label: '写 Settings.Global 再走一条 Binder',
+      detail: '要把座椅位置写进 <b>Settings.Global</b>，App 还要经 <b>Binder ④</b> 进 <b>SettingsProvider</b>。这需要 <b>WRITE_SECURE_SETTINGS</b>，普通 App 拿不到。',
+      comps: ['settings','sp'], path: 'p4', conns: [4]
+    }
+  ];
+
+  var step = 0, playing = true, last = null, elapsed = 0, DUR = 4.2, raf = null;
+  var pathIds = ['p1','p2','p3','p4'];
+  var el = {
+    detail: document.getElementById('detail'),
+    stepno: document.getElementById('stepno'),
+    fill: document.getElementById('fill'),
+    pos: document.getElementById('pos'),
+    play: document.getElementById('play'),
+    dot: document.getElementById('dot'),
+    legend: [...document.querySelectorAll('#legend .cn')]
+  };
+  var paths = {};
+  pathIds.forEach(function (id) {
+    var p = document.getElementById(id);
+    var m = p.getAttribute('marker-end');
+    paths[id] = { el:p, marker:m, len:p.getTotalLength() };
+  });
+
+  function setActivePath(pid) {
+    pathIds.forEach(function (id) {
+      var o = paths[id];
+      var on = id === pid;
+      o.el.classList.toggle('on', on);
+      o.el.setAttribute('marker-end', on ? 'url(#arrow)' : 'url(#arrow-dim)');
+    });
+    if (!pid) { el.dot.style.opacity = 0; return; }
+    el.dot.style.opacity = 1;
+  }
+
+  function animateDot(pid, t) {
+    if (!pid) return;
+    var o = paths[pid];
+    var k = Math.min(1, Math.max(0, t / 1.5));
+    var pt = o.el.getPointAtLength(o.len * k);
+    el.dot.setAttribute('cx', pt.x);
+    el.dot.setAttribute('cy', pt.y);
+    el.dot.style.opacity = k >= 1 ? 0 : 1;
+  }
+
+  function render() {
+    var s = steps[step];
+    el.detail.innerHTML = s.detail;
+    el.stepno.textContent = '第 ' + (step + 1) + ' / ' + steps.length + ' 步 · ' + s.label;
+    el.pos.textContent = (step + 1) + ' / ' + steps.length;
+    el.fill.style.width = ((step + 1) / steps.length * 100) + '%';
+
+    document.querySelectorAll('.comp').forEach(function (c) {
+      var k = c.getAttribute('data-k');
+      c.classList.toggle('on', s.comps.indexOf(k) >= 0);
+      c.classList.toggle('dim', s.comps.indexOf(k) < 0);
+    });
+    document.querySelectorAll('.proc').forEach(function (p) {
+      var key = p.getAttribute('data-proc');
+      var on = (key === 'app' && (s.comps.indexOf('activity')>=0 || s.comps.indexOf('cpm')>=0 || s.comps.indexOf('settings')>=0)) ||
+               (key === 'sys' && (s.comps.indexOf('pms')>=0 || s.comps.indexOf('cps')>=0 || s.comps.indexOf('perm')>=0 || s.comps.indexOf('sp')>=0)) ||
+               (key === 'hal' && (s.comps.indexOf('vhs')>=0 || s.comps.indexOf('iveh')>=0));
+      p.classList.toggle('on', on);
+    });
+    el.legend.forEach(function (c, i) { c.classList.toggle('on', s.conns.indexOf(i + 1) >= 0); });
+    setActivePath(s.path);
+    elapsed = 0;
+  }
+
+  function loop(ts) {
+    if (last === null) last = ts;
+    var dt = Math.min(.05, (ts - last) / 1000);
+    last = ts;
+    if (playing) {
+      elapsed += dt;
+      animateDot(steps[step].path, elapsed);
+      if (elapsed >= DUR) {
+        step = (step + 1) % steps.length;
+        render();
+      }
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  function go(n) {
+    step = (n + steps.length) % steps.length;
+    render();
+  }
+
+  el.play.onclick = function () {
+    playing = !playing;
+    this.textContent = playing ? '❚❚ 暂停' : '▶ 播放';
+    this.classList.toggle('primary', !playing);
+    last = null;
+  };
+  document.getElementById('prev').onclick = function () { go(step - 1); };
+  document.getElementById('next').onclick = function () { go(step + 1); };
+  document.getElementById('replay').onclick = function () {
+    playing = true;
+    el.play.textContent = '❚❚ 暂停';
+    el.play.classList.add('primary');
+    last = null;
+    go(0);
+  };
+
+  render();
+  raf = requestAnimationFrame(loop);
+  if (new URLSearchParams(location.search).get('embed') !== null) document.body.classList.add('embed');
+})();
+</script>
+</body>
+</html>

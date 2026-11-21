@@ -1165,6 +1165,15 @@
       '</div>';
   }
 
+  // 系统内置应用课：一次车速读取跨了哪些进程，进程内部组件与 Binder 连接
+  function sysAppFlowHtml() {
+    return '<div class="anim-card">' +
+      '<iframe src="lab/system-app-flow.html?embed=1" loading="lazy" title="系统内置应用：进程与 Binder 连接"></iframe>' +
+      '<div class="anim-cap"><span>三个进程横向排开：APP 进程里的代理 → system_server 的 CarPropertyService / 权限校验 → Vehicle HAL 的 IVehicle；四段连接逐段点亮。</span>' +
+      '<span class="anim-links"><a href="lab/system-app-flow.html" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
+      '</div>';
+  }
+
   // 车载延伸：这一课没讲到、但上车必须知道的知识点
   function gapHtml(g) {
     return '<div class="gap-card">' +
@@ -1298,6 +1307,7 @@
       if (l.diagram && l.id !== 's1-08') html += nfHtml(l);
       if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
       else if (l.diagram && l.diagram.kind === 'seq' && l.id !== 's1-02' && l.id !== 's1-08') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
+      else if (l.id === 's1-11') html += block('配套动画 · 进程与 Binder 连接', sysAppFlowHtml());
       else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
     }
     if (l.id === 's1-08') html += block('参考图 · 启动链与进程通信', activityFigs());
