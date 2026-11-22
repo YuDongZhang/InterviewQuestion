@@ -515,8 +515,7 @@ window.BOOT_SCENES = {
       { id:'i-looper', from:'main', to:'looper', internal:true },
       { id:'i-ctx', from:'main', to:'ctx', internal:true },
       { id:'e2', from:'boot', to:'ams', num:2, label:'启动 AMS / WMS' },
-      { id:'e3', from:'other', to:'pms', num:3, label:'启动其余服务' },
-      { id:'i-ready', from:'other', to:'main', internal:true }
+      { id:'e3', from:'other', to:'pms', num:3, label:'启动其余服务' }
     ],
     steps: [
       { label:'Zygote fork 出 system_server', comps:['fork','main'], links:['e1'], conns:[1], detail:'Zygote fork 出 system_server，子进程进入 <b>SystemServer.main</b>；这是 system_server 的起点。' },

@@ -21,7 +21,7 @@
   .head .badge { margin-left:auto; flex:0 0 auto; font-size:10px; color:#92400e; background:#fff6e6; border:1px solid #f0d49a; border-radius:999px; padding:2px 8px; }
   .shell { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:10px; }
 
-  .stage { position:relative; width:100%; height:450px; background:linear-gradient(145deg,#fbfdff,#eef4fb); border:1px solid #dbe4ef; border-radius:10px; overflow:hidden; }
+  .stage { position:relative; width:100%; height:470px; background:linear-gradient(145deg,#fbfdff,#eef4fb); border:1px solid #dbe4ef; border-radius:10px; overflow:hidden; }
   .edges { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; }
   .edge { fill:none; stroke:#8fa2b8; stroke-width:2.2; transition:stroke .2s,stroke-width .2s; }
   .edge.internal { stroke:#7b91ab; stroke-width:1.8; }
@@ -48,7 +48,7 @@
   .pname { font-size:12px; font-weight:800; line-height:1.2; color:#1e293b; }
   .g0 .pname { color:#1d4ed8; } .g1 .pname { color:#9a3412; } .g2 .pname { color:#0f766e; } .g3 .pname { color:#6b21a8; }
   .proc-sub { display:block; font-size:8.5px; font-weight:500; color:var(--muted); line-height:1.35; margin-top:2px; }
-  .frame-body { display:flex; flex-direction:column; gap:9px; padding-top:8px; min-height:0; overflow:hidden; }
+  .frame-body { display:flex; flex-direction:column; gap:14px; padding-top:10px; min-height:0; overflow:hidden; }
 
   .comp { border:1px solid #d5deea; border-radius:8px; background:#fff; padding:6px 6px 5px; transition:border-color .2s, box-shadow .2s, background .2s, opacity .2s; }
   .comp b { display:block; font-size:10.5px; line-height:1.28; color:#1f2937; overflow-wrap:anywhere; }
@@ -84,7 +84,7 @@
   body.embed .head .t { font-size:12.5px; }
   body.embed .head .s { font-size:9.5px; margin-top:1px; line-height:1.45; }
   body.embed .shell { padding:6px; border-radius:10px; }
-  body.embed .stage { height:450px; }
+  body.embed .stage { height:470px; }
   body.embed .frames { inset:8px 7px; gap:24px; }
   body.embed .frame { padding:0 6px 6px; }
   body.embed .frame-h { padding:6px 1px 5px; }
@@ -242,6 +242,23 @@
       (a[0] - 18) + ',' + (a[1] - 44) + ' ' + (a[0] - 10) + ',' + (a[1] - 12);
   }
 
+  // 按组件的真实相对位置选边，避免把箭头画到反方向
+  function autoSides(l, internal) {
+    var na = item(l.from), nb = item(l.to);
+    if (!na || !nb) return [internal ? 'bottom' : 'right', internal ? 'top' : 'left'];
+    var a = relRect(na), b = relRect(nb);
+    if (internal || l.curve === 'v') {
+      var down = (a.t + a.h / 2) < (b.t + b.h / 2);
+      return down ? ['bottom', 'top'] : ['top', 'bottom'];
+    }
+    var right = (a.l + a.w / 2) < (b.l + b.w / 2);
+    return right ? ['right', 'left'] : ['left', 'right'];
+  }
+  function sameFrame(l) {
+    var a = item(l.from), b = item(l.to);
+    return !!(a && b && a.closest('.frame') === b.closest('.frame'));
+  }
+
   function drawAll() {
     svg.querySelectorAll('.edge,.dot,.badge-g').forEach(function (n) { n.remove(); });
     linkEls = {};
@@ -251,8 +268,10 @@
     var W = stage.clientWidth, H = stage.clientHeight;
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     scene.links.forEach(function (l) {
-      var a = anchor(l.from, l.side || (l.internal ? 'bottom' : 'right'));
-      var b = anchor(l.to, l.toSide || (l.internal ? 'top' : 'left'));
+      var internal = !!l.internal && sameFrame(l);
+      var sides = autoSides(l, internal);
+      var a = anchor(l.from, l.side || sides[0]);
+      var b = anchor(l.to, l.toSide || sides[1]);
       var d;
       if (l.from === l.to || l.self) d = selfLoop(a);
       else if (l.route === 'bottom') {
@@ -260,13 +279,13 @@
         var aa = anchor(l.from, 'bottom'), bb = anchor(l.to, 'bottom');
         d = 'M' + aa[0] + ',' + aa[1] + ' L' + aa[0] + ',' + laneY + ' L' + bb[0] + ',' + laneY + ' L' + bb[0] + ',' + bb[1];
       }
-      else if (l.internal || l.curve === 'v') d = vertical(a, b);
+      else if (internal || l.curve === 'v') d = vertical(a, b);
       else d = elbow(a, b, !!(l.reverse));
       var isOn = onIds.indexOf(l.id) >= 0;
       var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       p.setAttribute('d', d); p.setAttribute('data-id', l.id);
-      p.setAttribute('class', 'edge' + (l.internal ? ' internal' : '') + (l.dashed ? ' dash' : '') + (isOn ? ' on' : ''));
-      p.setAttribute('marker-end', 'url(#' + (l.internal ? (isOn ? 'arrow-sm-on' : 'arrow-sm') : (isOn ? 'arrow' : 'arrow-dim')) + ')');
+      p.setAttribute('class', 'edge' + (internal ? ' internal' : '') + (l.dashed ? ' dash' : '') + (isOn ? ' on' : ''));
+      p.setAttribute('marker-end', 'url(#' + (internal ? (isOn ? 'arrow-sm-on' : 'arrow-sm') : (isOn ? 'arrow' : 'arrow-dim')) + ')');
       svg.appendChild(p); linkEls[l.id] = p;
       if (l.num) {
         var mid = p.getPointAtLength(p.getTotalLength() * .5);
