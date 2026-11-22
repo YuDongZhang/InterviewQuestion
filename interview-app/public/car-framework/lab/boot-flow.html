@@ -23,11 +23,11 @@
 
   .stage { position:relative; width:100%; height:450px; background:linear-gradient(145deg,#fbfdff,#eef4fb); border:1px solid #dbe4ef; border-radius:10px; overflow:hidden; }
   .edges { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; }
-  .edge { fill:none; stroke:#9fb0c5; stroke-width:1.8; transition:stroke .2s,stroke-width .2s; }
-  .edge.internal { stroke:#8299b4; stroke-width:1.6; }
-  .edge.dash { stroke-dasharray:6 4; }
-  .edge.on { stroke:#d97706; stroke-width:2.6; }
-  .edge.internal.on { stroke-width:2.2; }
+  .edge { fill:none; stroke:#8fa2b8; stroke-width:2.2; transition:stroke .2s,stroke-width .2s; }
+  .edge.internal { stroke:#7b91ab; stroke-width:1.8; }
+  .edge.dash { stroke-dasharray:7 5; }
+  .edge.on { stroke:#c2410c; stroke-width:3.1; }
+  .edge.internal.on { stroke-width:2.5; }
   .dot { fill:#d97706; stroke:#fff; stroke-width:1.2; opacity:0; }
   .badge-g { opacity:.9; }
   .badge-g circle { fill:#eef2f8; stroke:#b9c6d6; }
@@ -35,7 +35,7 @@
   .badge-g.on circle { fill:#fff2d8; stroke:#d97706; }
   .badge-g.on text { fill:#92400e; }
 
-  .frames { position:absolute; inset:12px 10px; display:flex; gap:12px; z-index:3; }
+  .frames { position:absolute; inset:12px 10px; display:flex; gap:28px; z-index:3; }
   .frame { flex:1 1 0; min-width:0; border:1.4px solid; border-radius:11px; padding:0 8px 8px; display:flex; flex-direction:column; transition:box-shadow .22s, border-color .22s; background:rgba(255,255,255,.55); }
   .frame.g0 { border-color:#7ea6ee; background:rgba(234,241,255,.66); }
   .frame.g1 { border-color:#e0a665; background:rgba(255,246,230,.72); }
@@ -85,7 +85,7 @@
   body.embed .head .s { font-size:9.5px; margin-top:1px; line-height:1.45; }
   body.embed .shell { padding:6px; border-radius:10px; }
   body.embed .stage { height:450px; }
-  body.embed .frames { inset:8px 7px; gap:8px; }
+  body.embed .frames { inset:8px 7px; gap:24px; }
   body.embed .frame { padding:0 6px 6px; }
   body.embed .frame-h { padding:6px 1px 5px; }
   body.embed .pname { font-size:11.5px; }
@@ -121,11 +121,11 @@
       <div class="frames" id="frames"></div>
       <svg class="edges" id="edges" aria-hidden="true">
         <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0,0 L10,5 L0,10 z" fill="#d97706"></path>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#c2410c"></path>
           </marker>
-          <marker id="arrow-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0,0 L10,5 L0,10 z" fill="#a9b9cc"></path>
+          <marker id="arrow-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#8fa2b8"></path>
           </marker>
           <marker id="arrow-sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto">
             <path d="M0,0 L10,5 L0,10 z" fill="#a9b9cc"></path>
