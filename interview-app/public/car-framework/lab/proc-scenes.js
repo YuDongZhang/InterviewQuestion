@@ -1077,5 +1077,333 @@ window.PROC_SCENES = {
       { label:'第四段：ALSA 通路', comps:['pcm','alsa'], links:['e3'], conns:[3], detail:'用 <b>/proc/asound、tinymix、amixer</b> 验证 card、pcm、增益与 mute；很多“没声音”是这里被 mute。' },
       { label:'第五段：QNX / aDSP', comps:['alsa','io'], links:['e4'], conns:[4], detail:'查 <b>io-audio / csd</b> 与 DSP 状态；低延迟、音效与多音区处理在这一侧。' }
     ]
+  },
+
+  /* ============ 第二十九章 Camera ============ */
+
+  's29-01': {
+    title: 'Camera 架构：从摄像头到屏幕经过几层',
+    sub: 'Sensor → ISP → Camera HAL → cameraserver → 显示/编码；帧和元数据走不同路。',
+    groups: [
+      { key:'hw', name:'Sensor / ISP', sub:'硬件', comps:[
+        { k:'sensor', n:'Sensor 出帧', s:'按曝光时间输出 raw' },
+        { k:'isp', n:'ISP 处理', s:'去噪 / 白平衡 / 色彩' }
+      ]},
+      { key:'hal', name:'Camera HAL 进程', sub:'vendor 侧', comps:[
+        { k:'stream', n:'按 request 配流', s:'输出 YUV / RAW' }
+      ]},
+      { key:'cs', name:'cameraserver', sub:'独立 native 进程', comps:[
+        { k:'session', n:'客户端会话', s:'帧送到对应 Surface' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'独立进程', comps:[
+        { k:'comp', n:'合成上屏', s:'或编码器写文件' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'sensor', to:'isp', internal:true },
+      { id:'e1', from:'isp', to:'stream', num:1, label:'帧进 HAL' },
+      { id:'e2', from:'stream', to:'session', num:2, label:'帧交 CameraService' },
+      { id:'e3', from:'session', to:'comp', num:3, label:'按会话送 Surface' }
+    ],
+    steps: [
+      { label:'Sensor 出帧', comps:['sensor','isp'], links:['i1'], detail:'sensor 按曝光时间输出 raw，驱动把帧送到 <b>ISP</b>；这一段全在硬件与内核侧。' },
+      { label:'ISP 处理', comps:['isp'], links:[], detail:'ISP 做<b>去噪、白平衡、色彩校正</b>，输出 YUV 或 RAW；画质问题先查这里。' },
+      { label:'HAL 按 request 出流', comps:['isp','stream'], links:['e1'], conns:[1], detail:'Camera HAL 按 request 配置流，把处理好的帧交给 CameraService。' },
+      { label:'CameraService 按会话分发', comps:['stream','session'], links:['e2'], conns:[2], detail:'按客户端会话把帧送到对应 <b>Surface</b>；预览、拍照、录像可以是不同的流。' },
+      { label:'显示或存盘', comps:['session','comp'], links:['e3'], conns:[3], detail:'SurfaceFlinger 合成上屏，或<b>编码器</b>写入文件；同一帧可以同时走两条路。' }
+    ]
+  },
+
+  's29-02': {
+    title: 'Camera HAL3：request 下去，result 上来',
+    sub: '每一帧都是一次请求-结果配对；3A 闭环在 HAL/ISP 侧跑。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'App', comps:[
+        { k:'sess', n:'CaptureSession', s:'绑定输出 Surface' },
+        { k:'req', n:'CaptureRequest', s:'曝光 / 灵敏度 / 输出流' },
+        { k:'cb', n:'onCaptureCompleted', s:'收帧元数据' }
+      ]},
+      { key:'cs', name:'cameraserver', sub:'独立进程', comps:[
+        { k:'dev', n:'Camera3Device', s:'请求队列 / 结果回传' }
+      ]},
+      { key:'hal', name:'Camera HAL 进程', sub:'vendor 侧', comps:[
+        { k:'proc', n:'processCaptureRequest', s:'下给 ISP' },
+        { k:'aaa', n:'3A 闭环', s:'AE / AWB / AF 调整' }
+      ]},
+      { key:'hw', name:'ISP / Sensor', sub:'硬件', comps:[
+        { k:'isp', n:'出帧 + 元数据', s:'每帧配对' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'sess', to:'req', internal:true },
+      { id:'e1', from:'req', to:'dev', num:1, label:'request 下发' },
+      { id:'e2', from:'dev', to:'proc', num:2, label:'HAL 收请求' },
+      { id:'i2', from:'proc', to:'aaa', internal:true },
+      { id:'e3', from:'proc', to:'isp', num:3, label:'配置硬件' },
+      { id:'e4', from:'isp', to:'cb', num:4, label:'result 逐层回传', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'创建会话', comps:['sess'], links:[], detail:'应用创建 <b>CameraCaptureSession</b>，绑定输出 Surface；会话建好才能发请求。' },
+      { label:'按模板构造 request', comps:['sess','req','dev'], links:['i1','e1'], conns:[1], detail:'按模板设置曝光、灵敏度、输出流；<b>每一帧都是一次 request</b>，不是一次开关。' },
+      { label:'HAL 处理请求', comps:['dev','proc'], links:['e2'], conns:[2], detail:'Camera3Device 把请求排进队列，HAL 的 <b>processCaptureRequest</b> 逐帧处理。' },
+      { label:'3A 闭环调整', comps:['proc','aaa','isp'], links:['i2','e3'], conns:[3], detail:'HAL 把 request 下给 ISP，<b>AE/AWB/AF 闭环</b>在 HAL/ISP 侧跑；应用只看到结果。' },
+      { label:'result 带元数据回来', comps:['isp','cb'], links:['e4'], conns:[4], detail:'HAL 回帧与元数据，应用收到 <b>onCaptureCompleted</b>；帧号与 request 一一配对。' },
+      { label:'显示 / 存盘 / 调试', comps:['cb'], links:[], detail:'帧送 Surface 显示或编码存盘；<b>元数据用于调试</b>（实际曝光、增益等）。' }
+    ]
+  },
+
+  's29-08': {
+    title: 'Camera 与 Surface：一块 buffer 的循环',
+    sub: 'HAL 是生产者、SF 是消费者；BufferQueue 两端跨进程，buffer 靠 gralloc 共享。',
+    groups: [
+      { key:'hal', name:'Camera HAL 进程', sub:'生产者', comps:[
+        { k:'deq', n:'dequeueBuffer', s:'拿一块空 buffer' },
+        { k:'write', n:'写入帧数据', s:'ISP 输出直写' },
+        { k:'queue', n:'queueBuffer', s:'入队通知消费者' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'消费者', comps:[
+        { k:'acq', n:'acquireBuffer', s:'取帧' },
+        { k:'comp', n:'按 z 序合成', s:'各图层一起' },
+        { k:'rel', n:'releaseBuffer', s:'显示完归还' }
+      ]},
+      { key:'hwc', name:'HWC / 显示控制器', sub:'硬件', comps:[
+        { k:'present', n:'送显', s:'present fence' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'deq', to:'write', internal:true },
+      { id:'i2', from:'write', to:'queue', internal:true },
+      { id:'e1', from:'queue', to:'acq', num:1, label:'入队 → 通知消费者' },
+      { id:'i3', from:'acq', to:'comp', internal:true },
+      { id:'e2', from:'comp', to:'present', num:2, label:'合成结果送显' },
+      { id:'i4', from:'comp', to:'rel', internal:true },
+      { id:'e3', from:'rel', to:'deq', num:3, label:'buffer 回收复用', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'相机拿 buffer 写帧', comps:['deq','write'], links:['i1'], detail:'HAL 先 <b>dequeueBuffer</b> 拿空 buffer，ISP 输出直写进去；buffer 内存由 <b>gralloc</b> 分配，两进程共享同一块物理内存。' },
+      { label:'queueBuffer 入队', comps:['write','queue','acq'], links:['i2','e1'], conns:[1], detail:'入队并通知消费者；<b>BufferQueue 生产端在 HAL 进程、消费端在 SF 进程</b>，跨进程靠 Binder + 共享内存。' },
+      { label:'SF 按 z 序合成', comps:['acq','comp'], links:['i3'], detail:'SurfaceFlinger acquireBuffer 取帧，按 <b>z 序</b>和其他图层合成。' },
+      { label:'HWC 送显', comps:['comp','present'], links:['e2'], conns:[2], detail:'合成结果交显示控制器；<b>present fence</b> signaled 才是真正上屏。' },
+      { label:'buffer 回收复用', comps:['rel','deq'], links:['i4','e3'], conns:[3], detail:'显示完成 <b>releaseBuffer</b> 归还生产端，相机复用；回收链断了就会 dequeue 阻塞、相机丢帧。' }
+    ]
+  },
+
+  /* ============ 第三十章 BSP ============ */
+
+  's30-03': {
+    title: 'BSP 适配：设备树 → 驱动 → HAL → Framework',
+    sub: '引脚时钟在设备树，probe 在内核，设备节点给 HAL，最后 dumpsys 验证。',
+    groups: [
+      { key:'k', name:'内核', sub:'设备树 + 驱动', comps:[
+        { k:'dts', n:'设备树', s:'引脚 / 时钟 / 电源 / 复位' },
+        { k:'probe', n:'驱动 probe', s:'加载成功 · 无资源冲突' },
+        { k:'timing', n:'显示时序', s:'分辨率 / porch / lane 数' }
+      ]},
+      { key:'hal', name:'HAL 进程', sub:'vendor 侧', comps:[
+        { k:'node', n:'拿设备节点', s:'/dev/xxx 打开与配置' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'独立进程', comps:[
+        { k:'mode', n:'图层与模式', s:'dumpsys SurfaceFlinger' }
+      ]},
+      { key:'sys', name:'system_server', sub:'DisplayManager', comps:[
+        { k:'dm', n:'dumpsys display', s:'分辨率 / 刷新率验证' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'dts', to:'probe', internal:true },
+      { id:'i2', from:'probe', to:'timing', internal:true },
+      { id:'e1', from:'probe', to:'node', num:1, label:'设备节点暴露给 HAL' },
+      { id:'e2', from:'node', to:'mode', num:2, label:'HWC 上报模式' },
+      { id:'e3', from:'mode', to:'dm', num:3, label:'显示信息上报' }
+    ],
+    steps: [
+      { label:'先对设备树', comps:['dts'], links:[], detail:'确认屏、背光、触控、相机的<b>引脚、时钟、电源、复位</b>配置正确；设备树错了后面全白搭。' },
+      { label:'看驱动 probe', comps:['dts','probe'], links:['i1'], detail:'看内核日志确认驱动加载、<b>probe 成功</b>、没有资源冲突；probe 失败常见是时钟或 GPIO 配错。' },
+      { label:'HAL 拿设备节点', comps:['probe','node'], links:['e1'], conns:[1], detail:'HAL 是否拿到 <b>/dev 节点</b>、配置是否正确；SELinux 拒绝也会卡在这一步。' },
+      { label:'核对显示时序', comps:['timing','node'], links:['i2'], detail:'分辨率、刷新率、<b>porch、lane 数</b>要与屏规格一致；差一点就是花屏或黑屏。' },
+      { label:'Framework 验证', comps:['node','mode','dm'], links:['e2','e3'], conns:[2,3], detail:'用 <b>dumpsys display / SurfaceFlinger</b> 确认图层与模式；到这里整条链才算对上。' }
+    ]
+  },
+
+  /* ============ 第十五章 SurfaceFlinger ============ */
+
+  's15-05': {
+    title: 'surfaceflinger 启动：卡在哪条日志就查哪层',
+    sub: 'init.rc → 进程 main → onFirstRef → init；composer HAL 没起会一直卡住。',
+    groups: [
+      { key:'init', name:'init 进程', sub:'PID 1', comps:[
+        { k:'rc', n:'service surfaceflinger', s:'class core / user / onrestart' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger 进程', sub:'独立 native 进程', comps:[
+        { k:'main', n:'main_surfaceflinger', s:'进程入口' },
+        { k:'first', n:'onFirstRef', s:'实例创建后回调' },
+        { k:'init2', n:'SF::init', s:'createHWComposer 等' },
+        { k:'prop', n:'属性线程', s:'StartPropertySetThread' }
+      ]},
+      { key:'hal', name:'composer HAL 进程', sub:'vendor 侧', comps:[
+        { k:'composer', n:'graphics.composer', s:'SF 的硬依赖' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'rc', to:'main', num:1, label:'init 拉起进程' },
+      { id:'i1', from:'main', to:'first', internal:true },
+      { id:'i2', from:'first', to:'init2', internal:true },
+      { id:'e2', from:'init2', to:'composer', num:2, label:'取 composer HAL' },
+      { id:'i3', from:'init2', to:'prop', internal:true }
+    ],
+    steps: [
+      { label:'先看 init.rc 定义', comps:['rc'], links:[], detail:'确认 service 存在、<b>class core</b>、user/group 正确、onrestart 规则；定制 ROM 改了这些行为会变。' },
+      { label:'进程启动到实例创建', comps:['rc','main','first'], links:['e1','i1'], conns:[1], detail:'logcat 按时间序确认：<b>进程启动 → 实例创建 → onFirstRef</b>；哪条缺了就卡在哪。' },
+      { label:'SF::init 依赖 composer HAL', comps:['first','init2','composer'], links:['i2','e2'], conns:[2], detail:'HAL 没起来时 <b>createHWComposer 失败或阻塞</b>，表现为一直没有 init 日志——先查 HAL 进程在不在。' },
+      { label:'属性线程要起来', comps:['init2','prop'], links:['i3'], detail:'搜「<b>Run StartPropertySetThread failed!</b>」；出现即属性线程启动失败，影响后续就绪判断。' },
+      { label:'正常机对比故障机', comps:['init2'], links:[], detail:'同样过滤条件、同样时间窗口，把两台机器日志<b>按关键字对齐</b>；差异点通常就是根因，比逐行读快得多。' }
+    ]
+  },
+
+  /* ============ 第二十四章 服务治理 ============ */
+
+  's24-06': {
+    title: '访问授权：token 怎么发、怎么比、怎么裁决',
+    sub: 'name-server 发 token、客户端带 token 连接、服务端比对自存集合。',
+    groups: [
+      { key:'ns', name:'name-server', sub:'注册中心', comps:[
+        { k:'alloc', n:'分配 token', s:'每枚代表一种权限' },
+        { k:'peer', n:'PEERCRED 鉴别', s:'拿客户端 uid/gid' },
+        { k:'table', n:'权限表', s:'uid/gid → 权限' }
+      ]},
+      { key:'srv', name:'服务端进程', sub:'被访问的服务', comps:[
+        { k:'keep', n:'自存 token 集合', s:'注册时拿到全部' },
+        { k:'check', n:'比对 token', s:'匹配即有权限' },
+        { k:'judge', n:'按权限裁决', s:'订阅 / 调用分别判' }
+      ]},
+      { key:'cli', name:'客户端进程', sub:'访问方', comps:[
+        { k:'sub', n:'订阅服务', s:'向 name-server' },
+        { k:'token', n:'持有单枚 token', s:'只拿权限对应那枚' },
+        { k:'call', n:'连接并呈现 token', s:'调用 / 订阅' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'alloc', to:'keep', num:1, label:'注册时发全部 token' },
+      { id:'e2', from:'sub', to:'peer', num:2, label:'订阅并鉴别身份', reverse:true },
+      { id:'i1', from:'peer', to:'table', internal:true },
+      { id:'e3', from:'table', to:'token', num:3, label:'下发地址 + 单枚 token' },
+      { id:'e4', from:'call', to:'check', num:4, label:'呈现 token', route:'bottom' },
+      { id:'i2', from:'keep', to:'check', internal:true },
+      { id:'i3', from:'check', to:'judge', internal:true }
+    ],
+    steps: [
+      { label:'注册时发 token', comps:['alloc','keep'], links:['e1'], conns:[1], detail:'name-server 为服务分配<b>若干 token</b>，每枚代表一种权限，全部发给服务端保存。' },
+      { label:'客户端订阅并鉴别身份', comps:['sub','peer'], links:['e2'], conns:[2], detail:'name-server 用 <b>PEERCRED</b> 等机制拿客户端真实 uid/gid；身份不是客户端自己报的。' },
+      { label:'查权限表', comps:['peer','table'], links:['i1'], detail:'按该服务的配置表，查出这个 uid/gid 对应<b>哪些权限</b>。' },
+      { label:'只发对应那枚 token', comps:['table','token'], links:['e3'], conns:[3], detail:'从若干 token 里取出与权限对应的<b>那一枚</b>，连同服务地址发给客户端；客户端拿不到其他权限的 token。' },
+      { label:'服务端比对', comps:['call','check','keep'], links:['e4','i2'], conns:[4], detail:'客户端连接后呈现 token，服务端与<b>自存集合</b>比对；匹配即说明拥有该权限。' },
+      { label:'按权限裁决操作', comps:['check','judge'], links:['i3'], detail:'订阅事件判是否接受、方法调用判是否执行；<b>无权限则失败且无副作用</b>。' }
+    ]
+  },
+
+  's24-11': {
+    title: '车控原子化：AI Agent 怎么调到车窗',
+    sub: 'Agent 编排 → 原子能力层 → CarService → VHAL → CAN；权限与限流在能力层收口。',
+    groups: [
+      { key:'agent', name:'AI Agent 侧', sub:'编排进程', comps:[
+        { k:'orch', n:'Agent 编排', s:'意图 → 工具调用' },
+        { k:'atomic', n:'原子能力层', s:'一个能力只做一件事' },
+        { k:'guard', n:'权限 / 限流 / UXR', s:'二次确认在这层' }
+      ]},
+      { key:'car', name:'CarService 进程', sub:'com.android.car', comps:[
+        { k:'prop', n:'属性映射', s:'能力 → VehicleProperty' }
+      ]},
+      { key:'vhal', name:'VHAL 进程', sub:'vendor 侧', comps:[
+        { k:'impl', n:'属性实现', s:'平台差异内部消化' }
+      ]},
+      { key:'bus', name:'CAN / 车控 ECU', sub:'总线与执行器', comps:[
+        { k:'ecu', n:'车窗 ECU', s:'真正执行' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'orch', to:'atomic', internal:true },
+      { id:'i2', from:'atomic', to:'guard', internal:true },
+      { id:'e1', from:'atomic', to:'prop', num:1, label:'Binder 调 Car API' },
+      { id:'e2', from:'prop', to:'impl', num:2, label:'属性 set/get' },
+      { id:'e3', from:'impl', to:'ecu', num:3, label:'CAN 报文' },
+      { id:'e4', from:'ecu', to:'orch', num:4, label:'结果码 / trace 回传', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'按用户语义列原子能力', comps:['orch','atomic'], links:['i1'], detail:'「开车窗」是一个能力，<b>一个能力只做一件事</b>；schema 定参数类型、范围、单位、默认值，错误码版本化。' },
+      { label:'权限与限流收口', comps:['atomic','guard'], links:['i2'], detail:'应用权限、用户 profile、<b>UXR 驾驶限制</b>、二次确认都在能力层判；Agent 不能绕过。' },
+      { label:'映射到 CarService', comps:['atomic','prop'], links:['e1'], conns:[1], detail:'能力映射到<b>属性 / CAN</b>；平台差异在内部消化，Agent 看到的接口不变。' },
+      { label:'VHAL 下发', comps:['prop','impl'], links:['e2'], conns:[2], detail:'CarService 经 Binder 到 VHAL；属性模型 get/set/subscribe。' },
+      { label:'CAN 到执行器', comps:['impl','ecu'], links:['e3'], conns:[3], detail:'VHAL 转成 CAN 报文发给车控 ECU；<b>真正执行在 ECU</b>。' },
+      { label:'回传与观测', comps:['ecu','orch'], links:['e4'], conns:[4], detail:'结果码、耗时、<b>trace id</b> 一路回传；失败可重试或降级，全链路可观测。' }
+    ]
+  },
+
+  /* ============ 第一 / 十一章 入门与 AAOS ============ */
+
+  's1-04': {
+    title: '改完 framework 怎么生效：推文件 ≠ 生效',
+    sub: '编译 → 推磁盘 → stop/start 重载 → App 重新 fork；类加载进内存后不会自己更新。',
+    groups: [
+      { key:'dev', name:'开发机（Linux）', sub:'编译侧', comps:[
+        { k:'make', n:'单模块编译', s:'frameworks/base/services' },
+        { k:'sync', n:'adb sync / push', s:'推的是文件不是内存' }
+      ]},
+      { key:'adb', name:'设备 adbd / init', sub:'设备侧入口', comps:[
+        { k:'remount', n:'root + remount', s:'userdebug 才可写' },
+        { k:'stop', n:'adb shell stop/start', s:'框架层整体退出重启' }
+      ]},
+      { key:'zy', name:'zygote 进程', sub:'重启后重新预加载', comps:[
+        { k:'preload', n:'preloaded-classes', s:'这时才读新 framework.jar' }
+      ]},
+      { key:'app', name:'App 进程', sub:'重新 fork 的', comps:[
+        { k:'inherit', n:'继承新内存镜像', s:'杀进程重开才生效' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'make', to:'sync', internal:true },
+      { id:'e1', from:'sync', to:'remount', num:1, label:'增量推到 system' },
+      { id:'e2', from:'stop', to:'preload', num:2, label:'start 触发重启' },
+      { id:'e3', from:'preload', to:'inherit', num:3, label:'fork 继承新类' }
+    ],
+    steps: [
+      { label:'单模块编译', comps:['make'], links:[], detail:'改系统服务编 <b>frameworks/base/services</b> 就够，比整体 make 快一个数量级；产物在 out/target/product。' },
+      { label:'root + remount 让 system 可写', comps:['remount'], links:[], detail:'<b>userdebug</b> 才有这两条；被 dm-verity/avb 拦住要先 disable-verity 并重启。' },
+      { label:'adb sync 推文件', comps:['sync','remount'], links:['e1'], conns:[1], detail:'推的是<b>文件不是内存</b>：磁盘上已是新代码，但系统行为一点没变。' },
+      { label:'stop：框架层整体退出', comps:['stop'], links:[], detail:'zygote 与 system_server 一起退出；<b>已加载进内存的类不会因为磁盘文件变了而更新</b>，所以必须停。' },
+      { label:'start：zygote 重新预加载', comps:['stop','preload'], links:['e2'], conns:[2], detail:'重启时按 <b>preloaded-classes</b> 重新预加载，这时才真正读到新编的 framework.jar。' },
+      { label:'App 重新 fork 继承新类', comps:['preload','inherit'], links:['e3'], conns:[3], detail:'之后 fork 的每个应用进程都继承新内存镜像；验证要<b>杀进程重开</b>，不是只重建 Activity。' }
+    ]
+  },
+
+  's11-02': {
+    title: 'Android 与 AAOS：多出来的那层在哪',
+    sub: 'Car API 在应用进程，CarService 是独立进程，VHAL 是属性模型；驾驶限制是本质差别。',
+    groups: [
+      { key:'app', name:'车厂应用进程', sub:'Launcher / 车控 / 导航', comps:[
+        { k:'carapi', n:'Car API', s:'Car.createCar + Manager' },
+        { k:'uxr', n:'CarUxRestrictions', s:'拿限制状态调 UI' }
+      ]},
+      { key:'car', name:'CarService 进程', sub:'com.android.car', comps:[
+        { k:'svc', n:'各 Car*Service', s:'车的状态独立于系统状态' },
+        { k:'prop', n:'CarPropertyService', s:'get / set / subscribe' }
+      ]},
+      { key:'vhal', name:'VHAL 进程', sub:'vendor 侧', comps:[
+        { k:'attrs', n:'VehicleProperty', s:'每个功能一组属性' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'carapi', to:'uxr', internal:true },
+      { id:'e1', from:'carapi', to:'svc', num:1, label:'Binder 连 CarService' },
+      { id:'i2', from:'svc', to:'prop', internal:true },
+      { id:'e2', from:'prop', to:'attrs', num:2, label:'属性读写 / 订阅' },
+      { id:'e3', from:'attrs', to:'uxr', num:3, label:'车速等事件回流', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'先分清三层', comps:[], links:[], detail:'<b>Android 底座</b>（Activity/Window/Binder）、<b>AAOS 车载层</b>（CarService/VHAL/驾驶限制）、<b>车厂应用层</b>；后面所有学习往这三层归类。' },
+      { label:'找到 CarService 进程', comps:['carapi','svc'], links:['e1'], conns:[1], detail:'<b>ps -A | grep car</b> 能看到 com.android.car；它<b>不是 system_server</b>，车的状态独立于系统状态。' },
+      { label:'看一眼属性模型', comps:['svc','prop','attrs'], links:['i2','e2'], conns:[2], detail:'dumpsys car_service --services 或 VehicleProperty 定义：每个功能都是一组 <b>get/set/subscribe</b>。' },
+      { label:'驾驶限制真实存在', comps:['uxr','attrs'], links:['i1','e3'], conns:[3], detail:'<b>CarUxRestrictionsManager</b> 拿限制状态调整 UI；这是车载应用与手机应用最本质的差别之一。' },
+      { label:'判断手上是哪种系统', comps:['svc'], links:[], detail:'看有没有 GMS、CarLauncher 是官方还是定制、CarService 有没有被改；三者结合判断「接近原生」还是「深度定制」。' }
+    ]
   }
 };
