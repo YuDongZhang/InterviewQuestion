@@ -2516,5 +2516,282 @@ window.PROC_SCENES = {
       { label:'选择恢复级别', comps:['wd','restart'], links:['e2'], conns:[2], detail:'能只重启框架就只重启框架；无法恢复才整机重启。<b>车机上仪表不能跟着黑</b>。' },
       { label:'事后定位', comps:['trace'], links:[], detail:'从 traces 找<b>持锁线程与阻塞点</b>：死锁、IO 还是 Binder 对端。' }
     ]
+  },
+
+  /* ============ 收尾批：窗口动画 / BLAST / 性能 ============ */
+
+  's5-11': {
+    title: '冻屏排查：四层各自验活',
+    sub: '系统活不活 → App 画不画 → SF 合不合 → WMS 堵不堵 → 内核 hang 不 hang。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'绘制端', comps:[
+        { k:'gfx', n:'gfxinfo 帧数', s:'两次对比涨不涨' }
+      ]},
+      { key:'sys', name:'system_server', sub:'WMS', comps:[
+        { k:'wms', n:'WMS 主线程', s:'持锁 / 锁等待日志' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'合成端', comps:[
+        { k:'count', n:'合成帧计数', s:'两次对比动不动' }
+      ]},
+      { key:'k', name:'内核 / 驱动', sub:'GPU · DPU', comps:[
+        { k:'dmesg', n:'dmesg 关键字', s:'GPU hang / DPU timeout' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'gfx', to:'count', num:1, label:'buffer 提交', route:'bottom' },
+      { id:'e2', from:'wms', to:'count', num:2, label:'窗口状态' },
+      { id:'e3', from:'count', to:'dmesg', num:3, label:'合成送显' }
+    ],
+    steps: [
+      { label:'先确认系统存活', comps:[], links:[], detail:'时间跳不跳、语音应不应、logcat 出不出；<b>有一项正常就是画面链路问题</b>，不是死机。' },
+      { label:'App 还在画吗', comps:['gfx'], links:[], detail:'gfxinfo 抓两次比帧数：<b>涨 = 问题在合成侧</b>；不涨 = 绘制端停了，往 App 或 WMS 查。' },
+      { label:'SF 还在合吗', comps:['gfx','count'], links:['e1'], conns:[1], detail:'SF 统计抓两次比帧计数与耗时；<b>计数不动 = 合成停摆</b>，转向 GPU/DPU。' },
+      { label:'WMS 主线程堵没堵', comps:['wms','count'], links:['e2'], conns:[2], detail:'抓 system_server 堆栈或锁等待日志；<b>长时间持锁 = 调度被堵</b>。' },
+      { label:'下沉内核与驱动', comps:['count','dmesg'], links:['e3'], conns:[3], detail:'dmesg 搜 <b>GPU hang / DPU timeout / underflow</b>；到这层基本是硬件或驱动问题。' }
+    ]
+  },
+
+  's5-19': {
+    title: '窗口动画：Leash 父图层 + 每帧 Transaction',
+    sub: '变换作用在临时父图层上，App 不重绘；结束 reparent 回原父，做不好就跳一下。',
+    groups: [
+      { key:'sys', name:'system_server', sub:'WMS 动画侧', comps:[
+        { k:'spec', n:'动画定义选择', s:'窗口类型 / 转场 / 配置' },
+        { k:'anim', n:'WindowAnimator', s:'每 vsync 算进度' },
+        { k:'txn', n:'Transaction', s:'位置 / 缩放 / 透明度' },
+        { k:'merge', n:'结束合并', s:'reparent 回原父 · 移 Leash' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'图层侧', comps:[
+        { k:'leash', n:'Leash 临时父图层', s:'变换作用在它上面' },
+        { k:'comp', n:'按新属性合成', s:'下一帧生效' }
+      ]},
+      { key:'app', name:'应用进程', sub:'内容不动', comps:[
+        { k:'sc', n:'窗口 SurfaceControl', s:'被 reparent 进 Leash' },
+        { k:'content', n:'内容不重绘', s:'动画省就省在这' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'spec', to:'anim', internal:true },
+      { id:'i2', from:'anim', to:'txn', internal:true },
+      { id:'e1', from:'txn', to:'leash', num:1, label:'建 Leash + 每帧提交' },
+      { id:'e2', from:'leash', to:'sc', num:2, label:'reparent 窗口', reverse:true },
+      { id:'i3', from:'leash', to:'comp', internal:true },
+      { id:'i4', from:'txn', to:'merge', internal:true },
+      { id:'e3', from:'merge', to:'sc', num:3, label:'结束 reparent 回去', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'动画从哪来', comps:['spec'], links:[], detail:'显示/隐藏/转场时 WMS 按窗口类型与配置选 <b>AnimationSpec 或 Transition 规则</b>。' },
+      { label:'创建 Leash', comps:['txn','leash','sc'], links:['e1','e2'], conns:[1,2], detail:'建临时父图层，把窗口 SurfaceControl <b>reparent 进去</b>；之后变换作用在父图层上。' },
+      { label:'每帧推进', comps:['spec','anim','txn'], links:['i1','i2'], detail:'WindowAnimator 每个 vsync 算进度，写位置/缩放/透明度进 <b>Transaction</b>。' },
+      { label:'原子提交 SF', comps:['txn','leash','comp','content'], links:['e1','i3'], conns:[1], detail:'SF 下一帧按新属性合成；<b>属性变化不触发 App 重绘</b>，所以动画很省。' },
+      { label:'结束并合并', comps:['merge','sc'], links:['i4','e3'], conns:[3], detail:'reparent 回原父、移除 Leash、恢复静态属性；<b>做不好就“动画结束跳一下”</b>。' }
+    ]
+  },
+
+  's22-05': {
+    title: 'BLAST 反向链：释放由回调驱动',
+    sub: 'commit 异步完成时间不定，所以 releaseBuffer 必须等 SF 的 onTransactionCompleted。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'BLASTBufferQueue', comps:[
+        { k:'avail', n:'onFrameAvailable', s:'ConsumerBase 调起' },
+        { k:'acq', n:'acquireBuffer', s:'expectedPresent=0' },
+        { k:'commit', n:'组装事务提交', s:'commit 异步' },
+        { k:'cb', n:'onTransactionCompleted', s:'Listener → thunk promote' },
+        { k:'rel', n:'releaseBufferCallback', s:'落回 releaseBuffer' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'事务消费方', comps:[
+        { k:'done', n:'事务完成', s:'回调驱动释放' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'avail', to:'acq', internal:true },
+      { id:'i2', from:'acq', to:'commit', internal:true },
+      { id:'e1', from:'commit', to:'done', num:1, label:'异步提交事务' },
+      { id:'e2', from:'done', to:'cb', num:2, label:'Binder 完成回调', reverse:true },
+      { id:'i3', from:'cb', to:'rel', internal:true }
+    ],
+    steps: [
+      { label:'正向入口', comps:['avail'], links:[], detail:'onFrameAvailable 里核心一句：<b>processNextBufferLocked(nextTransactionSet())</b>。' },
+      { label:'acquire 的参数', comps:['avail','acq'], links:['i1'], detail:'mBufferItemConsumer->acquireBuffer(&item, <b>0</b>, false)；expectedPresent 传 0。' },
+      { label:'事务提交是异步的', comps:['acq','commit','done'], links:['i2','e1'], conns:[1], detail:'组装 SurfaceControl 事务提交 SF；<b>完成时间不确定</b>，决定释放必须由回调驱动。' },
+      { label:'反向链起点', comps:['done','cb'], links:['e2'], conns:[2], detail:'SF 完成后 Binder 回调 <b>onTransactionCompleted</b> → TransactionCompletedListener。' },
+      { label:'经过 thunk', comps:['cb'], links:[], detail:'thunk 从 wp <b>promote</b> 出对象，调 releaseBufferCallback(id, fence, maxAcquired…)。' },
+      { label:'落回 releaseBuffer', comps:['cb','rel'], links:['i3'], detail:'BufferItemConsumer::releaseBuffer → ConsumerBase → BufferQueueConsumer；<b>buffer 这时才真正归还</b>。' }
+    ]
+  },
+
+  's22-11': {
+    title: 'GraphicBuffer 共享：传的是句柄不是像素',
+    sub: 'flatten 两个数组几十字节；importBuffer 经 mapper HAL 建映射；lock/unlock 成对。',
+    groups: [
+      { key:'p', name:'生产进程', sub:'如相机 / App', comps:[
+        { k:'flat', n:'flatten', s:'宽高 stride format usage' },
+        { k:'fds', n:'buffer 数组 + fds 数组', s:'handle 的 fd 走 fds' }
+      ]},
+      { key:'c', name:'消费进程', sub:'如 SF / 编码器', comps:[
+        { k:'unflat', n:'unflatten', s:'重建 handle 结构 · 未映射' },
+        { k:'import', n:'importBuffer', s:'拿可用 buffer_handle_t' },
+        { k:'lock', n:'lock / unlock', s:'CPU 指针 · releaseFence' },
+        { k:'free', n:'freeBuffer', s:'结束映射' }
+      ]},
+      { key:'hal', name:'mapper HAL', sub:'vendor 侧', comps:[
+        { k:'map', n:'建立映射', s:'同一块物理内存' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'flat', to:'fds', internal:true },
+      { id:'e1', from:'fds', to:'unflat', num:1, label:'Binder 传两个数组' },
+      { id:'i2', from:'unflat', to:'import', internal:true },
+      { id:'e2', from:'import', to:'map', num:2, label:'importBuffer' },
+      { id:'e3', from:'map', to:'import', num:3, label:'映射建立返回句柄', reverse:true },
+      { id:'i3', from:'import', to:'lock', internal:true },
+      { id:'i4', from:'lock', to:'free', internal:true }
+    ],
+    steps: [
+      { label:'生产侧序列化', comps:['flat','fds'], links:['i1'], detail:'flatten 把属性写 buffer 数组、<b>handle 的 fd 写 fds 数组</b>。' },
+      { label:'跨进程只传句柄', comps:['fds','unflat'], links:['e1'], conns:[1], detail:'Binder 传两个数组，<b>几十字节，与分辨率无关</b>——像素从不拷贝。' },
+      { label:'消费侧反序列化', comps:['unflat'], links:[], detail:'unflatten 按 numFds/numInts 重建 handle；<b>只重建结构，未映射</b>。' },
+      { label:'mapper HAL 建映射', comps:['import','map','lock'], links:['i2','e2','e3'], conns:[2,3], detail:'<b>GraphicBufferMapper::importBuffer</b> 让 mapper HAL 在本进程建映射。' },
+      { label:'访问与归还', comps:['lock','free'], links:['i3','i4'], detail:'lock 拿 CPU 指针、unlock 交 <b>releaseFence</b>、freeBuffer 结束映射；四步成对缺一泄漏。' },
+      { label:'验证共享成立', comps:['flat','lock'], links:[], detail:'生产进程改像素，消费进程 lock 后能读到——<b>共享同一块物理内存，不是拷贝</b>。' }
+    ]
+  },
+
+  's22-13': {
+    title: 'VSync 源头：HWC 回调进 SF 的 Scheduler',
+    sub: 'setCallback(this) 后 Hotplug 立即上报；initScheduler 建 app/sf 连接。',
+    groups: [
+      { key:'sf', name:'SurfaceFlinger', sub:'独立进程', comps:[
+        { k:'init', n:'SF::init', s:'createHWComposer' },
+        { k:'setcb', n:'setCallback(this)', s:'实现 ComposerCallback' },
+        { k:'hot', n:'onComposerHalHotplug', s:'主线程立即处理否则投递' },
+        { k:'sched', n:'initScheduler', s:'RefreshRateConfigs / VsyncModulator' },
+        { k:'conn', n:'createConnection', s:'app / appSF / sf' }
+      ]},
+      { key:'hwc', name:'composer HAL 进程', sub:'vendor 侧', comps:[
+        { k:'svc', n:'HWC 服务', s:'硬件事件源' },
+        { k:'vsync', n:'VSYNC / Hotplug', s:'上报给 SF' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'init', to:'svc', num:1, label:'取 composer 服务' },
+      { id:'i1', from:'init', to:'setcb', internal:true },
+      { id:'e2', from:'setcb', to:'svc', num:2, label:'注册回调' },
+      { id:'e3', from:'vsync', to:'hot', num:3, label:'Hotplug 立即上报', reverse:true },
+      { id:'i2', from:'hot', to:'sched', internal:true },
+      { id:'i3', from:'sched', to:'conn', internal:true }
+    ],
+    steps: [
+      { label:'从 SF::init 起', comps:['init','svc'], links:['e1'], conns:[1], detail:'setHwComposer(createHWComposer(<b>mHWcServiceName</b>))，然后 setCallback(this)。' },
+      { label:'setCallback 的意义', comps:['init','setcb','svc'], links:['i1','e2'], conns:[2], detail:'this 就是 SF，它实现 <b>HWC2::ComposerCallback</b>；从此硬件事件回调到 SF。' },
+      { label:'Hotplug 立即上报', comps:['vsync','hot'], links:['e3'], conns:[3], detail:'setCallback 后 HWC <b>立即报一个 Hotplug</b>；主线程就立即处理，否则投递。' },
+      { label:'进 initScheduler', comps:['hot','sched'], links:['i2'], detail:'内部主屏且 CONNECTED 才调 <b>initScheduler(state)</b>。' },
+      { label:'建了什么', comps:['sched','conn'], links:['i3'], detail:'RefreshRateConfigs、VsyncConfiguration、VsyncModulator、Scheduler，再 <b>createConnection("app"/"appSF")</b>。' },
+      { label:'dump 验证', comps:['conn'], links:[], detail:'dumpsys SurfaceFlinger 的 VSyncDispatch 段应有 <b>sf / appSF / app</b> 三条目及 workDuration。' }
+    ]
+  },
+
+  's13-05': {
+    title: 'name-server 随 init 启动：目录、service、SELinux',
+    sub: 'UDS 目录先建；-u TCP 打通跨系统；avc denied 是最容易漏的一步。',
+    groups: [
+      { key:'init', name:'init 进程', sub:'PID 1', comps:[
+        { k:'dir', n:'mkdir UDS 目录', s:'post-fs-data · 0755 system' },
+        { k:'svc', n:'service 段', s:'-u tcp://:60000 -n android' },
+        { k:'sep', n:'SEAndroid 策略', s:'不授权 socket 建不起来' }
+      ]},
+      { key:'ns', name:'name-server 进程', sub:'/system/bin', comps:[
+        { k:'uds', n:'监听 UDS', s:'本机注册' },
+        { k:'tcp', n:'监听 TCP 60000', s:'跨系统入口' }
+      ]},
+      { key:'qnx', name:'QNX / host 侧', sub:'另一套系统', comps:[
+        { k:'ls', n:'lssvc 跨系统', s:'看 -n 别名下服务' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'dir', to:'svc', internal:true },
+      { id:'e1', from:'svc', to:'uds', num:1, label:'init 拉起' },
+      { id:'e2', from:'sep', to:'uds', num:2, label:'策略放行 socket', dashed:true },
+      { id:'i2', from:'uds', to:'tcp', internal:true },
+      { id:'e3', from:'ls', to:'tcp', num:3, label:'跨系统连接', reverse:true }
+    ],
+    steps: [
+      { label:'先备 UDS 目录', comps:['dir'], links:[], detail:'on post-fs-data <b>mkdir /data/misc/fdbus 0755 system system</b>；目录不在无法监听本机 socket。' },
+      { label:'写 service 段', comps:['dir','svc','uds'], links:['i1','e1'], conns:[1], detail:'<b>-u tcp://:60000 -n android</b>；class core、group inet、writepid。' },
+      { label:'可执行权限与路径', comps:['svc'], links:[], detail:'放 /system/bin 且可执行；放 /vendor/bin 要同步改 <b>file_contexts 与 rc 路径</b>。' },
+      { label:'SEAndroid 最容易漏', comps:['sep','uds'], links:['e2'], conns:[2], detail:'没授权时<b>进程起得来但 socket 建不起来</b>；日志是 avc denied。' },
+      { label:'验证本机', comps:['uds'], links:[], detail:'ps 看进程、<b>lssvc 看连接</b>、logcat/dmesg 看 avc denied。' },
+      { label:'验证跨系统', comps:['ls','tcp'], links:['e3','i2'], conns:[3], detail:'QNX/host 侧 lssvc 看 <b>-n 别名</b>下的服务；看不到 = -u 不通或端口没放行。' }
+    ]
+  },
+
+  's26-02': {
+    title: '冷启动六段：时间花在哪一段',
+    sub: 'AMS 决策 → fork → bindApplication → 生命周期 → 首帧 → 合成；按占比优化。',
+    groups: [
+      { key:'sys', name:'system_server', sub:'AMS', comps:[
+        { k:'decide', n:'任务栈 / 进程决策', s:'慢 = 锁竞争 / 栈过深' },
+        { k:'bind', n:'bindApplication', s:'Provider + Application.onCreate' }
+      ]},
+      { key:'zy', name:'zygote 进程', sub:'fork 发起方', comps:[
+        { k:'fork', n:'fork', s:'本身快 · 慢在 SELinux/cgroup' }
+      ]},
+      { key:'app', name:'新 App 进程', sub:'目标应用', comps:[
+        { k:'app', n:'Application.onCreate', s:'ContentProvider 也在这段' },
+        { k:'life', n:'onCreate→onResume', s:'inflate + 首帧数据' },
+        { k:'draw', n:'首帧 measure/draw', s:'提交 buffer' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'合成端', comps:[
+        { k:'comp', n:'合成上屏', s:'这才叫用户看见' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'decide', to:'fork', num:1, label:'socket 请求 fork' },
+      { id:'e2', from:'fork', to:'app', num:2, label:'子进程启动', route:'bottom' },
+      { id:'e3', from:'bind', to:'app', num:3, label:'bindApplication' },
+      { id:'i1', from:'app', to:'life', internal:true },
+      { id:'i2', from:'life', to:'draw', internal:true },
+      { id:'e4', from:'draw', to:'comp', num:4, label:'首帧 buffer', route:'bottom' }
+    ],
+    steps: [
+      { label:'点击与 AMS 决策', comps:['decide'], links:[], detail:'查任务栈与进程状态决定复用或新建；<b>慢通常是锁竞争或栈过深</b>。' },
+      { label:'fork 新进程', comps:['decide','fork','app'], links:['e1','e2'], conns:[1,2], detail:'继承预加载类；fork 本身很快，<b>慢多半是 SELinux 或 cgroup 配置</b>。' },
+      { label:'bindApplication', comps:['bind','app'], links:['e3'], conns:[3], detail:'<b>ContentProvider 与 Application.onCreate</b> 都在这一段执行。' },
+      { label:'Activity 生命周期', comps:['app','life'], links:['i1'], detail:'onCreate/onStart/onResume；<b>布局 inflate 与首帧数据</b>在这里。' },
+      { label:'首帧绘制与合成', comps:['life','draw','comp'], links:['i2','e4'], conns:[4], detail:'measure/layout/draw 提交 SF；<b>合成上屏才叫用户看见</b>。' },
+      { label:'按段优化', comps:[], links:[], detail:'trace 对齐六段耗时，<b>优先改占比最大的一段</b>，改完同条件复测。' }
+    ]
+  },
+
+  's26-03': {
+    title: '一帧 16.6ms：五段各归谁',
+    sub: 'VSync → 主线程 → RenderThread → SF 合成 → HWC 上屏；晚到等下一班。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'App', comps:[
+        { k:'chor', n:'Choreographer', s:'收 VSync 起帧' },
+        { k:'main', n:'主线程绘制', s:'measure/layout/draw' },
+        { k:'rt', n:'RenderThread', s:'纹理上传 + GPU 提交' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'合成端', comps:[
+        { k:'comp', n:'按 z 序合成', s:'GPU 或 HWC · 看层数分辨率' }
+      ]},
+      { key:'hwc', name:'HWC / 显示', sub:'硬件', comps:[
+        { k:'present', n:'下一 VSync 呈现', s:'晚到等下一班' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'chor', to:'main', internal:true },
+      { id:'i2', from:'main', to:'rt', internal:true },
+      { id:'e1', from:'rt', to:'comp', num:1, label:'queueBuffer' },
+      { id:'e2', from:'comp', to:'present', num:2, label:'合成结果送显' }
+    ],
+    steps: [
+      { label:'VSync 到来', comps:['chor'], links:[], detail:'Choreographer 收 VSync，开始这一帧的<b>输入、动画与遍历</b>。' },
+      { label:'主线程绘制', comps:['chor','main'], links:['i1'], detail:'measure/layout/draw 在主线程；<b>任何一段超预算这帧就迟到</b>。' },
+      { label:'RenderThread 上传', comps:['main','rt'], links:['i2'], detail:'绘制命令同步到 RenderThread；<b>纹理上传与 GPU 提交</b>在这段。' },
+      { label:'SF 合成', comps:['rt','comp'], links:['e1'], conns:[1], detail:'各图层按 z 序合成；耗时取决于<b>图层数量与分辨率</b>。' },
+      { label:'HWC 上屏', comps:['comp','present'], links:['e2'], conns:[2], detail:'合成结果交显示控制器，<b>下一个 VSync 呈现</b>；晚到就等下一班。' },
+      { label:'按段定位', comps:[], links:[], detail:'framestats 判 jank 帧，Perfetto 对齐该帧五段，<b>找最长的一段</b>。' }
+    ]
   }
 };
