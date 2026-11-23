@@ -2050,5 +2050,471 @@ window.PROC_SCENES = {
       { label:'新进程 attach', comps:['fork','at','proc','life'], links:['e2','e3','i4'], conns:[2,3], detail:'ActivityThread.main 进 Looper，attach 后收 launchActivityItem；<b>TransactionExecutor</b> 驱动 onCreate/onStart/onResume。' },
       { label:'多屏分支', comps:['disp'], links:[], detail:'副屏 Home 由 <b>shouldPlaceSecondaryHomeOnDisplay</b> 决定放哪个 display；失败打 Cannot launch home on display。' }
     ]
+  },
+
+  /* ============ 第八章 HAL 实战 ============ */
+
+  's8-02': {
+    title: '经典 HAL：.so 加载进调用方进程，没有独立进程',
+    sub: '模块 id → 候选路径 → dlopen → dlsym → methods->open；之后全走函数指针。',
+    groups: [
+      { key:'caller', name:'调用方进程', sub:'HAL .so 加载在本进程内', comps:[
+        { k:'id', n:'模块 id', s:'sensors / camera / audio' },
+        { k:'path', n:'候选路径列表', s:'vendor 优先 · 变体后缀优先' },
+        { k:'dlopen', n:'逐个 dlopen', s:'第一个成功就用' },
+        { k:'dlsym', n:'dlsym 找符号', s:'HAL_MODULE_INFO_SYM + tag' },
+        { k:'open', n:'methods->open', s:'拿 hw_device_t' },
+        { k:'fp', n:'函数指针读写', s:'不再经过查找' }
+      ]},
+      { key:'k', name:'内核', sub:'驱动层', comps:[
+        { k:'drv', n:'设备驱动', s:'函数指针最终落到这里' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'id', to:'path', internal:true },
+      { id:'i2', from:'path', to:'dlopen', internal:true },
+      { id:'i3', from:'dlopen', to:'dlsym', internal:true },
+      { id:'i4', from:'dlsym', to:'open', internal:true },
+      { id:'i5', from:'open', to:'fp', internal:true },
+      { id:'e1', from:'fp', to:'drv', num:1, label:'ioctl / sysfs 进驱动' }
+    ],
+    steps: [
+      { label:'传入模块 id', comps:['id'], links:[], detail:'就是一个字符串，<b>必须和 .so 文件名前缀一致</b>。' },
+      { label:'拼候选路径', comps:['id','path'], links:['i1'], detail:'按 <b>vendor 优先、变体后缀优先</b>拼出若干候选 so 路径。' },
+      { label:'逐个 dlopen', comps:['path','dlopen'], links:['i2'], detail:'第一个成功就用；全失败返回错误。<b>经典 HAL 没有独立进程</b>，so 加载进调用方。' },
+      { label:'dlsym 找导出符号', comps:['dlopen','dlsym'], links:['i3'], detail:'找 <b>HAL_MODULE_INFO_SYM</b> 拿 hw_module_t 指针，顺带 tag 校验。' },
+      { label:'open 拿设备', comps:['dlsym','open'], links:['i4'], detail:'methods->open 传设备 id，得到 <b>hw_device_t</b> 派生的具体设备结构体。' },
+      { label:'后续全走函数指针', comps:['open','fp','drv'], links:['i5','e1'], conns:[1], detail:'读写配置调设备结构体里的函数指针，<b>不再经过任何查找</b>；最终落到内核驱动。' }
+    ]
+  },
+
+  's8-03': {
+    title: 'HID 实战：从内核认设备到上层收事件',
+    sub: 'dmesg → event 节点 → EventHub 打开 → Mapper 匹配；getevent 直接读节点分段验证。',
+    groups: [
+      { key:'k', name:'内核', sub:'HID / input 驱动', comps:[
+        { k:'hid', n:'HID 驱动注册', s:'dmesg 看 input/hid 行' },
+        { k:'node', n:'eventN 节点', s:'/proc/bus/input/devices' },
+        { k:'map', n:'HID 映射表', s:'Usage → keycode' }
+      ]},
+      { key:'if', name:'InputFlinger', sub:'system_server 内 native', comps:[
+        { k:'hub', n:'EventHub 打开', s:'dumpsys input 可见' },
+        { k:'mapper', n:'Mapper 匹配', s:'键盘 / 摇杆 / 触摸屏' },
+        { k:'kl', n:'keylayout 文件', s:'补映射不改应用' }
+      ]},
+      { key:'sh', name:'getevent（shell）', sub:'验证工具进程', comps:[
+        { k:'get', n:'直接读节点', s:'按键看 EV_KEY' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'hid', to:'node', internal:true },
+      { id:'e1', from:'node', to:'hub', num:1, label:'打开 event 节点' },
+      { id:'i2', from:'hub', to:'mapper', internal:true },
+      { id:'i3', from:'mapper', to:'kl', internal:true },
+      { id:'e2', from:'node', to:'get', num:2, label:'getevent 直读验证' },
+      { id:'i4', from:'map', to:'node', internal:true }
+    ],
+    steps: [
+      { label:'内核认没认出来', comps:['hid'], links:[], detail:'插上设备抓 <b>dmesg</b>，找 input/hid 行，确认注册成功并生成 event 节点。' },
+      { label:'看节点与能力', comps:['hid','node'], links:['i1'], detail:'读 <b>/proc/bus/input/devices</b>：Handlers 有 eventN，B: 行声明事件类型。' },
+      { label:'上层打开没有', comps:['node','hub'], links:['e1'], conns:[1], detail:'<b>dumpsys input</b> 里找设备；没出现 = 节点没被打开，问题在权限或配置。' },
+      { label:'Mapper 匹配对不对', comps:['hub','mapper'], links:['i2'], detail:'识别成键盘、摇杆还是触摸屏；<b>识别错事件会走错处理路径</b>。' },
+      { label:'getevent 直读验证', comps:['node','get'], links:['e2'], conns:[2], detail:'getevent 打开节点按键看 <b>EV_KEY</b>；有原始事件但上层没响应，问题就在上层。' },
+      { label:'补描述符映射', comps:['map','kl','node'], links:['i4','i3'], detail:'Usage 没映射就补<b>内核 HID 映射表或 keylayout</b>，不要在应用层绕。' }
+    ]
+  },
+
+  's8-04': {
+    title: 'HIDL：把 HAL 搬出进程，契约先行',
+    sub: '.hal → hidl-gen → BnFoo 注册到 hwservicemanager → 客户端 getService 跨进程调。',
+    groups: [
+      { key:'gen', name:'编译工具链', sub:'hidl-gen', comps:[
+        { k:'hal', n:'.hal 契约', s:'hardware/interfaces 下' },
+        { k:'gen', n:'生成代码 + 哈希', s:'Bp/Bn · Android.bp' }
+      ]},
+      { key:'hwsm', name:'hwservicemanager', sub:'HAL 注册表进程', comps:[
+        { k:'table', n:'接口名 → 服务', s:'按名查找' }
+      ]},
+      { key:'halp', name:'HAL 服务进程', sub:'vendor 独立进程', comps:[
+        { k:'bn', n:'BnFoo 子类', s:'厂商实现' },
+        { k:'reg', n:'registerAsService', s:'启动时注册' },
+        { k:'thread', n:'线程模型', s:'耗时自己开线程' }
+      ]},
+      { key:'c', name:'客户端进程', sub:'system 侧', comps:[
+        { k:'get', n:'IFoo::getService', s:'拿跨进程代理' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'hal', to:'gen', internal:true },
+      { id:'e1', from:'gen', to:'bn', num:1, label:'生成桩（编译期）', dashed:true, route:'bottom' },
+      { id:'i2', from:'bn', to:'reg', internal:true },
+      { id:'e2', from:'reg', to:'table', num:2, label:'注册', reverse:true },
+      { id:'e3', from:'get', to:'table', num:3, label:'getService', reverse:true },
+      { id:'e4', from:'get', to:'bn', num:4, label:'跨进程调用', reverse:true, route:'bottom' },
+      { id:'i3', from:'bn', to:'thread', internal:true }
+    ],
+    steps: [
+      { label:'.hal 契约是源头', comps:['hal'], links:[], detail:'定义在 <b>hardware/interfaces/模块/版本</b> 下；先有契约才有代码。' },
+      { label:'hidl-gen 生成', comps:['hal','gen','bn'], links:['i1','e1'], conns:[1], detail:'生成 C++ 代理与桩、Android.bp、<b>接口哈希</b>；虚线 = 编译期。' },
+      { label:'实现并注册', comps:['bn','reg','table'], links:['i2','e2'], conns:[2], detail:'厂商实现 BnFoo 子类，启动时 <b>registerAsService</b> 注册到 hwservicemanager。' },
+      { label:'客户端按名取', comps:['get','table','bn'], links:['e3','e4'], conns:[3,4], detail:'getService 拿代理后<b>所有调用都是跨进程</b>——这是与经典 HAL 的本质区别。' },
+      { label:'线程模型', comps:['bn','thread'], links:['i3'], detail:'HIDL 调用默认在 <b>binder 线程</b>执行；耗时操作必须自己开线程，否则堵住整个服务队列。' },
+      { label:'版本升级规矩', comps:['bn'], links:[], detail:'新增方法走<b>次版本</b>，删改走主版本；主版本一变老系统调不到，必须保留旧实现。' }
+    ]
+  },
+
+  's8-06': {
+    title: 'HIDL 实战：服务进程 + init + SELinux 三件齐',
+    sub: 'main 注册后进线程池不退出；rc 定启动与身份；策略放行设备节点；四步验证。',
+    groups: [
+      { key:'hal', name:'HAL 服务进程', sub:'vendor 独立进程', comps:[
+        { k:'bn', n:'BnFoo 业务类', s:'耗时自己起线程' },
+        { k:'main', n:'main 入口', s:'registerAsService("default")' },
+        { k:'pool', n:'线程池循环', s:'不要退出' }
+      ]},
+      { key:'init', name:'init / SELinux', sub:'启动与策略', comps:[
+        { k:'rc', n:'init .rc', s:'user/group · 启动时机' },
+        { k:'sep', n:'SELinux 策略', s:'放行设备节点与文件' }
+      ]},
+      { key:'check', name:'验证（shell）', sub:'四件事', comps:[
+        { k:'ps', n:'ps / lshal', s:'进程在 · 注册在' },
+        { k:'client', n:'客户端实测', s:'真调一次' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'bn', to:'main', internal:true },
+      { id:'i2', from:'main', to:'pool', internal:true },
+      { id:'e1', from:'rc', to:'main', num:1, label:'init 拉起服务' },
+      { id:'e2', from:'sep', to:'bn', num:2, label:'策略放行 open', dashed:true },
+      { id:'e3', from:'client', to:'bn', num:3, label:'实测调用', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'写 .hal 生成骨架', comps:['bn'], links:[], detail:'hidl-gen 生成 Bp/Bn 与 Android.bp，作为实现基础。' },
+      { label:'实现业务类', comps:['bn'], links:[], detail:'继承 BnFoo 实现每个方法；<b>耗时操作自己起线程</b>，别占 binder 线程。' },
+      { label:'写服务入口', comps:['bn','main','pool'], links:['i1','i2'], detail:'main 创建实例、<b>registerAsService("default")</b>、进线程池循环，不要退出。' },
+      { label:'写 init .rc', comps:['rc','main'], links:['e1'], conns:[1], detail:'声明 service 与启动时机，指定 <b>user/group 与 SELinux 域</b>；必要时 oneshot/disabled。' },
+      { label:'补 SELinux 策略', comps:['sep','bn'], links:['e2'], conns:[2], detail:'给服务域加访问设备节点与文件的权限；<b>否则 open 时被拒</b>，logcat 里是 avc denied。' },
+      { label:'开机验证四件事', comps:['ps','client','bn'], links:['e3'], conns:[3], detail:'<b>ps 看进程、lshal 看注册、logcat 看权限、客户端实测</b>；四步全过才算通。' }
+    ]
+  },
+
+  's8-12': {
+    title: 'Java 用 AIDL HAL：三层穿透的规矩',
+    sub: 'App → 系统服务 Manager → HAL；权限、工作线程、并发行为一个都不能少。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'App', comps:[
+        { k:'mgr', n:'现成 Manager', s:'优先用系统封装' },
+        { k:'worker', n:'工作线程', s:'跨进程调用会阻塞' },
+        { k:'perm', n:'权限 / 系统签名', s:'manifest 先确认' }
+      ]},
+      { key:'sys', name:'system_server', sub:'或独立服务进程', comps:[
+        { k:'svc', n:'系统服务封装', s:'封装 HAL 调用' },
+        { k:'conc', n:'并发行为', s:'排队 / 拒绝 / 共享' }
+      ]},
+      { key:'hal', name:'HAL 进程', sub:'vendor AIDL HAL', comps:[
+        { k:'impl', n:'AIDL HAL 实现', s:'真正碰硬件' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'mgr', to:'worker', internal:true },
+      { id:'e1', from:'mgr', to:'svc', num:1, label:'Binder 调 Manager' },
+      { id:'e2', from:'svc', to:'impl', num:2, label:'服务调 HAL' },
+      { id:'i2', from:'svc', to:'conc', internal:true },
+      { id:'i3', from:'perm', to:'mgr', internal:true }
+    ],
+    steps: [
+      { label:'先找现成 Manager', comps:['mgr'], links:[], detail:'大多数硬件能力已有系统服务与 Manager；<b>优先用现成的，不要自己起服务</b>。' },
+      { label:'确认权限要求', comps:['perm','mgr'], links:['i3'], detail:'多数硬件 API 要特定权限或<b>系统签名</b>；先在 manifest 与文档确认。' },
+      { label:'调用放工作线程', comps:['mgr','worker','svc'], links:['i1','e1'], conns:[1], detail:'跨进程调用会阻塞，<b>UI 线程调必然卡顿</b>；用线程池或异步回调。' },
+      { label:'确认服务端并发', comps:['svc','conc'], links:['i2'], detail:'多应用同时调同一能力：排队、拒绝还是共享？<b>问清楚再写</b>。' },
+      { label:'新能力走新增服务', comps:['svc','impl'], links:['e2'], conns:[2], detail:'在 system_server 或独立进程加服务封装 HAL，再经 SDK 暴露；<b>应用不直连 HAL</b>。' },
+      { label:'验证权限边界', comps:['perm'], links:[], detail:'用无权限普通应用调一次，<b>被拒绝才是正确的</b>。' }
+    ]
+  },
+
+  /* ============ 第十章 自定义系统服务 ============ */
+
+  's10-09': {
+    title: '自定义系统服务：AIDL / Service / Manager 三角',
+    sub: 'Stub 在 system_server，Manager 与 fetcher 在应用进程；SELinux 不配应用就被 MAC 拦。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'framework 代码跑在这里', comps:[
+        { k:'ctx', n:'Context 常量', s:'ENJOY_SERVICE = "enjoy"' },
+        { k:'reg', n:'SystemServiceRegistry', s:'fetcher：getService → asInterface' },
+        { k:'mgr', n:'EnjoyManager', s:'透传 + RemoteException' }
+      ]},
+      { key:'sm', name:'servicemanager', sub:'注册表', comps:[
+        { k:'table', n:'名字 → Binder', s:'enjoy' }
+      ]},
+      { key:'sys', name:'system_server', sub:'服务端', comps:[
+        { k:'stub', n:'EnjoyManagerService', s:'继承 IEnjoyManager.Stub' },
+        { k:'add', n:'SystemServer addService', s:'注册入口' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'add', to:'table', num:1, label:'addService 注册', reverse:true },
+      { id:'i1', from:'ctx', to:'reg', internal:true },
+      { id:'e2', from:'reg', to:'table', num:2, label:'getServiceOrThrow' },
+      { id:'e3', from:'table', to:'mgr', num:3, label:'IBinder → new Manager', reverse:true },
+      { id:'i2', from:'reg', to:'mgr', internal:true },
+      { id:'e4', from:'mgr', to:'stub', num:4, label:'跨进程调方法', route:'bottom' }
+    ],
+    steps: [
+      { label:'先想清接口边界', comps:['mgr','stub'], links:[], detail:'方法参数与返回值都要能 <b>Parcel 序列化</b>；自定义对象先实现 Parcelable。' },
+      { label:'AIDL 放 core/java', comps:['stub'], links:[], detail:'IEnjoyManager.aidl 放 <b>frameworks/base/core/java</b> 下才编进 framework，应用才拿得到接口。' },
+      { label:'服务端实现', comps:['stub','add','table'], links:['e1'], conns:[1], detail:'services/core/java 下继承 Stub 实现；SystemServer 里 <b>ServiceManager.addService</b> 注册。' },
+      { label:'客户端 Manager 与 fetcher', comps:['ctx','reg','table','mgr'], links:['i1','e2','e3','i2'], conns:[2,3], detail:'Registry 注册 fetcher：<b>getSystemService 时在应用进程里</b> getService → asInterface → new Manager。' },
+      { label:'补 SELinux', comps:['table'], links:[], detail:'service_contexts / service.te 声明类型，untrusted_app.te 允许查找；<b>不配应用调用被 MAC 拦</b>。' },
+      { label:'三角各在哪', comps:['mgr','stub','table'], links:['e4'], conns:[4], detail:'Manager 与 fetcher 在<b>应用进程</b>，Stub 在 system_server，名字在 servicemanager——三处名字必须一致。' }
+    ]
+  },
+
+  's10-10': {
+    title: '写 AIDL 与 Stub：编译清单别漏，生成代码读一遍',
+    sub: 'aidl → Android.mk → mm 生成 IEnjoyManager.java；最小验证打通链路。',
+    groups: [
+      { key:'gen', name:'编译工具链', sub:'aidl / mm', comps:[
+        { k:'aidl', n:'IEnjoyManager.aidl', s:'package 与目录一致' },
+        { k:'mk', n:'Android.mk 清单', s:'LOCAL_SRC_FILES 追加' },
+        { k:'out', n:'生成的 .java', s:'Stub / Proxy / code' }
+      ]},
+      { key:'sys', name:'system_server', sub:'服务端', comps:[
+        { k:'stub', n:'Stub 子类', s:'throws RemoteException' }
+      ]},
+      { key:'app', name:'验证进程', sub:'临时测试代码', comps:[
+        { k:'proxy', n:'getService + asInterface', s:'调 sendMessage' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'aidl', to:'mk', internal:true },
+      { id:'i2', from:'mk', to:'out', internal:true },
+      { id:'e1', from:'out', to:'stub', num:1, label:'生成 Stub（编译期）', dashed:true },
+      { id:'e2', from:'out', to:'proxy', num:2, label:'生成 Proxy（编译期）', dashed:true, route:'bottom' },
+      { id:'e3', from:'proxy', to:'stub', num:3, label:'transact 验证', route:'bottom' }
+    ],
+    steps: [
+      { label:'建 aidl 文件', comps:['aidl'], links:[], detail:'第一行必须是 <b>package 声明</b>，且与目录结构一致。' },
+      { label:'声明接口方法', comps:['aidl'], links:[], detail:'参数在 AIDL 支持范围内；传对象先实现 <b>Parcelable</b> 并单独写 .aidl 声明。' },
+      { label:'加进编译清单', comps:['aidl','mk'], links:['i1'], detail:'Android.mk 的 <b>LOCAL_SRC_FILES</b> 追加 aidl 路径；漏了它不参与编译。' },
+      { label:'实现 Stub 子类', comps:['stub'], links:[], detail:'方法签名带 <b>throws RemoteException</b>；内部不要做耗时操作。' },
+      { label:'编一次读生成代码', comps:['mk','out','stub','proxy'], links:['i2','e1','e2'], conns:[1,2], detail:'mm 编 framework，out 里搜 IEnjoyManager.java；读 <b>onTransact 与 Proxy</b>，确认 transaction code 符合预期。' },
+      { label:'最小验证', comps:['proxy','stub'], links:['e3'], conns:[3], detail:'getService → asInterface → 调 sendMessage，看 <b>system_server 日志</b>打印即链路通。' }
+    ]
+  },
+
+  's10-11': {
+    title: 'Manager 与 Context 常量：fetcher 在应用进程跑',
+    sub: 'getSystemService → Registry fetcher → getServiceOrThrow → asInterface → new Manager。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'framework 客户端代码', comps:[
+        { k:'ctx', n:'Context.ENJOY_SERVICE', s:'常量挨着同类放' },
+        { k:'fetch', n:'Registry fetcher', s:'static 块 registerService' },
+        { k:'get', n:'getServiceOrThrow', s:'拿 IBinder' },
+        { k:'asif', n:'Stub.asInterface', s:'转接口' },
+        { k:'mgr', n:'new EnjoyManager', s:'透传 + 捕获异常' }
+      ]},
+      { key:'sys', name:'system_server', sub:'服务端', comps:[
+        { k:'svc', n:'EnjoyManagerService', s:'日志验证落点' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'ctx', to:'fetch', internal:true },
+      { id:'i2', from:'fetch', to:'get', internal:true },
+      { id:'i3', from:'get', to:'asif', internal:true },
+      { id:'i4', from:'asif', to:'mgr', internal:true },
+      { id:'e1', from:'mgr', to:'svc', num:1, label:'跨进程调方法' }
+    ],
+    steps: [
+      { label:'Context 加常量', comps:['ctx'], links:[], detail:'Context.java 加 <b>ENJOY_SERVICE = "enjoy"</b>，位置挨着同类常量。' },
+      { label:'写 Manager 类', comps:['mgr'], links:[], detail:'构造接收 IEnjoyManager；方法透传并<b>捕获 RemoteException</b>。' },
+      { label:'Registry 注册 fetcher', comps:['ctx','fetch'], links:['i1'], detail:'static 块里 <b>registerService(常量, Manager.class, fetcher)</b>；这段代码跑在应用进程。' },
+      { label:'fetcher 取 Binder 转接口', comps:['fetch','get','asif','mgr'], links:['i2','i3','i4'], detail:'getServiceOrThrow → <b>asInterface</b> → new EnjoyManager；同进程时 asInterface 返回本地实现。' },
+      { label:'验证取服务链路', comps:['mgr','svc'], links:['e1'], conns:[1], detail:'getSystemService 非 null，调方法看 <b>system_server 日志</b>。' },
+      { label:'服务名三处一致', comps:['ctx'], links:[], detail:'全局搜 "enjoy"：<b>SystemServer、Registry、SELinux</b> 三处大小写下划线都要对。' }
+    ]
+  },
+
+  's10-12': {
+    title: 'SystemServer 注册：选段、防 if、验可见',
+    sub: 'addService 放对启动段；service list 与 dumpsys 双验证。',
+    groups: [
+      { key:'sys', name:'system_server', sub:'注册发起方', comps:[
+        { k:'seg', n:'选启动段', s:'业务服务放 startOtherServices' },
+        { k:'add', n:'addService', s:'allowIsolated / dump 优先级' },
+        { k:'if', n:'if 分支检查', s:'feature flag 是第一嫌疑' }
+      ]},
+      { key:'sm', name:'servicemanager', sub:'注册表', comps:[
+        { k:'list', n:'service list', s:'grep enjoy 可见' }
+      ]},
+      { key:'app', name:'应用 / shell', sub:'消费与验证', comps:[
+        { k:'reg', n:'Registry 配对', s:'缺条目取不到 Manager' },
+        { k:'dump', n:'dumpsys enjoy', s:'内部状态按预期输出' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'seg', to:'add', internal:true },
+      { id:'e1', from:'add', to:'list', num:1, label:'注册进表' },
+      { id:'e2', from:'reg', to:'list', num:2, label:'getSystemService 查询', reverse:true },
+      { id:'e3', from:'dump', to:'add', num:3, label:'dumpsys 进服务', reverse:true, route:'bottom' },
+      { id:'i2', from:'add', to:'if', internal:true }
+    ],
+    steps: [
+      { label:'选对启动段', comps:['seg'], links:[], detail:'bootstrap / core / other 三段按依赖选；<b>业务服务一般放 startOtherServices</b>。' },
+      { label:'写注册语句', comps:['seg','add','list'], links:['i1','e1'], conns:[1], detail:'ServiceManager.addService(常量, new Service(), false, <b>DUMP_FLAG_PRIORITY_NORMAL</b>)。' },
+      { label:'确认真的会执行', comps:['add','if'], links:['i2'], detail:'检查有没有被包在 <b>feature flag / product 判断</b>里；这是“写了没生效”的第一嫌疑。' },
+      { label:'Registry 配对', comps:['reg','list'], links:['e2'], conns:[2], detail:'SystemServiceRegistry 必须有对应条目，<b>否则应用取不到 Manager</b>。' },
+      { label:'service list 验证', comps:['list'], links:[], detail:'<b>adb shell service list | grep enjoy</b>；看不到 = addService 没执行或被覆盖。' },
+      { label:'dumpsys 验证', comps:['dump','add'], links:['e3'], conns:[3], detail:'dumpsys -l 有 enjoy，再 <b>dumpsys enjoy</b> 看内部状态输出。' }
+    ]
+  },
+
+  /* ============ 第二十一章 lmkd ============ */
+
+  's21-04': {
+    title: 'lmkd 启动：救火队自己不能被困住',
+    sub: 'rc 给能力与 socket；PSI 优先 vmpressure 兜底；mlockall + SCHED_FIFO 保命。',
+    groups: [
+      { key:'init', name:'init 进程', sub:'PID 1', comps:[
+        { k:'rc', n:'lmkd.rc', s:'capabilities 四项 · class main' },
+        { k:'sock', n:'socket 定义', s:'seqpacket + passcred' }
+      ]},
+      { key:'lmkd', name:'lmkd 进程', sub:'独立 native 进程', comps:[
+        { k:'props', n:'update_props', s:'ro.lmk.* 决定策略' },
+        { k:'mon', n:'init_monitors', s:'PSI 优先 · vmpressure 兜底' },
+        { k:'lock', n:'mlockall + FIFO', s:'锁内存 · 提优先级' },
+        { k:'loop', n:'mainloop epoll', s:'命令 / 压力 / 定时' }
+      ]},
+      { key:'ams', name:'system_server', sub:'AMS 控制方', comps:[
+        { k:'cmd', n:'控制命令', s:'必须验证发送方是 system' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'rc', to:'props', num:1, label:'init 拉起' },
+      { id:'i1', from:'props', to:'mon', internal:true },
+      { id:'i2', from:'mon', to:'lock', internal:true },
+      { id:'i3', from:'lock', to:'loop', internal:true },
+      { id:'e2', from:'cmd', to:'loop', num:2, label:'socket 控制通道', reverse:true },
+      { id:'i4', from:'sock', to:'rc', internal:true }
+    ],
+    steps: [
+      { label:'rc 怎么定义', comps:['rc','props'], links:['e1'], conns:[1], detail:'service 指定可执行文件；<b>capabilities 四项</b>；socket 建控制通道；class_start_main 随主类启动。' },
+      { label:'socket 选型', comps:['sock','cmd'], links:['i4'], detail:'<b>seqpacket 保留消息边界</b>，passcred 传凭据；命令不能粘连，且必须验证发送方是 system。' },
+      { label:'读属性', comps:['props'], links:[], detail:'<b>ro.lmk.*</b> 决定 PSI 还是 vmpressure、阈值、是否用 minfree 表。' },
+      { label:'初始化监视器', comps:['props','mon'], links:['i1'], detail:'先试 <b>PSI</b>，失败回退 vmpressure；epoll 注册对应 fd。' },
+      { label:'锁内存提优先级', comps:['mon','lock'], links:['i2'], detail:'<b>mlockall + SCHED_FIFO</b>：内存压力下救火队自己不能被换出或饿死。' },
+      { label:'进主循环', comps:['lock','loop','cmd'], links:['i3','e2'], conns:[2], detail:'epoll_wait 等三类事件：<b>AMS 命令、压力通知、水位定时（60s）</b>。' }
+    ]
+  },
+
+  's21-10': {
+    title: 'AMS 与 lmkd：分值谁算、谁存、谁杀',
+    sub: 'AMS 算分推送，lmkd 只按数值比较；误杀的根因常在 AMS 侧策略。',
+    groups: [
+      { key:'ams', name:'system_server', sub:'AMS', comps:[
+        { k:'levels', n:'updateOomLevels', s:'开机算 minfree 分级表' },
+        { k:'adj', n:'setOomAdj', s:'前后台 / 绑定 / 通知变化' },
+        { k:'write', n:'writeLmkd', s:'socket 命令 + 参数' }
+      ]},
+      { key:'lmkd', name:'lmkd 进程', sub:'执行查杀', comps:[
+        { k:'ctrl', n:'ctrl_command_handler', s:'解析 LMK_TARGET / PROCPRI' },
+        { k:'rec', n:'pid 分值记录', s:'只按数值比较' },
+        { k:'kill', n:'压力下查杀', s:'不理解业务' }
+      ]},
+      { key:'k', name:'内核', sub:'压力源', comps:[
+        { k:'psi', n:'PSI / vmpressure', s:'压力事件通知' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'levels', to:'adj', internal:true },
+      { id:'i2', from:'adj', to:'write', internal:true },
+      { id:'e1', from:'write', to:'ctrl', num:1, label:'socket 下发分值' },
+      { id:'i3', from:'ctrl', to:'rec', internal:true },
+      { id:'e2', from:'psi', to:'kill', num:2, label:'压力触发', reverse:true },
+      { id:'i4', from:'rec', to:'kill', internal:true }
+    ],
+    steps: [
+      { label:'开机下发分级表', comps:['levels','write','ctrl'], links:['i1','i2','e1'], conns:[1], detail:'updateOomLevels 按设备内存算 <b>minfree 分级表</b>，LMK_TARGET 下发。' },
+      { label:'运行中推分值', comps:['adj','write','ctrl'], links:['i2','e1'], conns:[1], detail:'前后台切换、服务绑定、通知可见性变化都触发 <b>setOomAdj</b> 推新分。' },
+      { label:'通道与解析', comps:['write','ctrl','rec'], links:['e1','i3'], conns:[1], detail:'writeLmkd 走 socket；<b>ctrl_command_handler</b> 解析后更新 pid 记录。' },
+      { label:'分值语义', comps:['rec'], links:[], detail:'<b>负值重要</b>（前台/可感知），<b>正值可牺牲</b>（后台/缓存/空）；lmkd 只比数值。' },
+      { label:'压力来了才杀', comps:['psi','kill','rec'], links:['e2','i4'], conns:[2], detail:'内核压力事件触发查杀，按分值从大到小；<b>一致性用 dumpsys activity processes 对照 lmkd 日志</b>。' },
+      { label:'误杀根因在 AMS', comps:['adj'], links:[], detail:'后台播音乐被算成普通后台就会被杀；<b>问题在 AMS 分值策略，不在 lmkd</b>。' }
+    ]
+  },
+
+  /* ============ 第二十章 CAN → VHAL ============ */
+
+  's20-13': {
+    title: '车窗信号之旅：CAN 位 → 属性 → 订阅回调',
+    sub: '仲裁在物理层，DBC 解析在 MCU，属性抽象在 VHAL，权限频率在 CarPropertyService。',
+    groups: [
+      { key:'mcu', name:'CAN 总线 / MCU', sub:'车控侧', comps:[
+        { k:'phy', n:'差分线与仲裁', s:'显性 0 覆盖隐性 1' },
+        { k:'dbc', n:'DBC 解析', s:'帧 → 信号' }
+      ]},
+      { key:'vhal', name:'VHAL 进程', sub:'vendor 侧', comps:[
+        { k:'prop', n:'VehiclePropValue', s:'id / 区域 / 时间戳 / 值' },
+        { k:'sub', n:'IVehicle.subscribe', s:'订阅下发' },
+        { k:'evt', n:'变化回调', s:'异步上抛' }
+      ]},
+      { key:'car', name:'CarService 进程', sub:'com.android.car', comps:[
+        { k:'cps', n:'CarPropertyService', s:'权限 + 频率校验' },
+        { k:'halc', n:'HalClient', s:'逐层下传' }
+      ]},
+      { key:'app', name:'应用进程', sub:'车控 App', comps:[
+        { k:'reg', n:'registerCallback', s:'CarPropertyManager' },
+        { k:'cb', n:'onChangeEvent', s:'不要假设立刻生效' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'phy', to:'dbc', internal:true },
+      { id:'e1', from:'dbc', to:'prop', num:1, label:'串行链路交 Android' },
+      { id:'e2', from:'reg', to:'cps', num:2, label:'Binder 注册订阅', reverse:true },
+      { id:'i2', from:'cps', to:'halc', internal:true },
+      { id:'e3', from:'halc', to:'sub', num:3, label:'subscribe 下传', reverse:true },
+      { id:'i3', from:'sub', to:'evt', internal:true },
+      { id:'e4', from:'evt', to:'cb', num:4, label:'事件逐层回流', route:'bottom' }
+    ],
+    steps: [
+      { label:'物理层传位', comps:['phy'], links:[], detail:'差分线压差分显性 0 / 隐性 1；<b>显性覆盖隐性</b>就是仲裁的物理机制。' },
+      { label:'帧与仲裁', comps:['phy'], links:[], detail:'11 位 ID 边发边听；发隐性读到显性就退出——<b>ID 越小越早赢</b>。' },
+      { label:'MCU 翻译', comps:['phy','dbc','prop'], links:['i1','e1'], conns:[1], detail:'MCU 按 <b>DBC</b> 解析成信号，经串行链路或虚拟 CPU 交给 Android 侧。' },
+      { label:'VHAL 抽象成属性', comps:['prop'], links:[], detail:'包装成 <b>VehiclePropValue</b>：id、区域、时间戳、值；应用不再关心字节序与位偏移。' },
+      { label:'注册订阅', comps:['reg','cps','halc','sub'], links:['e2','i2','e3'], conns:[2,3], detail:'registerCallback 经 Binder 到 CarPropertyService，<b>校验权限与频率</b>后逐层下传到 IVehicle.subscribe。' },
+      { label:'事件回流', comps:['sub','evt','cb'], links:['i3','e4'], conns:[4], detail:'HAL 检测变化回调逐层上抛到 <b>onChangeEvent</b>；整条链异步，别假设设置后立刻生效。' }
+    ]
+  },
+
+  /* ============ 第二十六章 Watchdog ============ */
+
+  's26-05': {
+    title: 'Watchdog：system_server 卡死的救场链',
+    sub: '30s 周期检查 → 收栈写 traces → 重启框架；车机还要保仪表不黑。',
+    groups: [
+      { key:'sys', name:'system_server', sub:'被监控也自救', comps:[
+        { k:'wd', n:'Watchdog', s:'每 30s 投检查' },
+        { k:'mon', n:'被监控线程', s:'上轮未完成累计 blocked' },
+        { k:'trace', n:'收栈写 traces', s:'/data/anr + dropbox' }
+      ]},
+      { key:'logd', name:'logd / dropbox', sub:'日志进程', comps:[
+        { k:'drop', n:'dropbox 落盘', s:'栈 / 锁 / CPU 负载' }
+      ]},
+      { key:'init', name:'init 进程', sub:'重启执行者', comps:[
+        { k:'restart', n:'重启框架', s:'zygote 重拉 · 仪表不跟黑' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'wd', to:'mon', internal:true },
+      { id:'i2', from:'mon', to:'trace', internal:true },
+      { id:'e1', from:'trace', to:'drop', num:1, label:'写 dropbox' },
+      { id:'e2', from:'wd', to:'restart', num:2, label:'杀进程 → init 重拉', route:'bottom' }
+    ],
+    steps: [
+      { label:'周期检查', comps:['wd','mon'], links:['i1'], detail:'每 <b>30 秒</b>向被监控线程投检查；上一轮没完成就累计 blocked。' },
+      { label:'判定卡死', comps:['mon','trace'], links:['i2'], detail:'连续多轮无响应判定卡死，开始收集<b>各线程栈与锁信息</b>。' },
+      { label:'写 traces', comps:['trace','drop'], links:['e1'], conns:[1], detail:'Java 与 native 栈、锁持有关系、CPU 负载写 <b>/data/anr 与 dropbox</b>。' },
+      { label:'选择恢复级别', comps:['wd','restart'], links:['e2'], conns:[2], detail:'能只重启框架就只重启框架；无法恢复才整机重启。<b>车机上仪表不能跟着黑</b>。' },
+      { label:'事后定位', comps:['trace'], links:[], detail:'从 traces 找<b>持锁线程与阻塞点</b>：死锁、IO 还是 Binder 对端。' }
+    ]
   }
 };
