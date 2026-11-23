@@ -1405,5 +1405,392 @@ window.PROC_SCENES = {
       { label:'驾驶限制真实存在', comps:['uxr','attrs'], links:['i1','e3'], conns:[3], detail:'<b>CarUxRestrictionsManager</b> 拿限制状态调整 UI；这是车载应用与手机应用最本质的差别之一。' },
       { label:'判断手上是哪种系统', comps:['svc'], links:[], detail:'看有没有 GMS、CarLauncher 是官方还是定制、CarService 有没有被改；三者结合判断「接近原生」还是「深度定制」。' }
     ]
+  },
+
+  /* ============ 第二章 Binder 源码与方法链 ============ */
+
+  's2-02': {
+    title: 'Binder 整体组成：四个角色一次调用',
+    sub: 'Client/Proxy → libbinder → 驱动 → Server/Stub；方法号 + Parcel 是跨进程的通用语言。',
+    groups: [
+      { key:'c', name:'客户端进程', sub:'Client / Proxy', comps:[
+        { k:'asif', n:'Stub.asInterface', s:'IBinder → 代理' },
+        { k:'proxy', n:'Proxy 打包', s:'接口标识 + 方法号 + 参数' },
+        { k:'clib', n:'talkWithDriver', s:'IPCThreadState 进驱动' }
+      ]},
+      { key:'k', name:'内核', sub:'Binder 驱动', comps:[
+        { k:'copy', n:'拷到目标缓冲区', s:'一次拷贝' },
+        { k:'todo', n:'todo 队列', s:'唤醒一条 binder 线程' }
+      ]},
+      { key:'s', name:'服务端进程', sub:'Server / Stub', comps:[
+        { k:'br', n:'BR_TRANSACTION', s:'目标线程读到事务' },
+        { k:'stub', n:'Stub.onTransact', s:'按方法号分派' },
+        { k:'reply', n:'写 reply', s:'结果原路返回' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'asif', to:'proxy', internal:true },
+      { id:'i2', from:'proxy', to:'clib', internal:true },
+      { id:'e1', from:'clib', to:'copy', num:1, label:'ioctl 进驱动' },
+      { id:'i3', from:'copy', to:'todo', internal:true },
+      { id:'e2', from:'todo', to:'br', num:2, label:'唤醒服务端线程' },
+      { id:'i4', from:'br', to:'stub', internal:true },
+      { id:'i5', from:'stub', to:'reply', internal:true },
+      { id:'e3', from:'reply', to:'proxy', num:3, label:'reply 回客户端', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'Client 拿到接口', comps:['asif'], links:[], detail:'通过 ServiceManager 查名字或系统服务缓存拿 IBinder，再用 <b>Stub.asInterface</b> 包成代理。' },
+      { label:'Proxy 打包参数', comps:['asif','proxy'], links:['i1'], detail:'接口标识、方法号、参数依次写进 <b>Parcel</b>；跨进程只能传字节，对象靠 Parcelable 序列化。' },
+      { label:'libbinder 发 ioctl', comps:['proxy','clib','copy'], links:['i2','e1'], conns:[1], detail:'<b>IPCThreadState.talkWithDriver</b> 带着 Parcel 进 /dev/binder，线程进入等待。' },
+      { label:'驱动 copy 并排队', comps:['copy','todo','br'], links:['i3','e2'], conns:[2], detail:'数据拷到目标进程缓冲区，事务挂 <b>todo 队列</b>，唤醒一条 binder 线程。' },
+      { label:'Server 解包执行', comps:['br','stub','reply'], links:['i4','i5'], detail:'读到 <b>BR_TRANSACTION</b>，onTransact 按方法号分派到你的实现，结果写进 reply。' },
+      { label:'结果回到 Client', comps:['reply','proxy'], links:['e3'], conns:[3], detail:'reply 经驱动送回，客户端线程被唤醒，Proxy 解包成返回值。' }
+    ]
+  },
+
+  's2-03': {
+    title: 'AIDL 生成的代码：编译期定契约，运行期走四层',
+    sub: '.aidl 不参与运行；Stub 在服务端、Proxy 在客户端，asInterface 决定走哪条路。',
+    groups: [
+      { key:'gen', name:'编译工具链', sub:'aidl 工具', comps:[
+        { k:'aidl', n:'.aidl 接口', s:'in / out / inout' },
+        { k:'ifoo', n:'IFoo.java', s:'接口 + Stub + Proxy + DESCRIPTOR' }
+      ]},
+      { key:'c', name:'客户端进程', sub:'调用方', comps:[
+        { k:'get', n:'getService / onConnected', s:'拿 IBinder' },
+        { k:'asif', n:'asInterface', s:'同进程本地 / 跨进程 Proxy' },
+        { k:'proxy', n:'Proxy.transact', s:'每个方法都走它' }
+      ]},
+      { key:'k', name:'内核', sub:'Binder 驱动', comps:[
+        { k:'drv', n:'ioctl + 一次拷贝', s:'搬运 Parcel' }
+      ]},
+      { key:'s', name:'服务端进程', sub:'实现方', comps:[
+        { k:'stub', n:'Stub 子类', s:'继承并实现方法' },
+        { k:'bind', n:'onBind / 注册', s:'暴露 IBinder' },
+        { k:'ontr', n:'onTransact', s:'解包执行写 reply' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'aidl', to:'ifoo', internal:true },
+      { id:'e1', from:'ifoo', to:'stub', num:1, label:'生成 Stub（编译期）', dashed:true, route:'bottom' },
+      { id:'e2', from:'ifoo', to:'asif', num:2, label:'生成 Proxy（编译期）', dashed:true },
+      { id:'i2', from:'get', to:'asif', internal:true },
+      { id:'i3', from:'asif', to:'proxy', internal:true },
+      { id:'e3', from:'proxy', to:'drv', num:3, label:'transact 进驱动' },
+      { id:'e4', from:'drv', to:'ontr', num:4, label:'送达服务端' },
+      { id:'i4', from:'stub', to:'ontr', internal:true },
+      { id:'e5', from:'ontr', to:'proxy', num:5, label:'reply 原路返回', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'写 .aidl 接口', comps:['aidl'], links:[], detail:'声明方法与参数方向（<b>in/out/inout</b>）；接口文件本身不参与运行。' },
+      { label:'编译生成 IFoo.java', comps:['aidl','ifoo'], links:['i1'], detail:'产物含<b>接口、Stub、Proxy、DESCRIPTOR</b> 四部分，在 out/.../gen 下。' },
+      { label:'两侧代码各就各位', comps:['ifoo','stub','asif'], links:['e1','e2'], conns:[1,2], detail:'服务端继承 <b>Stub</b> 写实现并在 onBind 返回；客户端拿到的是生成的 <b>Proxy</b>。虚线 = 编译期生成，不是运行时调用。' },
+      { label:'客户端拿 IBinder 并包装', comps:['get','asif'], links:['i2'], detail:'getService 或 onServiceConnected 拿 IBinder；<b>asInterface 同进程直接返回本地实现，跨进程才包 Proxy</b>。' },
+      { label:'调用穿透四层', comps:['asif','proxy','drv','ontr'], links:['i3','e3','e4'], conns:[3,4], detail:'Proxy 打包 → libbinder ioctl → 驱动 → <b>onTransact</b> 解包执行。' },
+      { label:'reply 原路返回', comps:['ontr','proxy'], links:['e5'], conns:[5], detail:'结果写 reply 经驱动送回；out/inout 参数也在这里回写。' }
+    ]
+  },
+
+  's2-08': {
+    title: 'Socket 基础：两条 fd 一条字节流',
+    sub: '监听 fd 与连接 fd 分开；三次握手在内核；消息边界要自己切。',
+    groups: [
+      { key:'s', name:'服务端进程', sub:'监听方', comps:[
+        { k:'sock', n:'socket + bind + listen', s:'fd · backlog 排队上限' },
+        { k:'accept', n:'accept', s:'每条连接一个新 fd' },
+        { k:'io', n:'send / recv', s:'字节流收发' }
+      ]},
+      { key:'k', name:'内核', sub:'协议栈', comps:[
+        { k:'hs', n:'三次握手', s:'内核完成' },
+        { k:'stream', n:'字节流缓冲', s:'无消息边界' }
+      ]},
+      { key:'c', name:'客户端进程', sub:'连接方', comps:[
+        { k:'conn', n:'connect', s:'连同一地址' },
+        { k:'cio', n:'send / recv', s:'长度前缀 / 分隔符切包' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'sock', to:'accept', internal:true },
+      { id:'e1', from:'conn', to:'hs', num:1, label:'connect 发起握手', reverse:true },
+      { id:'e2', from:'hs', to:'accept', num:2, label:'握手完成可 accept' },
+      { id:'i2', from:'accept', to:'io', internal:true },
+      { id:'e3', from:'cio', to:'stream', num:3, label:'字节写入', reverse:true },
+      { id:'e4', from:'stream', to:'io', num:4, label:'字节送达' },
+      { id:'i3', from:'conn', to:'cio', internal:true }
+    ],
+    steps: [
+      { label:'服务端建 socket', comps:['sock'], links:[], detail:'<b>socket(AF_INET,SOCK_STREAM,0)</b> 得 fd；本机通信用 AF_UNIX。' },
+      { label:'bind + listen', comps:['sock'], links:[], detail:'bind 到 ip:port 或 unix 路径；<b>listen 的 backlog</b> 是未完成连接的排队上限。' },
+      { label:'客户端 connect', comps:['conn','hs','accept'], links:['e1','e2'], conns:[1,2], detail:'三次握手由<b>内核</b>完成；成功后双方各有一个 fd。' },
+      { label:'accept 取出连接', comps:['accept','io'], links:['i2'], detail:'accept 返回<b>新 fd</b> 专门服务这条连接；监听 fd 继续等下一个。' },
+      { label:'按协议收发', comps:['cio','stream','io'], links:['i3','e3','e4'], conns:[3,4], detail:'send/recv 是<b>字节流</b>：必须靠长度前缀或分隔符切消息，不能假设一次一包。' },
+      { label:'关闭并清理', comps:['io','cio'], links:[], detail:'close 两端 fd；服务端要处理异常断开——<b>recv 返回 0</b> 就是对端关了。' }
+    ]
+  },
+
+  's2-13': {
+    title: 'AOSP 里的 Socket：logd 与属性服务',
+    sub: 'init 建 socket 文件定权限；epoll 循环分派；结构体协议 + 限流是“数据没到”的常见原因。',
+    groups: [
+      { key:'init', name:'init 进程', sub:'PID 1', comps:[
+        { k:'rc', n:'.rc socket 定义', s:'/dev/socket/ 路径与权限' }
+      ]},
+      { key:'s', name:'logd / 属性服务', sub:'服务端进程', comps:[
+        { k:'epoll', n:'epoll 循环', s:'监听 fd + 连接 fd 按事件分派' },
+        { k:'proto', n:'结构体协议', s:'logger_entry / 长度+key=value' },
+        { k:'limit', n:'限流与丢弃', s:'配额 / 长度 / 权限' }
+      ]},
+      { key:'c', name:'客户端进程', sub:'liblog / SystemProperties', comps:[
+        { k:'conn', n:'socket_local_client', s:'连路径，失败重试' },
+        { k:'send', n:'按协议写', s:'与服务端严格一致' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'rc', to:'epoll', num:1, label:'创建 socket 并交给服务' },
+      { id:'i1', from:'epoll', to:'proto', internal:true },
+      { id:'i2', from:'proto', to:'limit', internal:true },
+      { id:'e2', from:'conn', to:'epoll', num:2, label:'connect 到 /dev/socket', reverse:true },
+      { id:'e3', from:'send', to:'proto', num:3, label:'按结构体发送', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'init 建 socket 文件', comps:['rc','epoll'], links:['e1'], conns:[1], detail:'通常在 <b>/dev/socket/</b> 下，由 init 的 socket 定义创建；<b>权限由 .rc 配置决定</b>，连不上先查这里。' },
+      { label:'服务端进 epoll 循环', comps:['epoll'], links:[], detail:'监听 fd 与已有连接都注册进 <b>epoll</b>，事件到来按 fd 分派。' },
+      { label:'客户端连接', comps:['conn','epoll'], links:['e2'], conns:[2], detail:'liblog / SystemProperties 用 <b>socket_local_client</b> 连对应路径；失败会记录并重试。' },
+      { label:'按结构体协议收发', comps:['send','proto'], links:['e3','i1'], conns:[3], detail:'logd 用固定 <b>logger_entry</b>；属性服务用「长度 + key=value」；双方必须严格一致。' },
+      { label:'限流与丢弃', comps:['proto','limit'], links:['i2'], detail:'logd 有配额与丢弃策略，属性服务有长度与权限限制——<b>这是“数据没到”的常见原因</b>，不是链路断了。' }
+    ]
+  },
+
+  's2-17': {
+    title: 'C++ 里的 Binder：从 defaultServiceManager 到线程池',
+    sub: 'handle 0 拿注册表 → 按名查 → interface_cast → transact；服务端要 joinThreadPool。',
+    groups: [
+      { key:'c', name:'C++ 客户端进程', sub:'调用方', comps:[
+        { k:'dsm', n:'defaultServiceManager', s:'handle 0 代理，判空' },
+        { k:'get', n:'getService', s:'查不到返回 null' },
+        { k:'cast', n:'interface_cast', s:'等价 asInterface' },
+        { k:'call', n:'代理方法 transact', s:'IPCThreadState → BpBinder' },
+        { k:'err', n:'status_t / DEAD_OBJECT', s:'readExceptionCode · 重连' }
+      ]},
+      { key:'sm', name:'servicemanager', sub:'注册表进程', comps:[
+        { k:'table', n:'名字 → 句柄', s:'handle 0 固定指向它' }
+      ]},
+      { key:'s', name:'C++ 服务端进程', sub:'Bn 实现', comps:[
+        { k:'bn', n:'Bn 子类实现', s:'onTransact 读写 Parcel' },
+        { k:'pool', n:'joinThreadPool', s:'注册后必须调，否则收不到' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'dsm', to:'get', internal:true },
+      { id:'e1', from:'get', to:'table', num:1, label:'按名查服务' },
+      { id:'e2', from:'table', to:'cast', num:2, label:'返回 IBinder', reverse:true },
+      { id:'i2', from:'cast', to:'call', internal:true },
+      { id:'e3', from:'call', to:'bn', num:3, label:'transact 直连服务端', route:'bottom' },
+      { id:'i3', from:'bn', to:'pool', internal:true },
+      { id:'i4', from:'call', to:'err', internal:true }
+    ],
+    steps: [
+      { label:'拿 IServiceManager', comps:['dsm'], links:[], detail:'defaultServiceManager 内部经 ProcessState 拿 <b>handle 0</b> 的代理；失败返回 null，必须判空。' },
+      { label:'按名字查服务', comps:['dsm','get','table','cast'], links:['i1','e1','e2'], conns:[1,2], detail:'getService(String16("car_service"))；查不到要区分<b>「没注册」与「时序太早」</b>。' },
+      { label:'interface_cast 包装', comps:['cast','call'], links:['i2'], detail:'IBinder 转具体接口代理（如 ICarService）；等价 Java 的 <b>asInterface</b>。' },
+      { label:'调用方法', comps:['call','bn'], links:['e3'], conns:[3], detail:'代理打包 Parcel，经 <b>IPCThreadState::transact → BpBinder</b> 进驱动，直连服务端。' },
+      { label:'处理返回与错误', comps:['call','err'], links:['i4'], detail:'检查 <b>status_t</b> 与 reply.readExceptionCode()；<b>DEAD_OBJECT 要重连</b>。' },
+      { label:'服务端进线程池', comps:['bn','pool'], links:['i3'], detail:'自己实现服务时，注册后必须 <b>joinThreadPool</b> 才能接收请求；忘了它服务就“注册了但没人应”。' }
+    ]
+  },
+
+  's2-18': {
+    title: 'C++ ↔ Java 跨语言 Binder：一份 .aidl 两侧生成',
+    sub: '方法号与描述符必须一致；类型按声明顺序读写，异常码别漏。',
+    groups: [
+      { key:'gen', name:'编译工具链', sub:'aidl 双后端', comps:[
+        { k:'aidl', n:'统一 .aidl', s:'共享目录，禁止手写另一端' },
+        { k:'two', n:'两侧生成', s:'Java 默认 / C++ --lang=cpp' }
+      ]},
+      { key:'j', name:'Java 客户端进程', sub:'App / framework', comps:[
+        { k:'get', n:'getService + asInterface', s:'拿代理' },
+        { k:'call', n:'调方法', s:'FAILED_TRANSACTION 先查协议' }
+      ]},
+      { key:'cpp', name:'C++ 服务端进程', sub:'native 服务', comps:[
+        { k:'bn', n:'Bn 子类', s:'实现方法' },
+        { k:'parcel', n:'onTransact 读写', s:'String16 / vector / 顺序' },
+        { k:'verify', n:'联调打点', s:'add(1,2)=3 验协议' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'aidl', to:'two', internal:true },
+      { id:'e1', from:'two', to:'get', num:1, label:'生成 Java 侧（编译期）', dashed:true },
+      { id:'e2', from:'two', to:'bn', num:2, label:'生成 C++ 侧（编译期）', dashed:true, route:'bottom' },
+      { id:'i2', from:'get', to:'call', internal:true },
+      { id:'e3', from:'call', to:'parcel', num:3, label:'transact 跨语言调用', route:'bottom' },
+      { id:'i3', from:'bn', to:'parcel', internal:true },
+      { id:'e4', from:'parcel', to:'call', num:4, label:'reply 返回', reverse:true },
+      { id:'i4', from:'parcel', to:'verify', internal:true }
+    ],
+    steps: [
+      { label:'统一 .aidl 文件', comps:['aidl'], links:[], detail:'放共享目录或同一模块，Java 与 C++ 都由它生成；<b>禁止手写另一端</b>。' },
+      { label:'生成两侧代码', comps:['aidl','two','get','bn'], links:['i1','e1','e2'], conns:[1,2], detail:'Java 走默认后端，C++ 用 <b>--lang=cpp</b>；确认方法号与描述符完全一致。虚线 = 编译期。' },
+      { label:'实现 C++ 服务端', comps:['bn','parcel'], links:['i3'], detail:'继承生成的 <b>Bn 类</b>，onTransact 里正确读写 Parcel。' },
+      { label:'Java 客户端调用', comps:['get','call','parcel'], links:['i2','e3'], conns:[3], detail:'getService 后 asInterface 正常调；失败先看是不是 <b>FAILED_TRANSACTION</b>——多半是两侧协议不一致。' },
+      { label:'对齐类型与顺序', comps:['parcel'], links:[], detail:'字符串 <b>String16</b>、容器 vector、参数按声明顺序读写，<b>异常码别漏</b>。' },
+      { label:'联调验证', comps:['parcel','verify','call'], links:['i4','e4'], conns:[4], detail:'两端打点确认方法号与参数值；用 <b>add(1,2)=3</b> 这种最简调用先验协议通。' }
+    ]
+  },
+
+  's2-19': {
+    title: 'Java → JNI → native：一次 transact 的完整落点',
+    sub: 'BinderProxy.transactNative → BpBinder → talkWithDriver；服务端反向穿回 Java。',
+    groups: [
+      { key:'c', name:'客户端进程', sub:'Java + native', comps:[
+        { k:'proxy', n:'Proxy 组装 Parcel', s:'Java 层' },
+        { k:'jni', n:'transactNative', s:'android_os_BinderProxy' },
+        { k:'ipc', n:'IPCThreadState', s:'mOut → talkWithDriver' }
+      ]},
+      { key:'k', name:'内核', sub:'Binder 驱动', comps:[
+        { k:'drv', n:'拷贝 + 唤醒', s:'客户端线程阻塞等待' }
+      ]},
+      { key:'s', name:'服务端进程', sub:'native + Java', comps:[
+        { k:'exec', n:'executeCommand', s:'收 BR_TRANSACTION' },
+        { k:'bb', n:'BBinder → JNI', s:'Java Binder.execTransact' },
+        { k:'stub', n:'Stub.onTransact', s:'按 code 分派' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'proxy', to:'jni', internal:true },
+      { id:'i2', from:'jni', to:'ipc', internal:true },
+      { id:'e1', from:'ipc', to:'drv', num:1, label:'ioctl 进驱动' },
+      { id:'e2', from:'drv', to:'exec', num:2, label:'唤醒服务端线程' },
+      { id:'i3', from:'exec', to:'bb', internal:true },
+      { id:'i4', from:'bb', to:'stub', internal:true },
+      { id:'e3', from:'stub', to:'proxy', num:3, label:'reply 原路返回', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'Java 层发起', comps:['proxy'], links:[], detail:'Proxy 组装 Parcel，调 <b>BinderProxy.transact(code,data,reply,flags)</b>。' },
+      { label:'JNI 转换', comps:['proxy','jni'], links:['i1'], detail:'<b>android_os_BinderProxy_transact</b> 把 Java Parcel 转成 native Parcel 指针，调 BpBinder::transact。' },
+      { label:'native 打包发送', comps:['jni','ipc','drv'], links:['i2','e1'], conns:[1], detail:'IPCThreadState::transact 写进 <b>mOut</b>，talkWithDriver 执行 ioctl。' },
+      { label:'驱动搬运', comps:['drv','exec'], links:['e2'], conns:[2], detail:'内核拷数据到目标缓冲区并唤醒 binder 线程；<b>客户端线程此时阻塞</b>。' },
+      { label:'服务端反向穿回 Java', comps:['exec','bb','stub'], links:['i3','i4'], detail:'executeCommand 收 BR_TRANSACTION → BBinder::transact → JNI → <b>Binder.execTransact</b>。' },
+      { label:'回到 onTransact', comps:['stub','proxy'], links:['e3'], conns:[3], detail:'进入你的 <b>Stub.onTransact</b> 按 code 分派；结果通过 reply 原路返回。' }
+    ]
+  },
+
+  's2-20': {
+    title: 'Binder 驱动核心方法：open / mmap / ioctl / read',
+    sub: '方法都在内核驱动里；用户态只通过 ioctl 进出，buffer 用完必须释放。',
+    groups: [
+      { key:'c', name:'用户态进程', sub:'libbinder', comps:[
+        { k:'open', n:'open /dev/binder', s:'进程第一次接触' },
+        { k:'ioctl', n:'ioctl 读写', s:'BINDER_WRITE_READ' }
+      ]},
+      { key:'k', name:'内核', sub:'binder 驱动方法', comps:[
+        { k:'bopen', n:'binder_open', s:'建 binder_proc · todo · 红黑树' },
+        { k:'bmmap', n:'binder_mmap', s:'映射区 = 事务数据之家' },
+        { k:'bwrite', n:'binder_thread_write', s:'解析 BC_TRANSACTION' },
+        { k:'btrans', n:'binder_transaction', s:'找 node · 分配 · 拷贝 · 入队' },
+        { k:'bread', n:'binder_thread_read', s:'BR_TRANSACTION / BR_REPLY' }
+      ]},
+      { key:'s', name:'目标进程', sub:'接收方', comps:[
+        { k:'recv', n:'收事务执行', s:'唤醒后处理' },
+        { k:'free', n:'BC_FREE_BUFFER', s:'处理完释放 buffer' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'open', to:'bopen', num:1, label:'open 建档案' },
+      { id:'i1', from:'bopen', to:'bmmap', internal:true },
+      { id:'e2', from:'ioctl', to:'bwrite', num:2, label:'ioctl 进驱动' },
+      { id:'i2', from:'bwrite', to:'btrans', internal:true },
+      { id:'e3', from:'btrans', to:'recv', num:3, label:'入队唤醒目标' },
+      { id:'e4', from:'recv', to:'bread', num:4, label:'目标线程 read', reverse:true },
+      { id:'e5', from:'free', to:'bmmap', num:5, label:'释放 buffer', route:'bottom' }
+    ],
+    steps: [
+      { label:'open 建立档案', comps:['open','bopen'], links:['e1'], conns:[1], detail:'<b>binder_open</b> 创建 binder_proc，记录 pid、初始化 todo 与红黑树。' },
+      { label:'mmap 准备缓冲区', comps:['bopen','bmmap'], links:['i1'], detail:'<b>binder_mmap</b> 在进程里分配映射区；后续所有事务数据都放这里。' },
+      { label:'ioctl 进入驱动', comps:['ioctl','bwrite'], links:['e2'], conns:[2], detail:'用户态用 <b>BINDER_WRITE_READ</b> 交命令与数据，驱动按 cmd 分派。' },
+      { label:'write → transaction 搬运', comps:['bwrite','btrans','recv'], links:['i2','e3'], conns:[3], detail:'binder_thread_write 解析 BC_TRANSACTION；<b>binder_transaction</b> 找 node、分配 buffer、拷贝、处理引用、入队唤醒。' },
+      { label:'read 取回事件', comps:['recv','bread'], links:['e4'], conns:[4], detail:'<b>binder_thread_read</b> 把 BR_TRANSACTION / BR_REPLY 交给用户态继续处理。' },
+      { label:'buffer 生命周期', comps:['free','bmmap'], links:['e5'], conns:[5], detail:'处理完发 <b>BC_FREE_BUFFER</b> 释放；漏掉会耗尽缓冲区，表现为<b>事务全失败</b>。' }
+    ]
+  },
+
+  's2-21': {
+    title: 'binder_open 与 mmap：档案和缓冲区怎么建',
+    sub: 'binder_proc 按线程组 leader 建；映射区登记给 alloc 分配器，事务从这里切 buffer。',
+    groups: [
+      { key:'c', name:'发起进程', sub:'用户态', comps:[
+        { k:'ps', n:'ProcessState::self', s:'初始化时 open /dev/binder' },
+        { k:'vm', n:'请求 mmap', s:'BINDER_VM_SIZE' }
+      ]},
+      { key:'k', name:'内核', sub:'binder 驱动', comps:[
+        { k:'proc', n:'binder_proc', s:'todo + 三棵红黑树 + 全局链表' },
+        { k:'mmap', n:'binder_mmap', s:'预留并映射区域' },
+        { k:'alloc', n:'binder_alloc', s:'登记可分配空间' },
+        { k:'newbuf', n:'alloc_new_buf', s:'每次事务切一块' },
+        { k:'copy', n:'copy_from_user', s:'唯一一次拷贝' }
+      ]},
+      { key:'t', name:'接收进程', sub:'目标侧', comps:[
+        { k:'use', n:'buffer 落在它的映射区', s:'解析执行事务' },
+        { k:'free', n:'BC_FREE_BUFFER', s:'处理完归还' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'ps', to:'proc', num:1, label:'open 触发 binder_open' },
+      { id:'e2', from:'vm', to:'mmap', num:2, label:'mmap 请求' },
+      { id:'i1', from:'mmap', to:'alloc', internal:true },
+      { id:'i2', from:'alloc', to:'newbuf', internal:true },
+      { id:'i3', from:'newbuf', to:'copy', internal:true },
+      { id:'e3', from:'copy', to:'use', num:3, label:'数据拷进目标映射区' },
+      { id:'i4', from:'use', to:'free', internal:true },
+      { id:'e4', from:'free', to:'alloc', num:4, label:'回收供复用', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'进程第一次接触 Binder', comps:['ps','proc'], links:['e1'], conns:[1], detail:'<b>ProcessState::self()</b> 初始化时打开 /dev/binder，触发 binder_open。' },
+      { label:'驱动建 binder_proc', comps:['proc'], links:[], detail:'按<b>线程组 leader</b> 建档案：todo、三棵红黑树、alloc 分配器，挂全局链表。' },
+      { label:'用户态请求 mmap', comps:['vm','mmap'], links:['e2'], conns:[2], detail:'传入 <b>BINDER_VM_SIZE</b>（约 1MB-8KB）；驱动在进程地址空间预留并映射。' },
+      { label:'初始化分配器', comps:['mmap','alloc'], links:['i1'], detail:'<b>binder_alloc_init</b> 把区域登记为可分配空间；之后每次事务从这里切 buffer。' },
+      { label:'收发时分配并拷贝', comps:['alloc','newbuf','copy','use'], links:['i2','i3','e3'], conns:[3], detail:'binder_transaction 调 <b>alloc_new_buf</b>，copy_from_user 拷数据——<b>唯一一次拷贝</b>，拷进的是接收进程的映射区。' },
+      { label:'用完释放', comps:['use','free','alloc'], links:['i4','e4'], conns:[4], detail:'接收方处理完发 <b>BC_FREE_BUFFER</b>，alloc 回收供后续事务复用。' }
+    ]
+  },
+
+  's2-22': {
+    title: '驱动写入流程：从 BC_TRANSACTION 到唤醒目标',
+    sub: 'handle → ref → node 找目标；buffer 不足直接失败；引用对象要改写。',
+    groups: [
+      { key:'c', name:'客户端进程', sub:'用户态', comps:[
+        { k:'mout', n:'写 mOut', s:'BC_TRANSACTION + Parcel' },
+        { k:'ioctl', n:'ioctl 交出', s:'talkWithDriver' }
+      ]},
+      { key:'k', name:'内核', sub:'binder 驱动', comps:[
+        { k:'parse', n:'thread_write 解析', s:'handle → ref → node' },
+        { k:'buf', n:'切目标 buffer', s:'含 offsets 空间 · 不足即失败' },
+        { k:'copy', n:'copy_from_user', s:'数据 + offset 数组' },
+        { k:'ref', n:'改写 Binder 引用', s:'flat_binder_object → handle' },
+        { k:'wake', n:'入队唤醒', s:'无空闲线程则起新线程' }
+      ]},
+      { key:'t', name:'目标进程', sub:'接收方', comps:[
+        { k:'read', n:'thread_read', s:'生成 BR_TRANSACTION' },
+        { k:'exec', n:'解析执行', s:'buffer 地址交用户态' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'mout', to:'ioctl', internal:true },
+      { id:'e1', from:'ioctl', to:'parse', num:1, label:'命令进驱动' },
+      { id:'i2', from:'parse', to:'buf', internal:true },
+      { id:'i3', from:'buf', to:'copy', internal:true },
+      { id:'i4', from:'copy', to:'ref', internal:true },
+      { id:'i5', from:'ref', to:'wake', internal:true },
+      { id:'e2', from:'wake', to:'read', num:2, label:'唤醒目标线程' },
+      { id:'i6', from:'read', to:'exec', internal:true }
+    ],
+    steps: [
+      { label:'用户态写入命令', comps:['mout','ioctl','parse'], links:['i1','e1'], conns:[1], detail:'IPCThreadState 把 <b>BC_TRANSACTION</b> 与 Parcel 写进 mOut，ioctl 交给驱动。' },
+      { label:'解析并找目标', comps:['parse'], links:[], detail:'thread_write 解析命令；binder_transaction 用 <b>handle 找 ref 与 node</b>，确定目标进程。' },
+      { label:'分配目标缓冲区', comps:['parse','buf'], links:['i2'], detail:'在<b>目标进程映射区</b>切 buffer（含 offsets 空间）；不足直接失败——这就是 1MB 限制的落点。' },
+      { label:'一次拷贝', comps:['buf','copy'], links:['i3'], detail:'<b>copy_from_user</b> 把数据与 offset 数组拷进 buffer；整条链路唯一一次数据搬运。' },
+      { label:'改写 Binder 引用', comps:['copy','ref'], links:['i4'], detail:'遇到 <b>flat_binder_object</b> 就建 ref 写 handle，让对象在目标进程里可用（回调能传过去靠它）。' },
+      { label:'入队并唤醒', comps:['ref','wake','read'], links:['i5','e2'], conns:[2], detail:'工作项挂目标 thread 的 <b>todo</b>；无空闲线程时通知用户态起新线程。' },
+      { label:'目标线程读取', comps:['read','exec'], links:['i6'], detail:'thread_read 生成 <b>BR_TRANSACTION</b>，buffer 地址交用户态解析执行。' }
+    ]
   }
 };
