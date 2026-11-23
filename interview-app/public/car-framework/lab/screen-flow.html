@@ -64,7 +64,7 @@
   .over { position:absolute; inset:0; pointer-events:none; }
   .over.z1 { z-index:5; } .over.z2 { z-index:8; } .over.z3 { z-index:12; }
   .blk { position:absolute; background:#070a12; border-radius:4px; box-shadow:inset 0 0 0 2px rgba(194,65,12,.65); }
-  .blk::after { content:attr(data-t); position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:10.5px; font-weight:800; color:#fdba74; white-space:nowrap; }
+  .blk::after { content:attr(data-t); position:absolute; left:50%; bottom:6%; transform:translateX(-50%); font-size:11px; font-weight:800; color:#fdba74; white-space:nowrap; }
 
   .win { position:absolute; border-radius:8px; background:#fff; border:1.4px solid #8fb0e8; box-shadow:0 6px 14px rgba(30,64,175,.2); overflow:hidden;
     transition:left .8s cubic-bezier(.4,.1,.2,1), top .8s cubic-bezier(.4,.1,.2,1), width .8s, height .8s, opacity .3s; }
@@ -79,7 +79,14 @@
   .win.app .wb b { background:#c7d8f9; }
   .win .ws { position:absolute; left:7px; bottom:5px; font-size:9.5px; color:#64748b; font-weight:700; }
   .win.temp { outline:2.5px dashed #d97706; outline-offset:5px; }
-  .win.temp::after { content:'临时父图层'; position:absolute; right:-2px; top:-19px; font-size:9.5px; font-weight:800; color:#fff; background:#d97706; border-radius:5px 5px 0 0; padding:1px 7px; }
+  .win.temp::after { content:'临时父图层'; position:absolute; right:5px; top:25px; font-size:9.5px; font-weight:800; color:#fff; background:#d97706; border-radius:5px; padding:1px 7px; box-shadow:0 1px 4px rgba(180,83,9,.4); }
+  .wmap { display:none; position:absolute; left:7px; right:7px; top:28px; bottom:20px; border-radius:6px; overflow:hidden; background:#f3f7fe; }
+  .win.map .wmap { display:block; }
+  .wmap::before { content:''; position:absolute; inset:0; background:repeating-linear-gradient(0deg,#e1eafb 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,#e1eafb 0 1px,transparent 1px 26px); }
+  .wmap::after { content:''; position:absolute; left:8%; top:58%; width:84%; height:4px; border-radius:3px; background:linear-gradient(90deg,#2563eb,#7c3aed); transform:rotate(-27deg); transform-origin:left center; box-shadow:0 0 0 3px rgba(37,99,235,.14); }
+  .wmap i { position:absolute; width:11px; height:11px; border-radius:50%; background:#dc2626; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .wmap i.p { left:8%; top:58%; background:#16a34a; }
+  .wmap i.q { right:8%; top:13%; }
   .win.ghost { background:rgba(255,255,255,.25); border:2px dashed #0f766e; box-shadow:none; }
   .win.ghost .wt { background:rgba(153,246,228,.6); color:#115e59; border-bottom-color:#5eead4; }
   .win.ghost .wb b { background:rgba(13,148,136,.22); }
@@ -196,7 +203,8 @@
   if (!scene) return;
   if (q.get('embed') !== null) document.body.classList.add('embed');
 
-  var step = 0, playing = true, last = null, elapsed = 0, DUR = 6;
+  var step = Math.max(0, Math.min((scene.steps.length || 1) - 1, parseInt(q.get('step'), 10) || 0));
+  var playing = q.get('still') === null, last = null, elapsed = 0, DUR = 6;
   var stage = document.getElementById('stage');
   var displaysEl = document.getElementById('displays');
   var winsEl = document.getElementById('wins'), blacksEl = document.getElementById('blacks'), marksEl = document.getElementById('marks');
@@ -255,13 +263,16 @@
     });
   }
 
-  // 窗口状态 = 初态叠加本步覆盖；值为 null 表示本步隐藏
+  // 窗口状态 = 初态 + 从第 1 步到当前步的逐层覆盖（搬过去的窗口留在那边）；值为 null 表示隐藏
   function merged() {
-    var m = {};
-    (scene.windows || []).forEach(function (w) { m[w.k] = Object.assign({}, w); });
-    var o = st().win || {};
-    Object.keys(o).forEach(function (k) {
-      if (o[k] === null) delete m[k]; else m[k] = Object.assign({}, m[k] || { k:k }, o[k]);
+    var m = {}, base = {};
+    (scene.windows || []).forEach(function (w) { base[w.k] = w; m[w.k] = Object.assign({}, w); });
+    scene.steps.slice(0, step + 1).forEach(function (s) {
+      var o = s.win || {};
+      Object.keys(o).forEach(function (k) {
+        // 隐藏过再出现的窗口，从初态定义重新起步，不会丢标题
+        if (o[k] === null) delete m[k]; else m[k] = Object.assign({}, m[k] || base[k] || { k:k }, o[k]);
+      });
     });
     return m;
   }
@@ -281,9 +292,9 @@
     if (!w) { n.style.display = 'none'; return; }
     var r = R[w.disp]; if (!r) { n.style.display = 'none'; return; }
     n.style.display = 'block';
-    n.className = 'win ' + (w.ghost ? 'ghost' : w.ph ? 'ph' : w.main ? 'app' : '') + (w.temp ? ' temp' : '') + (w.flicker ? ' flicker' : '');
+    n.className = 'win ' + (w.ghost ? 'ghost' : w.ph ? 'ph' : w.main ? 'app map' : '') + (w.temp ? ' temp' : '') + (w.flicker ? ' flicker' : '');
     if (!n.dataset.built) {
-      n.innerHTML = '<div class="wt"><i></i><span class="wn"></span></div><div class="wb"><b></b><b></b><b></b></div><span class="ws"></span>';
+      n.innerHTML = '<div class="wt"><i></i><span class="wn"></span></div><div class="wb"><b></b><b></b><b></b></div><div class="wmap"><i class="p"></i><i class="q"></i></div><span class="ws"></span>';
       n.dataset.built = '1';
     }
     n.querySelector('.wn').textContent = w.name;
@@ -395,7 +406,7 @@
     el.pos.textContent = (step + 1) + ' / ' + scene.steps.length;
     el.fill.style.width = ((step + 1) / scene.steps.length * 100) + '%';
     railBtns.forEach(function (b, i) { b.classList.toggle('on', i === step); });
-    elapsed = 0;
+    elapsed = 0; tick();
   }
 
   // 手指沿本步轨迹走一遍后停在终点，窗口用 CSS 过渡跟着滑过去
@@ -428,7 +439,9 @@
   };
   window.addEventListener('resize', render);
 
-  build(); render(); requestAnimationFrame(loop);
+  build(); render();
+  if (!playing) { el.play.textContent = '▶ 播放'; el.play.classList.remove('primary'); }
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
