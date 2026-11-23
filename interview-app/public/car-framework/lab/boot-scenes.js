@@ -36,38 +36,37 @@ window.BOOT_SCENES = {
 
   's3-02': {
     title: '课程地图：三层一条链',
-    sub: '先把 Java、Native、HAL 三层分开，再沿着开机链把每一段串起来。',
+    sub: '先把应用、system_server、独立 native 进程分开，再沿着开机链把每一段串起来。',
     groups: [
       { key:'java', name:'应用层', sub:'Java / Kotlin', comps:[
         { k:'activity', n:'Activity / Service', s:'你平时写的业务入口' },
         { k:'binder', n:'Binder / AIDL', s:'跨进程调用的语法与代理' }
       ]},
-      { key:'sys', name:'系统服务层', sub:'system_server', comps:[
+      { key:'sys', name:'system_server', sub:'系统服务进程', comps:[
         { k:'ams', n:'AMS / PMS / WMS', s:'进程、包、窗口' },
-        { k:'sf', n:'SurfaceFlinger', s:'合成与显示' },
-        { k:'boot', n:'BootAnimation', s:'开机动画 native 服务' }
+        { k:'lib', n:'libutils / libbinder', s:'Threads、CallStack、IPCThreadState' }
       ]},
-      { key:'native', name:'Native / HAL', sub:'C++ / vendor', comps:[
-        { k:'lib', n:'libutils / libgui', s:'Threads、CallStack、Surface' },
-        { k:'hal', n:'Vehicle HAL', s:'车控信号与驱动' }
+      { key:'native', name:'独立 native 进程', sub:'SF / bootanim / vendor HAL', comps:[
+        { k:'sf', n:'SurfaceFlinger', s:'独立进程，合成与显示' },
+        { k:'boot', n:'BootAnimation', s:'独立进程，开机动画' },
+        { k:'hal', n:'Vehicle HAL', s:'vendor 进程，车控信号' }
       ]}
     ],
     links: [
       { id:'e1', from:'activity', to:'ams', num:1, label:'应用 → 系统服务' },
-      { id:'e2', from:'ams', to:'sf', internal:true },
-      { id:'e3', from:'boot', to:'sf', num:2, label:'动画 → 合成' },
+      { id:'e2', from:'ams', to:'sf', num:2, label:'Binder 控制合成' },
+      { id:'e3', from:'boot', to:'sf', internal:true },
       { id:'e4', from:'binder', to:'lib', num:3, label:'Binder native 实现' },
-      { id:'e5', from:'hal', to:'lib', internal:true }
+      { id:'e5', from:'ams', to:'hal', num:4, label:'Binder 到 HAL', route:'bottom' }
     ],
     steps: [
       { label:'先学跨进程', comps:['binder','lib'], links:['e4'], conns:[3], detail:'Binder 不只是 Java 注解；native 侧有 <b>libbinder / IPCThreadState</b>，后面的系统服务都靠它。' },
       { label:'再看系统服务', comps:['activity','ams'], links:['e1'], conns:[1], detail:'Activity 的生命周期、窗口、包管理都在 <b>system_server</b>；学会看服务端代码，才知道 APP 为什么被拉起/被杀。' },
-      { label:'认识显示与开机', comps:['boot','sf'], links:['e3'], conns:[2], detail:'BootAnimation 是 native 服务，画到 <b>SurfaceFlinger</b> 提供的 surface；第三章就从这里进入开机链。' },
-      { label:'最后下到 HAL', comps:['hal','lib'], links:['e5'], detail:'车控信号最终由 vendor 的 HAL 读；Framework 只负责把请求送到边界，不直接碰 CAN。' },
-      { label:'形成一条链', comps:['activity','ams','sf','boot','hal'], links:['e1','e2','e3','e5'], conns:[1,2], detail:'APP → system_server → SurfaceFlinger / HAL：同一套 Binder 和 native 基础设施，串起整条开机与显示链。' }
+      { label:'认识显示与开机', comps:['boot','sf'], links:['e3'], detail:'BootAnimation 和 SurfaceFlinger 都是<b>独立 native 进程</b>，不在 system_server 里；动画画到 SF 提供的 surface，第三章从这里进入开机链。' },
+      { label:'最后下到 HAL', comps:['ams','hal'], links:['e5'], conns:[4], detail:'车控信号最终由 vendor 的 HAL 进程读；Framework 经 Binder 把请求送到边界，不直接碰 CAN。' },
+      { label:'形成一条链', comps:['activity','ams','sf','boot','hal'], links:['e1','e2','e3','e5'], conns:[1,2,4], detail:'APP → system_server → SurfaceFlinger / HAL：同一套 Binder 和 native 基础设施，串起整条开机与显示链。' }
     ]
   },
-
   's3-03': {
     title: '开机动画全景：谁拉起、谁显示、谁喊停',
     sub: 'init 拉起 SurfaceFlinger 和 bootanim；动画画到 SF；最后 SF 置退出属性，桌面接棒。',
@@ -81,7 +80,7 @@ window.BOOT_SCENES = {
         { k:'zip', n:'bootanimation.zip', s:'desc.txt + part 帧' },
         { k:'egl', n:'EGLSurface', s:'真正画帧的 surface' }
       ]},
-      { key:'disp', name:'显示与桌面', sub:'SurfaceFlinger / Launcher', comps:[
+      { key:'disp', name:'显示与桌面', sub:'独立进程：SF / WMS / Launcher', comps:[
         { k:'sf', n:'SurfaceFlinger', s:'合成所有图层' },
         { k:'launcher', n:'Launcher / WMS', s:'动画结束后接管的桌面' }
       ]}
@@ -149,7 +148,7 @@ window.BOOT_SCENES = {
         { k:'prop', n:'属性系统', s:'service.bootanim.exit' },
         { k:'init', n:'init', s:'回收已退出的 service' }
       ]},
-      { key:'disp', name:'显示与桌面', sub:'SF / WMS / Launcher', comps:[
+      { key:'disp', name:'显示与桌面', sub:'独立进程：SF / WMS / Launcher', comps:[
         { k:'sf', n:'SurfaceFlinger', s:'bootFinished 置退出属性' },
         { k:'wms', n:'WMS', s:'窗口切换与首帧' },
         { k:'launcher', n:'Launcher', s:'桌面真正显示' }
@@ -164,9 +163,9 @@ window.BOOT_SCENES = {
     ],
     steps: [
       { label:'每帧检查退出属性', comps:['check','prop'], links:['i-check'], detail:'BootAnimation 在循环里读 <b>service.bootanim.exit</b>；为 1 才准备结束，不是自己随便停。' },
-      { label:'清理绘制资源', comps:['check','clean'], links:['i-clean'], detail:'停止纹理上传、销毁 EGLSurface / context，解除 BufferQueue；否则 surface 泄漏，SF 侧会一直占着图层。' },
-      { label:'进程退出，init 回收', comps:['exit','init'], links:['e1'], conns:[1], detail:'bootanim 进程退出后由 <b>init</b> 回收；service 状态更新，不再重复拉起。' },
       { label:'SurfaceFlinger 置退出属性', comps:['sf','prop'], links:['e2'], conns:[2], detail:'<b>SurfaceFlinger::bootFinished</b> 置 <b>service.bootanim.exit=1</b>；这一步由 SF 主导，不是 init 或 WMS 直接设。' },
+      { label:'清理绘制资源', comps:['check','clean'], links:['i-clean'], detail:'读到退出属性后，停止纹理上传、销毁 EGLSurface / context，解除 BufferQueue；否则 surface 泄漏，SF 侧会一直占着图层。' },
+      { label:'进程退出，init 回收', comps:['exit','init'], links:['e1'], conns:[1], detail:'bootanim 进程退出后由 <b>init</b> 回收；service 状态更新，不再重复拉起。' },
       { label:'桌面首帧上屏', comps:['wms','launcher'], links:['e3'], conns:[3], detail:'WMS 把桌面窗口摆好，Launcher 画出首帧；动画退场后，用户看到的是桌面，不是黑屏。' }
     ]
   },
@@ -320,6 +319,7 @@ window.BOOT_SCENES = {
     groups: [
       { key:'main', name:'主线程', sub:'pthread 调用方', comps:[
         { k:'create', n:'pthread_create', s:'创建 worker' },
+        { k:'wait', n:'pthread_cond_wait', s:'在条件变量上等待' },
         { k:'join', n:'pthread_join', s:'等待 worker 结束' }
       ]},
       { key:'worker', name:'工作线程', sub:'线程入口', comps:[
@@ -337,14 +337,14 @@ window.BOOT_SCENES = {
       { id:'i-loop', from:'entry', to:'loop', internal:true },
       { id:'i-lock', from:'loop', to:'mutex', internal:true },
       { id:'i-data', from:'mutex', to:'data', internal:true },
-      { id:'i-cond', from:'join', to:'cond', internal:true , route:'bottom'},
+      { id:'i-cond', from:'wait', to:'cond', internal:true, route:'bottom'},
       { id:'i-wait', from:'cond', to:'data', internal:true }
     ],
     steps: [
       { label:'定义线程入口', comps:['create','entry'], links:['e1'], conns:[1], detail:'线程入口必须是 <b>void* (*)(void*)</b>；参数通过 pthread_create 的 arg 传进去，不能传栈上临时变量。' },
       { label:'创建线程', comps:['create','entry','loop'], links:['e1','i-loop'], conns:[1], detail:'主线程调 <b>pthread_create</b>，新线程从 entry 开始跑；创建成功才继续后续共享数据操作。' },
       { label:'共享数据加锁', comps:['loop','mutex','data'], links:['i-lock','i-data'], detail:'worker 改共享队列/标志位前先 <b>pthread_mutex_lock</b>；锁的粒度要覆盖完整的不变量。' },
-      { label:'等待条件', comps:['join','cond','data'], links:['i-cond','i-wait'], detail:'主线程在 cond 上等待，worker 改完数据后 signal/broadcast；用 while 检查条件，防虚假唤醒。' },
+      { label:'等待条件', comps:['wait','cond','data'], links:['i-cond','i-wait'], detail:'主线程在 cond 上等待，worker 改完数据后 signal/broadcast；用 while 检查条件，防虚假唤醒。' },
       { label:'通知退出并 join', comps:['create','join','entry'], links:['i-loop'], detail:'主线程置退出标志、signal，再 <b>pthread_join</b> 等 worker 收尾；不 join 就退出会造成资源泄漏。' }
     ]
   },
@@ -375,7 +375,7 @@ window.BOOT_SCENES = {
     ],
     steps: [
       { label:'继承并重写', comps:['run','thread'], links:['e1'], conns:[1], detail:'自定义类继承 <b>Thread</b>，实现 <b>threadLoop()</b>；Threads 负责创建 pthread、管理生命周期。' },
-      { label:'准备阶段', comps:['thread','ready'], links:['i-ready'], detail:'线程启动前执行 <b>readyToRun()</b>，做一次性初始化；返回 false 表示准备失败，线程不进入循环。' },
+      { label:'准备阶段', comps:['thread','ready'], links:['i-ready'], detail:'线程启动前执行 <b>readyToRun()</b>，做一次性初始化；返回非 NO_ERROR 表示准备失败，线程不进入循环。' },
       { label:'循环体', comps:['thread','loop'], links:['e2'], conns:[2], detail:'<b>threadLoop()</b> 返回 true 继续下一轮，返回 false 退出；耗时操作要在这里做，不要阻塞调用方。' },
       { label:'启动', comps:['run','thread','loop'], links:['e1','e2'], conns:[1,2], detail:'调用 <b>run()</b> 后线程真正跑起来；不要重复 run，Threads 内部有状态检查。' },
       { label:'退出', comps:['request','loop','join'], links:['e3','i-join'], conns:[3], detail:'<b>requestExit()</b> 只是置退出请求，threadLoop 仍要自己返回 false；最后 <b>join()</b> 等线程结束。' }
@@ -435,18 +435,18 @@ window.BOOT_SCENES = {
       { id:'e1', from:'rc', to:'svc', internal:true },
       { id:'e2', from:'svc', to:'main', num:1, label:'起 app_process64' },
       { id:'i-main', from:'main', to:'init', internal:true },
-      { id:'e3', from:'init', to:'socket', num:2, label:'注册 socket' },
-      { id:'e4', from:'init', to:'ss', num:3, label:'fork system_server' , route:'bottom'}
+      { id:'e3', from:'init', to:'socket', internal:true },
+      { id:'e4', from:'init', to:'ss', num:2, label:'fork system_server', route:'bottom'}
     ],
     steps: [
       { label:'init 读 rc 文件', comps:['rc'], links:['e1'], detail:'init 解析 zygote 的 rc，找到 <b>service app_process64</b>；这一步还在 init 进程内，不是跨进程。' },
       { label:'起 app_process64', comps:['svc','main'], links:['e2'], conns:[1], detail:'init fork/exec 出 app_process64，入口是 <b>app_main</b>；Zygote 从这里开始有独立进程。' },
       { label:'app_main 解析参数', comps:['main','init'], links:['i-main'], detail:'app_main 识别 <b>--zygote</b>、<b>--start-system-server</b> 等参数，转进 <b>ZygoteInit.main</b>。' },
       { label:'进入 ZygoteInit', comps:['init'], links:[], detail:'ZygoteInit 先做运行环境准备：设置进程名、创建 ServerSocket、加载 preload 资源。' },
-      { label:'registerZygoteSocket', comps:['init','socket'], links:['e3'], conns:[2], detail:'注册 <b>zygote</b> socket，AMS 之后通过它发 fork 请求；socket 名来自 rc 里的环境变量。' },
+      { label:'registerZygoteSocket', comps:['init','socket'], links:['e3'], detail:'注册 <b>zygote</b> socket，AMS 之后通过它发 fork 请求；socket 名来自 rc 里的环境变量。' },
       { label:'预加载类与资源', comps:['init'], links:[], detail:'预加载常用 Java 类和资源，fork 子进程时直接继承，减少每个 App 的启动成本。' },
-      { label:'fork 出 system_server', comps:['init','ss'], links:['e4'], conns:[3], detail:'Zygote fork 出 <b>system_server</b>，子进程再走 SystemServer.main；这是跨进程的关键一步。' },
-      { label:'runSelectLoop 待命', comps:['init','socket'], links:['e3'], conns:[2], detail:'Zygote 主线程进入 <b>runSelectLoop</b>，等 AMS 的 socket 请求；之后每个 App 进程都从它 fork。' }
+      { label:'fork 出 system_server', comps:['init','ss'], links:['e4'], conns:[2], detail:'Zygote fork 出 <b>system_server</b>，子进程再走 SystemServer.main；这是跨进程的关键一步。' },
+      { label:'runSelectLoop 待命', comps:['init','socket'], links:['e3'], detail:'Zygote 主线程进入 <b>runSelectLoop</b>，等 AMS 的 socket 请求；之后每个 App 进程都从它 fork。' }
     ]
   },
 
@@ -460,10 +460,10 @@ window.BOOT_SCENES = {
       ]},
       { key:'zygote', name:'Zygote', sub:'runSelectLoop', comps:[
         { k:'conn', n:'ZygoteConnection', s:'processOneCommand' },
-        { k:'fork', n:'forkAndSpecialize', s:'fork + 切 uid/gid' },
-        { k:'child', n:'handleChildProc', s:'子进程收尾' }
+        { k:'fork', n:'forkAndSpecialize', s:'fork + 切 uid/gid' }
       ]},
       { key:'app', name:'新 App 进程', sub:'ActivityThread', comps:[
+        { k:'child', n:'handleChildProc', s:'子进程收尾：关 socket、切身份' },
         { k:'at', n:'ActivityThread', s:'main / attach' },
         { k:'appthread', n:'ApplicationThread', s:'把 Binder 交给 AMS' },
         { k:'loop', n:'Looper.loop', s:'主线程消息循环' }
@@ -473,6 +473,7 @@ window.BOOT_SCENES = {
       { id:'e1', from:'start', to:'conn', num:1, label:'socket fork 请求' },
       { id:'i-parse', from:'conn', to:'fork', internal:true },
       { id:'e2', from:'fork', to:'at', num:2, label:'fork 出子进程' },
+      { id:'i-invoke', from:'child', to:'at', internal:true },
       { id:'i-main', from:'at', to:'appthread', internal:true },
       { id:'e3', from:'appthread', to:'ams', num:3, label:'attach 交 Binder' , route:'bottom'},
       { id:'i-loop', from:'at', to:'loop', internal:true }
@@ -484,7 +485,7 @@ window.BOOT_SCENES = {
       { label:'forkAndSpecialize 调 fork', comps:['fork','at'], links:['e2'], conns:[2], detail:'fork 出子进程，并在子进程里切换 uid/gid、设置进程名；父子进程从这一刻分道扬镳。' },
       { label:'子进程切身份', comps:['child'], links:[], detail:'子进程设置 uid/gid、groups、rlimits；这些身份决定了它能访问哪些文件与 Binder 服务。' },
       { label:'handleChildProc 关 socket', comps:['child'], links:[], detail:'子进程关掉继承来的 zygote socket，避免多个进程同时读；这是子进程内部动作，不是跨进程。' },
-      { label:'invokeStaticMain 反射入口', comps:['child','at'], links:['i-main'], detail:'子进程反射调用 <b>ActivityThread.main</b>；从 native fork 回到 Java 世界。' },
+      { label:'invokeStaticMain 反射入口', comps:['child','at'], links:['i-invoke'], detail:'子进程反射调用 <b>ActivityThread.main</b>；从 native fork 回到 Java 世界。' },
       { label:'ActivityThread.main', comps:['at'], links:[], detail:'<b>ActivityThread.main</b> 准备主线程 Looper，随后调用 <b>attach</b> 把自己注册到 AMS。' },
       { label:'attach 与 Looper.loop', comps:['at','appthread','ams','loop'], links:['e3','i-loop'], conns:[3], detail:'App 把 <b>ApplicationThread</b> Binder 交给 AMS（attach），然后 <b>Looper.loop</b> 进入消息循环，开始接 AMS 的调度。' }
     ]
@@ -505,17 +506,19 @@ window.BOOT_SCENES = {
         { k:'core', n:'startCoreServices', s:'Battery / Usage 等' },
         { k:'other', n:'startOtherServices', s:'WMS / 输入 / 网络等' }
       ]},
-      { key:'svc', name:'系统服务', sub:'Binder 服务端', comps:[
-        { k:'ams', n:'AMS / WMS', s:'Activity / Window 管理' },
-        { k:'pms', n:'PMS', s:'包管理' }
+      { key:'svc', name:'系统服务（同进程内）', sub:'都在 system_server 里', comps:[
+        { k:'ams', n:'AMS', s:'bootstrap 阶段启动' },
+        { k:'pms', n:'PMS', s:'bootstrap 阶段启动' },
+        { k:'wms', n:'WMS / 输入 / 网络', s:'other 阶段启动' }
       ]}
     ],
     links: [
       { id:'e1', from:'fork', to:'main', num:1, label:'fork system_server' },
       { id:'i-looper', from:'main', to:'looper', internal:true },
       { id:'i-ctx', from:'main', to:'ctx', internal:true },
-      { id:'e2', from:'boot', to:'ams', num:2, label:'启动 AMS / WMS' },
-      { id:'e3', from:'other', to:'pms', num:3, label:'启动其余服务' }
+      { id:'e2', from:'boot', to:'ams', num:2, label:'起 AMS' },
+      { id:'e3', from:'boot', to:'pms', num:3, label:'起 PMS' },
+      { id:'e4', from:'other', to:'wms', num:4, label:'起 WMS 等' }
     ],
     steps: [
       { label:'Zygote fork 出 system_server', comps:['fork','main'], links:['e1'], conns:[1], detail:'Zygote fork 出 system_server，子进程进入 <b>SystemServer.main</b>；这是 system_server 的起点。' },
@@ -523,14 +526,13 @@ window.BOOT_SCENES = {
       { label:'Looper.prepareMainLooper', comps:['main','looper'], links:['i-looper'], detail:'先准备主线程 Looper；之后服务回调、Binder 事务都靠这个消息队列串行处理。' },
       { label:'加载 libandroid_servers', comps:['main'], links:[], detail:'加载 native 服务库，注册 JNI；没有这一步，很多系统服务起不来。' },
       { label:'createSystemContext', comps:['main','ctx'], links:['i-ctx'], detail:'创建系统 Context，后面所有服务都从它拿资源、包信息、权限。' },
-      { label:'startBootstrapServices', comps:['boot'], links:[], detail:'先起最底层、互相依赖的服务：AMS、PMS、PowerManager 等；启动顺序不能乱。' },
+      { label:'startBootstrapServices', comps:['boot','ams','pms'], links:['e2','e3'], conns:[2,3], detail:'先起最底层、互相依赖的服务：<b>AMS、PMS</b>、PowerManager 等；PMS 就在这一阶段启动，启动顺序不能乱。' },
       { label:'startCoreServices', comps:['core'], links:[], detail:'再起核心服务：电量、使用统计、日志等；它们依赖 bootstrap 阶段的服务。' },
-      { label:'startOtherServices', comps:['other','pms'], links:['e3'], conns:[3], detail:'最后起 WMS、输入、网络等其余服务；不同 Android 版本顺序有差异，但分层逻辑一致。' },
-      { label:'systemReady 回调', comps:['ams','pms'], links:['e2'], conns:[2], detail:'各服务启动完后回调 <b>systemReady</b>；AMS 在这里准备 Home 解析与开机完成逻辑。' },
+      { label:'startOtherServices', comps:['other','wms'], links:['e4'], conns:[4], detail:'最后起 <b>WMS</b>、输入、网络等其余服务；不同 Android 版本顺序有差异，但分层逻辑一致。' },
+      { label:'systemReady 回调', comps:['ams','wms'], links:[], detail:'各服务启动完后回调 <b>systemReady</b>；AMS 在这里准备 Home 解析与开机完成逻辑。这是进程内回调，不是再启动一次服务。' },
       { label:'Looper.loop 进入常态', comps:['looper','main'], links:['i-looper'], detail:'所有服务就绪后，主线程进入 <b>Looper.loop</b>；system_server 开始处理 Binder 请求，不再走启动分支。' }
     ]
   },
-
   's3-16': {
     title: 'HomeActivity 启动：FallbackHome 先顶住，Launcher 后接',
     sub: 'AMS 解析 CATEGORY_HOME；锁屏时先起 FallbackHome；解锁后 finish，让 AMS 拉起 Launcher。',
@@ -538,7 +540,8 @@ window.BOOT_SCENES = {
       { key:'sys', name:'system_server', sub:'AMS / PMS', comps:[
         { k:'ams', n:'ActivityManagerService', s:'systemReady / 解析 HOME' },
         { k:'pms', n:'PackageManagerService', s:'查 CATEGORY_HOME 候选' },
-        { k:'ready', n:'finishBooting', s:'置 sys.boot_completed' }
+        { k:'ready', n:'finishBooting', s:'置 sys.boot_completed' },
+        { k:'wms', n:'WMS', s:'窗口层级与首帧' }
       ]},
       { key:'fallback', name:'FallbackHome', sub:'锁屏占位', comps:[
         { k:'fh', n:'FallbackHome', s:'先显示占位界面' },
@@ -546,21 +549,20 @@ window.BOOT_SCENES = {
       ]},
       { key:'launcher', name:'Launcher / 显示', sub:'WMS / SF', comps:[
         { k:'launcher', n:'Launcher', s:'真实桌面' },
-        { k:'wms', n:'WMS', s:'窗口层级与首帧' },
-        { k:'sf', n:'SurfaceFlinger', s:'合成上屏' }
+        { k:'sf', n:'SurfaceFlinger', s:'独立进程，合成上屏' }
       ]}
     ],
     links: [
-      { id:'e1', from:'ready', to:'fh', num:1, label:'先起 FallbackHome' },
+      { id:'e1', from:'ams', to:'fh', num:1, label:'先起 FallbackHome' },
       { id:'i-home', from:'pms', to:'ams', internal:true },
       { id:'e2', from:'fh', to:'ams', num:2, label:'解锁后 finish', reverse:true, side:'left', toSide:'right' },
       { id:'e3', from:'ams', to:'launcher', num:3, label:'启动 Launcher' , route:'bottom'},
       { id:'e4', from:'launcher', to:'sf', num:4, label:'首帧上屏' }
     ],
     steps: [
-      { label:'SystemServer systemReady', comps:['ams','ready','fh'], links:['e1'], conns:[1], detail:'AMS 进入 systemReady，发现用户还没解锁，先准备 <b>FallbackHome</b> 顶住画面。' },
+      { label:'SystemServer systemReady', comps:['ams','fh'], links:['e1'], conns:[1], detail:'AMS 进入 systemReady，发现用户还没解锁，先准备 <b>FallbackHome</b> 顶住画面。' },
       { label:'AMS 解析 CATEGORY_HOME', comps:['ams','pms'], links:['i-home'], detail:'PackageManager 查所有声明 <b>CATEGORY_HOME</b> 的 Activity；默认 Launcher 和 FallbackHome 都在候选里。' },
-      { label:'拉起 FallbackHome 顶住画面', comps:['ready','fh'], links:['e1'], conns:[1], detail:'用户未解锁时先拉 <b>FallbackHome</b>，让屏幕有内容；它不是最终桌面。' },
+      { label:'拉起 FallbackHome 顶住画面', comps:['ams','fh'], links:['e1'], conns:[1], detail:'用户未解锁时先拉 <b>FallbackHome</b>，让屏幕有内容；它不是最终桌面。' },
       { label:'等待用户解锁', comps:['fh','wait'], links:[], detail:'FallbackHome 等 <b>ACTION_USER_UNLOCKED</b>；锁屏状态下不能直接起普通 Launcher。' },
       { label:'FallbackHome 收广播并 finish', comps:['fh','ams'], links:['e2'], conns:[2], detail:'收到解锁广播后，FallbackHome 调 <b>finish()</b>；请求经 Binder 回到 AMS，由 AMS 重新解析 HOME。' },
       { label:'启动真实 Launcher', comps:['ams','launcher'], links:['e3'], conns:[3], detail:'AMS 用 ActivityStarter 拉起默认 Launcher；这时才真正进入桌面进程。' },
@@ -610,26 +612,28 @@ window.BOOT_SCENES = {
     title: 'FallbackHome 结束到 Launcher：开机完成的最后一跳',
     sub: '解锁广播 → FallbackHome finish → AMS 起 Launcher → SF 通知 bootanim 退出 → AMS 置 boot_completed。',
     groups: [
-      { key:'sys', name:'系统服务', sub:'UserController / AMS / SF', comps:[
+      { key:'sys', name:'system_server', sub:'UserController / AMS / WMS', comps:[
         { k:'user', n:'UserController', s:'发 ACTION_USER_UNLOCKED' },
         { k:'ams', n:'AMS', s:'重新解析 HOME / finishBooting' },
-        { k:'sf', n:'SurfaceFlinger', s:'bootFinished 通知 bootanim' },
-        { k:'ba', n:'bootanim 进程', s:'收到退出属性后结束' }
+        { k:'wms', n:'WMS', s:'窗口与首帧' }
       ]},
       { key:'fh', name:'FallbackHome', sub:'占位进程', comps:[
         { k:'fh', n:'FallbackHome', s:'收到广播后 finish' }
       ]},
-      { key:'launcher', name:'Launcher / 显示', sub:'WMS / SF', comps:[
-        { k:'launcher', n:'Launcher', s:'真实桌面' },
-        { k:'wms', n:'WMS', s:'窗口与首帧' }
+      { key:'launcher', name:'Launcher', sub:'桌面进程', comps:[
+        { k:'launcher', n:'Launcher', s:'真实桌面' }
+      ]},
+      { key:'disp', name:'显示进程', sub:'SF / bootanim（各自独立）', comps:[
+        { k:'sf', n:'SurfaceFlinger', s:'bootFinished 通知 bootanim' },
+        { k:'ba', n:'bootanim 进程', s:'收到退出属性后结束' }
       ]}
     ],
     links: [
       { id:'e1', from:'user', to:'fh', num:1, label:'解锁广播' },
       { id:'e2', from:'fh', to:'ams', num:2, label:'finish 回 AMS', reverse:true, side:'left', toSide:'right' },
-      { id:'e3', from:'ams', to:'launcher', num:3, label:'启动 Launcher' , route:'bottom'},
+      { id:'e3', from:'ams', to:'launcher', num:3, label:'启动 Launcher', route:'bottom' },
       { id:'e4', from:'launcher', to:'sf', num:4, label:'首帧上屏' },
-      { id:'e5', from:'sf', to:'ba', num:5, label:'置 bootanim.exit' }
+      { id:'e5', from:'sf', to:'ba', internal:true }
     ],
     steps: [
       { label:'用户解锁或系统判定可解锁', comps:['user'], links:[], detail:'无锁屏的车机常在上电后完成解锁；CE 存储可用，普通应用第一次能读到数据。' },
@@ -637,8 +641,8 @@ window.BOOT_SCENES = {
       { label:'FallbackHome 收广播并 finish', comps:['fh','ams'], links:['e2'], conns:[2], detail:'FallbackHome 调 <b>finish()</b>，请求经 Binder 回到 AMS；AMS 重新解析 Home。' },
       { label:'系统重新解析 HOME', comps:['ams'], links:[], detail:'AMS 重新按 <b>CATEGORY_HOME</b> 选默认 Launcher；FallbackHome 不再占位。' },
       { label:'ActivityStarter 启动 Launcher', comps:['ams','launcher'], links:['e3'], conns:[3], detail:'AMS 用 ActivityStarter 拉起真实 Launcher 进程；这一步可能复用已存在进程，也可能新 fork。' },
-      { label:'Launcher 首帧上屏', comps:['launcher','wms','sf'], links:['e4'], conns:[4], detail:'WMS 摆窗口，Launcher 画首帧，SurfaceFlinger 合成；桌面这时才真正可见。' },
-      { label:'SurfaceFlinger bootFinished', comps:['sf','ba'], links:['e5'], conns:[5], detail:'SurfaceFlinger 置 <b>service.bootanim.exit=1</b>，通知 bootanim 结束动画并释放 surface。' },
+      { label:'Launcher 首帧上屏', comps:['launcher','wms','sf'], links:['e4'], conns:[4], detail:'WMS（在 system_server 里）摆窗口，Launcher 画首帧，SurfaceFlinger 合成；桌面这时才真正可见。' },
+      { label:'SurfaceFlinger bootFinished', comps:['sf','ba'], links:['e5'], detail:'SurfaceFlinger 置 <b>service.bootanim.exit=1</b>，通知 bootanim 结束动画并释放 surface；SF 和 bootanim 是两个独立进程。' },
       { label:'sys.boot_completed=1', comps:['ams'], links:[], detail:'<b>ActivityManagerService.finishBooting</b> 在 Home 稳定后置 <b>sys.boot_completed=1</b>；这是 AMS 置的，不是 SurfaceFlinger。' }
     ]
   }
