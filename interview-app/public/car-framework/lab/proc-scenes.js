@@ -627,5 +627,455 @@ window.PROC_SCENES = {
       { label:'WMS 校验并建状态', comps:['session','add','ws'], links:['i4','i5'], detail:'按 token 找 WindowToken，建 WindowState，算层级。' },
       { label:'结果回来后开始首帧', comps:['add','decor'], links:['e2'], conns:[2], detail:'addView 成功才 requestLayout 走首帧；失败会抛 BadTokenException。' }
     ]
+  },
+
+  /* ============ 第八章 HAL 与图形栈 ============ */
+
+  's8-01': {
+    title: 'HAL 为什么非要加一层：以相机为例',
+    sub: 'App → cameraserver → Camera HAL → 内核驱动；每层职责与失败点都不同。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'App', comps:[
+        { k:'api', n:'CameraManager', s:'openCamera 等 Java API' }
+      ]},
+      { key:'cs', name:'cameraserver', sub:'独立 native 进程', comps:[
+        { k:'svc', n:'CameraService', s:'权限 / 会话管理' },
+        { k:'vintf', n:'VINTF 清单', s:'查本机注册的 HAL' }
+      ]},
+      { key:'hal', name:'Camera HAL 进程', sub:'vendor 侧实现', comps:[
+        { k:'impl', n:'厂商 HAL 实现', s:'provider@2.x / AIDL' },
+        { k:'ioctl', n:'ioctl / sysfs', s:'操作驱动的入口' }
+      ]},
+      { key:'k', name:'内核', sub:'驱动层', comps:[
+        { k:'drv', n:'相机驱动 / ISP', s:'真正碰硬件' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'api', to:'svc', num:1, label:'Binder 找系统服务' },
+      { id:'i1', from:'svc', to:'vintf', internal:true },
+      { id:'e2', from:'svc', to:'impl', num:2, label:'按名 + 版本取 HAL' },
+      { id:'i2', from:'impl', to:'ioctl', internal:true },
+      { id:'e3', from:'ioctl', to:'drv', num:3, label:'ioctl 进驱动' },
+      { id:'e4', from:'drv', to:'api', num:4, label:'数据反向回流', reverse:true, route:'bottom' }
+    ],
+    steps: [
+      { label:'App 调的是 Java API', comps:['api','svc'], links:['e1'], conns:[1], detail:'CameraManager.openCamera 通过 <b>Binder</b> 找到 cameraserver；应用永远不直接碰 HAL。' },
+      { label:'系统服务按清单找 HAL', comps:['svc','vintf'], links:['i1'], detail:'cameraserver 通过 <b>VINTF 清单</b>查到本机注册的 camera HAL 名称，再按名取接口。' },
+      { label:'取接口带版本号', comps:['svc','impl'], links:['e2'], conns:[2], detail:'如 <b>android.hardware.camera.provider@2.4</b>；版本不匹配直接失败，<b>不会静默降级</b>。' },
+      { label:'HAL 实现往下调驱动', comps:['impl','ioctl','drv'], links:['i2','e3'], conns:[3], detail:'厂商实现通过 ioctl、sysfs 或私有通道操作内核驱动；<b>这一步开始才真正碰硬件</b>。' },
+      { label:'数据反向流回应用', comps:['drv','api'], links:['e4'], conns:[4], detail:'驱动中断 → HAL 回调 → 系统服务 → Binder → App；每层都可能做缓冲、格式转换或权限检查。' },
+      { label:'开机先做清单校验', comps:['vintf'], links:[], detail:'启动早期用 VINTF 比对「设备提供什么」和「系统需要什么」，缺了直接启动失败，<b>避免运行到一半才崩</b>。' }
+    ]
+  },
+
+  's8-10': {
+    title: 'AIDL 做 HAL：契约、冻结、注册、查找',
+    sub: 'system 侧客户端 ↔ vendor 侧 HAL 进程；@VintfStability + 版本冻结是稳定边界。',
+    groups: [
+      { key:'sys', name:'system 侧进程', sub:'framework / 系统服务', comps:[
+        { k:'aidl', n:'.aidl + @VintfStability', s:'接口契约' },
+        { k:'freeze', n:'aidl_api 冻结', s:'版本快照，只升不改' },
+        { k:'client', n:'waitForService', s:'AServiceManager 等就绪' }
+      ]},
+      { key:'hal', name:'HAL 进程', sub:'vendor 侧独立进程', comps:[
+        { k:'bn', n:'BnFoo 子类', s:'实现各方法' },
+        { k:'reg', n:'addService', s:'名字：包名.IFoo/default' },
+        { k:'rc', n:'init.rc + SELinux', s:'进程与权限配置' }
+      ]},
+      { key:'vintf', name:'VINTF 清单', sub:'设备 / 系统两份', comps:[
+        { k:'manifest', n:'manifest 声明', s:'实例 + 版本' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'aidl', to:'freeze', internal:true },
+      { id:'i2', from:'bn', to:'reg', internal:true },
+      { id:'i3', from:'rc', to:'bn', internal:true },
+      { id:'e1', from:'client', to:'reg', num:1, label:'按名查找服务' },
+      { id:'e2', from:'reg', to:'client', num:2, label:'返回代理', reverse:true },
+      { id:'e3', from:'manifest', to:'client', num:3, label:'清单校验可见性', reverse:true }
+    ],
+    steps: [
+      { label:'写 .aidl 并加稳定性注解', comps:['aidl'], links:[], detail:'定义 package 与 interface，加 <b>@VintfStability</b>；这是跨 system/vendor 边界的承诺。' },
+      { label:'生成并冻结接口', comps:['aidl','freeze'], links:['i1'], detail:'编译后把当前版本拷进 <b>aidl_api/包名/版本</b> 冻结；后续改动只能升版本，不能改旧签名。' },
+      { label:'实现服务端并注册', comps:['bn','reg'], links:['i2'], detail:'继承 <b>BnFoo</b> 实现方法，用 <b>AServiceManager_addService</b> 注册，名字形如 包名.IFoo/default。' },
+      { label:'客户端按名等待服务', comps:['client','reg'], links:['e1','e2'], conns:[1,2], detail:'用 <b>AServiceManager_waitForService</b> 等就绪再拿代理，避免开机竞态；拿到的是跨进程代理。' },
+      { label:'init 与 SELinux 照配', comps:['rc','bn'], links:['i3'], detail:'服务仍是<b>独立进程</b>；init.rc 与策略配置逻辑与 HIDL 版一致，只是域和标签名不同。' },
+      { label:'VINTF 清单必须声明', comps:['manifest','client'], links:['e3'], conns:[3], detail:'manifest 里声明该 AIDL HAL 的<b>实例与版本</b>；不声明 system 侧校验就发现不了它。' }
+    ]
+  },
+
+  's8-19': {
+    title: 'VSYNC：从硬件中断到应用回调',
+    sub: '硬件 VSYNC → SF Scheduler/EventThread → App Choreographer；四段延迟各有责任人。',
+    groups: [
+      { key:'hw', name:'显示硬件 / 驱动', sub:'内核侧', comps:[
+        { k:'vsync', n:'硬件 VSYNC', s:'按刷新率产生中断' }
+      ]},
+      { key:'sf', name:'SurfaceFlinger', sub:'独立 native 进程', comps:[
+        { k:'sched', n:'Scheduler', s:'接收硬件 VSYNC' },
+        { k:'disp', n:'VSyncDispatch', s:'按相位偏移预约' },
+        { k:'et', n:'EventThread', s:'分发给订阅者' }
+      ]},
+      { key:'app', name:'应用进程', sub:'App', comps:[
+        { k:'chor', n:'Choreographer', s:'收 app 相位 VSYNC' },
+        { k:'main', n:'主线程消息队列', s:'排队执行回调' },
+        { k:'draw', n:'开始绘制', s:'traversal' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'vsync', to:'sched', num:1, label:'硬件中断上报' },
+      { id:'i1', from:'sched', to:'disp', internal:true },
+      { id:'i2', from:'disp', to:'et', internal:true },
+      { id:'e2', from:'et', to:'chor', num:2, label:'VSYNC 送达应用' },
+      { id:'i3', from:'chor', to:'main', internal:true },
+      { id:'i4', from:'main', to:'draw', internal:true }
+    ],
+    steps: [
+      { label:'先看硬件间隔稳不稳', comps:['vsync'], links:[], detail:'trace 里相邻硬件 VSYNC 间隔抖动大，问题在<b>硬件或驱动层</b>，往上查白费功夫。' },
+      { label:'中断进 SF Scheduler', comps:['vsync','sched'], links:['e1'], conns:[1], detail:'硬件 VSYNC 上报给 <b>Scheduler</b>；这是整条分发链的源头。' },
+      { label:'按相位偏移预约', comps:['sched','disp'], links:['i1'], detail:'App 相位应比硬件 VSYNC <b>提前一个配置偏移</b>；对比两者时间差应等于配置值，不要手改偏移。' },
+      { label:'EventThread 分发', comps:['disp','et','chor'], links:['i2','e2'], conns:[2], detail:'VSYNC 产生与送达之间间隔偏大，说明<b>分发链有阻塞</b>，查 EventThread。' },
+      { label:'应用主线程排队执行', comps:['chor','main'], links:['i3'], detail:'收到 VSYNC 后回调进主线程队列；<b>队列被占就会晚执行</b>，这段延迟与分发无关。' },
+      { label:'开始绘制并复测', comps:['main','draw'], links:['i4'], detail:'定位到具体环节再优化：硬件抖动调驱动、分发延迟查 EventThread、应用延迟查主线程；<b>改完用同一测量点复测</b>。' }
+    ]
+  },
+
+  /* ============ 第十三章 FDBus / SOA ============ */
+
+  's13-04': {
+    title: 'FDBus：域名寻址的分布式总线',
+    sub: 'name-server 是前提；服务端 bind 名字、客户端 connect 同名，传输层之下可跨主机。',
+    groups: [
+      { key:'ns', name:'name-server', sub:'独立进程 · 注册中心', comps:[
+        { k:'reg', n:'名字注册表', s:'svc://域.模块.功能' },
+        { k:'ls', n:'lssvc 可查', s:'验证注册成功' }
+      ]},
+      { key:'srv', name:'服务端进程', sub:'libfdbus.so', comps:[
+        { k:'bind', n:'server.bind', s:'bind("svc://enjoy")' }
+      ]},
+      { key:'cli', name:'客户端进程', sub:'libfdbus / JNI', comps:[
+        { k:'conn', n:'client.connect', s:'异步连接' },
+        { k:'online', n:'onOnline 回调', s:'连上后才能调' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'bind', to:'reg', num:1, label:'bind 注册名字' },
+      { id:'e2', from:'conn', to:'reg', num:2, label:'connect 按名寻址', reverse:true },
+      { id:'e3', from:'reg', to:'online', num:3, label:'地址解析 → 建连' },
+      { id:'e4', from:'online', to:'bind', num:4, label:'直连调用', route:'bottom' }
+    ],
+    steps: [
+      { label:'先分清三层', comps:[], links:[], detail:'<b>传输层 / 寻址层 / 调用层</b>：连不上是寻址或传输问题，调不通是契约问题；混在一起排查就会乱改。' },
+      { label:'编出三个产物', comps:['bind','conn'], links:[], detail:'fdbus-master 的 Android.bp 编出 <b>libfdbus.so、libfdbus-jni.so、name-server</b>。' },
+      { label:'name-server 先跑起来', comps:['reg'], links:[], detail:'它是整套体系的前提；没有它 bind 与 connect 都无处注册。先命令行手动跑起来验证。' },
+      { label:'服务端 bind 一个名字', comps:['bind','reg'], links:['e1'], conns:[1], detail:'<b>server.bind("svc://enjoy")</b>；名字带业务前缀（svc://域.模块.功能），避免撞名。' },
+      { label:'客户端 connect 同名', comps:['conn','reg','online'], links:['e2','e3'], conns:[2,3], detail:'connect 是<b>异步</b>的：向 name-server 解析地址、建连，成功后回调 <b>onOnline</b>。' },
+      { label:'onOnline 之后才调用', comps:['online','bind'], links:['e4'], conns:[4], detail:'业务调用放在 onOnline 之后，走的是<b>直连通道</b>，不再经过 name-server。' },
+      { label:'lssvc 验证注册', comps:['ls','reg'], links:[], detail:'设备上执行 <b>lssvc</b> 看服务列表；看不到就是 bind 没成功，先解决这个再谈调用。' }
+    ]
+  },
+
+  's13-13': {
+    title: 'FDBus 实战：四个回调撑起一次 IPC',
+    sub: 'onOnline 建连 / onInvoke 收请求 / onSubscribe 记订阅 / onOffline 清理。',
+    groups: [
+      { key:'srv', name:'服务端进程', sub:'FdbusServer', comps:[
+        { k:'bind', n:'bind("svc://name")', s:'setListener 后注册' },
+        { k:'invoke', n:'onInvoke', s:'按 msg.code() 分发' },
+        { k:'sub', n:'onSubscribe', s:'记录订阅者' },
+        { k:'bc', n:'broadcast', s:'向订阅者推送' }
+      ]},
+      { key:'ns', name:'name-server', sub:'注册中心', comps:[
+        { k:'reg', n:'名字表', s:'寻址用' }
+      ]},
+      { key:'cli', name:'客户端进程', sub:'FdbusClient', comps:[
+        { k:'conn', n:'connect（异步）', s:'setListener 后发起' },
+        { k:'online', n:'onOnline', s:'首调 / 订阅放这里' },
+        { k:'offline', n:'onOffline', s:'清连接状态' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'bind', to:'reg', num:1, label:'bind 注册' },
+      { id:'e2', from:'conn', to:'reg', num:2, label:'connect 寻址', reverse:true },
+      { id:'e3', from:'online', to:'invoke', num:3, label:'请求（code 契约）', route:'bottom' },
+      { id:'e4', from:'invoke', to:'online', num:4, label:'reply 回复' },
+      { id:'e5', from:'online', to:'sub', num:5, label:'subscribe 订阅', route:'bottom' },
+      { id:'e6', from:'bc', to:'online', num:6, label:'事件推送' }
+    ],
+    steps: [
+      { label:'先定 code 契约', comps:['invoke'], links:[], detail:'1=查询、2=控制、3=设置、100=某事件；<b>改 code 等于改协议</b>，要走版本管理。' },
+      { label:'服务端构造 + bind', comps:['bind','reg'], links:['e1'], conns:[1], detail:'new FdbusServer → setListener → <b>bind("svc://name")</b>；名字就是客户端要 connect 的名字。' },
+      { label:'客户端 setListener + connect', comps:['conn','reg'], links:['e2'], conns:[2], detail:'connect 是<b>异步</b>的，立刻返回不代表连上。' },
+      { label:'onOnline 里做首调', comps:['online','invoke'], links:['e3'], conns:[3], detail:'第一次请求或订阅放在 <b>onOnline</b> 回调里，保证连接已建立。' },
+      { label:'onInvoke 分发不阻塞', comps:['invoke','online'], links:['e4'], conns:[4], detail:'按 <b>msg.code()</b> 分发；耗时逻辑丢线程池，处理完再 <b>reply</b>，别卡住分发线程。' },
+      { label:'订阅与推送', comps:['online','sub','bc'], links:['e5','e6'], conns:[5,6], detail:'客户端 <b>subscribe(newEvent(code))</b>；服务端 onSubscribe 记录，之后 broadcast 推送。' },
+      { label:'断开时清理', comps:['offline','bind'], links:[], detail:'<b>onOffline</b> 清连接状态；服务销毁时 unbind + destroy，避免残留注册。' }
+    ]
+  },
+
+  's13-15': {
+    title: 'SOA：按业务能力划服务，按名字解耦',
+    sub: '客户端代码里不出现 IP / 端口 / 实现类名；换实现不改客户端才算合格。',
+    groups: [
+      { key:'ns', name:'服务中心', sub:'name-server', comps:[
+        { k:'reg', n:'服务名注册表', s:'名字 → 地址' }
+      ]},
+      { key:'svc', name:'服务进程', sub:'如车速 / 空调服务', comps:[
+        { k:'contract', n:'接口契约', s:'方法 code + 参数 + 事件' },
+        { k:'impl', n:'业务实现', s:'可替换的那部分' },
+        { k:'bind', n:'bind 注册', s:'早于任何客户端来查' }
+      ]},
+      { key:'cli', name:'客户端进程', sub:'任意业务方', comps:[
+        { k:'conn', n:'connect 服务名', s:'只依赖名字与契约' },
+        { k:'guard', n:'超时 / 重试 / 降级', s:'服务不在时的策略' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'contract', to:'impl', internal:true },
+      { id:'e1', from:'bind', to:'reg', num:1, label:'注册服务名' },
+      { id:'e2', from:'conn', to:'reg', num:2, label:'按名查找', reverse:true },
+      { id:'e3', from:'conn', to:'impl', num:3, label:'按契约调用', route:'bottom' },
+      { id:'i2', from:'conn', to:'guard', internal:true }
+    ],
+    steps: [
+      { label:'按业务能力划边界', comps:['impl'], links:[], detail:'摄像头、车速、空调、音频各是一个服务，<b>不是每个进程一个服务</b>；划错等于没解耦。' },
+      { label:'契约写进文档并版本化', comps:['contract','impl'], links:['i1'], detail:'服务名 + 方法 code + 参数返回结构 + 事件 code；这是<b>跨团队约定</b>。' },
+      { label:'服务端实现并注册', comps:['bind','reg'], links:['e1'], conns:[1], detail:'实现 → bind → 向 name-server 注册；<b>注册要早于任何客户端来查</b>。' },
+      { label:'客户端按名调用', comps:['conn','reg','impl'], links:['e2','e3'], conns:[2,3], detail:'connect 服务名 → onOnline 后调用；客户端代码里<b>不出现 IP、端口、实现类名</b>。' },
+      { label:'服务不在怎么办', comps:['conn','guard'], links:['i2'], detail:'服务可能没起、挂了、在升级；必须有<b>超时、重试、降级</b>，不能假设服务永远在。' },
+      { label:'用可替换性验收', comps:['contract','conn'], links:[], detail:'换掉实现（同一契约）需要改多少客户端代码？<b>答案应该是零</b>；要改就说明契约设计有问题。' }
+    ]
+  },
+
+  /* ============ 第十六章 QNX ============ */
+
+  's16-04': {
+    title: 'QNX 消息四件套：Send / Receive / Reply / 释放',
+    sub: '客户端 SEND 阻塞直到服务端 Reply；rcvid 是唯一回复凭据。',
+    groups: [
+      { key:'cli', name:'客户端进程', sub:'QNX', comps:[
+        { k:'attach', n:'ConnectAttach', s:'拿 coid' },
+        { k:'send', n:'MsgSend', s:'进入 SEND 阻塞' },
+        { k:'detach', n:'ConnectDetach', s:'释放 coid' }
+      ]},
+      { key:'k', name:'QNX 内核', sub:'procnto 微内核', comps:[
+        { k:'copy', n:'消息拷贝', s:'客户端 → 服务端地址空间' },
+        { k:'block', n:'阻塞状态管理', s:'SEND / RECEIVE / REPLY' }
+      ]},
+      { key:'srv', name:'服务端进程', sub:'常驻服务', comps:[
+        { k:'chan', n:'ChannelCreate', s:'拿 chid，进程退出即失效' },
+        { k:'recv', n:'MsgReceive', s:'拿 rcvid' },
+        { k:'reply', n:'MsgReply', s:'错误分支也要回' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'chan', to:'recv', internal:true },
+      { id:'e1', from:'attach', to:'chan', num:1, label:'连到通道拿 coid' },
+      { id:'e2', from:'send', to:'copy', num:2, label:'MsgSend 进内核' },
+      { id:'e3', from:'copy', to:'recv', num:3, label:'送达并唤醒' },
+      { id:'i2', from:'recv', to:'reply', internal:true },
+      { id:'e4', from:'reply', to:'send', num:4, label:'MsgReply 解除阻塞', reverse:true, route:'bottom' },
+      { id:'i3', from:'copy', to:'block', internal:true }
+    ],
+    steps: [
+      { label:'服务端先建通道', comps:['chan'], links:[], detail:'<b>ChannelCreate(0)</b> 返回 chid；它是服务端入口，<b>进程退出即失效</b>，所以服务必须常驻。' },
+      { label:'客户端连到通道', comps:['attach','chan'], links:['e1'], conns:[1], detail:'同进程 ConnectAttach(0,0,chid,_NTO_SIDE_CHANNEL,0)，跨进程带 <b>nd/pid</b>；拿到 <b>coid</b> 才能发消息。' },
+      { label:'MsgSend 发请求并阻塞', comps:['send','copy','block'], links:['e2','i3'], conns:[2], detail:'数据拷进服务端地址空间，客户端进入 <b>SEND 阻塞</b>，直到收到回复才返回。' },
+      { label:'服务端 MsgReceive 拿凭据', comps:['copy','recv'], links:['e3'], conns:[3], detail:'MsgReceive(chid,…) 阻塞等待，返回 <b>rcvid</b>——唯一能回复该客户端的凭据。' },
+      { label:'处理完必须 MsgReply', comps:['recv','reply','send'], links:['i2','e4'], conns:[4], detail:'MsgReply(rcvid,EOK,…) 结束请求；<b>错误分支也要回</b>（非零错误码），否则客户端一直阻塞。' },
+      { label:'释放与异常收尾', comps:['detach','chan'], links:[], detail:'客户端 ConnectDetach、服务端 ChannelDestroy；服务端崩溃时<b>内核自动解除所有等待者</b>并返回错误，不会死等。' }
+    ]
+  },
+
+  's16-06': {
+    title: 'name_attach：QNX 版的服务按名查找',
+    sub: '名字服务只替换“寻址”这一步；消息传递仍是 MsgSend / MsgReceive / MsgReply。',
+    groups: [
+      { key:'srv', name:'服务端进程', sub:'QNX 常驻服务', comps:[
+        { k:'attach', n:'name_attach', s:'注册名字，返回 chid' },
+        { k:'loop', n:'MsgReceive + Reply', s:'照常消息循环' }
+      ]},
+      { key:'pm', name:'路径管理器', sub:'/dev/name/local', comps:[
+        { k:'node', n:'名字节点', s:'ls 能看到即注册成功' }
+      ]},
+      { key:'cli', name:'客户端进程', sub:'QNX', comps:[
+        { k:'open', n:'name_open', s:'按名拿 coid' },
+        { k:'send', n:'MsgSend', s:'阻塞等回复' },
+        { k:'retry', n:'错误后重开', s:'旧 coid 失效要重新 open' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'attach', to:'node', num:1, label:'名字挂到 /dev/name' },
+      { id:'i1', from:'attach', to:'loop', internal:true },
+      { id:'e2', from:'open', to:'node', num:2, label:'按名解析', reverse:true },
+      { id:'e3', from:'send', to:'loop', num:3, label:'MsgSend 请求', route:'bottom' },
+      { id:'e4', from:'loop', to:'send', num:4, label:'MsgReply 回复' },
+      { id:'i2', from:'send', to:'retry', internal:true }
+    ],
+    steps: [
+      { label:'服务端起名字', comps:['attach'], links:[], detail:'<b>name_attach(NULL,"vehicle_speed",0)</b> 返回结构体里带 chid；当 ChannelCreate 的返回值一样用。' },
+      { label:'名字挂到路径管理器', comps:['attach','node'], links:['e1'], conns:[1], detail:'执行 <b>ls /dev/name/local</b> 能看到节点，说明注册成功且路径管理器已接上。' },
+      { label:'客户端按名找', comps:['open','node'], links:['e2'], conns:[2], detail:'<b>name_open("vehicle_speed",0)</b> 返回 coid，失败返回 -1；替代 ConnectAttach(pid,chid) 的硬编码。' },
+      { label:'发消息与回复照旧', comps:['send','loop'], links:['e3','e4'], conns:[3,4], detail:'拿到 coid 后仍是 MsgSend 阻塞等回复；<b>名字服务只替换了寻址这一步</b>。' },
+      { label:'服务重启后重开', comps:['retry','open'], links:['i2'], detail:'服务重启会重新注册名字，但旧 coid 已失效，MsgSend 返回错误；<b>捕获错误后重新 name_open</b>。' },
+      { label:'收尾释放', comps:['open','attach'], links:[], detail:'客户端 <b>name_close(coid)</b>、服务端 <b>name_detach</b>；长时间运行的服务反复注册不释放会造成名字泄漏。' }
+    ]
+  },
+
+  's16-19': {
+    title: 'QNX 实战：从建服务到跨域打通 Android',
+    sub: 'QNX 服务 → 资源路径 / 桥接 → Android 客户端；超时重试在 Android 侧兜底。',
+    groups: [
+      { key:'qnx', name:'QNX 服务进程', sub:'aarch64le · qcc 编译', comps:[
+        { k:'chan', n:'Channel + 消息循环', s:'请求 / 回复结构 + 超时' },
+        { k:'resmgr', n:'resmgr_attach', s:'暴露 /dev/xxx' },
+        { k:'boot', n:'启动脚本 order', s:'依赖服务先起' }
+      ]},
+      { key:'bridge', name:'跨域桥接', sub:'host-server / 共享内存', comps:[
+        { k:'host', n:'host-server', s:'两侧名字空间互通' },
+        { k:'shm', n:'共享内存链路', s:'大数据走这里' }
+      ]},
+      { key:'and', name:'Android 客户端', sub:'封装层', comps:[
+        { k:'wrap', n:'客户端封装', s:'统一接口' },
+        { k:'guard', n:'超时与重试', s:'跨域必配' },
+        { k:'dbg', n:'pidin / slog2info', s:'QNX 侧定位工具' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'chan', to:'resmgr', internal:true },
+      { id:'e1', from:'resmgr', to:'host', num:1, label:'服务导出跨域' },
+      { id:'i2', from:'host', to:'shm', internal:true },
+      { id:'e2', from:'wrap', to:'host', num:2, label:'Android 侧连接', reverse:true },
+      { id:'e3', from:'wrap', to:'chan', num:3, label:'请求到 QNX 服务', route:'bottom' },
+      { id:'i3', from:'wrap', to:'guard', internal:true }
+    ],
+    steps: [
+      { label:'建 QNX 服务', comps:['chan'], links:[], detail:'用 Channel 与消息循环建服务，定义<b>请求/回复结构与超时</b>；这是 QNX 侧的地基。' },
+      { label:'注册资源路径', comps:['chan','resmgr'], links:['i1'], detail:'<b>resmgr_attach</b> 暴露 /dev/xxx，处理 open/read/devctl 与权限；上层像操作文件一样用它。' },
+      { label:'编译与启动', comps:['boot'], links:[], detail:'qcc 编 <b>aarch64le</b>；启动脚本配 order，确认依赖服务先起。' },
+      { label:'打通跨域', comps:['resmgr','host','shm','wrap'], links:['e1','i2','e2'], conns:[1,2], detail:'<b>host-server / 共享内存</b>建链路；Android 侧封装客户端，名字空间两侧互通。' },
+      { label:'Android 侧超时重试', comps:['wrap','guard','chan'], links:['i3','e3'], conns:[3], detail:'跨域调用必须做<b>超时与重试</b>；QNX 服务重启时 Android 侧要能自愈。' },
+      { label:'调试与量产', comps:['dbg'], links:[], detail:'用 <b>pidin / slog2info / dumper</b> 定位；量产补看门狗、降级与日志回传。' }
+    ]
+  },
+
+  /* ============ 第十九章 AAOS 启动链 ============ */
+
+  's19-12': {
+    title: 'AAOS 启动链的增量：车机与手机差在哪',
+    sub: 'init → SystemServer → CarService → CarLauncher 四段；增量是接入，不是重写。',
+    groups: [
+      { key:'init', name:'init 进程', sub:'PID 1', comps:[
+        { k:'carrc', n:'init.car.rc', s:'建车机目录' },
+        { k:'bootstat', n:'init.bootstat.rc', s:'启动打点' }
+      ]},
+      { key:'sys', name:'system_server', sub:'SystemServer 进程', comps:[
+        { k:'feat', n:'FEATURE_AUTOMOTIVE', s:'车机开关' },
+        { k:'helper', n:'CarServiceHelper', s:'固定启动位置拉起' },
+        { k:'jni', n:'car-framework-jni', s:'JNI 专线' }
+      ]},
+      { key:'car', name:'CarService 进程', sub:'独立进程', comps:[
+        { k:'icar', n:'ICarImpl', s:'一次构造 30+ 服务' },
+        { k:'hal', n:'HAL 绑定', s:'硬失败 + linkToDeath' },
+        { k:'name', n:'两个服务名 + 属性', s:'car_service / 启动属性' }
+      ]},
+      { key:'launcher', name:'CarLauncher', sub:'Zygote fork 的 App', comps:[
+        { k:'home', n:'默认 HOME', s:'车机默认桌面' },
+        { k:'alldisp', n:'AllDisplays 启动', s:'多屏判定' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'helper', to:'icar', num:1, label:'bindService 拉起' },
+      { id:'i1', from:'feat', to:'helper', internal:true },
+      { id:'i2', from:'helper', to:'jni', internal:true },
+      { id:'i3', from:'icar', to:'hal', internal:true },
+      { id:'e2', from:'name', to:'helper', num:2, label:'连接就绪回执', reverse:true },
+      { id:'e3', from:'helper', to:'home', num:3, label:'systemReady 后起 HOME', route:'bottom' },
+      { id:'i4', from:'home', to:'alldisp', internal:true }
+    ],
+    steps: [
+      { label:'四段骨架先立住', comps:[], links:[], detail:'<b>init → SystemServer → CarService → Launcher</b>；任何一条增量都能挂到某一段上，回答就不会乱。' },
+      { label:'init 段两条', comps:['carrc','bootstat'], links:[], detail:'<b>init.car.rc</b> 建目录、<b>init.bootstat.rc</b> 打点；都用「文件 + 触发器 + 动作」三要素描述。' },
+      { label:'SystemServer 段三条', comps:['feat','helper','jni'], links:['i1','i2'], detail:'<b>FEATURE_AUTOMOTIVE</b> 开关、Helper 的启动位置、<b>car-framework-service-jni</b>；位置这点最体现读过代码。' },
+      { label:'桥接：独立进程 + bindService', comps:['helper','icar'], links:['e1'], conns:[1], detail:'CarService 是<b>独立进程</b>，由 Helper bindService 拉起；两段 boot phase 里有 car 逻辑。' },
+      { label:'CarService 段要点', comps:['icar','hal','name','helper'], links:['i3','e2'], conns:[2], detail:'HAL <b>硬失败不降级</b> + linkToDeath；两个服务名 + 一个启动属性；ICarImpl 一次构造 <b>30+ 服务</b>且顺序有讲究。' },
+      { label:'Launcher 段两条', comps:['helper','home','alldisp'], links:['e3','i4'], conns:[3], detail:'<b>AllDisplays</b> 启动、CarLauncher 仍由 <b>Zygote fork</b>；差异只在默认 Launcher 与 display 判定。' },
+      { label:'一句判断收尾', comps:[], links:[], detail:'AAOS 的增量集中在「<b>车控能力如何接入既有 Android 体系</b>」，而不是重写启动链。' }
+    ]
+  },
+
+  /* ============ 第二十章 车载音频 ============ */
+
+  's20-01': {
+    title: '车上的声音：从 AudioTrack 到 bus 再到喇叭',
+    sub: 'usage 决定路由；AudioFlinger 按 bus 混音；不同 bus 在功放里才汇合。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'App', comps:[
+        { k:'track', n:'AudioTrack', s:'写 PCM' },
+        { k:'attr', n:'AudioAttributes', s:'usage / contentType' }
+      ]},
+      { key:'af', name:'audioserver', sub:'AudioFlinger 进程', comps:[
+        { k:'mix', n:'按设备混音', s:'同 bus 的流混一起' },
+        { k:'bus', n:'bus0_media_out 等', s:'车上设备 = 一条 bus' }
+      ]},
+      { key:'hal', name:'Audio HAL 进程', sub:'vendor 侧', comps:[
+        { k:'write', n:'按设备地址写入', s:'对应硬件通道' },
+        { k:'cfg', n:'两份配置文件', s:'policy / car_audio' }
+      ]},
+      { key:'amp', name:'功放 / 喇叭', sub:'硬件', comps:[
+        { k:'merge', n:'功放汇合', s:'多 bus → 物理喇叭' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'attr', to:'track', internal:true },
+      { id:'e1', from:'track', to:'mix', num:1, label:'PCM 写入' },
+      { id:'i2', from:'mix', to:'bus', internal:true },
+      { id:'e2', from:'bus', to:'write', num:2, label:'混好的数据给 HAL' },
+      { id:'i3', from:'cfg', to:'write', internal:true },
+      { id:'e3', from:'write', to:'merge', num:3, label:'按通道送功放' }
+    ],
+    steps: [
+      { label:'usage 是路由第一依据', comps:['attr','track'], links:['i1'], detail:'AudioAttributes 的 <b>usage</b> 决定这条流属于哪个 <b>CarAudioContext</b>（路由判定在 CarService 的 CarAudioService）。' },
+      { label:'AudioFlinger 按设备混音', comps:['track','mix'], links:['e1'], conns:[1], detail:'目标输出设备相同的流混在一起；车上设备就是某条 <b>bus</b>，如 bus0_media_out。' },
+      { label:'混音结果按 bus 分开', comps:['mix','bus'], links:['i2'], detail:'不同 bus 在 AudioFlinger 里<b>始终是分开的</b>；媒体、导航、电话各走各的。' },
+      { label:'HAL 按设备地址写入', comps:['bus','write'], links:['e2'], conns:[2], detail:'Audio HAL 收到混好的数据，按设备地址写对应硬件通道；<b>功放拓扑在这里体现</b>。' },
+      { label:'两份配置各管一段', comps:['cfg','write'], links:['i3'], detail:'<b>audio_policy_configuration.xml</b> 定义有哪些 bus；<b>car_audio_configuration.xml</b> 定义哪个上下文走哪个设备。' },
+      { label:'功放里才汇合', comps:['write','merge'], links:['e3'], conns:[3], detail:'不同 bus 在功放汇到物理喇叭；某一路要独立音效或延时，<b>只能在 HAL/功放侧做</b>。验证：dumpsys audio + tinymix 看每条 bus 电平。' }
+    ]
+  },
+
+  's20-14': {
+    title: '车载音频全链路：五段各查各的',
+    sub: 'App → AudioFlinger → Audio HAL → ALSA → QNX/aDSP；每段有自己的 dump 工具。',
+    groups: [
+      { key:'app', name:'应用进程', sub:'App', comps:[
+        { k:'track', n:'AudioTrack', s:'焦点与路由起点' }
+      ]},
+      { key:'af', name:'audioserver', sub:'AudioFlinger', comps:[
+        { k:'mix', n:'track / 混音线程', s:'dumpsys media.audio_flinger' }
+      ]},
+      { key:'hal', name:'Audio HAL 进程', sub:'vendor', comps:[
+        { k:'pcm', n:'打开 PCM / 设备', s:'对照 policy 配置' }
+      ]},
+      { key:'k', name:'内核 ALSA', sub:'Android 侧驱动', comps:[
+        { k:'alsa', n:'card / pcm / 增益', s:'/proc/asound · tinymix' }
+      ]},
+      { key:'qnx', name:'QNX / aDSP', sub:'另一侧系统', comps:[
+        { k:'io', n:'io-audio / csd', s:'低延迟 · 音效 · 多音区' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'track', to:'mix', num:1, label:'PCM 写入' },
+      { id:'e2', from:'mix', to:'pcm', num:2, label:'混音数据给 HAL' },
+      { id:'e3', from:'pcm', to:'alsa', num:3, label:'写驱动' },
+      { id:'e4', from:'alsa', to:'io', num:4, label:'跨域到 DSP', route:'bottom' }
+    ],
+    steps: [
+      { label:'第一段：焦点与路由', comps:['track'], links:[], detail:'<b>dumpsys audio</b> 看焦点栈、设备与路由，先确认声音<b>应该</b>去哪。' },
+      { label:'第二段：混音与音轨', comps:['track','mix'], links:['e1'], conns:[1], detail:'<b>dumpsys media.audio_flinger</b> 看 track、线程与输出设备；流有没有进混音器在这里确认。' },
+      { label:'第三段：HAL 与配置', comps:['mix','pcm'], links:['e2'], conns:[2], detail:'核对 <b>audio_policy_configuration</b> 与 HAL 实际打开的 PCM/设备是否一致。' },
+      { label:'第四段：ALSA 通路', comps:['pcm','alsa'], links:['e3'], conns:[3], detail:'用 <b>/proc/asound、tinymix、amixer</b> 验证 card、pcm、增益与 mute；很多“没声音”是这里被 mute。' },
+      { label:'第五段：QNX / aDSP', comps:['alsa','io'], links:['e4'], conns:[4], detail:'查 <b>io-audio / csd</b> 与 DSP 状态；低延迟、音效与多音区处理在这一侧。' }
+    ]
   }
 };
