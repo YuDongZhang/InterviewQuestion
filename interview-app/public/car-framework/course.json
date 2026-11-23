@@ -135398,7 +135398,7 @@
           ],
           "level": "进阶",
           "minutes": 22,
-          "hook": "lmkd 在 init.rc 里只要了四个 capability：DAC_OVERRIDE、KILL、IPC_LOCK、SYS_NICE——每一个都对得上它要干的活。",
+          "hook": "lmkd 在 init.rc 里只要了四个 capability：DAC_OVERRIDE、KILL、IPC_LOCK、SYS_NICE——每一个都对得上它要干的活（AOSP 14 起另加 SYS_RESOURCE，共五项）。",
           "scene": "你想在自己的进程里做类似的事，发现 kill 别人进程被拒、锁内存被拒。看 lmkd 的 rc 与 main()，就知道这些能力是显式申请的，不是默认给的。",
           "analogy": "capability 像工牌上的权限位：DAC_OVERRIDE 是万能门禁，KILL 是驱人权，IPC_LOCK 是占用固定车位（锁内存），SYS_NICE 是调度的优先通道。缺一个，活就干不成。",
           "goal": "能复述 lmkd 的 rc 定义（socket、capabilities）与 main() 的四步；能解释每个 capability 对应哪项工作；能说清 epoll 事件集合为什么要预留 VMPRESS_LEVEL_COUNT 个位置。",
@@ -135420,12 +135420,16 @@
               "v": "调整调度优先级，用于设置 SCHED_FIFO 实时调度。"
             },
             {
+              "k": "SYS_RESOURCE（AOSP 14 起）",
+              "v": "突破资源限制（如 rlimit），原书摘录的四项之外新增的第五项。"
+            },
+            {
               "k": "seqpacket + passcred",
               "v": "socket 类型与凭据传递选项，用于 AMS 与 lmkd 之间的控制通道鉴权。"
             }
           ],
           "points": [
-            "rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 四项，socket lmkd seqpacket 0660 system system，随 class_start 启动。",
+            "rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 原书摘录四项（AOSP 14 为五项），socket lmkd seqpacket+passcred 0660 system system，class core 随 core 类启动。",
             "socket 用 seqpacket 而不是 stream：消息有边界、按序到达，适合传控制命令（如 LMK_PROCPRIO、LMK_TARGET）；passcred 让接收方能校验发送方身份。",
             "main() 的顺序是 update_props → init → mlockall → SCHED_FIFO → mainloop：先读属性定策略，再初始化监视器，然后锁内存、提优先级，最后进事件循环。",
             "锁内存 + 实时调度是为了「自身可用性」：内存紧张时 lmkd 若也被换出或抢不到 CPU，就没人来做裁决了。",
@@ -135434,7 +135438,7 @@
           "steps": [
             {
               "t": "看 rc 怎么定义",
-              "d": "service 指定可执行文件；capabilities 列出四项能力；socket 建立与 AMS 通信的控制通道；class_start_main 让它随主类启动。"
+              "d": "service 指定可执行文件；capabilities 列出能力（原书摘录四项，AOSP 14 为五项）；socket 建立与 AMS 通信的控制通道；class core 让它随 core 类启动（class_start core）。"
             },
             {
               "t": "看 socket 的选型",
@@ -135502,7 +135506,7 @@
           ],
           "task": "用 adb shell cat /proc/$(pidof lmkd)/status | grep -E \"Cap|VmLocked\" 看 lmkd 的实际能力与锁定内存，验证 rc 里声明的能力确实生效。",
           "recap": [
-            "四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级。",
+            "原书摘录的四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级（AOSP 14 另加 SYS_RESOURCE）。",
             "main() 四步：读属性 → 初始化 → 锁内存与提优先级 → 事件循环。",
             "属性只在启动时读，改了要重启 lmkd。"
           ],
@@ -135520,7 +135524,7 @@
             "steps": [
               {
                 "label": "看 rc 怎么定义",
-                "detail": "service 指定可执行文件；capabilities 列出四项能力；socket 建立与 AMS 通信的控制通道；class_start_main 让它随主类启动。",
+                "detail": "service 指定可执行文件；capabilities 列出能力（原书摘录四项，AOSP 14 为五项）；socket 建立与 AMS 通信的控制通道；class core 让它随 core 类启动（class_start core）。",
                 "from": 0,
                 "to": 0
               },
@@ -135559,11 +135563,11 @@
           "deep": [
             {
               "h": "一句话模型",
-              "p": "这一课只解决一件事：init.rc 里的能力集与 main() 的四步。\n\n一句话记住：rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 四项，socket lmkd seqpacket 0660 system system，随 class_start 启动。\n\n合上笔记自测：看 rc 怎么定义 之后系统里多了什么？初始化监视器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
+              "p": "这一课只解决一件事：init.rc 里的能力集与 main() 的四步。\n\n一句话记住：rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 原书摘录四项（AOSP 14 为五项），socket lmkd seqpacket+passcred 0660 system system，class core 随 core 类启动。\n\n合上笔记自测：看 rc 怎么定义 之后系统里多了什么？初始化监视器 卡住时现象是什么？最后一步做完，你怎么证明它真的生效了？三个都答得上，这课就过了。"
             },
             {
               "h": "这一课在链路里的位置",
-              "p": "往上接「LMKD 的设计原则：不杀该活的，只在该杀时杀」，往下交「PSI 监视器：把阈值写进内核，然后等它叫醒你」。\n\n真实场景：lmkd 在 init.rc 里只要了四个 capability：DAC_OVERRIDE、KILL、IPC_LOCK、SYS_NICE——每一个都对得上它要干的活。",
+              "p": "往上接「LMKD 的设计原则：不杀该活的，只在该杀时杀」，往下交「PSI 监视器：把阈值写进内核，然后等它叫醒你」。\n\n真实场景：lmkd 在 init.rc 里只要了四个 capability：DAC_OVERRIDE、KILL、IPC_LOCK、SYS_NICE——每一个都对得上它要干的活（AOSP 14 起另加 SYS_RESOURCE，共五项）。",
               "nest": {
                 "kind": "tree",
                 "title": "这一课的结构：三段 · 6 步",
@@ -135629,7 +135633,7 @@
             },
             {
               "h": "按顺序拆开：每一步为什么必须在这里",
-              "p": "**第 1 步 · 看 rc 怎么定义**\nservice 指定可执行文件；capabilities 列出四项能力；socket 建立与 AMS 通信的控制通道；class_start_main 让它随主类启动。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 2 步 · 看 socket 的选型**\nseqpacket 保留消息边界，passcred 传递凭据。控制命令不能像字节流那样粘连，且必须能验证发送方是 system。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 3 步 · 读属性**\nupdate_props 读取 ro.lmk.* 系列属性，决定用 PSI 还是 vmpressure、阈值多少、是否用 minfree 表。\n为什么放在这个位置：一个字段只写一处：写在多处时，最终生效的往往是最后加载的那份，排查会极其困难。\n这一步做错的典型后果：配置写了但没生效：默认值、overlay 或加载顺序把它盖掉了。\n\n**第 4 步 · 初始化监视器**\ninit_monitors 先尝试 PSI，失败则回退 vmpressure；同时建立 epoll 并把对应 fd 注册进去。\n为什么放在这个位置：对象在这一步才存在，之后所有引用都指向它；它没建起来，后面只能空转。\n这一步做错的典型后果：创建失败被吞掉，系统带着半个世界继续启动。\n\n**第 5 步 · 锁内存与提优先级**\nmlockall(MCL_CURRENT|MCL_FUTURE) 锁住当前与未来内存；sched_setscheduler 设 SCHED_FIFO。这两步保证「救火队不被困住」。\n为什么放在这个位置：判断依据必须写清（哪个字段、什么阈值、优先级谁高），否则同一现象两个人会得出两个结论。\n这一步做错的典型后果：默认分支没定义，未命中任何规则时行为随机。\n\n**第 6 步 · 进主循环**\nmainloop 里 epoll_wait 等待事件：socket 消息（AMS 命令）、PSI/vmpressure 通知、以及内部定时（水位刷新每 60s）。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。"
+              "p": "**第 1 步 · 看 rc 怎么定义**\nservice 指定可执行文件；capabilities 列出能力（原书摘录四项，AOSP 14 为五项）；socket 建立与 AMS 通信的控制通道；class core 让它随 core 类启动（class_start core）。\n为什么放在这个位置：先把现状读成状态 / 数字，后面的判断才有依据；这一读错，后面全是白改。\n这一步做错的典型后果：没有基线，改完也说不清是变好了还是感觉快了。\n\n**第 2 步 · 看 socket 的选型**\nseqpacket 保留消息边界，passcred 传递凭据。控制命令不能像字节流那样粘连，且必须能验证发送方是 system。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。\n\n**第 3 步 · 读属性**\nupdate_props 读取 ro.lmk.* 系列属性，决定用 PSI 还是 vmpressure、阈值多少、是否用 minfree 表。\n为什么放在这个位置：一个字段只写一处：写在多处时，最终生效的往往是最后加载的那份，排查会极其困难。\n这一步做错的典型后果：配置写了但没生效：默认值、overlay 或加载顺序把它盖掉了。\n\n**第 4 步 · 初始化监视器**\ninit_monitors 先尝试 PSI，失败则回退 vmpressure；同时建立 epoll 并把对应 fd 注册进去。\n为什么放在这个位置：对象在这一步才存在，之后所有引用都指向它；它没建起来，后面只能空转。\n这一步做错的典型后果：创建失败被吞掉，系统带着半个世界继续启动。\n\n**第 5 步 · 锁内存与提优先级**\nmlockall(MCL_CURRENT|MCL_FUTURE) 锁住当前与未来内存；sched_setscheduler 设 SCHED_FIFO。这两步保证「救火队不被困住」。\n为什么放在这个位置：判断依据必须写清（哪个字段、什么阈值、优先级谁高），否则同一现象两个人会得出两个结论。\n这一步做错的典型后果：默认分支没定义，未命中任何规则时行为随机。\n\n**第 6 步 · 进主循环**\nmainloop 里 epoll_wait 等待事件：socket 消息（AMS 命令）、PSI/vmpressure 通知、以及内部定时（水位刷新每 60s）。\n为什么放在这个位置：读的目的不是「看一眼」，而是拿到可以和预期对比的基线——没有基线的读数没有意义。\n这一步做错的典型后果：读的是旧值或默认值，判断跟着错，越排查越偏。"
             },
             {
               "h": "代码怎么读",
@@ -135637,15 +135641,15 @@
             },
             {
               "h": "压成一张对照表",
-              "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 看 rc 怎么定义 | service 指定可执行文件；capabilities 列出四项能力；socket 建立与 AMS 通信的控制通道… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 看 socket 的选型 | seqpacket 保留消息边界，passcred 传递凭据。控制命令不能像字节流那样粘连… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 读属性 | update_props 读取 ro.lmk.* 系列属性，决定用 PSI 还是 vmpressure、阈值多少… | 声明了能力却没接线，能枚举、就是没有数据流。 |\n| 初始化监视器 | init_monitors 先尝试 PSI，失败则回退 vmpressure… | 启动顺序错位，依赖方读到的是未初始化的值。 |\n| 锁内存与提优先级 | mlockall(MCL_CURRENT|MCL_FUTURE) 锁住当前与未来内存… | 选错分支，后面每一步都在正确答案的反面执行。 |\n| 进主循环 | mainloop 里 epoll_wait 等待事件：socket 消息（AMS 命令）… | 没有基线，改完也说不清是变好了还是感觉快了。 |"
+              "p": "复习时先扫这张表，能把 6 个环节一眼看完：\n\n| 环节 | 具体动作 | 做错了会看到什么 |\n|---|---|---|\n| 看 rc 怎么定义 | service 指定可执行文件；capabilities 列出能力（原书摘录四项，AOSP 14 为五项）；socket 建立与 AMS 通信的控制通道… | 把「现象」当成「原因」，直接跳到改代码，改完问题换个形态回来。 |\n| 看 socket 的选型 | seqpacket 保留消息边界，passcred 传递凭据。控制命令不能像字节流那样粘连… | 读的是旧值或默认值，判断跟着错，越排查越偏。 |\n| 读属性 | update_props 读取 ro.lmk.* 系列属性，决定用 PSI 还是 vmpressure、阈值多少… | 声明了能力却没接线，能枚举、就是没有数据流。 |\n| 初始化监视器 | init_monitors 先尝试 PSI，失败则回退 vmpressure… | 启动顺序错位，依赖方读到的是未初始化的值。 |\n| 锁内存与提优先级 | mlockall(MCL_CURRENT|MCL_FUTURE) 锁住当前与未来内存… | 选错分支，后面每一步都在正确答案的反面执行。 |\n| 进主循环 | mainloop 里 epoll_wait 等待事件：socket 消息（AMS 命令）… | 没有基线，改完也说不清是变好了还是感觉快了。 |"
             },
             {
               "h": "踩坑与验证",
-              "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为 capability 是自动继承的。它们是 rc 里显式声明的，自己写服务时同样要申请… | rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 四项… | 四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级。 |\n| 忽略 socket 类型。用普通 stream socket 传控制命令会出现粘包与边界问题。 | socket 用 seqpacket 而不是 stream：消息有边界、按序到达，适合传控制命令（如 LMK_PROCPRIO、LMK_TARGET）… | 回到第 1 步重新对齐前置条件，再跑一次同样的验证 |\n| 改属性后不重启 lmkd。属性只在启动时读取，热改无效。 | rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 四项… | 属性只在启动时读，改了要重启 lmkd。 |\n\n动手验证：用 adb shell cat /proc/$(pidof lmkd)/status | grep -E \"Cap|VmLocked\" 看 lmkd 的实际能力与锁定内存，验证 rc 里声明的能力确实生效。"
+              "p": "| 现象 | 根因 | 先这么处理 |\n|---|---|---|\n| 以为 capability 是自动继承的。它们是 rc 里显式声明的，自己写服务时同样要申请… | rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 原书摘录四项（AOSP 14 五项）… | 原书摘录的四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级（AOSP 14 另加 SYS_RESOURCE）。 |\n| 忽略 socket 类型。用普通 stream socket 传控制命令会出现粘包与边界问题。 | socket 用 seqpacket 而不是 stream：消息有边界、按序到达，适合传控制命令（如 LMK_PROCPRIO、LMK_TARGET）… | 回到第 1 步重新对齐前置条件，再跑一次同样的验证 |\n| 改属性后不重启 lmkd。属性只在启动时读取，热改无效。 | rc 定义了它怎么被拉起：service lmkd /system/bin/lmkd，capabilities 原书摘录四项（AOSP 14 五项）… | 属性只在启动时读，改了要重启 lmkd。 |\n\n动手验证：用 adb shell cat /proc/$(pidof lmkd)/status | grep -E \"Cap|VmLocked\" 看 lmkd 的实际能力与锁定内存，验证 rc 里声明的能力确实生效。"
             },
             {
               "h": "一句话带走",
-              "p": "1. 四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级。\n\n2. main() 四步：读属性 → 初始化 → 锁内存与提优先级 → 事件循环。\n\n3. 属性只在启动时读，改了要重启 lmkd。"
+              "p": "1. 原书摘录的四项 capability 各对应一项工作：读 /proc、杀进程、锁内存、提优先级（AOSP 14 另加 SYS_RESOURCE）。\n\n2. main() 四步：读属性 → 初始化 → 锁内存与提优先级 → 事件循环。\n\n3. 属性只在启动时读，改了要重启 lmkd。"
             }
           ],
           "source": {

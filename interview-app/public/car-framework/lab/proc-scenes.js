@@ -675,15 +675,13 @@ window.PROC_SCENES = {
       { key:'sys', name:'system 侧进程', sub:'framework / 系统服务', comps:[
         { k:'aidl', n:'.aidl + @VintfStability', s:'接口契约' },
         { k:'freeze', n:'aidl_api 冻结', s:'版本快照，只升不改' },
-        { k:'client', n:'waitForService', s:'AServiceManager 等就绪' }
+        { k:'client', n:'waitForService', s:'AServiceManager 等就绪' },
+        { k:'manifest', n:'VINTF 清单校验', s:'libvintf 读本进程侧清单' }
       ]},
       { key:'hal', name:'HAL 进程', sub:'vendor 侧独立进程', comps:[
         { k:'bn', n:'BnFoo 子类', s:'实现各方法' },
         { k:'reg', n:'addService', s:'名字：包名.IFoo/default' },
         { k:'rc', n:'init.rc + SELinux', s:'进程与权限配置' }
-      ]},
-      { key:'vintf', name:'VINTF 清单', sub:'设备 / 系统两份', comps:[
-        { k:'manifest', n:'manifest 声明', s:'实例 + 版本' }
       ]}
     ],
     links: [
@@ -692,7 +690,7 @@ window.PROC_SCENES = {
       { id:'i3', from:'rc', to:'bn', internal:true },
       { id:'e1', from:'client', to:'reg', num:1, label:'按名查找服务' },
       { id:'e2', from:'reg', to:'client', num:2, label:'返回代理', reverse:true },
-      { id:'e3', from:'manifest', to:'client', num:3, label:'清单校验可见性', reverse:true }
+      { id:'i4', from:'client', to:'manifest', internal:true }
     ],
     steps: [
       { label:'写 .aidl 并加稳定性注解', comps:['aidl'], links:[], detail:'定义 package 与 interface，加 <b>@VintfStability</b>；这是跨 system/vendor 边界的承诺。' },
@@ -700,7 +698,7 @@ window.PROC_SCENES = {
       { label:'实现服务端并注册', comps:['bn','reg'], links:['i2'], detail:'继承 <b>BnFoo</b> 实现方法，用 <b>AServiceManager_addService</b> 注册，名字形如 包名.IFoo/default。' },
       { label:'客户端按名等待服务', comps:['client','reg'], links:['e1','e2'], conns:[1,2], detail:'用 <b>AServiceManager_waitForService</b> 等就绪再拿代理，避免开机竞态；拿到的是跨进程代理。' },
       { label:'init 与 SELinux 照配', comps:['rc','bn'], links:['i3'], detail:'服务仍是<b>独立进程</b>；init.rc 与策略配置逻辑与 HIDL 版一致，只是域和标签名不同。' },
-      { label:'VINTF 清单必须声明', comps:['manifest','client'], links:['e3'], conns:[3], detail:'manifest 里声明该 AIDL HAL 的<b>实例与版本</b>；不声明 system 侧校验就发现不了它。' }
+      { label:'VINTF 清单必须声明', comps:['manifest','client'], links:['i4'], detail:'manifest 里声明该 AIDL HAL 的<b>实例与版本</b>；清单是文件，校验由 system 侧进程里的 <b>libvintf</b> 做，不声明就发现不了它。' }
     ]
   },
 
@@ -1166,7 +1164,7 @@ window.PROC_SCENES = {
         { k:'comp', n:'按 z 序合成', s:'各图层一起' },
         { k:'rel', n:'releaseBuffer', s:'显示完归还' }
       ]},
-      { key:'hwc', name:'HWC / 显示控制器', sub:'硬件', comps:[
+      { key:'hwc', name:'HWC / 显示控制器', sub:'composer HAL 进程 + 显示硬件', comps:[
         { k:'present', n:'送显', s:'present fence' }
       ]}
     ],
@@ -2346,8 +2344,10 @@ window.PROC_SCENES = {
       { key:'sm', name:'servicemanager', sub:'注册表', comps:[
         { k:'list', n:'service list', s:'grep enjoy 可见' }
       ]},
-      { key:'app', name:'应用 / shell', sub:'消费与验证', comps:[
-        { k:'reg', n:'Registry 配对', s:'缺条目取不到 Manager' },
+      { key:'app', name:'应用进程', sub:'消费方', comps:[
+        { k:'reg', n:'Registry 配对', s:'缺条目取不到 Manager' }
+      ]},
+      { key:'sh', name:'shell（adb）', sub:'验证工具进程', comps:[
         { k:'dump', n:'dumpsys enjoy', s:'内部状态按预期输出' }
       ]}
     ],
@@ -2375,7 +2375,7 @@ window.PROC_SCENES = {
     sub: 'rc 给能力与 socket；PSI 优先 vmpressure 兜底；mlockall + SCHED_FIFO 保命。',
     groups: [
       { key:'init', name:'init 进程', sub:'PID 1', comps:[
-        { k:'rc', n:'lmkd.rc', s:'capabilities 四项 · class main' },
+        { k:'rc', n:'lmkd.rc', s:'class core · 书摘四项 / AOSP14 五项' },
         { k:'sock', n:'socket 定义', s:'seqpacket + passcred' }
       ]},
       { key:'lmkd', name:'lmkd 进程', sub:'独立 native 进程', comps:[
@@ -2397,7 +2397,7 @@ window.PROC_SCENES = {
       { id:'i4', from:'sock', to:'rc', internal:true }
     ],
     steps: [
-      { label:'rc 怎么定义', comps:['rc','props'], links:['e1'], conns:[1], detail:'service 指定可执行文件；<b>capabilities 四项</b>；socket 建控制通道；class_start_main 随主类启动。' },
+      { label:'rc 怎么定义', comps:['rc','props'], links:['e1'], conns:[1], detail:'service 指定可执行文件；<b>class core</b> 随 core 类启动；capabilities 原书摘录四项（DAC_OVERRIDE/KILL/IPC_LOCK/SYS_NICE），<b>AOSP 14 加 SYS_RESOURCE 共五项</b>；socket 建控制通道。' },
       { label:'socket 选型', comps:['sock','cmd'], links:['i4'], detail:'<b>seqpacket 保留消息边界</b>，passcred 传凭据；命令不能粘连，且必须验证发送方是 system。' },
       { label:'读属性', comps:['props'], links:[], detail:'<b>ro.lmk.*</b> 决定 PSI 还是 vmpressure、阈值、是否用 minfree 表。' },
       { label:'初始化监视器', comps:['props','mon'], links:['i1'], detail:'先试 <b>PSI</b>，失败回退 vmpressure；epoll 注册对应 fd。' },
@@ -2631,28 +2631,25 @@ window.PROC_SCENES = {
       { key:'c', name:'消费进程', sub:'如 SF / 编码器', comps:[
         { k:'unflat', n:'unflatten', s:'重建 handle 结构 · 未映射' },
         { k:'import', n:'importBuffer', s:'拿可用 buffer_handle_t' },
+        { k:'map', n:'mapper HAL（passthrough）', s:'加载在本进程 · 非独立进程' },
         { k:'lock', n:'lock / unlock', s:'CPU 指针 · releaseFence' },
         { k:'free', n:'freeBuffer', s:'结束映射' }
-      ]},
-      { key:'hal', name:'mapper HAL', sub:'vendor 侧', comps:[
-        { k:'map', n:'建立映射', s:'同一块物理内存' }
       ]}
     ],
     links: [
       { id:'i1', from:'flat', to:'fds', internal:true },
       { id:'e1', from:'fds', to:'unflat', num:1, label:'Binder 传两个数组' },
       { id:'i2', from:'unflat', to:'import', internal:true },
-      { id:'e2', from:'import', to:'map', num:2, label:'importBuffer' },
-      { id:'e3', from:'map', to:'import', num:3, label:'映射建立返回句柄', reverse:true },
-      { id:'i3', from:'import', to:'lock', internal:true },
-      { id:'i4', from:'lock', to:'free', internal:true }
+      { id:'i3', from:'import', to:'map', internal:true },
+      { id:'i4', from:'map', to:'lock', internal:true },
+      { id:'i5', from:'lock', to:'free', internal:true }
     ],
     steps: [
       { label:'生产侧序列化', comps:['flat','fds'], links:['i1'], detail:'flatten 把属性写 buffer 数组、<b>handle 的 fd 写 fds 数组</b>。' },
       { label:'跨进程只传句柄', comps:['fds','unflat'], links:['e1'], conns:[1], detail:'Binder 传两个数组，<b>几十字节，与分辨率无关</b>——像素从不拷贝。' },
       { label:'消费侧反序列化', comps:['unflat'], links:[], detail:'unflatten 按 numFds/numInts 重建 handle；<b>只重建结构，未映射</b>。' },
-      { label:'mapper HAL 建映射', comps:['import','map','lock'], links:['i2','e2','e3'], conns:[2,3], detail:'<b>GraphicBufferMapper::importBuffer</b> 让 mapper HAL 在本进程建映射。' },
-      { label:'访问与归还', comps:['lock','free'], links:['i3','i4'], detail:'lock 拿 CPU 指针、unlock 交 <b>releaseFence</b>、freeBuffer 结束映射；四步成对缺一泄漏。' },
+      { label:'mapper 在本进程建映射', comps:['import','map','lock'], links:['i2','i3','i4'], detail:'<b>GraphicBufferMapper::importBuffer</b>；mapper HAL 通常是 <b>passthrough</b>，加载进消费进程建立映射，不是跨进程调用。' },
+      { label:'访问与归还', comps:['lock','free'], links:['i5'], detail:'lock 拿 CPU 指针、unlock 交 <b>releaseFence</b>、freeBuffer 结束映射；四步成对缺一泄漏。' },
       { label:'验证共享成立', comps:['flat','lock'], links:[], detail:'生产进程改像素，消费进程 lock 后能读到——<b>共享同一块物理内存，不是拷贝</b>。' }
     ]
   },
@@ -2775,7 +2772,7 @@ window.PROC_SCENES = {
       { key:'sf', name:'SurfaceFlinger', sub:'合成端', comps:[
         { k:'comp', n:'按 z 序合成', s:'GPU 或 HWC · 看层数分辨率' }
       ]},
-      { key:'hwc', name:'HWC / 显示', sub:'硬件', comps:[
+      { key:'hwc', name:'HWC / 显示', sub:'composer HAL 进程 + 显示硬件', comps:[
         { k:'present', n:'下一 VSync 呈现', s:'晚到等下一班' }
       ]}
     ],
