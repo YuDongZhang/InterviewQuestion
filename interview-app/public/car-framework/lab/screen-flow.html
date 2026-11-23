@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多屏画布：窗口在屏间怎么动</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  :root {
+    --bg:#f4f7fb; --ink:#182131; --muted:#647286; --line:#dbe3ee;
+    --amber:#b45309; --teal:#0f766e; --red:#c2410c; --shadow:0 10px 24px rgba(15,23,42,.07);
+  }
+  body { background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; min-height:100vh; }
+  .top { display:flex; align-items:center; gap:14px; padding:12px 18px; border-bottom:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:30; }
+  .top h1 { font-size:15px; } .top .meta { font-size:11.5px; color:var(--muted); } .top .spacer { flex:1; }
+  .page { padding:14px 16px 18px; }
+  .head { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; }
+  .head .t { font-size:15px; font-weight:800; line-height:1.35; }
+  .head .s { font-size:11.5px; color:var(--muted); line-height:1.55; margin-top:3px; }
+  .head .badge { margin-left:auto; flex:0 0 auto; font-size:10px; color:#92400e; background:#fff6e6; border:1px solid #f0d49a; border-radius:999px; padding:2px 8px; }
+  .shell { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:10px; }
+
+  .stage { position:relative; width:100%; height:590px; background:linear-gradient(145deg,#fbfdff,#eef4fb); border:1px solid #dbe4ef; border-radius:10px; overflow:hidden;
+    display:flex; flex-direction:column; padding:12px 16px 10px; gap:9px; }
+  .displays { position:relative; flex:1 1 auto; min-height:0; display:flex; gap:34px; }
+  .gaplab { flex:0 0 auto; align-self:center; font-size:10.5px; font-weight:800; color:#92400e; background:#fff6e6; border:1px solid #f0d49a; border-radius:999px; padding:2px 9px; white-space:nowrap; z-index:2; }
+
+  .disp { flex:1 1 0; min-width:0; display:flex; flex-direction:column; border-radius:12px; background:#334155; padding:9px 9px 5px; box-shadow:0 6px 16px rgba(15,23,42,.16); }
+  .disp.d0 { border:2px solid #7ea6ee; } .disp.d1 { border:2px solid #e0a665; }
+  .disp-h { display:flex; align-items:center; gap:8px; padding:0 3px 6px; color:#fff; }
+  .disp-h .nm { font-size:13px; font-weight:800; }
+  .disp-h .sb { font-size:10px; color:#cbd5e1; margin-left:auto; text-align:right; }
+  .scr { position:relative; flex:1 1 auto; min-height:0; border-radius:5px; overflow:hidden; background:linear-gradient(160deg,#dfe9fb,#cfdff6); }
+  .scr.b1 { background:linear-gradient(160deg,#fdeedc,#f8ddc2); }
+  .wall { position:absolute; inset:0; }
+  .wall::after { content:''; position:absolute; left:6%; right:6%; bottom:8%; height:14%; border-radius:8px; background:rgba(255,255,255,.5); }
+  .zone { position:absolute; background:repeating-linear-gradient(135deg,rgba(190,24,93,.2) 0 7px,rgba(190,24,93,.06) 7px 14px); border:1.5px dashed #be185d; border-radius:5px; }
+  .zone span { position:absolute; left:4px; top:3px; font-size:9.5px; font-weight:800; color:#9d174d; }
+
+  .chin { flex:0 0 auto; display:flex; align-items:center; gap:4px; padding:6px 2px 3px; min-height:28px; overflow:hidden; }
+  .chin .lb { font-size:9px; color:#a8c0e0; flex:0 0 auto; margin-right:1px; }
+  .ly { font-size:9.5px; line-height:1.25; color:#e2e8f0; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); border-radius:5px; padding:1px 6px; white-space:nowrap; transition:all .25s; overflow:hidden; text-overflow:ellipsis; }
+  .ly.temp { color:#7c2d12; background:#fed7aa; border-color:#fb923c; font-weight:800; }
+  .ly.new { color:#064e3b; background:#99f6e4; border-color:#14b8a6; font-weight:800; }
+  .ly .ar { color:rgba(255,255,255,.55); margin:0 1px; }
+
+  .gaprow { flex:0 0 auto; display:flex; justify-content:center; margin-top:-4px; }
+  .film { flex:0 0 auto; display:none; align-items:center; gap:10px; padding:6px 8px; background:#fff; border:1px solid var(--line); border-radius:9px; }
+  .film.show { display:flex; }
+  .film .ft { font-size:10.5px; font-weight:800; color:#334155; flex:0 0 auto; max-width:34%; line-height:1.35; }
+  .thumbs { display:flex; gap:5px; flex:1 1 auto; justify-content:center; }
+  .th { width:54px; height:34px; border-radius:4px; border:1.5px solid #93b4e6; background:linear-gradient(160deg,#dfe9fb,#cfdff6); position:relative; }
+  .th.bad { background:#0b0f17; border-color:#c2410c; box-shadow:0 0 0 2px rgba(194,65,12,.2); }
+  .th i { position:absolute; left:0; right:0; bottom:-15px; text-align:center; font-style:normal; font-size:8.5px; color:#7b8798; font-family:ui-monospace,Menlo,monospace; }
+  .th.bad i { color:#c2410c; font-weight:800; }
+
+  .hud { flex:0 0 auto; display:flex; flex-wrap:wrap; gap:6px; }
+  .hv { font-size:11px; line-height:1.3; color:#475569; background:#fff; border:1px solid #dbe3ee; border-radius:7px; padding:4px 9px; transition:all .25s; }
+  .hv b { color:#1f2937; margin-right:5px; }
+  .hv.on { color:#7c2d12; background:#fff4e0; border-color:#e7a65a; box-shadow:0 0 0 2px rgba(245,158,11,.14); }
+  .hv.on b { color:#9a3412; }
+
+  /* 舞台覆盖层：黑区、窗口、标注、手指 */
+  .over { position:absolute; inset:0; pointer-events:none; }
+  .over.z1 { z-index:5; } .over.z2 { z-index:8; } .over.z3 { z-index:12; }
+  .blk { position:absolute; background:#070a12; border-radius:4px; box-shadow:inset 0 0 0 2px rgba(194,65,12,.65); }
+  .blk::after { content:attr(data-t); position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:10.5px; font-weight:800; color:#fdba74; white-space:nowrap; }
+
+  .win { position:absolute; border-radius:8px; background:#fff; border:1.4px solid #8fb0e8; box-shadow:0 6px 14px rgba(30,64,175,.2); overflow:hidden;
+    transition:left .8s cubic-bezier(.4,.1,.2,1), top .8s cubic-bezier(.4,.1,.2,1), width .8s, height .8s, opacity .3s; }
+  .win.app { border-color:#5b8def; box-shadow:0 8px 18px rgba(37,99,235,.32); }
+  .win .wt { display:flex; align-items:center; gap:4px; height:20px; padding:0 7px; background:#eaf1fe; border-bottom:1px solid #c9d9f6; font-size:10.5px; font-weight:800; color:#1e3a8a; white-space:nowrap; overflow:hidden; }
+  .win.app .wt { background:#2563eb; color:#fff; border-bottom-color:#1d4ed8; }
+  .win .wt i { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.75); flex:0 0 auto; }
+  .win:not(.app) .wt i { background:#93b4e6; }
+  .win .wb { padding:8px 8px 6px; }
+  .win .wb b { display:block; height:8px; border-radius:4px; background:#dbe7fa; margin-bottom:6px; }
+  .win .wb b:nth-child(2) { width:70%; } .win .wb b:nth-child(3) { width:46%; margin-bottom:0; }
+  .win.app .wb b { background:#c7d8f9; }
+  .win .ws { position:absolute; left:7px; bottom:5px; font-size:9.5px; color:#64748b; font-weight:700; }
+  .win.temp { outline:2.5px dashed #d97706; outline-offset:5px; }
+  .win.temp::after { content:'临时父图层'; position:absolute; right:-2px; top:-19px; font-size:9.5px; font-weight:800; color:#fff; background:#d97706; border-radius:5px 5px 0 0; padding:1px 7px; }
+  .win.ghost { background:rgba(255,255,255,.25); border:2px dashed #0f766e; box-shadow:none; }
+  .win.ghost .wt { background:rgba(153,246,228,.6); color:#115e59; border-bottom-color:#5eead4; }
+  .win.ghost .wb b { background:rgba(13,148,136,.22); }
+  .win.ghost .ws, .win.ghost .wb { display:none; }
+  .win.ph { background:#ecfdf5; border:2px dashed #10b981; box-shadow:none; }
+  .win.ph .wt { background:#a7f3d0; color:#065f46; border-bottom-color:#6ee7b7; }
+  .win.ph .wb b { background:#bbf7d0; }
+  .win.flicker { animation:fl .5s steps(2,end) infinite; }
+  @keyframes fl { 50% { opacity:.12; } }
+
+  .bub { position:absolute; transform:translate(-50%,-100%); font-size:10.5px; font-weight:800; line-height:1.3; color:#7c2d12; background:#fff; border:1.4px solid #d97706; border-radius:8px; padding:4px 9px; white-space:nowrap; box-shadow:0 3px 8px rgba(15,23,42,.14); transition:opacity .25s; z-index:13; }
+  .bub::after { content:''; position:absolute; left:50%; bottom:-7px; margin-left:-5px; border:5px solid transparent; border-top-color:#d97706; border-bottom:0; }
+  .bub.teal { color:#065f46; border-color:#0f766e; } .bub.teal::after { border-top-color:#0f766e; }
+  .bub.plum { color:#9d174d; border-color:#be185d; } .bub.plum::after { border-top-color:#be185d; }
+  .bub.below { transform:translate(-50%,10px); } .bub.below::after { bottom:auto; top:-7px; border-top:0; border-bottom:5px solid #d97706; }
+  .bub.teal.below::after { border-bottom-color:#0f766e; }
+
+  svg.ov { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:11; overflow:visible; }
+  .mk-edge { stroke:#d97706; stroke-width:2.6; stroke-dasharray:7 5; }
+  .mk-rect { fill:rgba(15,118,110,.1); stroke:#0f766e; stroke-width:2; stroke-dasharray:6 4; }
+  .mk-arrow { fill:none; stroke:#0f766e; stroke-width:2.6; }
+  .trail { fill:none; stroke:#2563eb; stroke-width:2.4; stroke-dasharray:2 7; stroke-linecap:round; opacity:.75; }
+  .finger { width:18px; height:18px; border-radius:50%; background:rgba(217,119,6,.92); border:2.5px solid #fff; box-shadow:0 2px 7px rgba(180,83,9,.5); position:absolute; transform:translate(-50%,-50%); z-index:14; transition:opacity .25s; }
+  .finger::after { content:''; position:absolute; inset:-9px; border-radius:50%; border:2px solid rgba(217,119,6,.55); animation:rip 1.3s ease-out infinite; }
+  @keyframes rip { from { transform:scale(.5); opacity:1; } to { transform:scale(1.5); opacity:0; } }
+
+  .legend { display:flex; flex-wrap:wrap; gap:5px; margin:9px 0 0; }
+  .lg { font-size:10px; line-height:1.3; color:#5b6779; background:#f5f8fc; border:1px solid #dbe3ee; border-radius:999px; padding:2px 9px; display:inline-flex; align-items:center; gap:5px; }
+  .sw { width:12px; height:9px; border-radius:2px; display:inline-block; }
+  .detail { display:flex; gap:7px; align-items:flex-start; margin-top:8px; padding-top:7px; border-top:1px dashed #dbe3ee; }
+  .stepno { flex:0 0 auto; font-family:ui-monospace,Menlo,monospace; font-size:9.5px; color:#0f6fa8; background:#fff; border:1px solid #bcd5ef; border-radius:5px; padding:1px 6px; }
+  .dt { font-size:11.5px; line-height:1.6; color:#374151; min-height:36px; }
+  .dt b { color:#111827; }
+  .rail { display:flex; gap:4px; margin-top:7px; flex-wrap:wrap; }
+  .rbtn { min-width:24px; height:21px; padding:0 6px; border-radius:5px; border:1px solid #d7dee9; background:#fff; color:#6b7280; font:700 10px ui-monospace,Menlo,monospace; cursor:pointer; }
+  .rbtn:hover { background:#f3f6fa; }
+  .rbtn.on { background:#fff2d8; border-color:#d97706; color:#92400e; }
+  .ctl { display:flex; align-items:center; gap:6px; margin-top:7px; flex-wrap:wrap; }
+  .btn { font-size:11px; padding:5px 10px; border-radius:6px; background:#fff; color:#374151; border:1px solid #d7dee9; cursor:pointer; user-select:none; }
+  .btn:hover { background:#f3f6fa; }
+  .btn.primary { background:#e8f0fe; border-color:#a9c4f5; color:#1d4ed8; }
+  .bar { flex:1 1 100px; height:4px; min-width:70px; background:#e8edf5; border-radius:999px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#2563eb,#7c3aed); transition:width .25s; }
+  .pos { font-size:9.5px; color:#7b8798; font-family:ui-monospace,Menlo,monospace; }
+
+  body.embed .top { display:none; }
+  body.embed .page { padding:7px 8px 8px; }
+  body.embed .head { margin-bottom:6px; }
+  body.embed .head .t { font-size:13.5px; }
+  body.embed .head .s { font-size:10.5px; margin-top:1px; line-height:1.45; }
+  body.embed .shell { padding:6px; border-radius:10px; }
+  body.embed .stage { height:520px; padding:10px 14px 9px; gap:8px; }
+  body.embed .displays { gap:30px; }
+  body.embed .disp { padding:7px 7px 4px; }
+  body.embed .disp-h { padding-bottom:5px; } body.embed .disp-h .nm { font-size:12.5px; } body.embed .disp-h .sb { font-size:9.5px; }
+  body.embed .legend { margin-top:5px; }
+  body.embed .detail { margin-top:5px; padding-top:5px; }
+  body.embed .dt { font-size:11px; line-height:1.5; min-height:30px; }
+  body.embed .ctl { margin-top:5px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>多屏画布：窗口在屏间怎么动</h1>
+  <span class="meta">中控屏 · 副驾屏 · 图层栈 · 跟手拖动</span>
+  <span class="spacer"></span>
+</div>
+
+<div class="page">
+  <div class="head">
+    <div>
+      <div class="t" id="title">多屏互动</div>
+      <div class="s" id="sub">两块屏摆在一起，窗口真实地在屏间移动；点一步只看这一步。</div>
+    </div>
+    <span class="badge" id="badge">自动播放</span>
+  </div>
+
+  <div class="shell">
+    <div class="stage" id="stage">
+      <div class="displays" id="displays"></div>
+      <div class="gaprow"><span class="gaplab" id="gaplab">⇄ 两屏边界</span></div>
+      <div class="film" id="film"></div>
+      <div class="hud" id="hud"></div>
+      <div class="over z1" id="blacks"></div>
+      <div class="over z2" id="wins"></div>
+      <svg class="ov" id="svg"></svg>
+      <div class="over z3" id="marks"></div>
+    </div>
+
+    <div class="legend" id="legend"></div>
+    <div class="detail">
+      <span class="stepno" id="stepno">第 1 步</span>
+      <div class="dt" id="detail"></div>
+    </div>
+    <div class="rail" id="rail"></div>
+    <div class="ctl">
+      <div class="btn" id="prev">← 上一步</div>
+      <div class="btn primary" id="play">❚❚ 暂停</div>
+      <div class="btn" id="next">下一步 →</div>
+      <div class="btn" id="replay">↺ 重放</div>
+      <div class="bar"><i id="fill"></i></div>
+      <span class="pos" id="pos">1 / 1</span>
+    </div>
+  </div>
+</div>
+
+<script src="screen-scenes.js"></script>
+<script>
+(function () {
+  var S = window.SCREEN_SCENES || {};
+  var q = new URLSearchParams(location.search);
+  var scene = S[q.get('id')] || Object.values(S)[0];
+  if (!scene) return;
+  if (q.get('embed') !== null) document.body.classList.add('embed');
+
+  var step = 0, playing = true, last = null, elapsed = 0, DUR = 6;
+  var stage = document.getElementById('stage');
+  var displaysEl = document.getElementById('displays');
+  var winsEl = document.getElementById('wins'), blacksEl = document.getElementById('blacks'), marksEl = document.getElementById('marks');
+  var svg = document.getElementById('svg'), filmEl = document.getElementById('film'), hudEl = document.getElementById('hud');
+  var el = {
+    title:document.getElementById('title'), sub:document.getElementById('sub'), badge:document.getElementById('badge'),
+    legend:document.getElementById('legend'), detail:document.getElementById('detail'), stepno:document.getElementById('stepno'),
+    rail:document.getElementById('rail'), fill:document.getElementById('fill'), pos:document.getElementById('pos'), play:document.getElementById('play')
+  };
+  var railBtns = [], winEls = {}, R = {}, prevHud = {};
+  var SCR = {};   // 每块屏的「显示区」rect（相对 stage）
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function st() { return scene.steps[step] || scene.steps[0]; }
+
+  function build() {
+    el.title.textContent = scene.title || '多屏互动';
+    el.sub.textContent = scene.sub || '';
+    el.badge.textContent = scene.badge || (scene.steps.length + ' 步 · 可暂停');
+    el.legend.innerHTML = (scene.legend || []).map(function (l) {
+      return '<span class="lg"><span class="sw" style="background:' + l[1] + '"></span>' + esc(l[0]) + '</span>';
+    }).join('');
+
+    (scene.displays || []).forEach(function (d, i) {
+      var w = document.createElement('div');
+      w.className = 'disp d' + (i % 2); w.setAttribute('data-d', d.key);
+      var zones = (scene.zones || []).filter(function (z) { return z.d === d.key; }).map(function (z) {
+        return '<div class="zone" style="left:' + z.x + '%;top:' + z.y + '%;width:' + z.w + '%;height:' + z.h + '%"><span>' + esc(z.t || '禁区') + '</span></div>';
+      }).join('');
+      w.innerHTML = '<div class="disp-h"><span class="nm">' + esc(d.name) + '</span><span class="sb">' + esc(d.sub || '') + '</span></div>' +
+        '<div class="scr' + (i % 2 ? ' b1' : '') + '"><div class="wall"></div>' + zones + '</div>' +
+        '<div class="chin"><span class="lb">SF 图层 ↑</span><span class="lys"></span></div>';
+      displaysEl.appendChild(w);
+    });
+    document.getElementById('gaplab').textContent = scene.gapLabel || '⇄ 两屏边界';
+
+    // 窗口：初态 + 每一步出现的都先建好，按步显示
+    var keys = {};
+    (scene.windows || []).forEach(function (w) { keys[w.k] = true; });
+    scene.steps.forEach(function (s) { Object.keys(s.win || {}).forEach(function (k) { keys[k] = true; }); });
+    Object.keys(keys).forEach(function (k) {
+      var d = document.createElement('div');
+      d.setAttribute('data-k', k); d.style.display = 'none';
+      winsEl.appendChild(d); winEls[k] = d;
+    });
+
+    svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"></path></marker></defs>';
+
+    railBtns = []; el.rail.innerHTML = '';
+    scene.steps.forEach(function (s, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'rbtn'; b.textContent = i + 1; b.title = s.label || '';
+      b.onclick = function () { go(i); };
+      el.rail.appendChild(b); railBtns.push(b);
+    });
+  }
+
+  // 窗口状态 = 初态叠加本步覆盖；值为 null 表示本步隐藏
+  function merged() {
+    var m = {};
+    (scene.windows || []).forEach(function (w) { m[w.k] = Object.assign({}, w); });
+    var o = st().win || {};
+    Object.keys(o).forEach(function (k) {
+      if (o[k] === null) delete m[k]; else m[k] = Object.assign({}, m[k] || { k:k }, o[k]);
+    });
+    return m;
+  }
+
+  function measure() {
+    R = {}; SCR = {};
+    var sr = stage.getBoundingClientRect();
+    displaysEl.querySelectorAll('.disp').forEach(function (d) {
+      var r = d.querySelector('.scr').getBoundingClientRect();
+      R[d.getAttribute('data-d')] = { l:r.left - sr.left, t:r.top - sr.top, w:r.width, h:r.height };
+    });
+  }
+  function px(d, x, y) { var r = R[d] || R[Object.keys(R)[0]]; return [r.l + r.w * x / 100, r.t + r.h * y / 100]; }
+
+  function paintWin(k, w) {
+    var n = winEls[k]; if (!n) return;
+    if (!w) { n.style.display = 'none'; return; }
+    var r = R[w.disp]; if (!r) { n.style.display = 'none'; return; }
+    n.style.display = 'block';
+    n.className = 'win ' + (w.ghost ? 'ghost' : w.ph ? 'ph' : w.main ? 'app' : '') + (w.temp ? ' temp' : '') + (w.flicker ? ' flicker' : '');
+    if (!n.dataset.built) {
+      n.innerHTML = '<div class="wt"><i></i><span class="wn"></span></div><div class="wb"><b></b><b></b><b></b></div><span class="ws"></span>';
+      n.dataset.built = '1';
+    }
+    n.querySelector('.wn').textContent = w.name;
+    n.querySelector('.ws').textContent = w.tag || '';
+    n.style.left = (r.l + r.w * w.x / 100) + 'px';
+    n.style.top = (r.t + r.h * w.y / 100) + 'px';
+    n.style.width = (r.w * w.w / 100) + 'px';
+    n.style.height = (r.h * w.h / 100) + 'px';
+    n.style.zIndex = w.under ? 6 : 9;
+    n.style.opacity = w.op == null ? 1 : w.op;
+  }
+
+  function bubble(x, y, t, cls) {
+    var b = document.createElement('div');
+    b.className = 'bub ' + (cls || ''); b.textContent = t;
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+    marksEl.appendChild(b); return b;
+  }
+  function line(a, b, cls, arrow) {
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', 'M' + a[0] + ',' + a[1] + ' L' + b[0] + ',' + b[1]);
+    p.setAttribute('class', cls); if (arrow) p.setAttribute('marker-end', 'url(#ah)');
+    svg.appendChild(p); return p;
+  }
+
+  function render() {
+    var s = st(); measure();
+    var m = merged();
+    Object.keys(winEls).forEach(function (k) { paintWin(k, m[k]); });
+
+    // 图层栈
+    var lay = s.layers || scene.layers || {};
+    displaysEl.querySelectorAll('.disp').forEach(function (d) {
+      var arr = lay[d.getAttribute('data-d')] || [], h = '';
+      arr.forEach(function (x, i) {
+        var temp = x.charAt(0) === '*', nw = x.charAt(0) === '+';
+        if (temp || nw) x = x.slice(1);
+        h += (i ? '<span class="ar">·</span>' : '') + '<span class="ly' + (temp ? ' temp' : nw ? ' new' : '') + '">' + esc(x) + '</span>';
+      });
+      d.querySelector('.lys').innerHTML = h;
+    });
+
+    // 黑区
+    blacksEl.innerHTML = '';
+    (s.black || []).forEach(function (b) {
+      var r = R[b.d], d = document.createElement('div');
+      d.className = 'blk'; d.dataset.t = b.t || '';
+      d.style.cssText = 'left:' + (r.l + r.w * b.x / 100) + 'px;top:' + (r.t + r.h * b.y / 100) + 'px;width:' + (r.w * b.w / 100) + 'px;height:' + (r.h * b.h / 100) + 'px;';
+      blacksEl.appendChild(d);
+    });
+
+    // 标注与手指轨迹
+    svg.querySelectorAll('.mk-edge,.mk-rect,.mk-arrow,.trail').forEach(function (n) { n.remove(); });
+    marksEl.innerHTML = '';
+    var W = stage.clientWidth, H = stage.clientHeight;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    (s.marks || []).forEach(function (k) {
+      if (k.type === 'edge') {
+        var r = R[k.d], a, b;
+        if (k.side === 'right') { a = [r.l + r.w, r.t]; b = [r.l + r.w, r.t + r.h]; }
+        else if (k.side === 'left') { a = [r.l, r.t]; b = [r.l, r.t + r.h]; }
+        else { a = [r.l, r.t + r.h]; b = [r.l + r.w, r.t + r.h]; }
+        line(a, b, 'mk-edge');
+        if (k.t) bubble((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6, k.t);
+      } else if (k.type === 'rect') {
+        var p1 = px(k.d, k.x, k.y), p2 = px(k.d, k.x + k.w, k.y + k.h);
+        var rc = document.createElementNS(NS, 'rect');
+        rc.setAttribute('x', p1[0]); rc.setAttribute('y', p1[1]);
+        rc.setAttribute('width', p2[0] - p1[0]); rc.setAttribute('height', p2[1] - p1[1]);
+        rc.setAttribute('class', 'mk-rect'); svg.appendChild(rc);
+        if (k.t) bubble((p1[0] + p2[0]) / 2, p1[1] - 6, k.t, 'teal');
+      } else if (k.type === 'point') {
+        var p = px(k.d, k.x, k.y);
+        if (k.t) bubble(p[0], p[1] - 13, k.t, k.cls || '');
+      } else if (k.type === 'arrow') {
+        line(px(k.from[0], k.from[1], k.from[2]), px(k.to[0], k.to[1], k.to[2]), 'mk-arrow', true);
+        if (k.t) { var q1 = px(k.to[0], k.to[1], k.to[2]); bubble(q1[0], q1[1] - 12, k.t, 'teal'); }
+      } else if (k.type === 'gap') {
+        var ks = Object.keys(R), r0 = R[ks[0]], r1 = R[ks[ks.length - 1]];
+        bubble((r0.l + r0.w + r1.l) / 2, r0.t + r0.h * (k.y == null ? 50 : k.y) / 100 - 10, k.t, k.cls || '');
+      }
+    });
+    var fg = document.querySelector('.finger'); if (fg) fg.remove();
+    if (s.finger || s.path) {
+      var pts = (s.path || [s.finger]).map(function (p) { return px(p[0], p[1], p[2]); });
+      if (pts.length > 1) line(pts[0], pts[pts.length - 1], 'trail');
+      fg = document.createElement('div'); fg.className = 'finger'; stage.appendChild(fg);
+      fg.dataset.f = ''; stage._pts = pts;
+    } else stage._pts = null;
+
+    // 逐帧录屏
+    filmEl.className = 'film' + (s.film ? ' show' : '');
+    if (s.film) {
+      filmEl.innerHTML = '<div class="ft">' + esc(s.filmTitle || '') + '</div><div class="thumbs">' + s.film.map(function (b, i) {
+        return '<div class="th' + (b ? ' bad' : '') + '"><i>' + (i + 1) + (b ? ' 黑帧' : '') + '</i></div>';
+      }).join('') + '</div>';
+    }
+
+    // 状态读数：值变了的才高亮
+    var hud = s.hud || [], h = '';
+    hud.forEach(function (p) {
+      var on = prevHud[p[0]] !== undefined && prevHud[p[0]] !== p[1];
+      h += '<span class="hv' + (on ? ' on' : '') + '"><b>' + esc(p[0]) + '</b>' + esc(p[1]) + '</span>';
+    });
+    hudEl.innerHTML = h; prevHud = {}; hud.forEach(function (p) { prevHud[p[0]] = p[1]; });
+
+    el.detail.innerHTML = s.detail || '';
+    el.stepno.textContent = '第 ' + (step + 1) + ' / ' + scene.steps.length + ' 步' + (s.label ? ' · ' + s.label : '');
+    el.pos.textContent = (step + 1) + ' / ' + scene.steps.length;
+    el.fill.style.width = ((step + 1) / scene.steps.length * 100) + '%';
+    railBtns.forEach(function (b, i) { b.classList.toggle('on', i === step); });
+    elapsed = 0;
+  }
+
+  // 手指沿本步轨迹走一遍后停在终点，窗口用 CSS 过渡跟着滑过去
+  function tick() {
+    var pts = stage._pts, fg = document.querySelector('.finger');
+    if (pts && pts.length) {
+      var a, b, t;
+      if (pts.length === 1) { a = b = pts[0]; t = 0; }
+      else {
+        var p = Math.min(1, elapsed / 3.2), f = p * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f));
+        t = f - i; a = pts[i]; b = pts[i + 1];
+        fg.style.opacity = p >= 1 ? .55 : 1;
+      }
+      fg.style.left = (a[0] + (b[0] - a[0]) * t) + 'px'; fg.style.top = (a[1] + (b[1] - a[1]) * t) + 'px';
+    }
+  }
+  function loop(ts) {
+    if (last === null) last = ts;
+    var dt = Math.min(.05, (ts - last) / 1000); last = ts;
+    if (playing) { elapsed += dt; tick(); if (elapsed >= DUR) { step = (step + 1) % scene.steps.length; prevHud = {}; render(); } }
+    requestAnimationFrame(loop);
+  }
+  function go(n) { step = (n + scene.steps.length) % scene.steps.length; prevHud = {}; render(); }
+
+  el.play.onclick = function () { playing = !playing; this.textContent = playing ? '❚❚ 暂停' : '▶ 播放'; this.classList.toggle('primary', !playing); last = null; };
+  document.getElementById('prev').onclick = function () { go(step - 1); };
+  document.getElementById('next').onclick = function () { go(step + 1); };
+  document.getElementById('replay').onclick = function () {
+    playing = true; el.play.textContent = '❚❚ 暂停'; el.play.classList.add('primary'); last = null; go(0);
+  };
+  window.addEventListener('resize', render);
+
+  build(); render(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,258 @@
+// 第七章「车载多屏互动实战」：画成两块物理屏 + 屏间真实移动的窗口 + 每屏 SF 图层栈 + 状态读数
+// 坐标一律是「所在屏的百分比」（x 可超过 100，表示骑在两屏边界上）
+// 每步字段：win（窗口覆盖，null=隐藏）/ layers（各屏图层栈， 上层在前；* = 临时图层，+ = 新图层）
+//          black（黑区）/ marks（标注）/ finger 或 path（手指）/ film（逐帧录屏 1=黑帧）/ hud（状态读数）/ detail
+window.SCREEN_SCENES = {
+
+  's7-01': {
+    title: '一次跨屏拖动：触摸 → 临时图层 → Task 搬移 → 落地',
+    sub: '手指把导航窗口从中控屏拖到副驾屏：六步里画面始终看得见，Activity 全程不重建。',
+    gapLabel: '⇄ 两屏边界',
+    legend: [['被搬运的窗口', '#2563eb'], ['临时父图层', '#d97706'], ['手指轨迹', '#2563eb'], ['屏边界', '#d97706']],
+    displays: [{ key:'a', name:'中控屏', sub:'屏 A' }, { key:'b', name:'副驾屏', sub:'屏 B' }],
+    windows: [
+      { k:'task', main:true, name:'导航 Task', tag:'被搬运的窗口', disp:'a', x:8, y:16, w:46, h:60 },
+      { k:'dock', name:'桌面卡片', disp:'a', x:60, y:16, w:32, h:40 },
+      { k:'media', name:'视频', disp:'b', x:56, y:18, w:40, h:56 }
+    ],
+    layers: { a:['桌面卡片','导航 Task','壁纸'], b:['视频','壁纸'] },
+    steps: [
+      { label:'手指按下，记录起点',
+        finger:['a',31,46], marks:[{ type:'point', d:'a', x:31, y:46, t:'DOWN：记下 (x0, y0) 和屏 id = A', cls:'plum' }],
+        hud:[['模式','按下'],['起点','(x0, y0) 已记录'],['所属屏','屏 A']],
+        detail:'在 onTouch 的 <b>ACTION_DOWN</b> 里记下原始坐标和当前所属的<b>屏幕 id</b>。这个 id 决定后面算越界时用哪块屏的边界。' },
+      { label:'超过 touchSlop，进入拖动',
+        path:[['a',31,46],['a',44,51]], win:{ task:{ x:11, y:18 } },
+        marks:[{ type:'gap', y:52, t:'位移 ≥ touchSlop 才算拖动' }],
+        hud:[['模式','拖动态'],['起点','(x0, y0) 已记录'],['所属屏','屏 A']],
+        detail:'手指位移超过 <b>touchSlop</b> 才切成拖动，否则松手就是点击。这一步不做，轻微的滑动就会被当成拖动。' },
+      { label:'判断是否越界',
+        path:[['a',31,46],['a',84,50]], win:{ task:{ x:48, y:18 } },
+        marks:[{ type:'edge', d:'a', side:'right', t:'屏边界' }, { type:'gap', y:92, t:'横向甩出去才搬' }],
+        hud:[['模式','拖动态'],['越界','正在判定']],
+        detail:'用当前坐标和<b>屏幕边界</b>比较。越界不一定马上搬，还要看方向和速度——横向甩出去才搬，慢慢挪到边缘只是滑动。' },
+      { label:'临时图层接住画面',
+        path:[['a',62,50],['a',96,52]], win:{ task:{ x:76, y:14, temp:true } },
+        layers:{ a:['*临时父图层','桌面卡片','壁纸'], b:['视频','壁纸'] },
+        hud:[['模式','拖动 · 已越界'],['临时图层','已创建'],['Task 画面','挂在临时父图层下']],
+        detail:'建一个<b>临时父图层</b>当「手」，把要搬的 Task 画面挂在它下面。容器先挂在<b>起始屏</b>的根节点下——这一步让用户在搬运过程中始终看得见内容。' },
+      { label:'reparent Task 到目标屏',
+        path:[['a',96,52],['b',44,50]], win:{ task:{ disp:'b', x:4, y:14, temp:true } },
+        layers:{ a:['桌面卡片','壁纸'], b:['*临时父图层','视频','壁纸'] },
+        marks:[{ type:'arrow', from:['a',100,50], to:['b',40,50], t:'Task 挂到屏 B 的图层树下' }],
+        hud:[['Task 父节点','屏 B 图层树'],['临时图层','仍托着画面'],['Activity','不重建 · 应用无感知']],
+        detail:'手指越过边界后容器 reparent 到目标屏根节点（否则被原屏裁剪），Task 随之挂到<b>目标屏的层级树</b>下。应用无感知，Activity 没有重建，只是换了父容器和显示区域。' },
+      { label:'落地并清理临时图层',
+        win:{ task:{ temp:false } },
+        layers:{ a:['桌面卡片','壁纸'], b:['导航 Task','视频','壁纸'] },
+        hud:[['Task 父节点','屏 B 真实父节点'],['临时图层','已销毁'],['Activity','不重建 · 应用无感知']],
+        detail:'手指抬起后 Task 吸附到目标位置，然后销毁临时图层。清理顺序必须<b>在 reparent 之后</b>，否则中间会露出空白。' }
+    ]
+  },
+
+  's7-02': {
+    title: '拖动的图层：SurfaceFlinger 里谁托住画面',
+    sub: '临时父图层就是那只「手」：五个动作——建、每帧挪、跨界换父、挂回、销毁。',
+    legend: [['被搬的图层', '#2563eb'], ['临时父图层（容器）', '#d97706'], ['手指轨迹', '#2563eb']],
+    displays: [{ key:'a', name:'中控屏', sub:'屏 A' }, { key:'b', name:'副驾屏', sub:'屏 B' }],
+    windows: [
+      { k:'task', main:true, name:'导航 Task', tag:'', disp:'a', x:8, y:16, w:46, h:60 },
+      { k:'dock', name:'桌面卡片', disp:'a', x:60, y:16, w:32, h:40 },
+      { k:'media', name:'视频', disp:'b', x:56, y:18, w:40, h:56 }
+    ],
+    layers: { a:['桌面卡片','导航 Task','壁纸'], b:['视频','壁纸'] },
+    steps: [
+      { label:'拿到要搬的图层句柄',
+        marks:[{ type:'rect', d:'a', x:8, y:16, w:46, h:60, t:'SurfaceControl 句柄' }],
+        hud:[['操作对象','导航 Task 的 SurfaceControl']],
+        detail:'通过 WindowManager 或 SurfaceControl 的接口拿到目标 Task 对应图层的 <b>SurfaceControl</b>，后续所有操作都基于它。' },
+      { label:'创建临时父图层',
+        win:{ task:{ temp:true } },
+        layers:{ a:['*临时父图层','导航 Task','桌面卡片','壁纸'], b:['视频','壁纸'] },
+        hud:[['临时父图层','已创建 · 在起始屏根节点下'],['导航 Task','reparent 到它下面']],
+        detail:'建一个空图层作为<b>容器</b>，把要搬的图层 reparent 到它下面。这个容器就是「手」。' },
+      { label:'每帧更新容器位置',
+        path:[['a',31,46],['a',52,49]], win:{ task:{ x:28, y:18, temp:true } },
+        hud:[['位置提交','Transaction · 一帧一次'],['应用侧','不用感知 · 不重绘']],
+        detail:'手指移动时算出新的显示位置，用一个 <b>Transaction</b> 设到容器上并提交。应用侧完全不用感知，也不需要重绘。' },
+      { label:'跨过边界，切换父节点',
+        path:[['a',52,49],['a',98,52]], win:{ task:{ x:78, y:16, temp:true } },
+        layers:{ a:['桌面卡片','壁纸'], b:['*临时父图层','视频','壁纸'] },
+        marks:[{ type:'edge', d:'a', side:'right', t:'越过边界' }],
+        hud:[['容器父节点','屏 B 根节点'],['位置提交','Transaction · 一帧一次']],
+        detail:'手指越过两块屏之间的边界时，把<b>容器</b> reparent 到目标屏的根节点。不切换就会被原屏裁剪。' },
+      { label:'落地，挂回真实位置',
+        win:{ task:{ disp:'b', x:4, y:14, temp:false } },
+        layers:{ a:['桌面卡片','壁纸'], b:['导航 Task','视频','壁纸'] },
+        hud:[['图层父节点','真实父节点（WMS 管理）'],['临时容器','待销毁']],
+        detail:'Task 完成搬运后，把图层 reparent 回它<b>真实的父节点</b>，位置交还给 WindowManager 管理。' },
+      { label:'销毁临时容器',
+        layers:{ a:['桌面卡片','壁纸'], b:['导航 Task','视频','壁纸'] },
+        hud:[['图层父节点','真实父节点（WMS 管理）'],['临时容器','已 release']],
+        detail:'release 临时图层，让图层数回到正常水平。这一步要放在<b>所有挂回操作之后</b>。' }
+    ]
+  },
+
+  's7-03': {
+    title: '跟手移动：坐标统一、按屏缩放、跨屏补偏移',
+    sub: '两块屏分辨率不同：坐标系先统一，位移按比例换算，跨屏的 reparent 与偏移在同一个 Transaction 里。',
+    legend: [['被搬运的窗口', '#2563eb'], ['预存 / 换算后的位置', '#0f766e'], ['手指轨迹', '#2563eb'], ['屏边界', '#d97706']],
+    displays: [{ key:'a', name:'中控屏', sub:'屏 A' }, { key:'b', name:'副驾屏', sub:'屏 B · 分辨率不同' }],
+    windows: [
+      { k:'task', main:true, name:'导航 Task', tag:'', disp:'a', x:8, y:16, w:46, h:60 },
+      { k:'media', name:'视频', disp:'b', x:56, y:18, w:40, h:56 }
+    ],
+    layers: { a:['导航 Task','壁纸'], b:['视频','壁纸'] },
+    steps: [
+      { label:'统一入口坐标',
+        marks:[{ type:'rect', d:'a', x:0, y:0, w:100, h:100, t:'屏幕像素坐标系' }, { type:'point', d:'a', x:2, y:5, t:'原点 (0, 0)', cls:'plum below' }],
+        hud:[['坐标系','屏幕像素坐标']],
+        detail:'把触摸事件统一换算到<b>屏幕像素坐标</b>，后面所有计算都基于这个坐标系，避免中途反复换算。' },
+      { label:'记录起点与所属屏',
+        finger:['a',31,46], marks:[{ type:'point', d:'a', x:31, y:46, t:'DOWN：起点 (x0, y0) + 屏 id', cls:'plum' }],
+        hud:[['坐标系','屏幕像素坐标'],['起点','(x0, y0) + 屏 A']],
+        detail:'DOWN 时记下<b>起点和屏 id</b>，这是后面所有差值计算的基准，缺一个就会算错。' },
+      { label:'算位移，按目标屏缩放',
+        path:[['a',31,46],['a',60,49]], win:{ task:{ x:36, y:18 }, ghost:{ ghost:true, name:'屏 B 上的尺寸', tag:'', disp:'b', x:8, y:20, w:38, h:50 } },
+        hud:[['起点','(x0, y0) + 屏 A'],['位移换算','按目标屏比例缩放']],
+        detail:'两块屏分辨率不同时，位移要<b>按比例换算</b>，否则跨屏那一瞬间画面会跳一下。' },
+      { label:'每帧提交位置',
+        path:[['a',60,49],['a',94,52]], win:{ task:{ x:52, y:18 }, ghost:null },
+        hud:[['位移换算','按目标屏比例缩放'],['提交','MOVE 即 Transaction + commit']],
+        detail:'收到 MOVE 立刻用一个 Transaction 设位置并提交，<b>不缓存、不延迟、不套动画</b>。' },
+      { label:'跨屏时补偏移',
+        path:[['a',94,52],['b',30,50]], win:{ task:{ disp:'b', x:4, y:16, w:38, h:50 } },
+        marks:[{ type:'edge', d:'a', side:'right', t:'reparent 的同一帧' }],
+        hud:[['提交','MOVE 即 Transaction + commit'],['偏移','加目标屏原点偏移']],
+        detail:'reparent 到目标屏的<b>同一个 Transaction</b> 里加上目标屏原点偏移，两步必须原子完成。' },
+      { label:'松手用预存的目标位置',
+        win:{ task:{ x:14, y:24 }, ghost:{ ghost:true, name:'预存终点', tag:'', disp:'b', x:4, y:14, w:38, h:50 } },
+        hud:[['偏移','加目标屏原点偏移'],['吸附终点','动画开始前算好的值']],
+        detail:'吸附动画的终点用<b>动画开始前算好的值</b>，不要用运行时的当前值，否则会偏。' }
+    ]
+  },
+
+  's7-04': {
+    title: '拖到一半背景黑屏：不是没画，是没人打底',
+    sub: '按顺序查四件事：整屏黑还是局部黑 → 图层树有没有底图层 → surface 是否重建 → 销毁与就绪的时序。',
+    legend: [['被搬运的窗口', '#2563eb'], ['黑区：没有底图层 / 没有 buffer', '#070a12'], ['占位窗口（兜底）', '#10b981']],
+    displays: [{ key:'a', name:'中控屏', sub:'屏 A' }, { key:'b', name:'副驾屏', sub:'屏 B' }],
+    windows: [
+      { k:'task', main:true, name:'导航 Task', tag:'', disp:'a', x:8, y:16, w:46, h:60 },
+      { k:'dock', name:'桌面卡片', disp:'a', x:60, y:16, w:32, h:40 },
+      { k:'media', name:'视频', disp:'b', x:56, y:18, w:40, h:56 }
+    ],
+    layers: { a:['桌面卡片','导航 Task'], b:['视频','壁纸'] },
+    steps: [
+      { label:'整屏黑，还是局部黑',
+        black:[{ d:'a', x:0, y:0, w:100, h:100, t:'整屏黑' }],
+        hud:[['现象','整屏黑'],['判断依据','黑的范围，不是 trace']],
+        detail:'整屏黑通常是<b>背景图层整体被移除</b>，局部黑是某个区域空了。判断方式不同，别一上来就抓 trace。' },
+      { label:'抓图层树，看空位有没有底图层',
+        black:[{ d:'a', x:0, y:0, w:100, h:100, t:'空位没有底图层' }],
+        marks:[{ type:'rect', d:'a', x:56, y:58, w:38, h:38, t:'空位：下面没有壁纸 / 桌面' }],
+        hud:[['现象','整屏黑'],['屏 A 图层树','只有卡片和 Task · 缺壁纸'],['根因','没有底图层兜底']],
+        detail:'在目标屏根节点下看被腾出的区域，正常应该有一层<b>壁纸或桌面兜底</b>，没有就是根因。' },
+      { label:'是否发生了 surface 重建',
+        win:{ task:{ disp:'b', x:4, y:14, flicker:true } },
+        layers:{ a:['桌面卡片','壁纸'], b:['导航 Task','视频','壁纸'] },
+        hud:[['屏 A 黑屏','补上壁纸后消失'],['图层名','变了 → 重建过'],['重建期间','有一帧没有 buffer']],
+        detail:'看被搬窗口的<b>图层名</b>有没有变化，名字变了基本就是重建过，重建期间必有一帧无 buffer。' },
+      { label:'对齐销毁与就绪的时序',
+        layers:{ a:['桌面卡片','壁纸'], b:['导航 Task','视频','壁纸'] },
+        hud:[['销毁时机','检测到有 buffer 再销毁'],['图层名','变了 → 重建过']],
+        detail:'临时图层销毁必须<b>晚于新图层第一帧就绪</b>。改成「检测到有 buffer 再销毁」，而不是「操作完就销毁」。' },
+      { label:'仍偶发，才用占位窗口兜底',
+        win:{ task:null, ph:{ ph:true, name:'占位窗口', tag:'真实内容就绪后移除', disp:'b', x:4, y:14, w:46, h:62 } },
+        hud:[['销毁时机','检测到有 buffer 再销毁'],['占位窗口','覆盖空档期 · 兜底手段']],
+        detail:'在目标位置先放一个<b>占位窗口</b>覆盖空档期，等真实内容就绪再移除。这一步是兜底，不是首选。' },
+      { label:'慢放录屏回归验证',
+        win:{ task:{ disp:'b', x:4, y:14, flicker:false }, ph:null },
+        film:[0,0,0,0,0,0,0,0,0,0], filmTitle:'高帧率录屏逐帧看：无黑帧 ✓',
+        hud:[['占位窗口','已移除'],['验证','逐帧无黑帧']],
+        detail:'黑屏只持续两三帧，正常播放看不出来。用<b>高帧率录屏再逐帧看</b>，才算验证通过。' }
+    ]
+  },
+
+  's7-05': {
+    title: 'Animator 驱动动画：结束那一刻状态要对',
+    sub: 'ValueAnimator 只产出进度；结束后把真实状态一次性设好，再解冻、释放。',
+    legend: [['被动画的窗口', '#2563eb'], ['预存终点', '#0f766e'], ['屏边界', '#d97706']],
+    displays: [{ key:'a', name:'中控屏', sub:'屏 A' }, { key:'b', name:'副驾屏', sub:'屏 B' }],
+    windows: [
+      { k:'task', main:true, name:'导航 Task', tag:'', disp:'a', x:8, y:16, w:46, h:60 },
+      { k:'media', name:'视频', disp:'b', x:56, y:18, w:40, h:56 }
+    ],
+    layers: { a:['导航 Task','壁纸'], b:['视频','壁纸'] },
+    steps: [
+      { label:'算好终点，先不动画面',
+        win:{ ghost:{ ghost:true, name:'预存终点', tag:'', disp:'b', x:4, y:14, w:46, h:62 } },
+        hud:[['终点','位置 / 目标屏 / 层级 已算好'],['Animator','未创建']],
+        detail:'动画开始前先把<b>终点位置、目标屏、目标层级</b>全部算好存下来，动画过程中不再改这些值。' },
+      { label:'建 Animator，只产出进度',
+        win:{ ghost:{ ghost:true, name:'预存终点', tag:'', disp:'b', x:4, y:14, w:46, h:62 } },
+        marks:[{ type:'gap', y:50, t:'ValueAnimator：0 → 1' }],
+        hud:[['终点','位置 / 目标屏 / 层级 已算好'],['Animator','运行中 · 进度 0 → 1']],
+        detail:'用 <b>ValueAnimator</b> 产生 0~1，插值器负责手感。不要在里面掺业务逻辑。' },
+      { label:'每帧插值算位置并提交',
+        win:{ task:{ x:78, y:16 }, ghost:{ ghost:true, name:'预存终点', tag:'', disp:'b', x:4, y:14, w:46, h:62 } },
+        marks:[{ type:'arrow', from:['a',78,46], to:['b',44,46], t:'起点与终点之间插值' }],
+        hud:[['Animator','运行中 · 进度 ≈ 0.5'],['提交','一帧一次 · 不堆积']],
+        detail:'用进度值在起点和终点之间<b>插值</b>，写进 Transaction 提交。一帧一次，不要堆积。' },
+      { label:'动画期间冻结布局',
+        win:{ task:{ disp:'b', x:12, y:20 }, ghost:{ ghost:true, name:'预存终点', tag:'', disp:'b', x:4, y:14, w:46, h:62 } },
+        hud:[['Animator','运行中'],['布局','冻结 · 不参与 WMS 重新布局']],
+        detail:'标记该窗口<b>不参与 WMS 的重新布局</b>，防止临时位置被覆盖。' },
+      { label:'结束回调里设真实状态',
+        win:{ task:{ disp:'b', x:4, y:14 }, ghost:null },
+        hud:[['Animator','已结束'],['真实状态','边界 / reparent / 层级 / 焦点 = 终点值']],
+        detail:'把<b>窗口边界、reparent、层级、焦点</b>一次性设成终点值。这一步是收敛的关键，不能省。' },
+      { label:'解除冻结，销毁临时资源',
+        hud:[['真实状态','边界 / reparent / 层级 / 焦点 = 终点值'],['布局','已恢复'],['临时图层','已释放']],
+        detail:'恢复布局参与、释放临时图层。顺序是「<b>先设真实状态、后解冻</b>」，反了会被回流覆盖。' }
+    ]
+  },
+
+  's7-06': {
+    title: '回到屏幕与闪屏：越界回弹、首末帧对齐',
+    sub: '拖动中到边就停，松手越界才回弹；动画前确认 buffer，结束时先挂新再删旧。',
+    legend: [['被拖动的窗口', '#2563eb'], ['禁区 / 可用区域', '#be185d'], ['手指轨迹', '#2563eb']],
+    displays: [{ key:'a', name:'中控屏', sub:'屏 A' }, { key:'b', name:'副驾屏', sub:'屏 B' }],
+    zones: [{ d:'a', x:0, y:0, w:18, h:100, t:'禁区' }],
+    windows: [
+      { k:'task', main:true, name:'导航 Task', tag:'', disp:'a', x:24, y:16, w:46, h:60 },
+      { k:'media', name:'视频', disp:'b', x:56, y:18, w:40, h:56 }
+    ],
+    layers: { a:['导航 Task','壁纸'], b:['视频','壁纸'] },
+    steps: [
+      { label:'算可用区域',
+        marks:[{ type:'rect', d:'a', x:18, y:0, w:82, h:100, t:'可用区域 = 屏幕区域 − 禁区' }],
+        hud:[['可用区域','初始化时算一次']],
+        detail:'屏幕区域<b>减去禁区</b>，得到窗口允许出现的矩形范围。这一步在初始化时算一次即可。' },
+      { label:'拖动中实时钳制',
+        path:[['a',47,46],['a',84,50]], win:{ task:{ x:36, y:16 } },
+        marks:[{ type:'point', d:'a', x:82, y:50, t:'到边就停：位置 ∩ 可用区域', cls:'plum below' }],
+        hud:[['可用区域','初始化时算一次'],['钳制','每帧求交 · 超出截断']],
+        detail:'每帧算出的位置先和可用区域<b>求交</b>，超出的部分直接截断，做到「到边就停」。' },
+      { label:'松手判断是否越界',
+        path:[['a',80,50],['a',100,52]], win:{ task:{ x:72, y:16 } },
+        marks:[{ type:'edge', d:'a', side:'right', t:'可见面积不足 = 越界' }],
+        hud:[['钳制','每帧求交 · 超出截断'],['松手','越界 → 触发回弹']],
+        detail:'松手时再检查一次，越界或<b>可见面积不足</b>就触发回弹，否则直接落地。' },
+      { label:'回弹用可中断动画',
+        win:{ task:{ x:24, y:16 } },
+        marks:[{ type:'arrow', from:['a',92,50], to:['a',44,50], t:'回到最近的有效位置' }],
+        hud:[['松手','越界 → 触发回弹'],['回弹','ValueAnimator · 新 DOWN 立刻 cancel']],
+        detail:'用 ValueAnimator 把窗口送回<b>最近的有效位置</b>，DOWN 事件到达时立刻 cancel。' },
+      { label:'动画前确认目标有 buffer',
+        hud:[['回弹','已完成'],['目标图层 buffer','已有 · 没有就先等一帧']],
+        detail:'启动任何动画前先检查目标图层是否<b>已有可用 buffer</b>，没有就先等一帧，避免首帧闪。' },
+      { label:'结束时先挂新，再删旧',
+        win:{ task:{ disp:'b', x:4, y:14 } },
+        layers:{ a:['壁纸'], b:['+导航 Task','视频','壁纸'] },
+        hud:[['目标图层 buffer','已有'],['交接顺序','新图层就绪可见 → 再销毁旧 / 临时图层']],
+        detail:'末帧对齐的原则：<b>新图层就绪并可见之后</b>，才允许销毁旧图层或临时图层。' }
+    ]
+  }
+
+};

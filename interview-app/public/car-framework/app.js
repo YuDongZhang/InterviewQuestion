@@ -1184,6 +1184,15 @@
       '</div>';
   }
 
+  // 第七章：多屏互动画成「两块物理屏 + 屏间真实移动的窗口 + 每屏图层栈」（lab/screen-scenes.js 手写）
+  function screenFlowHtml(id) {
+    return '<div class="anim-card screenflow">' +
+      '<iframe src="lab/screen-flow.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 多屏画布动画"></iframe>' +
+      '<div class="anim-cap"><span>两块屏摆在一起，窗口真实地在屏间移动：虚线橙框是临时父图层，绿虚线框是预存终点或占位窗口；每块屏下沿是该屏当前的 SurfaceFlinger 图层栈（左为上层），底部一行是这一步的状态读数。</span>' +
+      '<span class="anim-links"><a href="lab/screen-flow.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
+      '</div>';
+  }
+
   // 系统内置应用课：一次车速读取跨了哪些进程，进程内部组件与 Binder 连接
   function sysAppFlowHtml() {
     return '<div class="anim-card sysapp">' +
@@ -1326,6 +1335,7 @@
       if (l.diagram && l.id !== 's1-08') html += nfHtml(l);
       if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
       if (/^s3-\d+$/.test(l.id || '')) html += block('配套动画 · 进程、组件与连接', bootFlowHtml(l.id));
+      else if (window.SCREEN_SCENES && window.SCREEN_SCENES[l.id]) html += block('配套动画 · 多屏画布：窗口在屏间怎么动', screenFlowHtml(l.id));
       else if (window.PROC_SCENES && window.PROC_SCENES[l.id]) html += block('配套动画 · 进程、组件与连接', procFlowHtml(l.id));
       else if (l.diagram && l.diagram.kind === 'seq' && l.id !== 's1-02' && l.id !== 's1-08') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
       else if (l.id === 's1-11') html += block('配套动画 · 进程与 Binder 连接', sysAppFlowHtml());
