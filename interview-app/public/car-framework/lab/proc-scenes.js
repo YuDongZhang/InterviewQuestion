@@ -1792,5 +1792,263 @@ window.PROC_SCENES = {
       { label:'入队并唤醒', comps:['ref','wake','read'], links:['i5','e2'], conns:[2], detail:'工作项挂目标 thread 的 <b>todo</b>；无空闲线程时通知用户态起新线程。' },
       { label:'目标线程读取', comps:['read','exec'], links:['i6'], detail:'thread_read 生成 <b>BR_TRANSACTION</b>，buffer 地址交用户态解析执行。' }
     ]
+  },
+
+  /* ============ 第十九章 AAOS 启动细节 ============ */
+
+  's19-04': {
+    title: 'Zygote 三段跳：native → ART → Java',
+    sub: 'init fork+exec 出 app_process64；改名、起虚拟机、进 ZygoteInit.main，最后常驻 socket 循环。',
+    groups: [
+      { key:'init', name:'init 进程', sub:'PID 1', comps:[
+        { k:'rc', n:'解析 zygote service', s:'fork+exec · --zygote 参数' }
+      ]},
+      { key:'zy', name:'zygote 进程', sub:'由 app_process64 变身', comps:[
+        { k:'argv', n:'setArgv0 改名', s:'ps 里从此叫 zygote64' },
+        { k:'vm', n:'AndroidRuntime::start', s:'startVm + startReg JNI' },
+        { k:'main', n:'ZygoteInit.main', s:'CallStaticVoidMethod 进 Java' },
+        { k:'preload', n:'preload', s:'类 / 资源 / 库 / webview' },
+        { k:'fss', n:'forkSystemServer', s:'拉起 system_server' },
+        { k:'loop', n:'runSelectLoop', s:'socket 等 fork 请求' }
+      ]},
+      { key:'sys', name:'system_server', sub:'fork 出的子进程', comps:[
+        { k:'ss', n:'SystemServer.main', s:'子进程入口' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'rc', to:'argv', num:1, label:'fork+exec 拉起' },
+      { id:'i1', from:'argv', to:'vm', internal:true },
+      { id:'i2', from:'vm', to:'main', internal:true },
+      { id:'i3', from:'main', to:'preload', internal:true },
+      { id:'i4', from:'preload', to:'fss', internal:true },
+      { id:'e2', from:'fss', to:'ss', num:2, label:'fork 子进程' },
+      { id:'i5', from:'fss', to:'loop', internal:true }
+    ],
+    steps: [
+      { label:'init 读 rc 起服务', comps:['rc','argv'], links:['e1'], conns:[1], detail:'init fork+exec 出 <b>app_process64</b>，传 --zygote 参数；此刻还是普通 native 进程。' },
+      { label:'改名', comps:['argv'], links:[], detail:'app_main 调 <b>setArgv0</b> 改成 zygote/zygote64；ps 里的名字从这一刻变。' },
+      { label:'起虚拟机', comps:['argv','vm'], links:['i1'], detail:'startVm 创建 ART，startReg 注册 JNI；<b>gRegJNI 任何一项失败进程直接 abort</b>。' },
+      { label:'进 Java 入口', comps:['vm','main'], links:['i2'], detail:'CallStaticVoidMethod 调 <b>ZygoteInit.main</b>；从这里才是熟悉的 Zygote 逻辑。' },
+      { label:'预加载', comps:['main','preload'], links:['i3'], detail:'加载预置类、图片颜色、native 库并初始化 webview；<b>为后续 fork 提速</b>。' },
+      { label:'fork system_server 后常驻', comps:['preload','fss','ss','loop'], links:['i4','e2','i5'], conns:[2], detail:'forkSystemServer 之后进 <b>runSelectLoop</b>，socket 等 AMS 的 fork 请求，来一个 fork 一个。' }
+    ]
+  },
+
+  's19-05': {
+    title: 'preload 与 forkSystemServer：清单、参数、最小权限',
+    sub: '预置清单越大开机越慢但 App 越快；uid/gid 1000 与能力掩码是硬编码的安全边界。',
+    groups: [
+      { key:'zy', name:'zygote 进程', sub:'父进程', comps:[
+        { k:'classes', n:'preloadClasses', s:'读 preloaded-classes 逐行加载' },
+        { k:'res', n:'资源 / 库 / webview', s:'图片颜色 · android · jnigraphics' },
+        { k:'fss', n:'forkSystemServer', s:'uid/gid 1000 · 补充组 · nice-name' },
+        { k:'caps', n:'capabilities 按位与', s:'子进程不超过父进程能力' },
+        { k:'loop', n:'runSelectLoop', s:'继续等 App fork 请求' }
+      ]},
+      { key:'sys', name:'system_server', sub:'fork 出的子进程', comps:[
+        { k:'handle', n:'handleSystemServerProcess', s:'子进程入口' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'classes', to:'res', internal:true },
+      { id:'i2', from:'res', to:'fss', internal:true },
+      { id:'i3', from:'fss', to:'caps', internal:true },
+      { id:'e1', from:'fss', to:'handle', num:1, label:'fork 子进程' },
+      { id:'i4', from:'fss', to:'loop', internal:true }
+    ],
+    steps: [
+      { label:'先看预置类', comps:['classes'], links:[], detail:'读 <b>/system/etc/preloaded-classes</b> 逐行加载；清单越大开机越慢、内存越高，但 App 启动越友好。' },
+      { label:'预置资源与库', comps:['classes','res'], links:['i1'], detail:'preloadResources 图片颜色；preloadSharedLibraries 加载 android、compiler_rt、jnigraphics；随后初始化 webview。' },
+      { label:'拼 forkSystemServer 参数', comps:['res','fss'], links:['i2'], detail:'<b>uid/gid 1000</b>、补充组、能力掩码、nice-name、runtime-args，一串硬编码参数。' },
+      { label:'裁剪能力', comps:['fss','caps'], links:['i3'], detail:'capabilities 与父进程实际有效能力<b>按位与</b>；子进程拿不到 zygote 没有的能力——最小权限落地。' },
+      { label:'fork 并等待', comps:['fss','handle','loop'], links:['e1','i4'], conns:[1], detail:'子进程执行 <b>handleSystemServerProcess</b>；父进程回 runSelectLoop 继续等 App 请求。' },
+      { label:'为什么硬编码', comps:['caps'], links:[], detail:'身份与能力一旦可配置，等于把<b>提权入口开放给配置错误</b>；安全边界必须由代码固定。' }
+    ]
+  },
+
+  's19-06': {
+    title: 'SystemServer：三座大山与 boot phase 阶梯',
+    sub: 'bootstrap → core → other → systemReady 阶梯 → Looper.loop。两框是同一进程，编号只表启动顺序。',
+    groups: [
+      { key:'run', name:'system_server', sub:'SystemServer.run() 主流程', comps:[
+        { k:'boot', n:'startBootstrapServices', s:'基础设施 + 三座大山' },
+        { k:'core', n:'startCoreServices', s:'观测与状态组' },
+        { k:'other', n:'startOtherServices', s:'业务服务组' },
+        { k:'ready', n:'systemReady 阶梯', s:'按 phase 号回调' },
+        { k:'loop', n:'Looper.loop()', s:'常驻消息循环' }
+      ]},
+      { key:'svc', name:'系统服务', sub:'都在 system_server 进程内', comps:[
+        { k:'wd', n:'Watchdog / Installer', s:'卡死监控 + 基础能力' },
+        { k:'big', n:'ATMS / AMS / PMS', s:'三座大山' },
+        { k:'coregrp', n:'Battery / UsageStats 等', s:'统计 · 回滚 · GPU' },
+        { k:'othergrp', n:'WMS / 蓝牙 / 音频等', s:'顺序敏感：依赖谁排谁后' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'boot', to:'wd', num:1, label:'先起基础设施' },
+      { id:'e2', from:'boot', to:'big', num:2, label:'再起三座大山' },
+      { id:'i1', from:'boot', to:'core', internal:true },
+      { id:'e3', from:'core', to:'coregrp', num:3, label:'core 组' },
+      { id:'i2', from:'core', to:'other', internal:true },
+      { id:'e4', from:'other', to:'othergrp', num:4, label:'other 组' },
+      { id:'i3', from:'other', to:'ready', internal:true },
+      { id:'i4', from:'ready', to:'loop', internal:true }
+    ],
+    steps: [
+      { label:'Watchdog 与基础设施', comps:['boot','wd'], links:['e1'], conns:[1], detail:'Watchdog 监控系统服务卡死；Installer 等提供基础能力。<b>任何一个挂了开机就停在这</b>。' },
+      { label:'三座大山', comps:['boot','big'], links:['e2'], conns:[2], detail:'<b>ATMS / AMS / PMS</b> 起来后，才能谈启动 Activity 与解析组件。' },
+      { label:'core 组', comps:['core','coregrp'], links:['i1','e3'], conns:[3], detail:'Battery、UsageStats、WebView、Rollback、GPU 等；偏<b>观测与状态</b>。' },
+      { label:'other 组', comps:['other','othergrp'], links:['i2','e4'], conns:[4], detail:'WMS、蓝牙、Wi-Fi、通知、音频；注释常写<b>「依赖 xxx，必须在其后」</b>。' },
+      { label:'boot phase 阶梯', comps:['ready'], links:['i3'], detail:'服务在 systemReady 注册回调，按 <b>phase 号</b>依次调用；汽车逻辑挂在 AMS ready 之后。' },
+      { label:'进入 Looper', comps:['ready','loop'], links:['i4'], detail:'所有阶段跑完调 <b>Looper.loop()</b> 常驻；后续系统服务调用都在这条消息循环里。' }
+    ]
+  },
+
+  's19-07': {
+    title: 'CarServiceHelper：system_server 伸向车控的手',
+    sub: 'FEATURE_AUTOMOTIVE 才走这段；bindServiceAsUser 拉起独立 CarService，JNI 专线另走。',
+    groups: [
+      { key:'sys', name:'system_server', sub:'Helper 所在进程', comps:[
+        { k:'feat', n:'FEATURE_AUTOMOTIVE', s:'是车机才继续' },
+        { k:'helper', n:'CarServiceHelper', s:'AMS.systemReady 回调里' },
+        { k:'bind', n:'bindServiceAsUser', s:'SYSTEM 身份 · CAR_SERVICE_INTERFACE' },
+        { k:'proxy', n:'ICarService 代理', s:'车控能力都走它' },
+        { k:'jni', n:'car-framework-jni', s:'nativeForceSuspend 专线' }
+      ]},
+      { key:'car', name:'CarService 进程', sub:'com.android.car', comps:[
+        { k:'svc', n:'ICarService 实现', s:'独立进程' },
+        { k:'reborn', n:'崩溃与重连', s:'Helper 收死亡回调再绑' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'feat', to:'helper', internal:true },
+      { id:'i2', from:'helper', to:'bind', internal:true },
+      { id:'e1', from:'bind', to:'svc', num:1, label:'bindService 拉起' },
+      { id:'e2', from:'svc', to:'proxy', num:2, label:'连接回调拿代理', reverse:true },
+      { id:'e3', from:'reborn', to:'helper', num:3, label:'死亡回调 → 重连', reverse:true, dashed:true },
+      { id:'i3', from:'helper', to:'jni', internal:true }
+    ],
+    steps: [
+      { label:'触发条件', comps:['feat'], links:[], detail:'startOtherServices 里判 <b>hasSystemFeature(FEATURE_AUTOMOTIVE)</b>；手机上这段逻辑完全不存在。' },
+      { label:'启动位置', comps:['feat','helper'], links:['i1'], detail:'在 <b>AMS.systemReady</b> 回调里：PHASE_ACTIVITY_MANAGER_READY 之后、StartSystemUI 之前；位置决定能力边界。' },
+      { label:'bindServiceAsUser 拉起', comps:['helper','bind','svc'], links:['i2','e1'], conns:[1], detail:'Intent 带 <b>action=CAR_SERVICE_INTERFACE、package=com.android.car</b>，以 SYSTEM 用户绑定。' },
+      { label:'连接建立拿代理', comps:['svc','proxy'], links:['e2'], conns:[2], detail:'handleCarServiceConnection 拿 <b>ICarService 代理</b>；之后车控调用都跨进程走它。' },
+      { label:'异常路径', comps:['reborn','helper'], links:['e3'], conns:[3], detail:'CarService 崩溃时 Helper 收<b>死亡回调并重连</b>；这段决定车控服务重启后系统还能不能用。' },
+      { label:'JNI 专线', comps:['helper','jni'], links:['i3'], detail:'<b>car-framework-service-jni</b> 提供 nativeForceSuspend 等；车载挂起动作不必绕 CarService。' }
+    ]
+  },
+
+  's19-08': {
+    title: 'ICarImpl：一次构造 30+ 服务，init 顺序敏感',
+    sub: '先建对象再统一 init；属性服务是“谁能看什么信号”的闸门，三层权限共同裁决。',
+    groups: [
+      { key:'car', name:'CarService 进程', sub:'com.android.car', comps:[
+        { k:'create', n:'onCreate · getVehicle', s:'第一步拿 VHAL' },
+        { k:'icar', n:'ICarImpl 构造', s:'30+ 服务进 mAllServices' },
+        { k:'init', n:'统一 init()', s:'依赖别人的排后面' },
+        { k:'prop', n:'CarPropertyService', s:'缓存属性列表 · 按权限过滤' },
+        { k:'user', n:'CarUserService', s:'多用户能力差异' }
+      ]},
+      { key:'vhal', name:'VHAL 进程', sub:'vendor 侧', comps:[
+        { k:'iv', n:'IVehicle', s:'属性模型源头' }
+      ]},
+      { key:'app', name:'调用方进程', sub:'App / 系统服务', comps:[
+        { k:'call', n:'get / set / subscribe', s:'每次调用过三层检查' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'create', to:'iv', num:1, label:'getVehicle 取 HAL' },
+      { id:'i1', from:'create', to:'icar', internal:true },
+      { id:'i2', from:'icar', to:'init', internal:true },
+      { id:'i3', from:'init', to:'prop', internal:true },
+      { id:'e2', from:'iv', to:'prop', num:2, label:'属性列表缓存', reverse:true },
+      { id:'e3', from:'call', to:'prop', num:3, label:'Binder 调用', route:'bottom' },
+      { id:'i4', from:'init', to:'user', internal:true }
+    ],
+    steps: [
+      { label:'入口先拿 VHAL', comps:['create','iv'], links:['e1'], conns:[1], detail:'CarService.onCreate 第一步 <b>getVehicle()</b>，随后 new ICarImpl 传入上下文与 HAL。' },
+      { label:'构造 30+ 服务', comps:['create','icar'], links:['i1'], detail:'构造时依次创建服务对象放进 <b>mAllServices</b>；此刻只是建对象，还没工作。' },
+      { label:'统一 init，顺序敏感', comps:['icar','init'], links:['i2'], detail:'for 循环逐个 <b>service.init()</b>；注释明确：依赖别人的服务要排在后面。' },
+      { label:'属性服务是闸门', comps:['init','prop','iv'], links:['i3','e2'], conns:[2], detail:'CarPropertyService.init 缓存 HAL 属性列表；getPropertyList 按<b>读权限逐项过滤</b>。' },
+      { label:'三层权限裁决', comps:['call','prop'], links:['e3'], conns:[3], detail:'<b>Binder 权限 + SELinux + 属性 read/write 权限位</b>，三层共同决定一次调用成败。' },
+      { label:'多用户', comps:['init','user'], links:['i4'], detail:'CarUserService 与 PerUserCarServiceHelper：不同用户看到的车辆能力可能不同。' }
+    ]
+  },
+
+  's19-09': {
+    title: 'VHAL 绑定：硬失败、死亡监听、启动里程碑',
+    sub: 'getService 拿不到直接抛异常；linkToDeath 自愈；boot.car_service_created 打点。',
+    groups: [
+      { key:'car', name:'CarService 进程', sub:'绑定发起方', comps:[
+        { k:'get', n:'IVehicle.getService', s:'HIDL 标准获取' },
+        { k:'fail', n:'硬失败不降级', s:'null → IllegalStateException' },
+        { k:'desc', n:'interfaceDescriptor', s:'接口名写日志' },
+        { k:'death', n:'linkToDeath', s:'清缓存 · 重新 getService' },
+        { k:'add', n:'addService', s:'car_service / car_stats' },
+        { k:'prop', n:'置启动属性', s:'boot.car_service_created=1' }
+      ]},
+      { key:'vhal', name:'VHAL 进程', sub:'vendor 侧', comps:[
+        { k:'iv', n:'IVehicle 服务', s:'没起 / SELinux 拒绝 → null' }
+      ]},
+      { key:'init', name:'init 进程', sub:'属性监听', comps:[
+        { k:'stat', n:'bootstat 里程碑', s:'启动到哪一步可量化' }
+      ]}
+    ],
+    links: [
+      { id:'e1', from:'get', to:'iv', num:1, label:'getService' },
+      { id:'i1', from:'get', to:'fail', internal:true },
+      { id:'i2', from:'fail', to:'desc', internal:true },
+      { id:'i3', from:'desc', to:'death', internal:true },
+      { id:'e2', from:'iv', to:'death', num:2, label:'崩溃死亡回调', reverse:true, dashed:true },
+      { id:'i4', from:'death', to:'add', internal:true },
+      { id:'i5', from:'add', to:'prop', internal:true },
+      { id:'e3', from:'prop', to:'stat', num:3, label:'属性触发打点', route:'bottom' }
+    ],
+    steps: [
+      { label:'取 HAL 代理', comps:['get','iv'], links:['e1'], conns:[1], detail:'<b>IVehicle.getService()</b> 返回 binder 代理；null = 服务没起或 SELinux 拒绝。' },
+      { label:'硬失败而非降级', comps:['get','fail'], links:['i1'], detail:'取不到直接抛 <b>IllegalStateException</b>；车控缺失还继续跑，会让上层误以为车辆可用，更危险。' },
+      { label:'记录接口名', comps:['fail','desc'], links:['i2'], detail:'<b>interfaceDescriptor()</b> 写日志；排查版本不匹配时这行比猜测有用。' },
+      { label:'注册死亡监听', comps:['desc','death','iv'], links:['i3','e2'], conns:[2], detail:'<b>linkToDeath</b> 后 HAL 崩溃触发回调：清缓存、重新 getService，避免一直用失效代理。' },
+      { label:'注册服务名', comps:['death','add'], links:['i4'], detail:'<b>addService("car_service", mICarImpl)</b>；car_stats 单独注册便于统计诊断。' },
+      { label:'置启动属性', comps:['add','prop','stat'], links:['i5','e3'], conns:[3], detail:'set <b>boot.car_service_created=1</b>；init 监听后调 bootstat 记录里程碑。' }
+    ]
+  },
+
+  's19-10': {
+    title: 'CarLauncher 启动：AllDisplays 与多屏分支',
+    sub: 'AMS.systemReady → 解析 HOME → ActivityStarter → Zygote fork → attach → 生命周期。',
+    groups: [
+      { key:'sys', name:'system_server', sub:'AMS / PMS / ATMS', comps:[
+        { k:'ready', n:'systemReady', s:'startHomeOnAllDisplays' },
+        { k:'pms', n:'PMS 解析 HOME', s:'chooseBestActivity 选车机桌面' },
+        { k:'starter', n:'ActivityStarter', s:'权限与任务栈校验' },
+        { k:'proc', n:'startProcess', s:'进程不存在才 fork' },
+        { k:'disp', n:'多屏判定', s:'shouldPlaceSecondaryHome…' }
+      ]},
+      { key:'zy', name:'zygote 进程', sub:'fork 发起方', comps:[
+        { k:'fork', n:'socket fork', s:'CarLauncher 仍是普通 App' }
+      ]},
+      { key:'app', name:'CarLauncher 进程', sub:'新 App 进程', comps:[
+        { k:'at', n:'ActivityThread.main', s:'Looper + attach 到 AMS' },
+        { k:'life', n:'onCreate → onResume', s:'TransactionExecutor 驱动' }
+      ]}
+    ],
+    links: [
+      { id:'i1', from:'ready', to:'pms', internal:true },
+      { id:'i2', from:'pms', to:'starter', internal:true },
+      { id:'i3', from:'starter', to:'proc', internal:true },
+      { id:'e1', from:'proc', to:'fork', num:1, label:'socket 请求 fork' },
+      { id:'e2', from:'fork', to:'at', num:2, label:'子进程启动', route:'bottom' },
+      { id:'e3', from:'at', to:'proc', num:3, label:'attachApplication', reverse:true, route:'bottom' },
+      { id:'i4', from:'at', to:'life', internal:true }
+    ],
+    steps: [
+      { label:'AMS 宣布就绪', comps:['ready'], links:[], detail:'systemReady 时 AMS/PMS/WMS 都可用；车机调 <b>startHomeOnAllDisplays</b>，不是只起主屏。' },
+      { label:'解析 Home', comps:['ready','pms'], links:['i1'], detail:'getHomeIntent 带 <b>CATEGORY_HOME</b> 交 PMS；chooseBestActivity 按优先级与默认设置选出 CarLauncher。' },
+      { label:'走 ActivityStarter', comps:['pms','starter'], links:['i2'], detail:'ActivityStarter.execute 做权限与任务栈校验，再进 startActivityUnchecked。' },
+      { label:'启动进程', comps:['starter','proc','fork'], links:['i3','e1'], conns:[1], detail:'进程不存在调 AMS.startProcess，经 <b>Zygote socket fork</b>；CarLauncher 没有特殊通道。' },
+      { label:'新进程 attach', comps:['fork','at','proc','life'], links:['e2','e3','i4'], conns:[2,3], detail:'ActivityThread.main 进 Looper，attach 后收 launchActivityItem；<b>TransactionExecutor</b> 驱动 onCreate/onStart/onResume。' },
+      { label:'多屏分支', comps:['disp'], links:[], detail:'副屏 Home 由 <b>shouldPlaceSecondaryHomeOnDisplay</b> 决定放哪个 display；失败打 Cannot launch home on display。' }
+    ]
   }
 };
