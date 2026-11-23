@@ -1175,6 +1175,15 @@
       '</div>';
   }
 
+  // 其他章节：参与者确实是进程的课，同样画成“进程框 + 内部组件 + 真实连接”（lab/proc-scenes.js 手写）
+  function procFlowHtml(id) {
+    return '<div class="anim-card bootflow">' +
+      '<iframe src="lab/proc-flow.html?embed=1&amp;id=' + id + '" loading="lazy" title="' + id + ' 进程、组件与连接"></iframe>' +
+      '<div class="anim-cap"><span>进程横向排开：框里是真正干活的类 / 方法，框与框之间是 Binder、Socket 或图层连接；编号 = 跨进程调用，灰色细线 = 进程内部调用。</span>' +
+      '<span class="anim-links"><a href="lab/proc-flow.html?id=' + id + '" target="_blank" rel="noopener">新窗口打开 →</a></span></div>' +
+      '</div>';
+  }
+
   // 系统内置应用课：一次车速读取跨了哪些进程，进程内部组件与 Binder 连接
   function sysAppFlowHtml() {
     return '<div class="anim-card sysapp">' +
@@ -1317,6 +1326,7 @@
       if (l.diagram && l.id !== 's1-08') html += nfHtml(l);
       if (/^s6-\d+$/.test(l.id || '')) html += block('配套动画 · 一步步看它怎么变', animHtml(l.id));
       if (/^s3-\d+$/.test(l.id || '')) html += block('配套动画 · 进程、组件与连接', bootFlowHtml(l.id));
+      else if (window.PROC_SCENES && window.PROC_SCENES[l.id]) html += block('配套动画 · 进程、组件与连接', procFlowHtml(l.id));
       else if (l.diagram && l.diagram.kind === 'seq' && l.id !== 's1-02' && l.id !== 's1-08') html += block('配套动画 · 消息怎么走', flowHtml(l.id));
       else if (l.id === 's1-11') html += block('配套动画 · 进程与 Binder 连接', sysAppFlowHtml());
       else if (l.diagram && (l.diagram.kind === 'tree' || l.diagram.kind === 'state')) html += block('配套动画 · 逐层展开 / 逐状态跳转', nestHtml(l.id));
