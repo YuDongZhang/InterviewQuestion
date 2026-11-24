@@ -23,7 +23,6 @@
     read: 'web3-course-read-v1',
     checks: 'web3-course-checks-v1',
     quiz: 'web3-course-quiz-v1',
-    lquiz: 'web3-course-lquiz-v1',
     theme: 'web3-course-theme-v1',
     collapsed: 'web3-course-collapsed-v1'
   };
@@ -46,7 +45,6 @@
   var read = load(KEYS.read, []);
   var checks = load(KEYS.checks, {});
   var quizAnswers = load(KEYS.quiz, {});
-  var lquizAnswers = load(KEYS.lquiz, {});
   var collapsed = load(KEYS.collapsed, {});
   var readSet = {};
   read.forEach(function (id) { readSet[id] = true; });
@@ -152,8 +150,8 @@
     var items = [
       ['l-intuition', '① 建立直觉'], ['l-points', '② 核心要点'],
       ['l-demos', '③ 动画演示'], ['l-walk', '④ 逐步推演'],
-      ['l-pitfalls', '⑤ 常见误区'], ['l-check', '⑥ 本节自检'],
-      ['l-tryit', '⑦ 动手任务']
+      ['l-pitfalls', '⑤ 常见误区'],
+      ['l-tryit', '⑥ 动手任务']
     ];
     return '<div class="lesson-map"><span>本节路线</span>' + items.map(function (it) {
       return '<button type="button" data-scroll="' + it[0] + '">' + esc(it[1]) + '</button>';
@@ -189,31 +187,6 @@
           '<div class="why"><b>为什么错</b>' + esc(p.why) + '</div>' +
           '<div class="right"><b>正确理解</b>' + esc(p.right) + '</div></div>';
       }).join('');
-  }
-
-  function renderLessonQuiz(sec) {
-    var l = lessonOf(sec);
-    if (!l || !l.check.length) return '';
-    var html = '<h2 class="section-title">本节自检 · 先答再看解析</h2>' +
-      '<div class="lquiz" data-lquiz="' + esc(sec.id) + '">';
-    l.check.forEach(function (c, qi) {
-      var chosen = lquizAnswers[sec.id + ':' + qi];
-      html += '<div class="lq" data-lq="' + qi + '"><div class="q"><span class="no">Q' +
-        (qi + 1) + '</span>' + esc(c.q) + '</div><div class="opts">';
-      c.options.forEach(function (opt, i) {
-        var cls = '';
-        if (chosen !== undefined) {
-          if (i === c.answer) cls = ' correct';
-          else if (i === chosen) cls = ' wrong';
-        }
-        html += '<button type="button" class="lquiz-opt' + cls + '" data-lidx="' + i + '"' +
-          (chosen !== undefined ? ' disabled' : '') + '><span class="key">' +
-          String.fromCharCode(65 + i) + '.</span><span>' + esc(opt) + '</span></button>';
-      });
-      html += '</div><div class="lq-why"' + (chosen === undefined ? ' hidden' : '') + '>' +
-        esc(c.why) + '</div></div>';
-    });
-    return html + '</div>';
   }
 
   function renderTryIt(sec) {
@@ -277,7 +250,6 @@
     html += renderChecklist(sec);
     html += '<div id="l-pitfalls">' + renderPitfalls(sec) + '</div>';
     html += renderQuiz(sec);
-    html += '<div id="l-check">' + renderLessonQuiz(sec) + '</div>';
     html += '<div id="l-tryit">' + renderTryIt(sec) + '</div>';
     html += renderRefs(sec.refs);
     if (sec.tip) html += '<div class="tip"><b>提示</b><span>' + esc(sec.tip) + '</span></div>';
@@ -494,8 +466,8 @@
     }
 
     if (e.target.closest('#resetBtn')) {
-      readSet = {}; checks = {}; quizAnswers = {}; lquizAnswers = {};
-      save(KEYS.read, []); save(KEYS.checks, {}); save(KEYS.quiz, {}); save(KEYS.lquiz, {});
+      readSet = {}; checks = {}; quizAnswers = {};
+      save(KEYS.read, []); save(KEYS.checks, {}); save(KEYS.quiz, {});
       render();
       return;
     }

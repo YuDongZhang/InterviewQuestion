@@ -450,24 +450,6 @@ dl.glossary dd { margin: 3px 0 0; color: var(--text-soft); font-size: 12.5px; li
 .pitfall .right { font-size: 12.5px; color: var(--ok); line-height: 1.7; }
 .pitfall .why b, .pitfall .right b { font-size: 11px; margin-right: 6px; letter-spacing: .03em; }
 
-.lquiz { margin-top: 26px; }
-.lq {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;
-}
-.lq .q { font-weight: 600; font-size: 13.5px; color: var(--text); margin-bottom: 11px; }
-.lq .q .no { color: var(--accent); margin-right: 8px; font-size: 12px; }
-.lquiz-opt {
-  display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left;
-  padding: 8px 12px; margin-bottom: 6px; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--surface-2); color: var(--text-soft); font-size: 13px;
-}
-.lquiz-opt:hover { border-color: var(--accent); }
-.lquiz-opt .key { font-weight: 700; color: var(--muted); }
-.lquiz-opt.correct { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
-.lquiz-opt.wrong { background: var(--surface-3); border-color: var(--err); color: var(--err); }
-.lquiz-opt:disabled { cursor: default; }
-.lq-why { margin-top: 9px; padding: 9px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--text-soft); font-size: 12.5px; line-height: 1.7; }
 
 .tryit {
   margin-top: 22px; padding: 15px 18px; border-radius: 12px;
