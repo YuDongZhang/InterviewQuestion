@@ -9,6 +9,13 @@
 // 跳转方式由 Sidebar 决定：默认当前页，不用 target="_blank"，见该文件注释。
 export const EXTERNAL_LINKS = [
   {
+    id: 'ai-course',
+    label: 'AI 教程',
+    hint: '从入门到精通 · 独立页面（本页打开，Ctrl/⌘ + 点击可新开标签）',
+    href: 'ai-course/index.html',
+    set: 'knowledge',
+  },
+  {
     id: 'web3',
     label: 'Web3 教程',
     hint: '从入门到精通 · 独立页面（本页打开，Ctrl/⌘ + 点击可新开标签）',

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AI 从入门到精通独立教程：原理、应用、工程、端侧四条轨道。当前为骨架页，内容分批填充。" />
+  <title>AI 学习教程 · 从入门到精通</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='21' font-size='12' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EAI%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="layout">
+    <div class="scrim" id="scrim"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">AI</div>
+        <div class="brand-text">
+          <strong>AI 学习教程</strong>
+          <span>从入门到精通</span>
+        </div>
+      </div>
+
+      <nav class="toc" id="toc" aria-label="课程目录">
+        <div class="toc-empty">目录待填充</div>
+      </nav>
+
+      <div class="side-foot">
+        <span class="side-note">骨架页 · 内容分批写入</span>
+        <div class="side-actions">
+          <a id="backLink" href="../#ai">← 返回知识库</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录">☰</button>
+        <div class="crumb" id="crumb">AI · 从入门到精通</div>
+        <div class="top-actions">
+          <span class="badge">独立教程</span>
+          <button type="button" class="icon-btn" id="themeBtn" aria-label="切换深浅色" title="切换深浅色">◐</button>
+        </div>
+      </header>
+
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+
+  <noscript>这门教程需要启用 JavaScript 才能显示目录与内容。</noscript>
+
+  <!-- AI_COURSE 里放数据；现在还空着，页面会显示骨架状态 -->
+  <script src="course-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
