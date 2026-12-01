@@ -36,6 +36,16 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
+.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
+.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
+.learn>summary::-webkit-details-marker{display:none}
+.learn>summary::before{content:"▸ ";color:var(--blue)}
+.learn[open]>summary::before{content:"▾ "}
+.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
+.learn-in ul{margin:8px 0 0;padding-left:16px}
+.learn-in li{margin:5px 0}
+.learn-in b{color:var(--text)}
+.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
 @media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
 </style>
 </head>
@@ -55,6 +65,18 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel on" id="p-dot">
       <h2>① 点积：两个向量"像不像"就靠它</h2>
       <p class="one">把每段文本压成一串数字（向量），比长度没用，要比方向。点积 = 长度乘积 × 夹角余弦，夹角越小越像。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>向量（embedding）</b>：把一段文本压成一串数字，语义近的，数字方向就近。</li>
+            <li><b>点积</b>：a·b = |a||b|cosθ。向量长度归一化后，点积就等于 cos 相似度，范围 -1 到 1。</li>
+            <li><b>夹角 0</b> 同向最像；<b>90°</b> 正交（无关）；<b>180°</b> 反向。</li>
+            <li><b>向量检索</b>：问题 embedding 和每个文档 embedding 算相似度，取最高的 k 个。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只比向量长度没用——长度受内容多少影响；一定要比方向（cos）。</p>
+        </div>
+      </details>
       <div class="ctl"><label>两句话的夹角 <b id="kDeg">30</b>°</label><input type="range" id="kSlider" min="0" max="180" step="5" value="30" /></div>
       <div class="stat"><div class="lab">cos（相似度）</div><b id="kCos">0.87</b></div>
       <div class="kv"><span>点积 a·b</span><span id="kDot">20.8</span></div>
@@ -65,6 +87,18 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-gd">
       <h2>② 梯度下降：沿着下坡走，步子别太大</h2>
       <p class="one">loss 是一口锅底，参数是锅里的球。梯度告诉你哪边下坡，学习率决定你一步迈多远——迈太大会直接冲出锅外。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>loss</b> 衡量“现在参数错多少”，目标是把它降到最低，像球滚下谷底。</li>
+            <li><b>梯度</b>是 loss 上升最快的方向；参数往反方向走一步，就是一次更新。</li>
+            <li><b>学习率</b> = 一步迈多远。太小收敛慢；合适稳到谷底；太大来回横跳甚至飞出谷底（发散）。</li>
+            <li>图里阈值 0.5：超过它，步幅压不住，就开始震荡。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只看 loss 能不能降，不看稳不稳；loss 抖动着往下掉，往往就是步子太大。</p>
+        </div>
+      </details>
       <div class="ctl"><label>学习率 <b id="gLr">0.10</b></label><input type="range" id="gSlider" min="0.02" max="0.95" step="0.01" value="0.1" /></div>
       <div class="row"><button class="btn" id="gRun">从山顶放球</button><button class="btn ghost" id="gReset">复位</button></div>
       <div class="stat"><div class="lab">当前 loss</div><b id="gLoss">—</b></div>
@@ -76,6 +110,19 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-over">
       <h2>③ 过拟合：训练越来越准，验证越来越差</h2>
       <p class="one">两根柱子分开跑：蓝的是"你背过的题"，红的是"没见过的题"。红柱先降后升的那一拐，就是该停手的轮次。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>训练集</b> = 背过的题，<b>验证集</b> = 没见过的题，两份必须分开。</li>
+            <li>模型容量或轮次不足：两根线一起高（欠拟合，没学会）。</li>
+            <li>训练中段：验证 loss 跟着训练一起降，这是正常状态。</li>
+            <li>继续硬训：训练 loss 还在降，验证 loss 开始往上翘——背题背死了，过拟合。</li>
+            <li><b>早停</b>：在验证 loss 最低那一拐停下来。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只看训练集表现就宣布模型好；必须留一份没参与训练的验证集。</p>
+        </div>
+      </details>
       <div class="ctl"><label>训练轮数 <b id="oEp">60</b></label><input type="range" id="oSlider" min="1" max="60" step="1" value="60" /></div>
       <div class="row"><button class="btn" id="oRun">开始训练</button><button class="btn ghost" id="oStop">标出最佳</button></div>
       <div class="stat"><div class="lab">泛化差距（红-蓝）</div><b id="oGap">—</b></div>

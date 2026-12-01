@@ -38,6 +38,16 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
+.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
+.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
+.learn>summary::-webkit-details-marker{display:none}
+.learn>summary::before{content:"▸ ";color:var(--blue)}
+.learn[open]>summary::before{content:"▾ "}
+.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
+.learn-in ul{margin:8px 0 0;padding-left:16px}
+.learn-in li{margin:5px 0}
+.learn-in b{color:var(--text)}
+.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
 @media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
 </style>
 </head>
@@ -57,6 +67,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel on" id="p-batch">
       <h2>① 连续批处理：别让 GPU 等最慢的那个</h2>
       <p class="one">一排是"整批等齐"（静态批），一排是"谁先空出槽位就让新人上"（continuous batching）。同样 8 个请求，差多少？</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>静态批</b>：凑齐一批再一起算，短请求等最慢的那个，GPU 有空槽也不补人。</li>
+            <li><b>连续批（continuous batching）</b>：谁先空出槽位，下一个请求立刻补上，GPU 不空转。</li>
+            <li>请求长短越不齐，两种方式的吞吐差距越大。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>以为“批越大越快”，把等待浪费给忽略了。</p>
+        </div>
+      </details>
       <div class="ctl"><label>GPU 槽位 <b id="bK">4</b></label><input type="range" id="bSlider" min="1" max="6" step="1" value="4" /></div>
       <div class="row"><button class="btn" id="bRun">重排</button></div>
       <div class="stat"><div class="lab">总耗时</div><b id="bTotal">—</b></div>
@@ -69,6 +90,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-curve">
       <h2>② 并发拉高，吞吐上去了，P95 也上去了</h2>
       <p class="one">吞吐不是线性涨的，先快后平；延迟却会越来越难看。生产上的并发上限，是"P95 还能接受"的那个点。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>吞吐随并发先快后平：GPU 有饱和点，超过后加并发不再增产。</li>
+            <li><b>P95 延迟</b>随并发上涨，而且是加速涨；并发上限卡在“P95 还能接受”的位置，不是吞吐最大的位置。</li>
+            <li>指标要同时看吞吐和尾延迟，单看一个都会误判。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>拿峰值吞吐当容量依据，上线后 P95 爆了才发现。</p>
+        </div>
+      </details>
       <div class="row" id="cSeg">
         <button class="btn seg on" data-c="1">并发 1</button>
         <button class="btn seg" data-c="4">并发 4</button>
@@ -84,6 +116,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-cap">
       <h2>③ 算卡数：20 QPS、每答 300 token</h2>
       <p class="one">先算每秒要吐多少 token，再用单卡吞吐除，最后留 30% 余量。说不出这个数，容量题就答不上。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>第一步算需求 tok/s = QPS × 每请求输出 token。</li>
+            <li>除以单卡吞吐得原始卡数，再乘 1.3 留余量（波动、峰值、冗余）。</li>
+            <li>再叠加显存限制：模型权重 + KV cache 不能超单卡显存。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只按平均流量算不留峰值；或者不看显存、只算算力。</p>
+        </div>
+      </details>
       <div class="ctl"><label>QPS <b id="qQps">20</b></label><input type="range" id="qSlider" min="2" max="60" step="1" value="20" /></div>
       <div class="stat"><div class="lab">需要吞吐</div><b id="qNeed">—</b></div>
       <div class="kv"><span>单卡能力（7B AWQ，示意）</span><span>1500 tok/s</span></div>

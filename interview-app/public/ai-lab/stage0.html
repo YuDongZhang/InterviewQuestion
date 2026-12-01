@@ -38,6 +38,16 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
+.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
+.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
+.learn>summary::-webkit-details-marker{display:none}
+.learn>summary::before{content:"▸ ";color:var(--accent)}
+.learn[open]>summary::before{content:"▾ "}
+.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
+.learn-in ul{margin:8px 0 0;padding-left:16px}
+.learn-in li{margin:5px 0}
+.learn-in b{color:var(--text)}
+.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
 @media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
 </style>
 </head>
@@ -57,6 +67,18 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel on" id="p-docker">
       <h2>① Docker：改一行代码，不该重建整台机器</h2>
       <p class="one">镜像是叠起来的只读层。改了上面一层，下面全部命中缓存直接复用——所以 Dockerfile 要按「变得最少」的顺序写。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>构建是一层层叠上去的只读层</b>。改了第 k 层，k 以上全要重建，k 以下直接复用已有层（缓存命中）。</li>
+            <li><b>顺序原则</b>：很少变的（系统包、依赖）放下面，经常改的（你的代码）放最上面。先 COPY 依赖、后 COPY 源码就是这个道理。</li>
+            <li><b>层越小复用越多</b>：别把整个目录一股脑 COPY 进来；依赖没装完之前，源码变动不该让依赖层失效。</li>
+            <li><b>体积</b>：基础镜像选小的（alpine / distroless），少装没用的包。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>先 COPY 源码再装依赖，每次改代码都重装一遍依赖，缓存全废。</p>
+        </div>
+      </details>
       <div class="ctl"><label>你改动了哪一层</label>
         <input type="range" id="dSlider" min="0" max="4" step="1" value="4" />
         <div style="font-size:12px;margin-top:4px" id="dPick">第 5 层：你的代码</div>
@@ -71,6 +93,18 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-req">
       <h2>② 一次请求的生死：校验挡在前，超时兜在后</h2>
       <p class="one">FastAPI 的路由只是外壳。真正保护你的是三道闸：参数校验（挡脏数据）、超时（挡挂死）、失败降级（挡雪崩）。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>链路</b>：客户端 → 网关 → 参数校验 → 模型调用 → 返回。</li>
+            <li><b>Pydantic 校验挡在最前</b>：类型、必填、枚举、范围不合规直接 422，脏参数进不了业务。</li>
+            <li><b>超时必须自己设</b>：模型调用可能挂很久；超时一到就切断，要么重试要么降级，不能让请求无限等。</li>
+            <li><b>异常统一兜住</b>：网关层统一捕获，超时回 504、参数错回 422，别把栈信息抛给前端。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只写 happy path，超时和异常分支没人管，一压测就全挂。</p>
+        </div>
+      </details>
       <div class="ctl"><label>超时阈值 <b id="rTo">2.5</b> s（模型本身要 1.6 s）</label><input type="range" id="rSlider" min="0.5" max="4" step="0.1" value="2.5" /></div>
       <div class="row"><button class="btn" id="rRun">发一个请求</button><button class="btn seg" id="rBad">带非法参数</button></div>
       <div class="stat"><div class="lab">最近一次耗时</div><b id="rMs">—</b></div>
@@ -83,6 +117,18 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-rent">
       <h2>③ 租卡：钱是按小时烧的</h2>
       <p class="one">按小时计费的 GPU 是唯一会「你睡着了还在花钱」的成本项。任务跑完就关，是这条路上最赚钱的一个动作。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>开机就烧钱</b>：GPU 按小时计费，和本地电脑不一样。</li>
+            <li><b>流程</b>：选镜像（环境预装好）→ 挂数据盘（代码/数据集持久化）→ 用完关机；关机不计费，但磁盘留着，别直接删实例。</li>
+            <li><b>三个坑</b>：镜像选错要重装环境；数据不存盘关机就丢；忘关机跑一夜就是白交一天钱。</li>
+            <li><b>原则</b>：按时计费、用完就关；实验先用 0.5B–3B 小模型压住预算。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>租大卡跑小模型，或者任务跑完实例一直挂着。</p>
+        </div>
+      </details>
       <div class="ctl"><label>租了多久：<b id="pHour">24</b> 小时</label><input type="range" id="pSlider" min="1" max="48" step="1" value="24" /></div>
       <div class="row"><button class="btn" id="pShut">跑完就关机（6h）</button><button class="btn ghost" id="pBack">重新租上</button></div>
       <div class="stat"><div class="lab">这一单账单</div><b id="pBill">—</b><div style="font-size:12px;color:var(--muted);margin-top:4px">单价 ¥1.68 / 卡时</div></div>

@@ -36,6 +36,16 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green,#10b981);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
+.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
+.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
+.learn>summary::-webkit-details-marker{display:none}
+.learn>summary::before{content:"▸ ";color:var(--blue)}
+.learn[open]>summary::before{content:"▾ "}
+.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
+.learn-in ul{margin:8px 0 0;padding-left:16px}
+.learn-in li{margin:5px 0}
+.learn-in b{color:var(--text)}
+.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
 @media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
 </style>
 </head>
@@ -55,6 +65,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel on" id="p-repo">
       <h2>① 四件交付物，收进一个仓库</h2>
       <p class="one">面试官不会翻你的笔记，只会看一个链接。README 一页纸、数字放最前——他 30 秒内要看到"通过率从多少到多少"。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>面试官只看一个链接：四件交付物（带引用 RAG、带护栏 Agent、评测报告、端侧 demo）收进同一个 GitHub。</li>
+            <li>README 一页纸，数字放最前：通过率多少到多少、跑了多少题、延迟多少。</li>
+            <li>能讲清架构、本人负责的模块、上线后的优化成果与数字。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>README 写成长篇介绍，数字埋在最后一段。</p>
+        </div>
+      </details>
       <div class="row"><button class="btn" id="rRun">打包成仓库</button><button class="btn ghost" id="rReset">清空</button></div>
       <div class="stat"><div class="lab">已入库</div><b id="rCount">0 / 4</b></div>
       <div class="kv"><span>README 一页纸</span><span id="rReadme" class="warn">未写</span></div>
@@ -65,6 +86,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-cut">
       <h2>② 时间不够时，砍什么不砍什么</h2>
       <p class="one">规则只有一条：可以砍范围，不可以停。阶段 4 先掉，阶段 3 变选做，0–2 无论如何保住——它们是面试能讲的主干。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>落后时的规则</b>：可以砍范围，不可以停。</li>
+            <li><b>优先级</b>：0–2（地基 + 应用）死保；阶段 3 端侧降为选做；阶段 4 部署先砍。</li>
+            <li>砍的是深度和选做项，不是把主干跳过。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>时间不够反而去啃最难的部署 / Infra，把主战场应用层拖垮。</p>
+        </div>
+      </details>
       <div class="ctl"><label>还剩几周 <b id="cWeek">3</b></label><input type="range" id="cSlider" min="0" max="5" step="1" value="3" /></div>
       <div class="kv"><span>阶段 4 · 部署</span><span id="cS4">保留</span></div>
       <div class="kv"><span>阶段 3 · 端侧</span><span id="cS3">保留</span></div>
@@ -75,6 +107,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-funnel">
       <h2>③ 投递漏斗：先攒面试题，不是攒 offer</h2>
       <p class="one">W8 起每周 2–3 投。前 20 投的目标不是录用，是把你不知道的考点问出来——它们会回流成你的补课清单。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>W8 起每周投 2–3 个，前期目标不是 offer，是收集面试题。</li>
+            <li><b>漏斗</b>：投递 → 一面 → 二面 → offer，逐层减少；转化率只是量级参考。</li>
+            <li>每次面完把被问到、答不上来的题记下来，回流成补课清单。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只盯 offer 数量，忽略面试题这个最直接的差距反馈。</p>
+        </div>
+      </details>
       <div class="ctl"><label>累计投递 <b id="fN">20</b></label><input type="range" id="fSlider" min="0" max="40" step="1" value="20" /></div>
       <div class="kv"><span>约面试</span><span id="fItv">—</span></div>
       <div class="kv"><span>约二面</span><span id="fSec">—</span></div>

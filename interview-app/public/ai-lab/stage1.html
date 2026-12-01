@@ -53,6 +53,16 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}
 .kv span:last-child{font-weight:700;font-variant-numeric:tabular-nums}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
+.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
+.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
+.learn>summary::-webkit-details-marker{display:none}
+.learn>summary::before{content:"▸ ";color:var(--blue)}
+.learn[open]>summary::before{content:"▾ "}
+.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
+.learn-in ul{margin:8px 0 0;padding-left:16px}
+.learn-in li{margin:5px 0}
+.learn-in b{color:var(--text)}
+.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
 @media (max-width:900px){ main{flex-direction:column} aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%} #stage{min-height:55%} }
 </style>
 </head>
@@ -74,6 +84,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel on" id="p-tok">
       <h2>① 文本是怎么变成 token 的</h2>
       <p class="one">模型不认识「字」，只认识 token。每个方块 = 一个计费单位。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>文本先切成 <b>token</b> 再进模型；模型不认字，只认 token 编号。</li>
+            <li>一个词可能拆成多个 token：长词、生僻字、英文后缀；中文一个字常对应一个或多个 token。</li>
+            <li><b>token 决定成本</b>：输入输出都按 token 计费，上下文长度也按 token 算。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>拿“字数”当 token 数估成本，英文长单词和中文都会超。</p>
+        </div>
+      </details>
       <div class="ctl"><label>输入一句话，点切分</label>
         <input type="text" id="tokText" value="今天天气真不错 hello world 12345" />
       </div>
@@ -87,6 +108,18 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-soft">
       <h2>② logits → softmax → 温度 → 掷骰子</h2>
       <p class="one">柱子高度 = 概率。温度小，高分词必中；温度大，冷门词也有机会。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>模型对每个候选词都给概率（logits → softmax），温度控制这些概率被拉平还是拉大。</li>
+            <li><b>温度低</b>：概率高的词被放大，输出稳定、确定；<b>温度高</b>：小概率词也有机会被选，输出发散、多样。</li>
+            <li>接近 0 是贪心（每次选最高）；1 是原始分布；越高越随机。</li>
+            <li><b>怎么选</b>：抽取、结构化用低温；写作、头脑风暴用高温。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>把温度调高当成“更聪明”，实际是更敢胡编。</p>
+        </div>
+      </details>
       <div class="ctl"><label>temperature：<span id="tVal">1.0</span></label>
         <input type="range" id="tSlider" min="0.2" max="2" step="0.1" value="1" />
       </div>
@@ -103,6 +136,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-ctx">
       <h2>③ 上下文窗口是工作台，不是硬盘</h2>
       <p class="one">摆得下 ≠ 记得住。中间位置最暗 = 最容易被忽略（lost in the middle）。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>窗口</b> = 模型一次能看多少 token：系统提示 + 历史对话 + 检索材料 + 当前问题。</li>
+            <li>超窗后最早的内容被挤出去；空槽是还能装的位置。</li>
+            <li>历史不是无限带：多轮对话要做截断或压缩，旧消息按规则淘汰。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>窗口很大就把所有历史和资料一股脑塞进去，又贵又稀释注意力。</p>
+        </div>
+      </details>
       <div class="ctl"><label>对话轮数：<span id="turnVal">6</span> 轮</label>
         <input type="range" id="turnSlider" min="0" max="30" step="1" value="6" />
       </div>
@@ -123,6 +167,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-vram">
       <h2>④ 显存账本：权重 + KV + 激活</h2>
       <p class="one">权重 = 参数量 × 每参数字节；KV cache 随 seq × batch 涨。红线 = 24GB 显卡上限。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>显存装四样：<b>模型权重、KV cache、激活、临时 buffer</b>。</li>
+            <li><b>权重</b>：fp16 每参数 2 字节，7B ≈ 13–14GB；参数量 × 精度字节就能估。</li>
+            <li><b>KV cache</b> 随层数、隐藏维、序列长度、batch 线性涨，长上下文和多并发最吃这块。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只算模型权重就报显存，忽略 KV cache，长对话一跑就 OOM。</p>
+        </div>
+      </details>
       <div class="ctl"><label>模型规模</label>
         <div class="row" id="mSeg">
           <button class="btn seg" data-m="0.5B">0.5B</button>
@@ -157,6 +212,18 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-ft">
       <h2>⑤ 微调三选：动哪里，花多少</h2>
       <p class="one">全参 = 整栋重装；LoRA = 外挂小模块；只训头 = 只换出口。绿色 = 在训练，灰蓝 = 冻结。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>全参</b>：更新所有权重，效果最好但最贵、容易崩；一般小模型、任务数据多才用。</li>
+            <li><b>LoRA</b>：只训旁边的小矩阵，冻结原权重；便宜、可插拔，应用层最常用。</li>
+            <li><b>只训头部</b>：只换最后生成/分类头，其余冻结，适合任务和原模型差异大的粗调。</li>
+            <li><b>什么时候不该微调</b>：先把 prompt、RAG、数据修干净；微调是最后手段，不是默认动作。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>数据量小就上全参，直接把模型训坏。</p>
+        </div>
+      </details>
       <div class="row" id="ftSeg">
         <button class="btn seg" data-f="full">全参</button>
         <button class="btn seg on" data-f="lora">LoRA</button>

@@ -34,6 +34,16 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
+.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
+.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
+.learn>summary::-webkit-details-marker{display:none}
+.learn>summary::before{content:"▸ ";color:var(--blue)}
+.learn[open]>summary::before{content:"▾ "}
+.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
+.learn-in ul{margin:8px 0 0;padding-left:16px}
+.learn-in li{margin:5px 0}
+.learn-in b{color:var(--text)}
+.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
 @media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
 </style>
 </head>
@@ -53,6 +63,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel on" id="p-quant">
       <h2>① 量化：用精度换体积和速度</h2>
       <p class="one">每个方块 = 一份权重。精度越低，方块越小、颜色越浅，模型越瘦越快，质量略掉。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>权重从 fp16（16 位）压到 int8 / int4，体积和显存跟着降、速度变快，代价是精度略掉。</li>
+            <li><b>规格选择</b>：0.5–1B 用 int8；1–3B 一律 int4，int8 在中端手机会 OOM。</li>
+            <li><b>常见格式</b>：GGUF 偏 CPU / 端侧，AWQ 偏 GPU；方块越小、越浅 = 精度越低。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>为了塞下模型盲目压到 int4，质量掉得肉眼可见；先在自己的数据上测对比。</p>
+        </div>
+      </details>
       <div class="row" id="qSeg">
         <button class="btn seg on" data-q="fp16">fp16</button>
         <button class="btn seg" data-q="int8">int8</button>
@@ -68,6 +89,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-edge">
       <h2>② 端侧 vs 云：首 token 延迟</h2>
       <p class="one">上路 = 云端（要先过网络）；下路 = 端侧（本地直接算）。网络越差，云端越慢甚至断。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>云端</b>：模型大、能力强，但要先过网络，首 token 延迟受网速影响，断网就废。</li>
+            <li><b>端侧</b>：本地直算，断网可用、隐私不出端；但模型小、能力弱、吃手机/车机内存。</li>
+            <li><b>取舍</b>：隐私敏感、要离线、实时性高的放端侧；复杂推理、要大模型的走云端，端云协同。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>弱网还硬走云端，首帧卡成幻灯片；该端侧缓存的内容每次都联网。</p>
+        </div>
+      </details>
       <div class="row" id="nSeg">
         <button class="btn seg on" data-n="good">网络好</button>
         <button class="btn seg" data-n="weak">弱网</button>
@@ -83,6 +115,17 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-ops">
       <h2>③ 算子兼容：转换不是免费的</h2>
       <p class="one">左 = 模型算子；中 = 转换器；右 = 目标运行时。红 = 不支持，掉回 CPU 变慢。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li>模型导出成 ONNX / LiteRT 后，每个算子都要运行时有对应实现。</li>
+            <li><b>缺算子</b>：要么换实现、要么退回 CPU 跑，速度明显掉；GELU、Attention、RoPE 是常见踩坑点。</li>
+            <li>同一个模型，在不同运行时上支持的算子不一样，必须真机跑一遍确认。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只在桌面端转成功就以为端侧能跑；GPU 不支持的算子悄悄掉回 CPU，fps 腰斩。</p>
+        </div>
+      </details>
       <div class="row" id="oSeg">
         <button class="btn seg on" data-o="onnx">ONNX Runtime</button>
         <button class="btn seg" data-o="litert">LiteRT</button>
