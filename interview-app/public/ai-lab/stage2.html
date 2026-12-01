@@ -17,13 +17,52 @@ header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
 .tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
-main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
-.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
-aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.wrap{display:block}
+.doc-inner{max-width:880px;margin:0 auto;padding:22px 24px 10px}
 .panel{display:none}.panel.on{display:block}
-.panel h2{font-size:17px;margin:0 0 6px}
-.panel .one{font-size:13px;color:var(--soft);background:#eef9f6;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.doc-body h2{font-size:20px;margin:0 0 4px}
+.lead{font-size:13.5px;color:var(--soft);background:#eef9f6;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:9px 12px;margin:12px 0}
+.tut{margin:18px 0}
+.tut>h3{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.tut>h3 .no{width:22px;height:22px;border-radius:7px;background:var(--blue);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tut p{font-size:13.5px;color:var(--soft);margin:6px 0}
+.tut ul{margin:6px 0;padding-left:18px;font-size:13.5px;color:var(--soft)}
+.tut li{margin:5px 0}
+.tut li b,.tut p b{color:var(--text)}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 16px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.7;overflow-x:auto;margin:8px 0}
+pre.code .cm{color:#64748b}
+pre.code .kw{color:#7dd3fc}
+.steps{counter-reset:st;list-style:none;padding:0;margin:8px 0}
+.steps li{counter-increment:st;position:relative;padding:7px 0 7px 38px;font-size:13.5px;color:var(--soft);border-bottom:1px dashed var(--line)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:8px;background:#eef9f6;color:var(--blue);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.steps li b{color:var(--text)}
+.pit{margin:10px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:8px 11px;font-size:12.5px}
+.pit b{color:var(--text)}
+.qa{margin:12px 0 0;border:1px solid #cddff5;background:#f6faff;border-radius:12px}
+.qa>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--blue);user-select:none}
+.qa>summary::-webkit-details-marker{display:none}
+.qa>summary::before{content:"▸ ";font-size:11px}
+.qa[open]>summary::before{content:"▾ "}
+.qa-in{padding:2px 12px 12px;border-top:1px dashed #d7e3f2;font-size:12.5px;color:#3d4763;line-height:1.7}
+.qa-in .ans{margin-top:5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.qa-in .ans>summary{cursor:pointer;list-style:none;font-size:11.5px;font-weight:700;color:var(--teal);padding:5px 0}
+.qa-in .ans>summary::-webkit-details-marker{display:none}
+.qa-in .ans p{margin:0 0 8px;font-size:12px;color:var(--soft)}
+.demo{margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;user-select:none}
+.demo-bar .demo-title{margin:0}
+.demo-body{display:flex;height:380px}
+.demo-body[hidden]{display:none}
+.demo-stage{flex:1;position:relative;min-width:0}
+#stage{width:100%;height:100%}#stage canvas{display:block}
+.demo-side{width:300px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:14px}
+.demo-title{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;margin:0 0 12px}
+.demo-ctl{display:none}
+.demo-ctl.on{display:block}
+.btn.sm{padding:4px 12px;font-size:12px}
+.jump{margin:14px 0 0;border:1.5px dashed var(--blue);background:#eef9f6;color:var(--blue);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.jump:hover{background:#dbeafe}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
 .ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
 .ctl input[type=range]{width:100%;accent-color:var(--blue)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -39,29 +78,7 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
-.chk{margin-top:18px;border:1px solid #cddff5;background:#f6faff;border-radius:12px}
-.chk>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--blue);user-select:none}
-.chk>summary::-webkit-details-marker{display:none}
-.chk>summary::before{content:"▸ ";font-size:11px}
-.chk[open]>summary::before{content:"▾ "}
-.chk-in{padding:2px 12px 12px;border-top:1px dashed #d7e3f2;font-size:12.5px;color:#3d4763;line-height:1.7}
-.chk-in p{margin:8px 0 0}
-.chk-in b{color:var(--text)}
-.chk-in .ans{margin-top:5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:0 10px}
-.chk-in .ans>summary{cursor:pointer;list-style:none;font-size:11.5px;font-weight:700;color:var(--teal);padding:5px 0}
-.chk-in .ans>summary::-webkit-details-marker{display:none}
-.chk-in .ans p{margin:0 0 8px;font-size:12px;color:var(--soft)}
-.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
-.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
-.learn>summary::-webkit-details-marker{display:none}
-.learn>summary::before{content:"▸ ";color:var(--blue)}
-.learn[open]>summary::before{content:"▾ "}
-.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
-.learn-in ul{margin:8px 0 0;padding-left:16px}
-.learn-in li{margin:5px 0}
-.learn-in b{color:var(--text)}
-.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
-@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+@media (max-width:900px){.demo-body{flex-direction:column;height:auto}.demo-stage{height:300px;flex:none}.demo-side{width:100%;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -75,51 +92,69 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <button class="tab" data-s="eval">④ 评测对比</button>
   </div>
 </header>
-<main>
-  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
-  <aside>
+<div class="wrap">
+  <div class="doc-inner">
     <section class="panel on" id="p-json">
-      <h2>① 模型不听话怎么兜：校验 + 重试</h2>
-      <p class="one">绿 = 合格 JSON 直达应用；红 = 不合格打回重试（最多 2 次）；灰 = 兜底默认值。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>① 模型不听话怎么兜：校验 + 重试</h2>
+        <p class="lead">绿 = 合格 JSON 直达应用；红 = 不合格打回重试（最多 2 次）；灰 = 兜底默认值。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>模型吐的是文本，不是 JSON。</b>它可能多一个逗号、漏个引号、字段名写错——看着像，代码一解析就崩。</li>
-            <li><b>链路</b>：prompt 里写清 schema（要哪些字段、什么类型、枚举值）→ 模型生成 → 代码解析 + 校验 → 通过才进业务；不通过就把校验错误塞回 prompt 再问一次。</li>
+            <li><b>链路</b>：prompt 里写清 schema（字段、类型、枚举值）→ 模型生成 → 代码解析 + 校验 → 通过才进业务；不通过就把校验错误塞回 prompt 再问一次。</li>
             <li><b>重试要带着错回去。</b>第二次别只说“再来一次”，要告诉它“你上一次缺了 currency 字段”，命中率才高。</li>
             <li><b>降温是兜底不是主力。</b>temperature 调低能减少自由发挥，但改不了复杂 schema 上的结构性错误；关键还是 schema 写清楚、校验写严格。</li>
             <li>两次还不行，就返回兜底默认值或明确报错，<b>别把脏数据写进库</b>。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">import</span> json, jsonschema
+
+schema = {"type":"object", "properties":{
+    "name":{"type":"string"},
+    "price":{"type":"number"},
+    "currency":{"type":"string","enum":["CNY","USD"]}},
+    "required":["name","price","currency"]}
+
+<span class="kw">for</span> attempt <span class="kw">in</span> range(2):                 <span class="cm"># 最多重试 2 次</span>
+    raw = model.chat(prompt)
+    <span class="kw">try</span>:
+        data = json.loads(raw)
+        jsonschema.validate(data, schema)
+        <span class="kw">break</span>                            <span class="cm"># 通过才进业务</span>
+    <span class="kw">except</span> Exception <span class="kw">as</span> e:
+        prompt += f"\n上次错误：{e}"      <span class="cm"># 带着错回去再问</span>
+<span class="kw">else</span>:
+    data = default_value                 <span class="cm"># 兜底，别写脏数据</span></pre>
+          <p><b>逐行看</b>：schema 写清字段/类型/枚举；解析 + 校验；不通过带错重试；两次不行走兜底。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>写 schema</b>：prompt 里定清字段、类型、枚举值。</li>
+            <li><b>加校验</b>：代码解析后用 jsonschema 严格校验。</li>
+            <li><b>带错重试</b>：失败把错误塞回 prompt，上限 2 次；仍不行兜底。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>只在 prompt 里写“请输出 JSON”，代码里不做校验——线上第一个脏数据就把下游打挂。</p>
         </div>
-      </details>
-      <div class="ctl"><label>模型听话率：<span id="jP">70%</span></label><input type="range" id="jSlider" min="0.3" max="0.95" step="0.05" value="0.7" /></div>
-      <div class="row"><button class="btn" id="jRun">跑 10 个请求</button><button class="btn ghost" id="jReset">清零</button></div>
-      <div class="stat">
-        <div class="kv"><span>一次通过</span><span id="jFirst">0</span></div>
-        <div class="kv"><span>重试后通过</span><span id="jRetry">0</span></div>
-        <div class="kv"><span>走兜底</span><span id="jFall" class="warn">0</span></div>
-        <div class="kv"><span>最终合格率</span><span id="jRate" class="good">—</span></div>
-      </div>
-      <p class="note">重试不是万能：听话率太低时兜底会变多。生产上还要配 schema 约束和温度压低。</p>
-      <details class="chk">
-        <summary>自检 · 动手</summary>
-        <div class="chk-in">
-          <p><b>一句话</b>：不是"让模型吐 JSON"，而是"吐出来必须先过 schema，不过就打回重试，两次还不成就兜底"。</p>
-          <p><b>15 分钟</b>：写 30 行脚本调任意模型，让它输出 <b>name / price / currency</b> 三个字段；用 jsonschema 校验。温度 1.0 跑 10 次、0.2 跑 10 次，把两个一次通过率填进你自己的表。</p>
-          <p><b>自检</b>：为什么重试上限写 2 次，而不是"一直重试到成功"？
+        <details class="qa">
+          <summary>自检问答</summary>
+          <div class="qa-in">
+            <p><b>问：</b>为什么重试上限写 2 次，而不是“一直重试到成功”？</p>
             <details class="ans"><summary>看答案</summary><p>重试是花钱的：每次都是一次完整调用，延迟线性涨。而失败多半是系统性的（schema 太苛刻 / prompt 没说清），第 4 次和第 3 次成功率几乎一样。所以卡在上限就该走兜底或明确报错，把问题暴露出来而不是硬扛。</p></details>
-          </p>
-        </div>
-      </details>
+          </div>
+        </details>
+      </div>
     </section>
+
     <section class="panel" id="p-rag">
-      <h2>② RAG：先找得到，再答得对</h2>
-      <p class="one">发光球 = 问题；连线 = 召回的候选段；绿框 = 正确证据。rerank 只留最相关 3 段。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>② RAG：先找得到，再答得对</h2>
+        <p class="lead">发光球 = 问题；连线 = 召回的候选段；绿框 = 正确证据。rerank 只留最相关 3 段。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>为什么要 RAG</b>：模型只知道训练时的东西，公司文档、最新政策它没见过。把相关资料贴进 prompt，让它照着答，还能给出处。</li>
             <li><b>三步</b>：切块（split）→ 算 embedding 存向量库 → 问题也算 embedding，取最近的 k 段塞回 prompt。</li>
@@ -128,34 +163,44 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
             <li><b>两段式检索</b>：粗筛先取 10–20 段（便宜快），rerank 精排留 top 3（准但慢），这是成本和效果的标配。</li>
             <li><b>混合检索</b>：向量管语义相似，关键词管专有名词和编号，两路并起来再排。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 1 切块：按语义/长度切，别把一句话答案切断</span>
+chunks = split(doc, size=256, overlap=32)
+<span class="cm"># 2 入库：embedding + 向量库</span>
+index.add([embed(c) <span class="kw">for</span> c <span class="kw">in</span> chunks])
+<span class="cm"># 3 检索：粗筛 top 10 → rerank 留 top 3</span>
+cands = index.search(q_emb, k=10)
+top3  = rerank(q, cands)[:3]
+<span class="cm"># 混合检索：向量语义 + 关键词编号，两路合并</span></pre>
+          <p><b>逐行看</b>：切块 → embedding 入库 → 检索；两段式粗筛 + 精排；混合检索补专有名词。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>切两版</b>：256 / 512 各建一个索引。</li>
+            <li><b>测 recall</b>：用已知答案的问题记 k=3/5/10 的命中率。</li>
+            <li><b>写结论</b>：对比哪种切分好、为什么，只写两行。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>一刀切固定长度切块，把一句话答案从中间切断；或者不存原文引用，最后答了什么都没法溯源。</p>
         </div>
-      </details>
-      <div class="ctl"><label>召回 k：<span id="rK">5</span></label><input type="range" id="rSlider" min="3" max="10" step="1" value="5" /></div>
-      <div class="row"><button class="btn seg on" id="rRerank">rerank 开</button><button class="btn" id="rNew">换个问题</button></div>
-      <div class="stat">
-        <div class="kv"><span>正确证据进 top-k？</span><span id="rRecall">—</span></div>
-        <div class="kv"><span>塞入段数</span><span id="rKept">—</span></div>
-        <div class="kv"><span>输入 token（每段300）</span><span id="rTok">—</span></div>
+        <details class="qa">
+          <summary>自检问答</summary>
+          <div class="qa-in">
+            <p><b>问：</b>recall@k 都命中了，回答却还是错，问题出在哪？</p>
+            <details class="ans"><summary>看答案</summary><p>三种可能：① 证据在上下文里被一堆无关段淹没，注意力被稀释；② 证据在长段中间被截断，关键句没进窗口；③ rerank 排序把正确段压到了末尾。先看“证据在 prompt 里的位置”，再看模型有没有在回答里引用它。</p></details>
+          </div>
+        </details>
       </div>
-      <p class="note">k 大召回高但费钱；rerank 用少量段保住证据，是成本和效果的平衡点。</p>
-      <details class="chk">
-        <summary>自检 · 动手</summary>
-        <div class="chk-in">
-          <p><b>一句话</b>：RAG 失败的八成出在召回，不在生成。先确认证据有没有进 top-k，再谈 prompt。</p>
-          <p><b>15 分钟</b>：拿你自己的一份文档（作战图 md 就行），切 256 和 512 两版，各建一个索引，问 5 个你已知答案的问题，记 k=3/5/10 的 recall。最后只写两行结论：哪种切分好、为什么。</p>
-          <p><b>自检</b>：recall@k 都命中了，回答却还是错，问题出在哪？
-            <details class="ans"><summary>看答案</summary><p>三种可能：① 证据在上下文里被一堆无关段淹没，注意力被稀释；② 证据在长段中间被截断，关键句没进窗口；③ rerank 排序把正确段压到了末尾。先看"证据在 prompt 里的位置"，再看模型有没有在回答里引用它。</p></details>
-          </p>
-        </div>
-      </details>
     </section>
+
     <section class="panel" id="p-agent">
-      <h2>③ Agent 护栏：让它别崩</h2>
-      <p class="one">小球绕环 = 工具调用循环。打开故障开关，看护栏在哪一步把它拦下。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>③ Agent 护栏：让它别崩</h2>
+        <p class="lead">小球绕环 = 工具调用循环。打开故障开关，看护栏在哪一步把它拦下。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>循环长什么样</b>：模型决定调哪个工具、传什么参数 → 代码执行 → 结果回填给模型 → 模型判断要不要再调，直到它说“够了，回答”。</li>
             <li><b>为什么会失控</b>：模型总觉得“还差一步”反复调；工具一直报错它不知道换路；或者一个任务就把 token 预算吃光。</li>
@@ -165,39 +210,48 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
             <li><b>token 总预算</b>：整个任务累计消耗，到顶就停。</li>
             <li><b>配套</b>：幂等键（重复调用不出重复副作用）、状态落库（断了能从上次继续，不用重来）。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code">MAX_STEPS=8; MAX_RETRY=3; BUDGET=4000
+steps=0; retry=0; tokens=0
+<span class="kw">while</span> True:
+    call = model.decide(tools, state)
+    <span class="kw">if</span> call <span class="kw">is</span> None: <span class="kw">break</span>
+    <span class="kw">if</span> steps &gt;= MAX_STEPS: stop("max_steps")   <span class="cm"># 步数硬上限</span>
+    <span class="kw">if</span> tokens &gt;= BUDGET:    stop("预算到顶")   <span class="cm"># token 预算</span>
+    result = run_tool(call)
+    <span class="kw">if</span> result.fail:
+        retry += 1
+        <span class="kw">if</span> retry &gt; MAX_RETRY: stop("重试上限") <span class="cm"># 同参连续失败</span>
+    state.backfill(result); steps += 1</pre>
+          <p><b>逐行看</b>：循环 = 决策 → 执行 → 回填 → 再调；四条硬边界；幂等键 + 状态落库配套。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>手写循环</b>：不用框架，解析 tool_calls、执行、回填、再调。</li>
+            <li><b>写护栏</b>：四条硬边界写进代码，不靠提示词。</li>
+            <li><b>压故障</b>：故意让工具报错，数停在第几步、花了多少 token。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>护栏只写在提示词里（“你别调太多次”），模型不听；护栏必须是代码里的硬判断。</p>
         </div>
-      </details>
-      <div class="row">
-        <button class="btn seg warn" id="aFail">工具总失败</button>
-        <button class="btn seg warn" id="aLoop">模型死循环</button>
-        <button class="btn seg warn" id="aBudget">预算收紧</button>
-      </div>
-      <div class="row" style="margin-top:8px"><button class="btn" id="aRun">跑一个任务</button><button class="btn ghost" id="aReset">复位</button></div>
-      <div class="stat">
-        <div class="kv"><span>步数 / 上限8</span><span id="aStep">0</span></div>
-        <div class="kv"><span>token / 预算</span><span id="aTok">0</span></div>
-        <div class="kv"><span>重试 / 上限3</span><span id="aRetry">0</span></div>
-        <div class="kv"><span>结果</span><span id="aOut">待跑</span></div>
-      </div>
-      <p class="note">四重护栏：max_steps、单步超时、重试上限、token 预算。任何一个触发都安全停下，而不是无限烧钱。</p>
-      <details class="chk">
-        <summary>自检 · 动手</summary>
-        <div class="chk-in">
-          <p><b>一句话</b>：Agent 稳不稳不靠模型聪明，靠四条硬边界把它框住。</p>
-          <p><b>15 分钟</b>：不用框架手写 200 行循环——解析 tool_calls、执行、回填、再调，把四条护栏写进去。然后故意让工具返回错误，数它停在第几步、花了多少 token。</p>
-          <p><b>自检</b>：模型陷入"调工具 → 失败 → 再调同一个工具"，你最先加哪条护栏？
+        <details class="qa">
+          <summary>自检问答</summary>
+          <div class="qa-in">
+            <p><b>问：</b>模型陷入“调工具 → 失败 → 再调同一个工具”，你最先加哪条护栏？</p>
             <details class="ans"><summary>看答案</summary><p>重试上限。max_steps 只能把崩溃往后推，重试上限能立刻止损：同一工具 + 同参数连续失败 2–3 次就判死。再加幂等键，防它把带副作用的操作重复执行两遍。</p></details>
-          </p>
-        </div>
-      </details>
+          </div>
+        </details>
+      </div>
     </section>
+
     <section class="panel" id="p-eval">
-      <h2>④ 评测：拿数字说话</h2>
-      <p class="one">50 个用例方块，绿 = 通过红 = 失败。两根塔 = 旧版 / 新版通过率。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>④ 评测：拿数字说话</h2>
+        <p class="lead">50 个用例方块，绿 = 通过红 = 失败。两根塔 = 旧版 / 新版通过率。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>golden set</b>：一组提前知道正确答案的题，固定下来，谁来改都跑这同一套。</li>
             <li><b>通过率</b> = 通过数 / 总数。别只看平均，按题型分组看：抽取类、推理类、检索类各对多少。</li>
@@ -205,31 +259,102 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
             <li><b>版本对比</b>：旧版跑一遍、新版跑一遍，差值要能解释——是哪类题变了、为什么。说不清的提升不算数。</li>
             <li><b>检索指标不止 recall</b>：还有 MRR（正确段排第几）、nDCG（排序质量）。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># golden set：固定一批已知答案的题（jsonl）</span>
+cases = load("golden.jsonl")
+
+<span class="kw">def</span> evaluate(model):
+    passed = 0
+    <span class="kw">for</span> c <span class="kw">in</span> cases:
+        ans = model.answer(c.q)
+        <span class="kw">if</span> judge(ans, c.answer, c.rule): passed += 1
+    <span class="kw">return</span> passed / len(cases)
+
+old, new = evaluate(v_old), evaluate(v_new)
+<span class="cm"># 失败归类：召回错 / 生成错 / 源数据错</span></pre>
+          <p><b>逐行看</b>：golden set 固定；通过率按题型分组；失败分三类；版本对比差值要能解释。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>建题集</b>：10 条能判对错的题，写成 jsonl。</li>
+            <li><b>跑两遍</b>：脚本出通过率；改一句 prompt 再跑一遍。</li>
+            <li><b>记差值</b>：写清是哪类题变了；质量 + 延迟两条线一起看。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>golden set 只有三五条，通过率 100% 也说明不了什么；题自己造、答案自己判，容易把模型的错误说法当成正确答案。</p>
         </div>
-      </details>
-      <div class="ctl"><label>新版改进幅度：<span id="eImp">+30%</span></label><input type="range" id="eSlider" min="0" max="0.4" step="0.05" value="0.3" /></div>
-      <div class="row"><button class="btn" id="eRun">跑评测</button></div>
-      <div class="stat">
-        <div class="kv"><span>旧版通过</span><span id="eOld">—</span></div>
-        <div class="kv"><span>新版通过</span><span id="eNew" class="good">—</span></div>
-        <div class="kv"><span>提升</span><span id="eDelta">—</span></div>
-        <div class="kv"><span>新版失败归类</span><span id="eCls">—</span></div>
+        <details class="qa">
+          <summary>自检问答</summary>
+          <div class="qa-in">
+            <p><b>问：</b>通过率涨了 8%，但 P95 延迟涨了 40%，这算优化成功吗？</p>
+            <details class="ans"><summary>看答案</summary><p>看场景。聊天类可接受；座舱语音、实时推荐这种强交互的不算，用户等不起。结论必须写成“质量 + 延迟”两条线一起看，只报通过率的优化汇报会被面试官当场问穿。</p></details>
+          </div>
+        </details>
       </div>
-      <p class="note">失败要归类：召回错 / 生成错 / 源数据错，先分类再修。没有评测，"优化"只是感觉。</p>
-      <details class="chk">
-        <summary>自检 · 动手</summary>
-        <div class="chk-in">
-          <p><b>一句话</b>：没有 golden set 的优化都是感觉；每次动 prompt、检索或换模型，跑同一套题，数字变了要能解释为什么。</p>
-          <p><b>15 分钟</b>：建 10 条能判对错的题（每条有唯一答案或判分规则），写成 jsonl；脚本跑出通过率。再改一句 prompt 跑第二遍，记下差值和"是哪类题变了"。</p>
-          <p><b>自检</b>：通过率涨了 8%，但 P95 延迟涨了 40%，这算优化成功吗？
-            <details class="ans"><summary>看答案</summary><p>看场景。聊天类可接受；座舱语音、实时推荐这种强交互的不算，用户等不起。结论必须写成"质量 + 延迟"两条线一起看，只报通过率的优化汇报会被面试官当场问穿。</p></details>
-          </p>
-        </div>
-      </details>
     </section>
-  </aside>
-</main>
+  </div>
+
+  <div class="demo" id="demo">
+    <div class="demo-bar" id="demoBar">
+      <span class="demo-title">动态演示 · 可交互（点开看动画）</span>
+      <button class="btn ghost sm" id="demoToggle">展开演示 ▾</button>
+    </div>
+    <div class="demo-body" id="demoBody" hidden>
+      <div class="demo-stage" id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+      <aside class="demo-side">
+        <div class="demo-ctl on" data-s="json">
+          <div class="ctl"><label>模型听话率：<span id="jP">70%</span></label><input type="range" id="jSlider" min="0.3" max="0.95" step="0.05" value="0.7" /></div>
+          <div class="row"><button class="btn" id="jRun">跑 10 个请求</button><button class="btn ghost" id="jReset">清零</button></div>
+          <div class="stat">
+            <div class="kv"><span>一次通过</span><span id="jFirst">0</span></div>
+            <div class="kv"><span>重试后通过</span><span id="jRetry">0</span></div>
+            <div class="kv"><span>走兜底</span><span id="jFall" class="warn">0</span></div>
+            <div class="kv"><span>最终合格率</span><span id="jRate" class="good">—</span></div>
+          </div>
+          <p class="note">重试不是万能：听话率太低时兜底会变多。生产上还要配 schema 约束和温度压低。</p>
+        </div>
+        <div class="demo-ctl" data-s="rag">
+          <div class="ctl"><label>召回 k：<span id="rK">5</span></label><input type="range" id="rSlider" min="3" max="10" step="1" value="5" /></div>
+          <div class="row"><button class="btn seg on" id="rRerank">rerank 开</button><button class="btn" id="rNew">换个问题</button></div>
+          <div class="stat">
+            <div class="kv"><span>正确证据进 top-k？</span><span id="rRecall">—</span></div>
+            <div class="kv"><span>塞入段数</span><span id="rKept">—</span></div>
+            <div class="kv"><span>输入 token（每段300）</span><span id="rTok">—</span></div>
+          </div>
+          <p class="note">k 大召回高但费钱；rerank 用少量段保住证据，是成本和效果的平衡点。</p>
+        </div>
+        <div class="demo-ctl" data-s="agent">
+          <div class="row">
+            <button class="btn seg warn" id="aFail">工具总失败</button>
+            <button class="btn seg warn" id="aLoop">模型死循环</button>
+            <button class="btn seg warn" id="aBudget">预算收紧</button>
+          </div>
+          <div class="row" style="margin-top:8px"><button class="btn" id="aRun">跑一个任务</button><button class="btn ghost" id="aReset">复位</button></div>
+          <div class="stat">
+            <div class="kv"><span>步数 / 上限8</span><span id="aStep">0</span></div>
+            <div class="kv"><span>token / 预算</span><span id="aTok">0</span></div>
+            <div class="kv"><span>重试 / 上限3</span><span id="aRetry">0</span></div>
+            <div class="kv"><span>结果</span><span id="aOut">待跑</span></div>
+          </div>
+          <p class="note">四重护栏：max_steps、单步超时、重试上限、token 预算。任一触发都安全停下。</p>
+        </div>
+        <div class="demo-ctl" data-s="eval">
+          <div class="ctl"><label>新版改进幅度：<span id="eImp">+30%</span></label><input type="range" id="eSlider" min="0" max="0.4" step="0.05" value="0.3" /></div>
+          <div class="row"><button class="btn" id="eRun">跑评测</button></div>
+          <div class="stat">
+            <div class="kv"><span>旧版通过</span><span id="eOld">—</span></div>
+            <div class="kv"><span>新版通过</span><span id="eNew" class="good">—</span></div>
+            <div class="kv"><span>提升</span><span id="eDelta">—</span></div>
+            <div class="kv"><span>新版失败归类</span><span id="eCls">—</span></div>
+          </div>
+          <p class="note">失败要归类：召回错 / 生成错 / 源数据错，先分类再修。没有评测，“优化”只是感觉。</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
 <script src="three.min.js"></script>
 <script src="core.js"></script>
 <script>
@@ -391,6 +516,23 @@ document.getElementById('eRun').addEventListener('click',function(){
 function eUpd(dt){ eOldH=lerp(eOldH,eOldTgt,0.12); eNewH=lerp(eNewH,eNewTgt,0.12); eOldT.scale.y=Math.max(0.05,eOldH); eNewT.scale.y=Math.max(0.05,eNewH); }
 
 L.activate('json'); jStats(); retrieve(); aReset();
+
+/* 演示区折叠 / 跳转 */
+var demoBody=document.getElementById('demoBody'),
+    demoToggle=document.getElementById('demoToggle'),
+    demoBar=document.getElementById('demoBar');
+function setDemo(open){
+  demoBody.hidden=!open;
+  demoToggle.textContent=open?'收起演示 ▴':'展开演示 ▾';
+  if(open){ L.resize(); setTimeout(L.resize,80); document.getElementById('demo').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+}
+demoToggle.addEventListener('click',function(e){e.stopPropagation();setDemo(demoBody.hidden);});
+demoBar.addEventListener('click',function(e){ if(e.target.closest('button'))return; setDemo(demoBody.hidden); });
+document.querySelectorAll('.doc-body').forEach(function(b){
+  var j=document.createElement('button'); j.className='jump'; j.textContent='▶ 查看动态演示';
+  j.addEventListener('click',function(){ setDemo(true); });
+  b.appendChild(j);
+});
 })();
 </script>
 </body>

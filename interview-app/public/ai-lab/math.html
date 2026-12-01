@@ -17,13 +17,42 @@ header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
 .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
-main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
-.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
-aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.wrap{display:block}
+.doc-inner{max-width:880px;margin:0 auto;padding:22px 24px 10px}
 .panel{display:none}.panel.on{display:block}
-.panel h2{font-size:17px;margin:0 0 6px}
-.panel .one{font-size:13px;color:var(--soft);background:#edf8f6;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.doc-body h2{font-size:20px;margin:0 0 4px}
+.lead{font-size:13.5px;color:var(--soft);background:#edf8f6;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:9px 12px;margin:12px 0}
+.tut{margin:18px 0}
+.tut>h3{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.tut>h3 .no{width:22px;height:22px;border-radius:7px;background:var(--accent);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tut p{font-size:13.5px;color:var(--soft);margin:6px 0}
+.tut ul{margin:6px 0;padding-left:18px;font-size:13.5px;color:var(--soft)}
+.tut li{margin:5px 0}
+.tut li b,.tut p b{color:var(--text)}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 16px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.7;overflow-x:auto;margin:8px 0}
+pre.code .cm{color:#64748b}
+pre.code .kw{color:#7dd3fc}
+.steps{counter-reset:st;list-style:none;padding:0;margin:8px 0}
+.steps li{counter-increment:st;position:relative;padding:7px 0 7px 38px;font-size:13.5px;color:var(--soft);border-bottom:1px dashed var(--line)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:8px;background:#edf8f6;color:var(--accent);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.steps li b{color:var(--text)}
+.pit{margin:10px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:8px 11px;font-size:12.5px}
+.pit b{color:var(--text)}
+.demo{margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;user-select:none}
+.demo-bar .demo-title{margin:0}
+.demo-body{display:flex;height:380px}
+.demo-body[hidden]{display:none}
+.demo-stage{flex:1;position:relative;min-width:0}
+#stage{width:100%;height:100%}#stage canvas{display:block}
+.demo-side{width:300px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:14px}
+.demo-title{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;margin:0 0 12px}
+.demo-ctl{display:none}
+.demo-ctl.on{display:block}
+.btn.sm{padding:4px 12px;font-size:12px}
+.jump{margin:14px 0 0;border:1.5px dashed var(--accent);background:#edf8f6;color:var(--accent);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.jump:hover{background:#d1fae5}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
 .ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
 .ctl input[type=range]{width:100%;accent-color:var(--accent)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -36,17 +65,7 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
-.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
-.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
-.learn>summary::-webkit-details-marker{display:none}
-.learn>summary::before{content:"▸ ";color:var(--blue)}
-.learn[open]>summary::before{content:"▾ "}
-.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
-.learn-in ul{margin:8px 0 0;padding-left:16px}
-.learn-in li{margin:5px 0}
-.learn-in b{color:var(--text)}
-.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
-@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+@media (max-width:900px){.demo-body{flex-direction:column;height:auto}.demo-stage{height:300px;flex:none}.demo-side{width:100%;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -59,60 +78,86 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <button class="tab" data-s="over">③ 过拟合</button>
   </div>
 </header>
-<main>
-  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
-  <aside>
+<div class="wrap">
+  <div class="doc-inner">
     <section class="panel on" id="p-dot">
-      <h2>① 点积：两个向量"像不像"就靠它</h2>
-      <p class="one">把每段文本压成一串数字（向量），比长度没用，要比方向。点积 = 长度乘积 × 夹角余弦，夹角越小越像。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>① 点积：两个向量"像不像"就靠它</h2>
+        <p class="lead">把每段文本压成一串数字（向量），比长度没用，要比方向。点积 = 长度乘积 × 夹角余弦，夹角越小越像。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>向量（embedding）</b>：把一段文本压成一串数字，语义近的，数字方向就近。</li>
             <li><b>点积</b>：a·b = |a||b|cosθ。向量长度归一化后，点积就等于 cos 相似度，范围 -1 到 1。</li>
             <li><b>夹角 0</b> 同向最像；<b>90°</b> 正交（无关）；<b>180°</b> 反向。</li>
             <li><b>向量检索</b>：问题 embedding 和每个文档 embedding 算相似度，取最高的 k 个。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">import</span> numpy <span class="kw">as</span> np
+
+<span class="kw">def</span> cos(a, b):
+    a = np.array(a); b = np.array(b)
+    <span class="kw">return</span> a.dot(b) / (np.linalg.norm(a) * np.linalg.norm(b))
+
+<span class="cm"># 归一化后，点积就是 cos 相似度，范围 -1 ~ 1</span>
+print(cos(vec_a, vec_b))</pre>
+          <p><b>逐行看</b>：先点积再除两个长度 = cos；归一化后点积直接是相似度；检索取最近 k 个。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>取向量</b>：拿两条文本的 embedding。</li>
+            <li><b>算相似度</b>：套公式算 cos，对照 0° / 90° / 180° 的含义。</li>
+            <li><b>做检索</b>：对一批文档向量排序，取最高 k 个，理解 RAG 召回。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>只比向量长度没用——长度受内容多少影响；一定要比方向（cos）。</p>
         </div>
-      </details>
-      <div class="ctl"><label>两句话的夹角 <b id="kDeg">30</b>°</label><input type="range" id="kSlider" min="0" max="180" step="5" value="30" /></div>
-      <div class="stat"><div class="lab">cos（相似度）</div><b id="kCos">0.87</b></div>
-      <div class="kv"><span>点积 a·b</span><span id="kDot">20.8</span></div>
-      <div class="kv"><span>判定</span><span id="kSay" class="good">很像</span></div>
-      <p class="note">向量库查的 "距离"，本质就是这个夹角。90° = 毫无关系，180° = 反义。</p>
+      </div>
     </section>
 
     <section class="panel" id="p-gd">
-      <h2>② 梯度下降：沿着下坡走，步子别太大</h2>
-      <p class="one">loss 是一口锅底，参数是锅里的球。梯度告诉你哪边下坡，学习率决定你一步迈多远——迈太大会直接冲出锅外。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>② 梯度下降：沿着下坡走，步子别太大</h2>
+        <p class="lead">loss 是一口锅底，参数是锅里的球。梯度告诉你哪边下坡，学习率决定你一步迈多远——迈太大会直接冲出锅外。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>loss</b> 衡量“现在参数错多少”，目标是把它降到最低，像球滚下谷底。</li>
             <li><b>梯度</b>是 loss 上升最快的方向；参数往反方向走一步，就是一次更新。</li>
             <li><b>学习率</b> = 一步迈多远。太小收敛慢；合适稳到谷底；太大来回横跳甚至飞出谷底（发散）。</li>
             <li>图里阈值 0.5：超过它，步幅压不住，就开始震荡。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">def</span> loss(x): <span class="kw">return</span> 0.06 * x * x      <span class="cm"># 示意锅底</span>
+<span class="kw">def</span> grad(x): <span class="kw">return</span> 0.12 * x          <span class="cm"># 导数 = 上升最快方向</span>
+
+x = 9
+lr = 0.1
+x = x - lr * grad(x)                  <span class="cm"># 往反方向走一步</span></pre>
+          <p><b>逐行看</b>：loss 衡量错多少；梯度取反更新；学习率是步幅，太大震荡发散。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>写 loss</b>：用一个简单二次函数当锅底。</li>
+            <li><b>小步跑</b>：低学习率走几步，看 x 稳到谷底。</li>
+            <li><b>调大步</b>：加大学习率，观察横跳甚至飞出。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>只看 loss 能不能降，不看稳不稳；loss 抖动着往下掉，往往就是步子太大。</p>
         </div>
-      </details>
-      <div class="ctl"><label>学习率 <b id="gLr">0.10</b></label><input type="range" id="gSlider" min="0.02" max="0.95" step="0.01" value="0.1" /></div>
-      <div class="row"><button class="btn" id="gRun">从山顶放球</button><button class="btn ghost" id="gReset">复位</button></div>
-      <div class="stat"><div class="lab">当前 loss</div><b id="gLoss">—</b></div>
-      <div class="kv"><span>位置 x</span><span id="gX">—</span></div>
-      <div class="kv"><span>状态</span><span id="gState">待开始</span></div>
-      <p class="note">阈值是学习率 0.5：低于它一定收敛，等于它原地不动，高于它就来回横跳直到飞出去。</p>
+      </div>
     </section>
 
     <section class="panel" id="p-over">
-      <h2>③ 过拟合：训练越来越准，验证越来越差</h2>
-      <p class="one">两根柱子分开跑：蓝的是"你背过的题"，红的是"没见过的题"。红柱先降后升的那一拐，就是该停手的轮次。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>③ 过拟合：训练越来越准，验证越来越差</h2>
+        <p class="lead">两根柱子分开跑：蓝的是"你背过的题"，红的是"没见过的题"。红柱先降后升的那一拐，就是该停手的轮次。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>训练集</b> = 背过的题，<b>验证集</b> = 没见过的题，两份必须分开。</li>
             <li>模型容量或轮次不足：两根线一起高（欠拟合，没学会）。</li>
@@ -120,17 +165,66 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
             <li>继续硬训：训练 loss 还在降，验证 loss 开始往上翘——背题背死了，过拟合。</li>
             <li><b>早停</b>：在验证 loss 最低那一拐停下来。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code">best_val = 1e9; best_epoch = 0
+<span class="kw">for</span> epoch <span class="kw">in</span> range(1, 61):
+    train = train_loss(epoch)
+    val   = val_loss(epoch)
+    <span class="kw">if</span> val &lt; best_val:
+        best_val, best_epoch = val, epoch   <span class="cm"># 记住最优点</span>
+    <span class="kw">else</span>:
+        <span class="kw">break</span>                            <span class="cm"># 验证不降反升，早停</span></pre>
+          <p><b>逐行看</b>：训练/验证分开；盯验证 loss；在最低点那一拐停下。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>切数据</b>：训练集和验证集分开，别混。</li>
+            <li><b>记双线</b>：每轮同时记训练、验证两条 loss。</li>
+            <li><b>会早停</b>：验证 loss 回升就停，别继续硬训。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>只看训练集表现就宣布模型好；必须留一份没参与训练的验证集。</p>
         </div>
-      </details>
-      <div class="ctl"><label>训练轮数 <b id="oEp">60</b></label><input type="range" id="oSlider" min="1" max="60" step="1" value="60" /></div>
-      <div class="row"><button class="btn" id="oRun">开始训练</button><button class="btn ghost" id="oStop">标出最佳</button></div>
-      <div class="stat"><div class="lab">泛化差距（红-蓝）</div><b id="oGap">—</b></div>
-      <div class="kv"><span>验证 loss 最低点</span><span id="oBest" class="good">—</span></div>
-      <p class="note">这就是"什么时候不该继续微调"的图形版：验证集不降反升，立刻停。</p>
+      </div>
     </section>
-  </aside>
-</main>
+  </div>
+
+  <div class="demo" id="demo">
+    <div class="demo-bar" id="demoBar">
+      <span class="demo-title">动态演示 · 可交互（点开看动画）</span>
+      <button class="btn ghost sm" id="demoToggle">展开演示 ▾</button>
+    </div>
+    <div class="demo-body" id="demoBody" hidden>
+      <div class="demo-stage" id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+      <aside class="demo-side">
+        <div class="demo-ctl on" data-s="dot">
+          <div class="ctl"><label>两句话的夹角 <b id="kDeg">30</b>°</label><input type="range" id="kSlider" min="0" max="180" step="5" value="30" /></div>
+          <div class="stat"><div class="lab">cos（相似度）</div><b id="kCos">0.87</b></div>
+          <div class="kv"><span>点积 a·b</span><span id="kDot">20.8</span></div>
+          <div class="kv"><span>判定</span><span id="kSay" class="good">很像</span></div>
+          <p class="note">向量库查的“距离”，本质就是这个夹角。90° = 毫无关系，180° = 反义。</p>
+        </div>
+        <div class="demo-ctl" data-s="gd">
+          <div class="ctl"><label>学习率 <b id="gLr">0.10</b></label><input type="range" id="gSlider" min="0.02" max="0.95" step="0.01" value="0.1" /></div>
+          <div class="row"><button class="btn" id="gRun">从山顶放球</button><button class="btn ghost" id="gReset">复位</button></div>
+          <div class="stat"><div class="lab">当前 loss</div><b id="gLoss">—</b></div>
+          <div class="kv"><span>位置 x</span><span id="gX">—</span></div>
+          <div class="kv"><span>状态</span><span id="gState">待开始</span></div>
+          <p class="note">阈值学习率 0.5：低于收敛，等于原地不动，高于来回横跳直到飞出。</p>
+        </div>
+        <div class="demo-ctl" data-s="over">
+          <div class="ctl"><label>训练轮数 <b id="oEp">60</b></label><input type="range" id="oSlider" min="1" max="60" step="1" value="60" /></div>
+          <div class="row"><button class="btn" id="oRun">开始训练</button><button class="btn ghost" id="oStop">标出最佳</button></div>
+          <div class="stat"><div class="lab">泛化差距（红-蓝）</div><b id="oGap">—</b></div>
+          <div class="kv"><span>验证 loss 最低点</span><span id="oBest" class="good">—</span></div>
+          <p class="note">验证集不降反升，立刻停——这就是“什么时候不该继续训”。</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
 <script src="three.min.js"></script>
 <script src="core.js"></script>
 <script>
@@ -316,6 +410,23 @@ document.getElementById('oStop').addEventListener('click', function () {
 
 L.activate('dot');
 dotCalc(); gReset(); oCurEpoch = oEp; oPaint();
+
+/* 演示区折叠 / 跳转 */
+var demoBody=document.getElementById('demoBody'),
+    demoToggle=document.getElementById('demoToggle'),
+    demoBar=document.getElementById('demoBar');
+function setDemo(open){
+  demoBody.hidden=!open;
+  demoToggle.textContent=open?'收起演示 ▴':'展开演示 ▾';
+  if(open){ L.resize(); setTimeout(L.resize,80); document.getElementById('demo').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+}
+demoToggle.addEventListener('click',function(e){e.stopPropagation();setDemo(demoBody.hidden);});
+demoBar.addEventListener('click',function(e){ if(e.target.closest('button'))return; setDemo(demoBody.hidden); });
+document.querySelectorAll('.doc-body').forEach(function(b){
+  var j=document.createElement('button'); j.className='jump'; j.textContent='▶ 查看动态演示';
+  j.addEventListener('click',function(){ setDemo(true); });
+  b.appendChild(j);
+});
 </script>
 </body>
 </html>

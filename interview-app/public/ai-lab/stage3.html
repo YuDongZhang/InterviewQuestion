@@ -17,13 +17,42 @@ header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
 .tab.on{background:var(--teal);border-color:var(--teal);color:#fff}
-main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
-.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
-aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.wrap{display:block}
+.doc-inner{max-width:880px;margin:0 auto;padding:22px 24px 10px}
 .panel{display:none}.panel.on{display:block}
-.panel h2{font-size:17px;margin:0 0 6px}
-.panel .one{font-size:13px;color:var(--soft);background:#eef9f6;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.doc-body h2{font-size:20px;margin:0 0 4px}
+.lead{font-size:13.5px;color:var(--soft);background:#eef9f6;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:9px 12px;margin:12px 0}
+.tut{margin:18px 0}
+.tut>h3{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.tut>h3 .no{width:22px;height:22px;border-radius:7px;background:var(--teal);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tut p{font-size:13.5px;color:var(--soft);margin:6px 0}
+.tut ul{margin:6px 0;padding-left:18px;font-size:13.5px;color:var(--soft)}
+.tut li{margin:5px 0}
+.tut li b,.tut p b{color:var(--text)}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 16px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.7;overflow-x:auto;margin:8px 0}
+pre.code .cm{color:#64748b}
+pre.code .kw{color:#7dd3fc}
+.steps{counter-reset:st;list-style:none;padding:0;margin:8px 0}
+.steps li{counter-increment:st;position:relative;padding:7px 0 7px 38px;font-size:13.5px;color:var(--soft);border-bottom:1px dashed var(--line)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:8px;background:#eef9f6;color:var(--teal);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.steps li b{color:var(--text)}
+.pit{margin:10px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:8px 11px;font-size:12.5px}
+.pit b{color:var(--text)}
+.demo{margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;user-select:none}
+.demo-bar .demo-title{margin:0}
+.demo-body{display:flex;height:380px}
+.demo-body[hidden]{display:none}
+.demo-stage{flex:1;position:relative;min-width:0}
+#stage{width:100%;height:100%}#stage canvas{display:block}
+.demo-side{width:300px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:14px}
+.demo-title{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;margin:0 0 12px}
+.demo-ctl{display:none}
+.demo-ctl.on{display:block}
+.btn.sm{padding:4px 12px;font-size:12px}
+.jump{margin:14px 0 0;border:1.5px dashed var(--teal);background:#eef9f6;color:var(--teal);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.jump:hover{background:#d1fae5}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
 .ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{border:1.5px solid var(--teal);background:var(--teal);color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
@@ -34,17 +63,7 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
-.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
-.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
-.learn>summary::-webkit-details-marker{display:none}
-.learn>summary::before{content:"▸ ";color:var(--blue)}
-.learn[open]>summary::before{content:"▾ "}
-.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
-.learn-in ul{margin:8px 0 0;padding-left:16px}
-.learn-in li{margin:5px 0}
-.learn-in b{color:var(--text)}
-.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
-@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+@media (max-width:900px){.demo-body{flex-direction:column;height:auto}.demo-stage{height:300px;flex:none}.demo-side{width:100%;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -57,88 +76,159 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <button class="tab" data-s="ops">③ 算子兼容</button>
   </div>
 </header>
-<main>
-  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
-  <aside>
+<div class="wrap">
+  <div class="doc-inner">
     <section class="panel on" id="p-quant">
-      <h2>① 量化：用精度换体积和速度</h2>
-      <p class="one">每个方块 = 一份权重。精度越低，方块越小、颜色越浅，模型越瘦越快，质量略掉。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>① 量化：用精度换体积和速度</h2>
+        <p class="lead">每个方块 = 一份权重。精度越低，方块越小、颜色越浅，模型越瘦越快，质量略掉。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li>权重从 fp16（16 位）压到 int8 / int4，体积和显存跟着降、速度变快，代价是精度略掉。</li>
             <li><b>规格选择</b>：0.5–1B 用 int8；1–3B 一律 int4，int8 在中端手机会 OOM。</li>
             <li><b>常见格式</b>：GGUF 偏 CPU / 端侧，AWQ 偏 GPU；方块越小、越浅 = 精度越低。</li>
           </ul>
-          <p class="pit"><b>别踩坑：</b>为了塞下模型盲目压到 int4，质量掉得肉眼可见；先在自己的数据上测对比。</p>
         </div>
-      </details>
-      <div class="row" id="qSeg">
-        <button class="btn seg on" data-q="fp16">fp16</button>
-        <button class="btn seg" data-q="int8">int8</button>
-        <button class="btn seg" data-q="int4">int4</button>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 量化格式按部署目标选</span>
+<span class="cm"># GGUF -&gt; CPU / 端侧（llama.cpp 跑）</span>
+<span class="cm"># AWQ  -&gt; GPU（vLLM / 推理服务）</span>
+<span class="cm"># int8 / int4 越低越瘦，精度损失越大</span>
+
+<span class="cm"># 1B 模型示意：fp16 2GB，int8 1GB，int4 0.5GB</span></pre>
+          <p><b>逐行看</b>：格式跟部署平台走；位宽越低体积越小，质量必须在自己的数据上比。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>定设备</b>：先明确跑在手机/车机，还是 GPU 服务。</li>
+            <li><b>选位宽</b>：0.5–1B 用 int8，1–3B 用 int4。</li>
+            <li><b>比质量</b>：压完在自己的问答上对比效果，别只看体积。</li>
+          </ol>
+          <p class="pit"><b>别踩坑：</b>为了塞下模型盲目压到 int4，质量掉得肉眼可见；先在自己数据上测对比。</p>
+        </div>
       </div>
-      <div class="stat">
-        <div class="kv"><span>1B 模型体积</span><span id="qSize">2 GB</span></div>
-        <div class="kv"><span>质量保持（示意）</span><span id="qQual">100%</span></div>
-        <div class="kv"><span>相对速度（示意）</span><span id="qSpeed">1.0×</span></div>
-      </div>
-      <p class="note">0.5–1B 用 int8；1–3B 一律 int4。int8 的 1–3B 在中端手机会 OOM，别撞这堵墙。</p>
     </section>
     <section class="panel" id="p-edge">
-      <h2>② 端侧 vs 云：首 token 延迟</h2>
-      <p class="one">上路 = 云端（要先过网络）；下路 = 端侧（本地直接算）。网络越差，云端越慢甚至断。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>② 端侧 vs 云：首 token 延迟</h2>
+        <p class="lead">上路 = 云端（要先过网络）；下路 = 端侧（本地直接算）。网络越差，云端越慢甚至断。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>云端</b>：模型大、能力强，但要先过网络，首 token 延迟受网速影响，断网就废。</li>
             <li><b>端侧</b>：本地直算，断网可用、隐私不出端；但模型小、能力弱、吃手机/车机内存。</li>
             <li><b>取舍</b>：隐私敏感、要离线、实时性高的放端侧；复杂推理、要大模型的走云端，端云协同。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 按场景选走哪边</span>
+<span class="kw">if</span> offline <span class="kw">or</span> privacy_sensitive <span class="kw">or</span> low_latency:
+    answer = local_model.run(req)   <span class="cm"># 端侧：离线、不出端</span>
+<span class="kw">elif</span> complex_reasoning(req):
+    answer = cloud_model.run(req)   <span class="cm"># 云端：大模型能力强</span>
+<span class="kw">else</span>:
+    answer = local_model.run(req)</pre>
+          <p><b>逐行看</b>：离线/隐私/实时走端侧；复杂推理走云端；两端按能力分工协同。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>列硬约束</b>：是否要求离线、隐私不出端、低延迟。</li>
+            <li><b>分工</b>：本地小模型能搞定的放端侧，重推理留云端。</li>
+            <li><b>备降级</b>：弱网下能切到端侧或用缓存结果。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>弱网还硬走云端，首帧卡成幻灯片；该端侧缓存的内容每次都联网。</p>
         </div>
-      </details>
-      <div class="row" id="nSeg">
-        <button class="btn seg on" data-n="good">网络好</button>
-        <button class="btn seg" data-n="weak">弱网</button>
-        <button class="btn seg" data-n="off">断网</button>
       </div>
-      <div class="stat">
-        <div class="kv"><span>云端首 token</span><span id="eCloud">—</span></div>
-        <div class="kv"><span>端侧首 token</span><span id="eLocal" class="good">—</span></div>
-        <div class="kv"><span>断网时</span><span id="eOff">—</span></div>
-      </div>
-      <p class="note">端侧的价值不是更快，而是"断网也能用、隐私不出设备"。弱网降级是车机/手机的硬需求。</p>
     </section>
     <section class="panel" id="p-ops">
-      <h2>③ 算子兼容：转换不是免费的</h2>
-      <p class="one">左 = 模型算子；中 = 转换器；右 = 目标运行时。红 = 不支持，掉回 CPU 变慢。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>③ 算子兼容：转换不是免费的</h2>
+        <p class="lead">左 = 模型算子；中 = 转换器；右 = 目标运行时。红 = 不支持，掉回 CPU 变慢。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li>模型导出成 ONNX / LiteRT 后，每个算子都要运行时有对应实现。</li>
             <li><b>缺算子</b>：要么换实现、要么退回 CPU 跑，速度明显掉；GELU、Attention、RoPE 是常见踩坑点。</li>
             <li>同一个模型，在不同运行时上支持的算子不一样，必须真机跑一遍确认。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 导出后核对算子是否被目标运行时支持</span>
+<span class="cm"># 不支持的算子要么换实现，要么掉回 CPU（变慢）</span>
+<span class="cm"># GELU / Attention / RoPE 是端侧常见踩坑点</span>
+
+<span class="cm"># 必须真机跑一遍：桌面转成功 ≠ 车机/手机能跑</span></pre>
+          <p><b>逐行看</b>：算子要运行时实现；缺算子掉 CPU；不同运行时支持集不同，实测为准。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>列算子</b>：导出 ONNX / LiteRT，列出模型用到的算子。</li>
+            <li><b>对照支持集</b>：标出目标运行时缺失的算子。</li>
+            <li><b>真机测速</b>：跑一遍看 fps，确认 GPU 没悄悄掉回 CPU。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>只在桌面端转成功就以为端侧能跑；GPU 不支持的算子悄悄掉回 CPU，fps 腰斩。</p>
         </div>
-      </details>
-      <div class="row" id="oSeg">
-        <button class="btn seg on" data-o="onnx">ONNX Runtime</button>
-        <button class="btn seg" data-o="litert">LiteRT</button>
       </div>
-      <div class="stat">
-        <div class="kv"><span>支持算子</span><span id="oOk">—</span></div>
-        <div class="kv"><span>掉回 CPU</span><span id="oFall" class="warn">—</span></div>
-        <div class="kv"><span>预估速度</span><span id="oSpeed">—</span></div>
-      </div>
-      <p class="note">换运行时不是换个名字：算子支持集不同，不支持的掉 CPU，延迟立刻上来。选型要实测。</p>
     </section>
-  </aside>
-</main>
+  </div>
+
+  <div class="demo" id="demo">
+    <div class="demo-bar" id="demoBar">
+      <span class="demo-title">动态演示 · 可交互（点开看动画）</span>
+      <button class="btn ghost sm" id="demoToggle">展开演示 ▾</button>
+    </div>
+    <div class="demo-body" id="demoBody" hidden>
+      <div class="demo-stage" id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+      <aside class="demo-side">
+        <div class="demo-ctl on" data-s="quant">
+          <div class="row" id="qSeg">
+            <button class="btn seg on" data-q="fp16">fp16</button>
+            <button class="btn seg" data-q="int8">int8</button>
+            <button class="btn seg" data-q="int4">int4</button>
+          </div>
+          <div class="stat">
+            <div class="kv"><span>1B 模型体积</span><span id="qSize">2 GB</span></div>
+            <div class="kv"><span>质量保持（示意）</span><span id="qQual">100%</span></div>
+            <div class="kv"><span>相对速度（示意）</span><span id="qSpeed">1.0×</span></div>
+          </div>
+          <p class="note">0.5–1B 用 int8；1–3B 一律 int4。int8 的 1–3B 在中端手机会 OOM。</p>
+        </div>
+        <div class="demo-ctl" data-s="edge">
+          <div class="row" id="nSeg">
+            <button class="btn seg on" data-n="good">网络好</button>
+            <button class="btn seg" data-n="weak">弱网</button>
+            <button class="btn seg" data-n="off">断网</button>
+          </div>
+          <div class="stat">
+            <div class="kv"><span>云端首 token</span><span id="eCloud">—</span></div>
+            <div class="kv"><span>端侧首 token</span><span id="eLocal" class="good">—</span></div>
+            <div class="kv"><span>断网时</span><span id="eOff">—</span></div>
+          </div>
+          <p class="note">端侧的价值不是更快，而是“断网也能用、隐私不出设备”。</p>
+        </div>
+        <div class="demo-ctl" data-s="ops">
+          <div class="row" id="oSeg">
+            <button class="btn seg on" data-o="onnx">ONNX Runtime</button>
+            <button class="btn seg" data-o="litert">LiteRT</button>
+          </div>
+          <div class="stat">
+            <div class="kv"><span>支持算子</span><span id="oOk">—</span></div>
+            <div class="kv"><span>掉回 CPU</span><span id="oFall" class="warn">—</span></div>
+            <div class="kv"><span>预估速度</span><span id="oSpeed">—</span></div>
+          </div>
+          <p class="note">换运行时不是换个名字：算子支持集不同，不支持的掉 CPU。</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
 <script src="three.min.js"></script>
 <script src="core.js"></script>
 <script>
@@ -233,6 +323,23 @@ document.getElementById('oSeg').addEventListener('click',function(e){
 });
 function oUpd(dt){ opNodes.forEach(function(c){ if(c.userData.tc)c.material.color.lerp(c.userData.tc,0.12); }); }
 L.activate('quant'); eCalc(); oCalc();
+
+/* 演示区折叠 / 跳转 */
+var demoBody=document.getElementById('demoBody'),
+    demoToggle=document.getElementById('demoToggle'),
+    demoBar=document.getElementById('demoBar');
+function setDemo(open){
+  demoBody.hidden=!open;
+  demoToggle.textContent=open?'收起演示 ▴':'展开演示 ▾';
+  if(open){ L.resize(); setTimeout(L.resize,80); document.getElementById('demo').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+}
+demoToggle.addEventListener('click',function(e){e.stopPropagation();setDemo(demoBody.hidden);});
+demoBar.addEventListener('click',function(e){ if(e.target.closest('button'))return; setDemo(demoBody.hidden); });
+document.querySelectorAll('.doc-body').forEach(function(b){
+  var j=document.createElement('button'); j.className='jump'; j.textContent='▶ 查看动态演示';
+  j.addEventListener('click',function(){ setDemo(true); });
+  b.appendChild(j);
+});
 })();
 </script>
 </body>

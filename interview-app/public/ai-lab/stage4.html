@@ -17,13 +17,42 @@ header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
 .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
-main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
-.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
-aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.wrap{display:block}
+.doc-inner{max-width:880px;margin:0 auto;padding:22px 24px 10px}
 .panel{display:none}.panel.on{display:block}
-.panel h2{font-size:17px;margin:0 0 6px}
-.panel .one{font-size:13px;color:var(--soft);background:#fff8ec;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.doc-body h2{font-size:20px;margin:0 0 4px}
+.lead{font-size:13.5px;color:var(--soft);background:#fff8ec;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:9px 12px;margin:12px 0}
+.tut{margin:18px 0}
+.tut>h3{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.tut>h3 .no{width:22px;height:22px;border-radius:7px;background:var(--accent);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tut p{font-size:13.5px;color:var(--soft);margin:6px 0}
+.tut ul{margin:6px 0;padding-left:18px;font-size:13.5px;color:var(--soft)}
+.tut li{margin:5px 0}
+.tut li b,.tut p b{color:var(--text)}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 16px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.7;overflow-x:auto;margin:8px 0}
+pre.code .cm{color:#64748b}
+pre.code .kw{color:#7dd3fc}
+.steps{counter-reset:st;list-style:none;padding:0;margin:8px 0}
+.steps li{counter-increment:st;position:relative;padding:7px 0 7px 38px;font-size:13.5px;color:var(--soft);border-bottom:1px dashed var(--line)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:8px;background:#fff8ec;color:var(--accent);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.steps li b{color:var(--text)}
+.pit{margin:10px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:8px 11px;font-size:12.5px}
+.pit b{color:var(--text)}
+.demo{margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;user-select:none}
+.demo-bar .demo-title{margin:0}
+.demo-body{display:flex;height:380px}
+.demo-body[hidden]{display:none}
+.demo-stage{flex:1;position:relative;min-width:0}
+#stage{width:100%;height:100%}#stage canvas{display:block}
+.demo-side{width:300px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:14px}
+.demo-title{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;margin:0 0 12px}
+.demo-ctl{display:none}
+.demo-ctl.on{display:block}
+.btn.sm{padding:4px 12px;font-size:12px}
+.jump{margin:14px 0 0;border:1.5px dashed var(--accent);background:#fff8ec;color:#b45309;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.jump:hover{background:#fef3c7}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
 .ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
 .ctl input[type=range]{width:100%;accent-color:var(--accent)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -38,17 +67,7 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
-.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
-.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
-.learn>summary::-webkit-details-marker{display:none}
-.learn>summary::before{content:"▸ ";color:var(--blue)}
-.learn[open]>summary::before{content:"▾ "}
-.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
-.learn-in ul{margin:8px 0 0;padding-left:16px}
-.learn-in li{margin:5px 0}
-.learn-in b{color:var(--text)}
-.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
-@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+@media (max-width:900px){.demo-body{flex-direction:column;height:auto}.demo-stage{height:300px;flex:none}.demo-side{width:100%;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -61,82 +80,152 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <button class="tab" data-s="cap">③ 算卡数</button>
   </div>
 </header>
-<main>
-  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
-  <aside>
+<div class="wrap">
+  <div class="doc-inner">
     <section class="panel on" id="p-batch">
-      <h2>① 连续批处理：别让 GPU 等最慢的那个</h2>
-      <p class="one">一排是"整批等齐"（静态批），一排是"谁先空出槽位就让新人上"（continuous batching）。同样 8 个请求，差多少？</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>① 连续批处理：别让 GPU 等最慢的那个</h2>
+        <p class="lead">一排是"整批等齐"（静态批），一排是"谁先空出槽位就让新人上"（continuous batching）。同样 8 个请求，差多少？</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>静态批</b>：凑齐一批再一起算，短请求等最慢的那个，GPU 有空槽也不补人。</li>
             <li><b>连续批（continuous batching）</b>：谁先空出槽位，下一个请求立刻补上，GPU 不空转。</li>
             <li>请求长短越不齐，两种方式的吞吐差距越大。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 静态批：凑齐一批一起算，短请求干等最慢的</span>
+<span class="cm"># 连续批：槽位一空，下一个请求立刻补上，GPU 不空转</span>
+<span class="kw">for</span> req <span class="kw">in</span> queue:
+    slot = pick_idle_slot()      <span class="cm"># 谁空用谁</span>
+    slot.submit(req)             <span class="cm"># 不空等整批</span></pre>
+          <p><b>逐行看</b>：静态批整批等齐；连续批空位即补；请求越参差，差距越大。vLLM / SGLang 默认就是连续批。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>分清两种批</b>：静态批等齐，连续批补空位。</li>
+            <li><b>看横条</b>：短请求在静态批里只能干等。</li>
+            <li><b>认实现</b>：主流推理框架默认连续批，别自己写静态批调度。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>以为“批越大越快”，把等待浪费给忽略了。</p>
         </div>
-      </details>
-      <div class="ctl"><label>GPU 槽位 <b id="bK">4</b></label><input type="range" id="bSlider" min="1" max="6" step="1" value="4" /></div>
-      <div class="row"><button class="btn" id="bRun">重排</button></div>
-      <div class="stat"><div class="lab">总耗时</div><b id="bTotal">—</b></div>
-      <div class="kv"><span>前排 静态批</span><span id="bStatic">—</span></div>
-      <div class="kv"><span>后排 连续批</span><span id="bCont" class="good">—</span></div>
-      <div class="kv"><span>省下</span><span id="bSave">—</span></div>
-      <p class="note">每条横条是一个请求，长度=它的输出长度。静态批里短的只能干等。</p>
+      </div>
     </section>
 
     <section class="panel" id="p-curve">
-      <h2>② 并发拉高，吞吐上去了，P95 也上去了</h2>
-      <p class="one">吞吐不是线性涨的，先快后平；延迟却会越来越难看。生产上的并发上限，是"P95 还能接受"的那个点。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>② 并发拉高，吞吐上去了，P95 也上去了</h2>
+        <p class="lead">吞吐不是线性涨的，先快后平；延迟却会越来越难看。生产上的并发上限，是"P95 还能接受"的那个点。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li>吞吐随并发先快后平：GPU 有饱和点，超过后加并发不再增产。</li>
             <li><b>P95 延迟</b>随并发上涨，而且是加速涨；并发上限卡在“P95 还能接受”的位置，不是吞吐最大的位置。</li>
             <li>指标要同时看吞吐和尾延迟，单看一个都会误判。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">def</span> capacity(c):
+    tps = c * 180 / (1 + c / 20)   <span class="cm"># 吞吐先快后平</span>
+    p95 = 70 + 9 * c               <span class="cm"># 尾延迟加速上涨</span>
+    <span class="kw">return</span> tps, p95
+
+<span class="cm"># 上限看 P95 能否接受，不看吞吐峰值</span></pre>
+          <p><b>逐行看</b>：吞吐有饱和点；P95 随并发加速涨；上限卡在 P95 可接受处。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>压测</b>：拉不同并发，同时记吞吐和 P95。</li>
+            <li><b>找拐点</b>：定位 P95 超阈值的位置。</li>
+            <li><b>定容量</b>：按拐点定上限，不按峰值吞吐。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>拿峰值吞吐当容量依据，上线后 P95 爆了才发现。</p>
         </div>
-      </details>
-      <div class="row" id="cSeg">
-        <button class="btn seg on" data-c="1">并发 1</button>
-        <button class="btn seg" data-c="4">并发 4</button>
-        <button class="btn seg" data-c="16">并发 16</button>
-        <button class="btn seg" data-c="64">并发 64</button>
       </div>
-      <div class="stat"><div class="lab">吞吐 tok/s</div><b id="cTps">—</b></div>
-      <div class="kv"><span>P95 延迟</span><span id="cP95">—</span></div>
-      <div class="kv"><span>该不该上</span><span id="cSay">—</span></div>
-      <p class="note">并发 64 时吞吐很漂亮，但 P95 已经 600ms+ —— 真实用户会骂。</p>
     </section>
 
     <section class="panel" id="p-cap">
-      <h2>③ 算卡数：20 QPS、每答 300 token</h2>
-      <p class="one">先算每秒要吐多少 token，再用单卡吞吐除，最后留 30% 余量。说不出这个数，容量题就答不上。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>③ 算卡数：20 QPS、每答 300 token</h2>
+        <p class="lead">先算每秒要吐多少 token，再用单卡吞吐除，最后留 30% 余量。说不出这个数，容量题就答不上。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li>第一步算需求 tok/s = QPS × 每请求输出 token。</li>
             <li>除以单卡吞吐得原始卡数，再乘 1.3 留余量（波动、峰值、冗余）。</li>
             <li>再叠加显存限制：模型权重 + KV cache 不能超单卡显存。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code">qps = 20
+out_tok = 300
+need = qps * out_tok            <span class="cm"># 需求 tok/s</span>
+padded = need * 1.3             <span class="cm"># 留 30% 余量</span>
+cards = ceil(padded / 1500)      <span class="cm"># 单卡 1500 tok/s</span>
+<span class="cm"># 再核对：权重 + KV cache 不超单卡显存</span></pre>
+          <p><b>逐行看</b>：先算需求吞吐；除单卡吞吐；乘 1.3 余量；再叠显存限制。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>算需求</b>：tok/s = QPS × 每答 token。</li>
+            <li><b>除吞吐</b>：除以单卡吞吐，乘 1.3 余量。</li>
+            <li><b>核显存</b>：权重 + KV cache 不超卡显存。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>只按平均流量算不留峰值；或者不看显存、只算算力。</p>
         </div>
-      </details>
-      <div class="ctl"><label>QPS <b id="qQps">20</b></label><input type="range" id="qSlider" min="2" max="60" step="1" value="20" /></div>
-      <div class="stat"><div class="lab">需要吞吐</div><b id="qNeed">—</b></div>
-      <div class="kv"><span>单卡能力（7B AWQ，示意）</span><span>1500 tok/s</span></div>
-      <div class="kv"><span>含 30% 余量</span><span id="qPad">—</span></div>
-      <div class="kv"><span>需要卡数</span><span id="qCards" class="warn">—</span></div>
-      <div class="kv"><span>月租估算</span><span id="qCost">—</span></div>
-      <p class="note">超过 6 张就按 6 张画（示意上限）。灰卡=没启用，红条=负载超 100%。</p>
+      </div>
     </section>
-  </aside>
-</main>
+  </div>
+
+  <div class="demo" id="demo">
+    <div class="demo-bar" id="demoBar">
+      <span class="demo-title">动态演示 · 可交互（点开看动画）</span>
+      <button class="btn ghost sm" id="demoToggle">展开演示 ▾</button>
+    </div>
+    <div class="demo-body" id="demoBody" hidden>
+      <div class="demo-stage" id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+      <aside class="demo-side">
+        <div class="demo-ctl on" data-s="batch">
+          <div class="ctl"><label>GPU 槽位 <b id="bK">4</b></label><input type="range" id="bSlider" min="1" max="6" step="1" value="4" /></div>
+          <div class="row"><button class="btn" id="bRun">重排</button></div>
+          <div class="stat"><div class="lab">总耗时</div><b id="bTotal">—</b></div>
+          <div class="kv"><span>前排 静态批</span><span id="bStatic">—</span></div>
+          <div class="kv"><span>后排 连续批</span><span id="bCont" class="good">—</span></div>
+          <div class="kv"><span>省下</span><span id="bSave">—</span></div>
+          <p class="note">每条横条是一个请求，长度=输出长度。静态批里短的只能干等。</p>
+        </div>
+        <div class="demo-ctl" data-s="curve">
+          <div class="row" id="cSeg">
+            <button class="btn seg on" data-c="1">并发 1</button>
+            <button class="btn seg" data-c="4">并发 4</button>
+            <button class="btn seg" data-c="16">并发 16</button>
+            <button class="btn seg" data-c="64">并发 64</button>
+          </div>
+          <div class="stat"><div class="lab">吞吐 tok/s</div><b id="cTps">—</b></div>
+          <div class="kv"><span>P95 延迟</span><span id="cP95">—</span></div>
+          <div class="kv"><span>该不该上</span><span id="cSay">—</span></div>
+          <p class="note">并发 64 时吞吐漂亮，但 P95 已 600ms+ —— 真实用户会骂。</p>
+        </div>
+        <div class="demo-ctl" data-s="cap">
+          <div class="ctl"><label>QPS <b id="qQps">20</b></label><input type="range" id="qSlider" min="2" max="60" step="1" value="20" /></div>
+          <div class="stat"><div class="lab">需要吞吐</div><b id="qNeed">—</b></div>
+          <div class="kv"><span>单卡能力（7B AWQ，示意）</span><span>1500 tok/s</span></div>
+          <div class="kv"><span>含 30% 余量</span><span id="qPad">—</span></div>
+          <div class="kv"><span>需要卡数</span><span id="qCards" class="warn">—</span></div>
+          <div class="kv"><span>月租估算</span><span id="qCost">—</span></div>
+          <p class="note">超过 6 张按 6 张画（示意上限）。灰卡=没启用，红条=负载超 100%。</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
 <script src="three.min.js"></script>
 <script src="core.js"></script>
 <script>
@@ -304,6 +393,23 @@ document.getElementById('qSlider').addEventListener('input', function () {
 
 L.activate('batch');
 bDraw(); cApply(); qCalc();
+
+/* 演示区折叠 / 跳转 */
+var demoBody=document.getElementById('demoBody'),
+    demoToggle=document.getElementById('demoToggle'),
+    demoBar=document.getElementById('demoBar');
+function setDemo(open){
+  demoBody.hidden=!open;
+  demoToggle.textContent=open?'收起演示 ▴':'展开演示 ▾';
+  if(open){ L.resize(); setTimeout(L.resize,80); document.getElementById('demo').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+}
+demoToggle.addEventListener('click',function(e){e.stopPropagation();setDemo(demoBody.hidden);});
+demoBar.addEventListener('click',function(e){ if(e.target.closest('button'))return; setDemo(demoBody.hidden); });
+document.querySelectorAll('.doc-body').forEach(function(b){
+  var j=document.createElement('button'); j.className='jump'; j.textContent='▶ 查看动态演示';
+  j.addEventListener('click',function(){ setDemo(true); });
+  b.appendChild(j);
+});
 </script>
 </body>
 </html>
