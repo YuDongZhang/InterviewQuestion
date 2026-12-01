@@ -51,6 +51,16 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .chk-in .ans>summary{cursor:pointer;list-style:none;font-size:11.5px;font-weight:700;color:var(--teal);padding:5px 0}
 .chk-in .ans>summary::-webkit-details-marker{display:none}
 .chk-in .ans p{margin:0 0 8px;font-size:12px;color:var(--soft)}
+.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
+.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
+.learn>summary::-webkit-details-marker{display:none}
+.learn>summary::before{content:"▸ ";color:var(--blue)}
+.learn[open]>summary::before{content:"▾ "}
+.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
+.learn-in ul{margin:8px 0 0;padding-left:16px}
+.learn-in li{margin:5px 0}
+.learn-in b{color:var(--text)}
+.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
 @media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
 </style>
 </head>
@@ -71,6 +81,19 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel on" id="p-json">
       <h2>① 模型不听话怎么兜：校验 + 重试</h2>
       <p class="one">绿 = 合格 JSON 直达应用；红 = 不合格打回重试（最多 2 次）；灰 = 兜底默认值。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>模型吐的是文本，不是 JSON。</b>它可能多一个逗号、漏个引号、字段名写错——看着像，代码一解析就崩。</li>
+            <li><b>链路</b>：prompt 里写清 schema（要哪些字段、什么类型、枚举值）→ 模型生成 → 代码解析 + 校验 → 通过才进业务；不通过就把校验错误塞回 prompt 再问一次。</li>
+            <li><b>重试要带着错回去。</b>第二次别只说“再来一次”，要告诉它“你上一次缺了 currency 字段”，命中率才高。</li>
+            <li><b>降温是兜底不是主力。</b>temperature 调低能减少自由发挥，但改不了复杂 schema 上的结构性错误；关键还是 schema 写清楚、校验写严格。</li>
+            <li>两次还不行，就返回兜底默认值或明确报错，<b>别把脏数据写进库</b>。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>只在 prompt 里写“请输出 JSON”，代码里不做校验——线上第一个脏数据就把下游打挂。</p>
+        </div>
+      </details>
       <div class="ctl"><label>模型听话率：<span id="jP">70%</span></label><input type="range" id="jSlider" min="0.3" max="0.95" step="0.05" value="0.7" /></div>
       <div class="row"><button class="btn" id="jRun">跑 10 个请求</button><button class="btn ghost" id="jReset">清零</button></div>
       <div class="stat">
@@ -94,6 +117,20 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-rag">
       <h2>② RAG：先找得到，再答得对</h2>
       <p class="one">发光球 = 问题；连线 = 召回的候选段；绿框 = 正确证据。rerank 只留最相关 3 段。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>为什么要 RAG</b>：模型只知道训练时的东西，公司文档、最新政策它没见过。把相关资料贴进 prompt，让它照着答，还能给出处。</li>
+            <li><b>三步</b>：切块（split）→ 算 embedding 存向量库 → 问题也算 embedding，取最近的 k 段塞回 prompt。</li>
+            <li><b>先分是哪类错</b>：证据没进 top-k 是召回错；证据在但答错，才是生成错。别一上来就改 prompt。</li>
+            <li><b>k 不是越大越好</b>：k 大证据不容易漏，但无关段变多，占 token、稀释注意力、还更贵。</li>
+            <li><b>两段式检索</b>：粗筛先取 10–20 段（便宜快），rerank 精排留 top 3（准但慢），这是成本和效果的标配。</li>
+            <li><b>混合检索</b>：向量管语义相似，关键词管专有名词和编号，两路并起来再排。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>一刀切固定长度切块，把一句话答案从中间切断；或者不存原文引用，最后答了什么都没法溯源。</p>
+        </div>
+      </details>
       <div class="ctl"><label>召回 k：<span id="rK">5</span></label><input type="range" id="rSlider" min="3" max="10" step="1" value="5" /></div>
       <div class="row"><button class="btn seg on" id="rRerank">rerank 开</button><button class="btn" id="rNew">换个问题</button></div>
       <div class="stat">
@@ -116,6 +153,21 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-agent">
       <h2>③ Agent 护栏：让它别崩</h2>
       <p class="one">小球绕环 = 工具调用循环。打开故障开关，看护栏在哪一步把它拦下。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>循环长什么样</b>：模型决定调哪个工具、传什么参数 → 代码执行 → 结果回填给模型 → 模型判断要不要再调，直到它说“够了，回答”。</li>
+            <li><b>为什么会失控</b>：模型总觉得“还差一步”反复调；工具一直报错它不知道换路；或者一个任务就把 token 预算吃光。</li>
+            <li><b>max_steps</b>：最多调几步，到点就停。</li>
+            <li><b>单步超时</b>：一次工具调用等多久，超时判失败。</li>
+            <li><b>重试上限</b>：同一工具、同参数连续失败几次，不再重试。</li>
+            <li><b>token 总预算</b>：整个任务累计消耗，到顶就停。</li>
+            <li><b>配套</b>：幂等键（重复调用不出重复副作用）、状态落库（断了能从上次继续，不用重来）。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>护栏只写在提示词里（“你别调太多次”），模型不听；护栏必须是代码里的硬判断。</p>
+        </div>
+      </details>
       <div class="row">
         <button class="btn seg warn" id="aFail">工具总失败</button>
         <button class="btn seg warn" id="aLoop">模型死循环</button>
@@ -143,6 +195,19 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <section class="panel" id="p-eval">
       <h2>④ 评测：拿数字说话</h2>
       <p class="one">50 个用例方块，绿 = 通过红 = 失败。两根塔 = 旧版 / 新版通过率。</p>
+      <details class="learn" open>
+        <summary>这个概念到底是什么</summary>
+        <div class="learn-in">
+          <ul>
+            <li><b>golden set</b>：一组提前知道正确答案的题，固定下来，谁来改都跑这同一套。</li>
+            <li><b>通过率</b> = 通过数 / 总数。别只看平均，按题型分组看：抽取类、推理类、检索类各对多少。</li>
+            <li><b>失败分三类</b>：召回错（没找到证据）、生成错（证据在但编错）、源数据错（文档本身过期或矛盾）。分类修，别上来就改 prompt。</li>
+            <li><b>版本对比</b>：旧版跑一遍、新版跑一遍，差值要能解释——是哪类题变了、为什么。说不清的提升不算数。</li>
+            <li><b>检索指标不止 recall</b>：还有 MRR（正确段排第几）、nDCG（排序质量）。</li>
+          </ul>
+          <p class="pit"><b>别踩坑：</b>golden set 只有三五条，通过率 100% 也说明不了什么；题自己造、答案自己判，容易把模型的错误说法当成正确答案。</p>
+        </div>
+      </details>
       <div class="ctl"><label>新版改进幅度：<span id="eImp">+30%</span></label><input type="range" id="eSlider" min="0" max="0.4" step="0.05" value="0.3" /></div>
       <div class="row"><button class="btn" id="eRun">跑评测</button></div>
       <div class="stat">
