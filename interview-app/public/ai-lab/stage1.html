@@ -23,15 +23,37 @@ header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var
 .tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
 .tab:hover{border-color:var(--teal);color:var(--teal)}
 .tab.on{background:var(--teal);border-color:var(--teal);color:#fff}
-main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;min-width:0}
-#stage canvas{display:block}
-.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
-aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.wrap{display:block}
+.doc-inner{max-width:880px;margin:0 auto;padding:22px 24px 10px}
 .panel{display:none}
 .panel.on{display:block}
-.panel h2{font-size:17px;margin:0 0 6px}
-.panel .one{font-size:13px;color:var(--soft);background:#eefaf7;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.doc-body h2{font-size:20px;margin:0 0 4px}
+.lead{font-size:13.5px;color:var(--soft);background:#eefaf7;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:9px 12px;margin:12px 0}
+.tut{margin:18px 0}
+.tut>h3{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.tut>h3 .no{width:22px;height:22px;border-radius:7px;background:var(--teal);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tut p{font-size:13.5px;color:var(--soft);margin:6px 0}
+.tut ul{margin:6px 0;padding-left:18px;font-size:13.5px;color:var(--soft)}
+.tut li{margin:5px 0}
+.tut li b,.tut p b{color:var(--text)}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 16px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.7;overflow-x:auto;margin:8px 0}
+pre.code .cm{color:#64748b}
+pre.code .kw{color:#7dd3fc}
+.steps{counter-reset:st;list-style:none;padding:0;margin:8px 0}
+.steps li{counter-increment:st;position:relative;padding:7px 0 7px 38px;font-size:13.5px;color:var(--soft);border-bottom:1px dashed var(--line)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:8px;background:#ecfdf5;color:var(--teal);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.steps li b{color:var(--text)}
+.pit{margin:10px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:8px 11px;font-size:12.5px}
+.pit b{color:var(--text)}
+.demo{flex:none;height:380px;margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;display:flex;overflow:hidden}
+.demo-stage{flex:1;position:relative;min-width:0}
+#stage{width:100%;height:100%}
+#stage canvas{display:block}
+.demo-side{width:300px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:14px}
+.demo-title{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;margin:0 0 12px}
+.demo-ctl{display:none}
+.demo-ctl.on{display:block}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
 .ctl{margin-bottom:12px}
 .ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
 .ctl input[type=range]{width:100%;accent-color:var(--teal)}
@@ -53,17 +75,7 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}
 .kv span:last-child{font-weight:700;font-variant-numeric:tabular-nums}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
-.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
-.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
-.learn>summary::-webkit-details-marker{display:none}
-.learn>summary::before{content:"▸ ";color:var(--blue)}
-.learn[open]>summary::before{content:"▾ "}
-.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
-.learn-in ul{margin:8px 0 0;padding-left:16px}
-.learn-in li{margin:5px 0}
-.learn-in b{color:var(--text)}
-.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
-@media (max-width:900px){ main{flex-direction:column} aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%} #stage{min-height:55%} }
+@media (max-width:900px){ .demo{flex-direction:column;height:auto} .demo-stage{height:300px;flex:none} .demo-side{width:100%;border-left:0;border-top:1px solid var(--line)} }
 </style>
 </head>
 <body>
@@ -78,166 +90,299 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <button class="tab" data-s="ft">⑤ 微调三选</button>
   </div>
 </header>
-<main>
-  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放 · 点击方块看详情</div></div>
-  <aside>
+<div class="wrap">
+  <div class="doc-scroll"><div class="doc-inner">
     <section class="panel on" id="p-tok">
-      <h2>① 文本是怎么变成 token 的</h2>
-      <p class="one">模型不认识「字」，只认识 token。每个方块 = 一个计费单位。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>① 文本是怎么变成 token 的</h2>
+        <p class="lead">模型不认字，输入先被 tokenizer 切成一串 token，每个 token 对应词表里的一个编号；成本和上下文都按 token 算。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
-            <li>文本先切成 <b>token</b> 再进模型；模型不认字，只认 token 编号。</li>
-            <li>一个词可能拆成多个 token：长词、生僻字、英文后缀；中文一个字常对应一个或多个 token。</li>
-            <li><b>token 决定成本</b>：输入输出都按 token 计费，上下文长度也按 token 算。</li>
+            <li>文本先经过 <b>tokenizer</b> 切成 token 序列，每个 token 映射到词表中的一个编号（id），模型只在编号上做计算。</li>
+            <li>切分既不是按字也不是按词：常用字会合并，长词、生僻字、英文词缀、emoji 常被拆成多个 token。</li>
+            <li><b>成本与窗口都按 token 算</b>：计费看输入/输出 token 数，上下文长度也是 token 数。</li>
           </ul>
-          <p class="pit"><b>别踩坑：</b>拿“字数”当 token 数估成本，英文长单词和中文都会超。</p>
         </div>
-      </details>
-      <div class="ctl"><label>输入一句话，点切分</label>
-        <input type="text" id="tokText" value="今天天气真不错 hello world 12345" />
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">from</span> transformers <span class="kw">import</span> AutoTokenizer
+
+tok = AutoTokenizer.from_pretrained(<span class="cm">"Qwen/Qwen2.5-0.5B"</span>)
+text = <span class="cm">"今天天气真不错 hello world 12345"</span>
+
+ids = tok.encode(text)                  <span class="cm"># 文本 -&gt; token id 列表</span>
+parts = tok.convert_ids_to_tokens(ids)  <span class="cm"># id -&gt; 可读 token</span>
+
+print(len(ids))        <span class="cm"># token 个数</span>
+print(parts)           <span class="cm"># 每个 token 长什么样</span>
+print(tok.decode(ids[:3]))  <span class="cm"># 前几个 token 拼回文本</span></pre>
+          <p><b>逐行看</b>：encode 出 id；convert_ids_to_tokens 看切分；decode 能还原；换模型 tokenizer 不同，同一句话 token 数也会变。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>装依赖</b>：pip install transformers（下载慢可先配 HF 镜像）。</li>
+            <li><b>跑通切分</b>：用 0.5B 小模型的 tokenizer 执行上面代码，打印 token 列表。</li>
+            <li><b>对比观察</b>：分别试中文、英文长词、带 emoji 的句子，数 token 数，看哪些被拆开。</li>
+            <li><b>算一笔账</b>：一句话多少 token，乘模型单价，理解长 prompt 为什么贵。</li>
+          </ol>
+          <p class="pit"><b>别踩坑：</b>拿“字数”当 token 数估成本，英文长词和中文都会超。</p>
+        </div>
       </div>
-      <div class="row"><button class="btn" id="tokGo">切分 →</button></div>
-      <div class="stat"><div class="lab">TOKEN 数</div><b id="tokCount">0</b> 个
-        <div id="tokPick" class="note">点一个方块看它的编号。</div>
-      </div>
-      <p class="note">这里是示意切分（中文按字、英文按词）。真实分词用官方 tokenizer，中文常见字约 1 字 1 token，生僻字和 emoji 拆得更碎。</p>
     </section>
 
+
     <section class="panel" id="p-soft">
-      <h2>② logits → softmax → 温度 → 掷骰子</h2>
-      <p class="one">柱子高度 = 概率。温度小，高分词必中；温度大，冷门词也有机会。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>② logits → softmax → 温度 → 掷骰子</h2>
+        <p class="lead">柱子高度 = 概率。温度小，高分词必中；温度大，冷门词也有机会。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
-            <li>模型对每个候选词都给概率（logits → softmax），温度控制这些概率被拉平还是拉大。</li>
-            <li><b>温度低</b>：概率高的词被放大，输出稳定、确定；<b>温度高</b>：小概率词也有机会被选，输出发散、多样。</li>
-            <li>接近 0 是贪心（每次选最高）；1 是原始分布；越高越随机。</li>
-            <li><b>怎么选</b>：抽取、结构化用低温；写作、头脑风暴用高温。</li>
+            <li>模型最后一层给每个候选词一个 <b>logits</b>（未归一化分数），softmax 把它变成概率分布。</li>
+            <li><b>温度 T</b> 在 softmax 前除以 T：T&lt;1 概率被拉大，输出更稳；T&gt;1 概率被压平，小概率词也有机会；T→0 接近贪心，总选最高。</li>
+            <li>温度高不是“更聪明”，是更随机、更多样，也更容易跑题胡编。</li>
+            <li><b>怎么选</b>：抽取/结构化/客服低温（0–0.3）；改写、头脑风暴中高温（0.7–1.0）。</li>
           </ul>
-          <p class="pit"><b>别踩坑：</b>把温度调高当成“更聪明”，实际是更敢胡编。</p>
         </div>
-      </details>
-      <div class="ctl"><label>temperature：<span id="tVal">1.0</span></label>
-        <input type="range" id="tSlider" min="0.2" max="2" step="0.1" value="1" />
-      </div>
-      <div class="row">
-        <button class="btn" id="draw1">抽一次</button>
-        <button class="btn ghost" id="draw20">连抽 20</button>
-        <button class="btn ghost" id="drawReset">清零</button>
-      </div>
-      <div class="stat"><div class="lab">已抽样</div><b id="drawTotal">0</b> 次
-        <div class="note">输入固定「今天天气真」，logits 固定 [4, 3, 2, 0.5, −2]，变的只有温度。</div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">import</span> math, random
+
+logits = {<span class="cm">"好"</span>: 4, <span class="cm">"不错"</span>: 3, <span class="cm">"热"</span>: 2, <span class="cm">"糟"</span>: 0.5, <span class="cm">"香蕉"</span>: -2}
+T = 1.0
+
+<span class="kw">def</span> probs(logits, T):
+    ex = [math.exp(v / T) <span class="kw">for</span> v <span class="kw">in</span> logits.values()]
+    s = sum(ex)
+    <span class="kw">return</span> {k: e / s <span class="kw">for</span> k, e <span class="kw">in</span> zip(logits, ex)}
+
+p = probs(logits, T)
+nxt = random.choices(list(p), weights=list(p.values()))[0]
+print(p, <span class="cm">"-&gt;"</span>, nxt)</pre>
+          <p><b>逐行看</b>：先除以 T 再 exp；温度只改分布形状，不改候选词；采样按权重随机抽一个。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>改温度</b>：T 分别设 0.3 / 1.0 / 1.8，各抽 20 次，数每个词出现次数。</li>
+            <li><b>看分布</b>：低温是不是总落在最高分词；高温下冷门词（香蕉）偶尔冒出来。</li>
+            <li><b>对照 API</b>：找到真实接口的 temperature 参数位置，记下抽取任务该填多少。</li>
+          </ol>
+          <p class="pit"><b>别踩坑：</b>把调高温度当成提升智商，实际是更敢胡编。</p>
+        </div>
       </div>
     </section>
 
     <section class="panel" id="p-ctx">
-      <h2>③ 上下文窗口是工作台，不是硬盘</h2>
-      <p class="one">摆得下 ≠ 记得住。中间位置最暗 = 最容易被忽略（lost in the middle）。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>③ 上下文窗口是工作台，不是硬盘</h2>
+        <p class="lead">摆得下 ≠ 记得住；首尾记得牢，中间最容易被忽略（lost in the middle）。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
-            <li><b>窗口</b> = 模型一次能看多少 token：系统提示 + 历史对话 + 检索材料 + 当前问题。</li>
-            <li>超窗后最早的内容被挤出去；空槽是还能装的位置。</li>
-            <li>历史不是无限带：多轮对话要做截断或压缩，旧消息按规则淘汰。</li>
+            <li><b>窗口</b> = 模型单次能看到的 token 总量：系统提示 + 历史对话 + 检索材料 + 当前问题。</li>
+            <li>超窗后最早的内容被挤出；位置上首尾记得牢、中间易被忽略。</li>
+            <li>多轮对话每轮都要重发历史，旧消息必须截断或压缩，不能无限带。</li>
           </ul>
-          <p class="pit"><b>别踩坑：</b>窗口很大就把所有历史和资料一股脑塞进去，又贵又稀释注意力。</p>
         </div>
-      </details>
-      <div class="ctl"><label>对话轮数：<span id="turnVal">6</span> 轮</label>
-        <input type="range" id="turnSlider" min="0" max="30" step="1" value="6" />
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code">SYSTEM = <span class="cm">"你是客服，简洁回答。"</span>
+docs = retrieval(question)   <span class="cm"># RAG 取回的材料</span>
+
+messages = [{<span class="cm">"role"</span>: <span class="cm">"system"</span>, <span class="cm">"content"</span>: SYSTEM}]
+<span class="cm"># 不可丢的先放：资料、当前问题；历史从新到旧补，超窗就丢最旧</span>
+messages += [{<span class="cm">"role"</span>: <span class="cm">"user"</span>, <span class="cm">"content"</span>: d} <span class="kw">for</span> d <span class="kw">in</span> docs]
+messages += history[-k:]     <span class="cm"># 只留最近 k 轮</span>
+messages.append({<span class="cm">"role"</span>: <span class="cm">"user"</span>, <span class="cm">"content"</span>: question})
+<span class="cm"># 发请求前用 tokenizer 数总长，超窗口继续砍最旧历史</span></pre>
+          <p><b>逐行看</b>：系统/资料/问题优先保；历史从旧往新丢；发请求前先数 token。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>盘点占比</b>：列一次多轮对话，标出系统/历史/资料/问题各占多少 token。</li>
+            <li><b>拉到超窗</b>：把轮数加爆窗口，观察被砍的是不是最旧历史。</li>
+            <li><b>写截断函数</b>：按 token 预算从新到旧保留消息。</li>
+          </ol>
+          <p class="pit"><b>别踩坑：</b>窗口大就全塞，又贵又稀释注意力。</p>
+        </div>
       </div>
-      <div class="stat">
-        <div class="kv"><span>已占用</span><span id="ctxUsed">—</span></div>
-        <div class="kv"><span>窗口容量</span><span>128K（示意 64 格 × 2K）</span></div>
-        <div class="kv"><span>被截断的旧对话</span><span id="ctxCut" class="warn">0 段</span></div>
-      </div>
-      <div class="legend">
-        <span><i class="dot" style="background:#64748b"></i>系统</span>
-        <span><i class="dot" style="background:#2563eb"></i>历史对话</span>
-        <span><i class="dot" style="background:#f59e0b"></i>检索资料</span>
-        <span><i class="dot" style="background:#10b981"></i>本轮问题</span>
-      </div>
-      <p class="note">超窗时丢最旧的历史（蓝色），系统提示、资料、问题保住。每轮都要重发全部历史——账单随轮数涨。</p>
     </section>
 
     <section class="panel" id="p-vram">
-      <h2>④ 显存账本：权重 + KV + 激活</h2>
-      <p class="one">权重 = 参数量 × 每参数字节；KV cache 随 seq × batch 涨。红线 = 24GB 显卡上限。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>④ 显存账本：权重 + KV + 激活</h2>
+        <p class="lead">权重 = 参数量 × 每参数字节；KV cache 随 seq × batch 涨；红线是显卡上限。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
-            <li>显存装四样：<b>模型权重、KV cache、激活、临时 buffer</b>。</li>
-            <li><b>权重</b>：fp16 每参数 2 字节，7B ≈ 13–14GB；参数量 × 精度字节就能估。</li>
-            <li><b>KV cache</b> 随层数、隐藏维、序列长度、batch 线性涨，长上下文和多并发最吃这块。</li>
+            <li>显存装四块：<b>模型权重、KV cache、激活、临时 buffer</b>。</li>
+            <li><b>权重</b> = 参数量 × 每参数字节：fp16 2 字节/参数，7B ≈ 13–14GB；int8 1 字节，int4 0.5 字节。</li>
+            <li><b>KV cache</b> 随层数、隐藏维、序列长度、batch 线性增长；长上下文和高并发最吃这块。</li>
+            <li>估算顺序：先算权重，再加 KV，留激活和余量，别超显卡上限。</li>
           </ul>
-          <p class="pit"><b>别踩坑：</b>只算模型权重就报显存，忽略 KV cache，长对话一跑就 OOM。</p>
         </div>
-      </details>
-      <div class="ctl"><label>模型规模</label>
-        <div class="row" id="mSeg">
-          <button class="btn seg" data-m="0.5B">0.5B</button>
-          <button class="btn seg" data-m="1.5B">1.5B</button>
-          <button class="btn seg on" data-m="7B">7B</button>
-          <button class="btn seg" data-m="13B">13B</button>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">def</span> weight_gb(params_b, bytes_per_param):
+    <span class="kw">return</span> params_b * bytes_per_param      <span class="cm"># params_b：十亿参数</span>
+
+<span class="kw">def</span> kv_gb(layers, hidden, seq, batch, bytes_per_elt=2):
+    <span class="cm"># 注意力 K/V 各一份，fp16</span>
+    <span class="kw">return</span> 2 * layers * hidden * seq * batch * bytes_per_elt / 1e9
+
+w = weight_gb(7, 2)              <span class="cm"># 7B fp16</span>
+k = kv_gb(32, 4096, 2048, 1)
+print(w, k, w + k + 0.8)         <span class="cm"># 加激活，对比 24GB 上限</span></pre>
+          <p><b>逐行看</b>：权重公式；KV 公式；激活固定留一点；超了就 int4 / 砍 seq / 减 batch。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>算权重</b>：用脚本算 0.5B / 1.5B / 7B 在 fp16 下各占多少。</li>
+            <li><b>看 KV 上涨</b>：拖动 seq 和 batch，观察 KV cache 怎么变。</li>
+            <li><b>对显卡</b>：找一张本地或云实例显卡容量，判断能不能跑。</li>
+          </ol>
+          <p class="pit"><b>别踩坑：</b>只算权重就报显存，长对话一跑 OOM。</p>
         </div>
       </div>
-      <div class="ctl"><label>权重精度</label>
-        <div class="row" id="qSeg">
-          <button class="btn seg on" data-q="2">fp16</button>
-          <button class="btn seg" data-q="1">int8</button>
-          <button class="btn seg" data-q="0.5">int4</button>
-        </div>
-      </div>
-      <div class="ctl"><label>序列长度：<span id="seqVal">2048</span></label>
-        <input type="range" id="seqSlider" min="512" max="8192" step="512" value="2048" />
-      </div>
-      <div class="ctl"><label>batch：<span id="batchVal">1</span></label>
-        <input type="range" id="batchSlider" min="1" max="8" step="1" value="1" />
-      </div>
-      <div class="stat">
-        <div class="kv"><span>权重</span><span id="vW">—</span></div>
-        <div class="kv"><span>KV cache</span><span id="vK">—</span></div>
-        <div class="kv"><span>激活等（示意）</span><span>0.8 GB</span></div>
-        <div class="kv"><span>合计 / 24 GB</span><span id="vT">—</span></div>
-        <div id="vOOM"></div>
-      </div>
-      <p class="note">层数/宽度按常见配置取整示意；KV 始终按 fp16 计。7B·fp16·seq2048·batch1 的 KV ≈ 1.07GB，可手算核对：2×32层×4096×2048×2字节。</p>
     </section>
 
     <section class="panel" id="p-ft">
-      <h2>⑤ 微调三选：动哪里，花多少</h2>
-      <p class="one">全参 = 整栋重装；LoRA = 外挂小模块；只训头 = 只换出口。绿色 = 在训练，灰蓝 = 冻结。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>⑤ 微调三选：动哪里，花多少</h2>
+        <p class="lead">全参 = 整栋重装；LoRA = 外挂小模块；只训头 = 只换出口。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
-            <li><b>全参</b>：更新所有权重，效果最好但最贵、容易崩；一般小模型、任务数据多才用。</li>
-            <li><b>LoRA</b>：只训旁边的小矩阵，冻结原权重；便宜、可插拔，应用层最常用。</li>
-            <li><b>只训头部</b>：只换最后生成/分类头，其余冻结，适合任务和原模型差异大的粗调。</li>
-            <li><b>什么时候不该微调</b>：先把 prompt、RAG、数据修干净；微调是最后手段，不是默认动作。</li>
+            <li><b>全参</b>：更新所有权重，上限高，但优化器状态≈权重数倍显存，最贵最易崩，个人基本用不到。</li>
+            <li><b>LoRA</b>：冻结原权重，只在每层旁挂小矩阵训练；可插拔、单卡可跑，应用层最常用。</li>
+            <li><b>只训头部</b>：只换最后输出头，其余冻结；适合极窄分类/打分。</li>
+            <li><b>顺序</b>：先改 prompt、补 RAG、洗数据；格式口径稳不住再 LoRA；微调是最后手段。</li>
           </ul>
-          <p class="pit"><b>别踩坑：</b>数据量小就上全参，直接把模型训坏。</p>
         </div>
-      </details>
-      <div class="row" id="ftSeg">
-        <button class="btn seg" data-f="full">全参</button>
-        <button class="btn seg on" data-f="lora">LoRA</button>
-        <button class="btn seg" data-f="head">只训头部</button>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 伪代码：冻结底座，只挂 LoRA</span>
+base = AutoModelForCausalLM.from_pretrained(<span class="cm">"Qwen2.5-0.5B"</span>)
+<span class="kw">for</span> p <span class="kw">in</span> base.parameters():
+    p.requires_grad = False        <span class="cm"># 冻结原权重</span>
+
+<span class="cm"># from peft import LoraConfig, get_peft_model</span>
+<span class="cm"># model = get_peft_model(base, LoraConfig(r=8, lora_alpha=16,</span>
+<span class="cm">#                                          task_type="CAUSAL_LM"))</span>
+trainable = sum(p.numel() <span class="kw">for</span> p <span class="kw">in</span> model.parameters() <span class="kw">if</span> p.requires_grad)
+total = sum(p.numel() <span class="kw">for</span> p <span class="kw">in</span> model.parameters())
+print(trainable / total)            <span class="cm"># 可训练参数占比</span></pre>
+          <p><b>逐行看</b>：requires_grad=False 冻结；LoRA 只训旁挂小矩阵；先看可训练占比再决定。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>先判断</b>：自己的任务能不能用 prompt / RAG 解决，不行再考虑微调。</li>
+            <li><b>对比三法</b>：可训练占比、显存门槛、适用场景各记一遍。</li>
+            <li><b>守住底线</b>：数据量小的时候，明确不选全参。</li>
+          </ol>
+          <p class="pit"><b>别踩坑：</b>数据少就上全参，直接把模型训坏。</p>
+        </div>
       </div>
-      <div class="stat">
-        <div class="kv"><span>可训练参数占比</span><span id="ftPct">—</span></div>
-        <div class="kv"><span>显存门槛</span><span id="ftMem">—</span></div>
-        <div class="kv"><span>什么时候用</span><span id="ftUse" style="font-weight:600">—</span></div>
-      </div>
-      <p class="note">多数业务问题先试 prompt 和 RAG；格式/口径不稳才 LoRA；只有极窄分类任务才考虑只训头。全参微调个人基本用不到。</p>
     </section>
-  </aside>
-</main>
+  </div></div>
+
+  <div class="demo">
+    <div class="demo-stage" id="stage"><div class="hint">拖动旋转 · 滚轮缩放 · 点击方块看详情</div></div>
+    <aside class="demo-side">
+      <div class="demo-title">动态演示 · 可交互</div>
+      <div class="demo-ctl on" data-s="tok">
+        <div class="ctl"><label>输入一句话，点切分</label>
+          <input type="text" id="tokText" value="今天天气真不错 hello world 12345" />
+        </div>
+        <div class="row"><button class="btn" id="tokGo">切分 →</button></div>
+        <div class="stat"><div class="lab">TOKEN 数</div><b id="tokCount">0</b> 个
+          <div id="tokPick" class="note">点一个方块看它的编号。</div>
+        </div>
+        <p class="note">示意切分（中文按字、英文按词）；真实分词用官方 tokenizer。</p>
+      </div>
+      <div class="demo-ctl" data-s="soft">
+        <div class="ctl"><label>temperature：<span id="tVal">1.0</span></label>
+          <input type="range" id="tSlider" min="0.2" max="2" step="0.1" value="1" />
+        </div>
+        <div class="row">
+          <button class="btn" id="draw1">抽一次</button>
+          <button class="btn ghost" id="draw20">连抽 20</button>
+          <button class="btn ghost" id="drawReset">清零</button>
+        </div>
+        <div class="stat"><div class="lab">已抽样</div><b id="drawTotal">0</b> 次
+          <div class="note">输入固定「今天天气真」，logits 固定 [4, 3, 2, 0.5, −2]，变的只有温度。</div>
+        </div>
+      </div>
+      <div class="demo-ctl" data-s="ctx">
+        <div class="ctl"><label>对话轮数：<span id="turnVal">6</span> 轮</label>
+          <input type="range" id="turnSlider" min="0" max="30" step="1" value="6" />
+        </div>
+        <div class="stat">
+          <div class="kv"><span>已占用</span><span id="ctxUsed">—</span></div>
+          <div class="kv"><span>窗口容量</span><span>128K（示意 64 格 × 2K）</span></div>
+          <div class="kv"><span>被截断的旧对话</span><span id="ctxCut" class="warn">0 段</span></div>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#64748b"></i>系统</span>
+          <span><i class="dot" style="background:#2563eb"></i>历史对话</span>
+          <span><i class="dot" style="background:#f59e0b"></i>检索资料</span>
+          <span><i class="dot" style="background:#10b981"></i>本轮问题</span>
+        </div>
+        <p class="note">超窗丢最旧历史，系统/资料/问题保住；每轮重发全部历史，账单随轮数涨。</p>
+      </div>
+      <div class="demo-ctl" data-s="vram">
+        <div class="ctl"><label>模型规模</label>
+          <div class="row" id="mSeg">
+            <button class="btn seg" data-m="0.5B">0.5B</button>
+            <button class="btn seg" data-m="1.5B">1.5B</button>
+            <button class="btn seg on" data-m="7B">7B</button>
+            <button class="btn seg" data-m="13B">13B</button>
+          </div>
+        </div>
+        <div class="ctl"><label>权重精度</label>
+          <div class="row" id="qSeg">
+            <button class="btn seg on" data-q="2">fp16</button>
+            <button class="btn seg" data-q="1">int8</button>
+            <button class="btn seg" data-q="0.5">int4</button>
+          </div>
+        </div>
+        <div class="ctl"><label>序列长度：<span id="seqVal">2048</span></label>
+          <input type="range" id="seqSlider" min="512" max="8192" step="512" value="2048" />
+        </div>
+        <div class="ctl"><label>batch：<span id="batchVal">1</span></label>
+          <input type="range" id="batchSlider" min="1" max="8" step="1" value="1" />
+        </div>
+        <div class="stat">
+          <div class="kv"><span>权重</span><span id="vW">—</span></div>
+          <div class="kv"><span>KV cache</span><span id="vK">—</span></div>
+          <div class="kv"><span>激活等（示意）</span><span>0.8 GB</span></div>
+          <div class="kv"><span>合计 / 24 GB</span><span id="vT">—</span></div>
+          <div id="vOOM"></div>
+        </div>
+        <p class="note">层数/宽度按常见配置取整示意；KV 始终按 fp16 计。</p>
+      </div>
+      <div class="demo-ctl" data-s="ft">
+        <div class="row" id="ftSeg">
+          <button class="btn seg" data-f="full">全参</button>
+          <button class="btn seg on" data-f="lora">LoRA</button>
+          <button class="btn seg" data-f="head">只训头部</button>
+        </div>
+        <div class="stat">
+          <div class="kv"><span>可训练参数占比</span><span id="ftPct">—</span></div>
+          <div class="kv"><span>显存门槛</span><span id="ftMem">—</span></div>
+          <div class="kv"><span>什么时候用</span><span id="ftUse" style="font-weight:600">—</span></div>
+        </div>
+        <p class="note">多数业务先试 prompt 和 RAG；格式/口径不稳才 LoRA；全参个人基本用不到。</p>
+      </div>
+    </aside>
+  </div>
+</div>
 
 <script src="three.min.js"></script>
 <script>
@@ -550,6 +695,7 @@ document.querySelectorAll('.tab').forEach(function(t){
     document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===t);});
     document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');});
     document.getElementById('p-'+t.dataset.s).classList.add('on');
+    document.querySelectorAll('.demo-ctl').forEach(function(c){c.classList.toggle('on',c.dataset.s===t.dataset.s);});
     active=t.dataset.s;
     Object.keys(groups).forEach(function(k){groups[k].visible=(k===active);});
     var p=PRESET[active]; camT={r:p.r,th:p.th,ph:p.ph,ty:p.ty};
