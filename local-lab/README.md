@@ -80,7 +80,22 @@ python demo_generate.py      # 看吞吐、耗时、temperature 对比
 | 阶段2 应用层：结构化输出 / RAG / Agent / 评测 | 后端接通后，用 `LocalLLM.generate` 替换课程里的在线模型调用 |
 | 阶段4 部署：吞吐、算卡数 | `demo_generate.py` 打出的 `tok_per_s` 就是单卡吞吐估算的原始数据 |
 
-## 五、备注
+## 五、网络实测备注（2026-12 本机）
+
+| 源 | 连通性 | 用途 |
+|---|---|---|
+| registry.ollama.ai | 通 | Ollama 拉模型 |
+| modelscope.cn | 通 | 国内模型源备选 |
+| hf-mirror.com | 通 | HF 镜像备选 |
+| pypi.org / 阿里镜像 | 通 | pip 装包 |
+| github.com | **不通（被墙）** | Ollama 安装包、llama.cpp 二进制都托管在这 |
+| huggingface.co | 不通 | 别直连 HF |
+
+- Ollama 安装包走 GitHub releases：直连被墙；开 Clash 代理后大文件传输 EOF；GitHub 加速站只返回错误页（146 字节）。**本机当前网络下装不上 Ollama 安装包。**
+- 已持久化设置：`OLLAMA_MODELS=E:\ollama-models`（用户级环境变量），后端一旦装上，模型直接落 E 盘，不占 C 盘。
+- 网络放开（代理节点稳定 / 可直连 GitHub）后，按上面「快速开始」三步即可，无需改脚本。
+
+## 六、备注
 
 - 脚本只走 HTTP 调本地后端，不在 Python 里直接加载权重；以后换
   llama.cpp server，只改 `llm_client.py` 的路径，上层演示不动。
