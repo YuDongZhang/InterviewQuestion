@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>阶段 4 · 部署 · 3D 实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f59e0b'/%3E%3Ctext x='16' y='22' font-size='13' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3E4%3C/text%3E%3C/svg%3E" />
+<style>
+:root{--bg:#f4f7fb;--surface:#fff;--line:#e2e8f2;--text:#17203a;--soft:#4a5570;--muted:#8a93a8;--accent:#f59e0b;--blue:#2563eb;--teal:#0d9488;--red:#ef4444;--green:#10b981;--purple:#8b5cf6}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.65;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px}.brand em{font-style:normal;color:#b45309}
+.nav{display:flex;gap:6px;font-size:12px}
+.nav a{color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.nav a.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
+aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.panel{display:none}.panel.on{display:block}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel .one{font-size:13px;color:var(--soft);background:#fff8ec;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1.5px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--soft);border-color:var(--line)}
+.btn.seg{background:var(--surface);color:var(--soft);border-color:var(--line);padding:5px 12px}
+.btn.seg.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat .lab{font-size:11px;color:var(--muted);font-weight:700}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
+.warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
+.note{font-size:11px;color:var(--muted);margin-top:10px}
+@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">阶段 4 · <em>部署</em> · 3D 实验室</div>
+  <div class="nav"><a href="index.html">总览</a><a href="stage0.html">阶段0</a><a href="stage1.html">阶段1</a><a href="stage2.html">阶段2</a><a href="stage3.html">阶段3</a><a href="math.html">数学</a><a class="on" href="stage4.html">阶段4</a><a href="stage5.html">阶段5</a></div>
+  <div class="tabs">
+    <button class="tab on" data-s="batch">① 批处理</button>
+    <button class="tab" data-s="curve">② 并发曲线</button>
+    <button class="tab" data-s="cap">③ 算卡数</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+  <aside>
+    <section class="panel on" id="p-batch">
+      <h2>① 连续批处理：别让 GPU 等最慢的那个</h2>
+      <p class="one">一排是"整批等齐"（静态批），一排是"谁先空出槽位就让新人上"（continuous batching）。同样 8 个请求，差多少？</p>
+      <div class="ctl"><label>GPU 槽位 <b id="bK">4</b></label><input type="range" id="bSlider" min="1" max="6" step="1" value="4" /></div>
+      <div class="row"><button class="btn" id="bRun">重排</button></div>
+      <div class="stat"><div class="lab">总耗时</div><b id="bTotal">—</b></div>
+      <div class="kv"><span>前排 静态批</span><span id="bStatic">—</span></div>
+      <div class="kv"><span>后排 连续批</span><span id="bCont" class="good">—</span></div>
+      <div class="kv"><span>省下</span><span id="bSave">—</span></div>
+      <p class="note">每条横条是一个请求，长度=它的输出长度。静态批里短的只能干等。</p>
+    </section>
+
+    <section class="panel" id="p-curve">
+      <h2>② 并发拉高，吞吐上去了，P95 也上去了</h2>
+      <p class="one">吞吐不是线性涨的，先快后平；延迟却会越来越难看。生产上的并发上限，是"P95 还能接受"的那个点。</p>
+      <div class="row" id="cSeg">
+        <button class="btn seg on" data-c="1">并发 1</button>
+        <button class="btn seg" data-c="4">并发 4</button>
+        <button class="btn seg" data-c="16">并发 16</button>
+        <button class="btn seg" data-c="64">并发 64</button>
+      </div>
+      <div class="stat"><div class="lab">吞吐 tok/s</div><b id="cTps">—</b></div>
+      <div class="kv"><span>P95 延迟</span><span id="cP95">—</span></div>
+      <div class="kv"><span>该不该上</span><span id="cSay">—</span></div>
+      <p class="note">并发 64 时吞吐很漂亮，但 P95 已经 600ms+ —— 真实用户会骂。</p>
+    </section>
+
+    <section class="panel" id="p-cap">
+      <h2>③ 算卡数：20 QPS、每答 300 token</h2>
+      <p class="one">先算每秒要吐多少 token，再用单卡吞吐除，最后留 30% 余量。说不出这个数，容量题就答不上。</p>
+      <div class="ctl"><label>QPS <b id="qQps">20</b></label><input type="range" id="qSlider" min="2" max="60" step="1" value="20" /></div>
+      <div class="stat"><div class="lab">需要吞吐</div><b id="qNeed">—</b></div>
+      <div class="kv"><span>单卡能力（7B AWQ，示意）</span><span>1500 tok/s</span></div>
+      <div class="kv"><span>含 30% 余量</span><span id="qPad">—</span></div>
+      <div class="kv"><span>需要卡数</span><span id="qCards" class="warn">—</span></div>
+      <div class="kv"><span>月租估算</span><span id="qCost">—</span></div>
+      <p class="note">超过 6 张就按 6 张画（示意上限）。灰卡=没启用，红条=负载超 100%。</p>
+    </section>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="core.js"></script>
+<script>
+var L = LabCore(), G = L.groups, label = L.label, box = L.box, lerp = L.lerp;
+
+L.add('batch', {r:15, th:0.28, ph:0.82, ty:1.5}, bUpd, null);
+L.add('curve', {r:12, th:0.35, ph:0.9, ty:1.8}, cUpd, null);
+L.add('cap',   {r:15, th:0.3, ph:0.88, ty:1.0}, qUpd, null);
+
+/* ============ ① 批处理甘特 ============ */
+var REQS = [3, 1, 4, 1, 2, 5, 1, 3];
+var BSCALE = 1.15, bK = 4, barsS = [], barsC = [];
+
+(function () {
+  var g = G.batch;
+  var l1 = label('静态批 · 整批等齐', {h: 0.5, color: '#ef4444'}); l1.position.set(-8, 0.55, -2.6); g.add(l1);
+  var l2 = label('连续批 · 空位即补', {h: 0.5, color: '#10b981'}); l2.position.set(-8, 0.55, 2.6); g.add(l2);
+  var t1 = box(23, 0.1, 0.1, 0xdbe3ef); t1.position.set(1.5, 0, 0); g.add(t1);
+})();
+
+function simStatic(K) {
+  var out = [], t = 0, i = 0;
+  while (i < REQS.length) {
+    var batch = REQS.slice(i, i + K);
+    var dur = Math.max.apply(null, batch);
+    for (var j = 0; j < batch.length; j++) out.push({i: i + j, s: t, e: t + dur, len: batch[j]});
+    t += dur; i += K;
+  }
+  return {bars: out, total: t};
+}
+function simCont(K) {
+  var free = [], out = [], i = 0, s;
+  for (s = 0; s < K; s++) free.push(0);
+  while (i < REQS.length) {
+    var mi = 0;
+    for (s = 1; s < K; s++) if (free[s] < free[mi]) mi = s;
+    out.push({i: i, s: free[mi], e: free[mi] + REQS[i], len: REQS[i]});
+    free[mi] += REQS[i]; i++;
+  }
+  return {bars: out, total: Math.max.apply(null, free)};
+}
+function clearBars(arr) { arr.forEach(function (m) { G.batch.remove(m); }); arr.length = 0; }
+
+function bDraw() {
+  clearBars(barsS); clearBars(barsC);
+  var S = simStatic(bK), C = simCont(bK);
+  var COL = [0x2563eb, 0xd97706, 0x0d9488, 0x8b5cf6, 0xec4899, 0x10b981, 0xf59e0b, 0x64748b];
+
+  S.bars.forEach(function (b) {
+    var len = Math.max(0.1, (b.e - b.s) * BSCALE - 0.18);
+    var m = box(len, 0.55, 1.0, COL[b.i % COL.length]);
+    m.position.set(-8 + b.s * BSCALE + len / 2 + 0.05, 0.32, -2.3);
+    G.batch.add(m); barsS.push(m);
+  });
+  C.bars.forEach(function (b) {
+    var len = Math.max(0.1, (b.e - b.s) * BSCALE - 0.18);
+    var m = box(len, 0.55, 1.0, COL[b.i % COL.length]);
+    m.position.set(-8 + b.s * BSCALE + len / 2 + 0.05, 0.32, 2.3);
+    G.batch.add(m); barsC.push(m);
+  });
+
+  document.getElementById('bStatic').textContent = S.total.toFixed(0) + ' 单位';
+  document.getElementById('bCont').textContent = C.total.toFixed(0) + ' 单位';
+  document.getElementById('bTotal').textContent = C.total.toFixed(0) + ' 单位';
+  var save = (1 - C.total / S.total) * 100;
+  document.getElementById('bSave').textContent = save.toFixed(0) + '%';
+}
+function bUpd(dt) {}
+document.getElementById('bSlider').addEventListener('input', function () {
+  bK = parseInt(this.value, 10);
+  document.getElementById('bK').textContent = bK;
+  bDraw();
+});
+document.getElementById('bRun').addEventListener('click', bDraw);
+
+/* ============ ② 并发曲线 ============ */
+var cSel = 1, bars = [], barH = [0, 0, 0, 0], cTpsT = [0, 0, 0, 0], cP95T = [0, 0, 0, 0];
+var CSP = [1, 4, 16, 64];
+function tpsOf(c) { return c * 180 / (1 + c / 20); }
+function p95Of(c) { return 70 + 9 * c; }
+(function () {
+  var g = G.curve;
+  CSP.forEach(function (c, i) {
+    var b = box(1.5, 1, 1.5, 0x94a3b8); b.geometry.translate(0, 0.5, 0);
+    b.position.set(-4.5 + i * 3, 0, 0); g.add(b); bars.push(b);
+    var s = label('并发 ' + c, {h: 0.5}); s.position.set(-4.5 + i * 3, -0.7, 0); g.add(s);
+    var v = label('—', {h: 0.48, color: '#b45309'}); v.position.set(-4.5 + i * 3, 1.4, 0); g.add(v);
+    G.curve.userData['l' + i] = v;
+  });
+  var base = box(14, 0.1, 2.4, 0xe4e9f2); base.position.set(0, -0.1, 0); g.add(base);
+})();
+function cApply() {
+  var i = CSP.indexOf(cSel);
+  CSP.forEach(function (c, j) { bars[j].material.color.setHex(j === i ? 0xf59e0b : 0xcbd5e1); });
+  var tps = tpsOf(cSel), p95 = p95Of(cSel);
+  document.getElementById('cTps').textContent = Math.round(tps) + ' tok/s';
+  document.getElementById('cP95').textContent = Math.round(p95) + ' ms';
+  var el = document.getElementById('cSay');
+  if (p95 < 200) { el.textContent = '可以上'; el.className = 'good'; }
+  else if (p95 < 500) { el.textContent = '勉强'; el.className = ''; }
+  else { el.textContent = '别硬撑'; el.className = 'warn'; }
+  for (var j = 0; j < 4; j++) {
+    cTpsT[j] = tpsOf(CSP[j]) / 2600 * 5.2;
+    cP95T[j] = p95Of(CSP[j]);
+    G.curve.userData['l' + j].userData.setText(Math.round(p95Of(CSP[j])) + 'ms');
+  }
+  document.getElementById('cP95').style.color = p95 > 500 ? '#ef4444' : '#17203a';
+}
+function cUpd(dt) {
+  for (var i = 0; i < 4; i++) {
+    barH[i] = lerp(barH[i], cTpsT[i], 0.1);
+    bars[i].scale.y = Math.max(0.05, barH[i]);
+    G.curve.userData['l' + i].position.y = Math.max(0.05, barH[i]) + 0.6;
+  }
+}
+document.getElementById('cSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  cSel = parseInt(b.dataset.c, 10);
+  this.querySelectorAll('.seg').forEach(function (x) { x.classList.toggle('on', x === b); });
+  cApply();
+});
+
+/* ============ ③ 算卡数 ============ */
+var qQps = 20, CARD_TPS = 1500, OUT_TOK = 300, MAXCARDS = 6;
+var cards = [], loads = [], loadH = [], qLabel;
+(function () {
+  var g = G.cap;
+  for (var i = 0; i < MAXCARDS; i++) {
+    var c = box(2.0, 1.0, 2.0, 0xcbd5e1); c.position.set(-7.5 + i * 3, 0.5, 0); g.add(c); cards.push(c);
+    var s = label('卡 ' + (i + 1), {h: 0.44}); s.position.set(-7.5 + i * 3, -0.6, 0); g.add(s);
+    var l = box(1.4, 1, 1.4, 0x10b981); l.geometry.translate(0, 0.5, 0); l.position.set(-7.5 + i * 3, 1.0, 0); g.add(l); loads.push(l);
+    loadH.push(0);
+  }
+  var base = box(20, 0.1, 2.8, 0xe4e9f2); base.position.set(0, -0.05, 0); g.add(base);
+  qLabel = label('—', {h: 0.5, color: '#b45309'}); qLabel.position.set(0, 3.4, 0); g.add(qLabel);
+})();
+function qCalc() {
+  var need = qQps * OUT_TOK;
+  var padded = need * 1.3;
+  var n = Math.max(1, Math.ceil(padded / CARD_TPS));
+  var shown = Math.min(n, MAXCARDS);
+  cards.forEach(function (c, i) { c.material.color.setHex(i < shown ? 0xf59e0b : 0xcbd5e1); });
+  var per = need / (n * CARD_TPS);
+  for (var i = 0; i < MAXCARDS; i++) {
+    loads[i].material.color.setHex(i < shown ? (per > 1 ? 0xef4444 : 0x10b981) : 0xdbe3ef);
+    loadH[i] = i < shown ? Math.min(1.7, per * 1.6) : 0;
+  }
+  document.getElementById('qNeed').textContent = need + ' tok/s';
+  document.getElementById('qPad').textContent = Math.round(padded) + ' tok/s';
+  document.getElementById('qCards').textContent = n + ' 张' + (n > MAXCARDS ? '（超出示意）' : '');
+  document.getElementById('qCost').textContent = '¥' + Math.round(n * 1.68 * 24 * 30);
+  qLabel.userData.setText(n + ' 张卡 · 负载 ' + Math.round(per * 100) + '%');
+}
+function qUpd(dt) {
+  loads.forEach(function (l, i) {
+    l.scale.y = Math.max(0.001, lerp(l.scale.y, loadH[i] || 0, 0.15));
+    l.visible = l.scale.y > 0.02;
+  });
+}
+document.getElementById('qSlider').addEventListener('input', function () {
+  qQps = parseInt(this.value, 10);
+  document.getElementById('qQps').textContent = qQps;
+  qCalc();
+});
+
+L.activate('batch');
+bDraw(); cApply(); qCalc();
+</script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>数学最小集 · 3D 实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d9488'/%3E%3Ctext x='16' y='22' font-size='11' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3E∑%3C/text%3E%3C/svg%3E" />
+<style>
+:root{--bg:#f4f7fb;--surface:#fff;--line:#e2e8f2;--text:#17203a;--soft:#4a5570;--muted:#8a93a8;--accent:#0d9488;--blue:#2563eb;--amber:#f59e0b;--red:#ef4444;--green:#10b981}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.65;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px}.brand em{font-style:normal;color:var(--accent)}
+.nav{display:flex;gap:6px;font-size:12px}
+.nav a{color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.nav a.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
+aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.panel{display:none}.panel.on{display:block}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel .one{font-size:13px;color:var(--soft);background:#edf8f6;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1.5px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--soft);border-color:var(--line)}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat .lab{font-size:11px;color:var(--muted);font-weight:700}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
+.warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
+.note{font-size:11px;color:var(--muted);margin-top:10px}
+@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">数学 · <em>最小集</em> · 3D 实验室</div>
+  <div class="nav"><a href="index.html">总览</a><a href="stage0.html">阶段0</a><a href="stage1.html">阶段1</a><a href="stage2.html">阶段2</a><a href="stage3.html">阶段3</a><a class="on" href="math.html">数学</a><a href="stage4.html">阶段4</a><a href="stage5.html">阶段5</a></div>
+  <div class="tabs">
+    <button class="tab on" data-s="dot">① 点积=相似</button>
+    <button class="tab" data-s="gd">② 梯度下降</button>
+    <button class="tab" data-s="over">③ 过拟合</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+  <aside>
+    <section class="panel on" id="p-dot">
+      <h2>① 点积：两个向量"像不像"就靠它</h2>
+      <p class="one">把每段文本压成一串数字（向量），比长度没用，要比方向。点积 = 长度乘积 × 夹角余弦，夹角越小越像。</p>
+      <div class="ctl"><label>两句话的夹角 <b id="kDeg">30</b>°</label><input type="range" id="kSlider" min="0" max="180" step="5" value="30" /></div>
+      <div class="stat"><div class="lab">cos（相似度）</div><b id="kCos">0.87</b></div>
+      <div class="kv"><span>点积 a·b</span><span id="kDot">20.8</span></div>
+      <div class="kv"><span>判定</span><span id="kSay" class="good">很像</span></div>
+      <p class="note">向量库查的 "距离"，本质就是这个夹角。90° = 毫无关系，180° = 反义。</p>
+    </section>
+
+    <section class="panel" id="p-gd">
+      <h2>② 梯度下降：沿着下坡走，步子别太大</h2>
+      <p class="one">loss 是一口锅底，参数是锅里的球。梯度告诉你哪边下坡，学习率决定你一步迈多远——迈太大会直接冲出锅外。</p>
+      <div class="ctl"><label>学习率 <b id="gLr">0.10</b></label><input type="range" id="gSlider" min="0.02" max="0.95" step="0.01" value="0.1" /></div>
+      <div class="row"><button class="btn" id="gRun">从山顶放球</button><button class="btn ghost" id="gReset">复位</button></div>
+      <div class="stat"><div class="lab">当前 loss</div><b id="gLoss">—</b></div>
+      <div class="kv"><span>位置 x</span><span id="gX">—</span></div>
+      <div class="kv"><span>状态</span><span id="gState">待开始</span></div>
+      <p class="note">阈值是学习率 0.5：低于它一定收敛，等于它原地不动，高于它就来回横跳直到飞出去。</p>
+    </section>
+
+    <section class="panel" id="p-over">
+      <h2>③ 过拟合：训练越来越准，验证越来越差</h2>
+      <p class="one">两根柱子分开跑：蓝的是"你背过的题"，红的是"没见过的题"。红柱先降后升的那一拐，就是该停手的轮次。</p>
+      <div class="ctl"><label>训练轮数 <b id="oEp">60</b></label><input type="range" id="oSlider" min="1" max="60" step="1" value="60" /></div>
+      <div class="row"><button class="btn" id="oRun">开始训练</button><button class="btn ghost" id="oStop">标出最佳</button></div>
+      <div class="stat"><div class="lab">泛化差距（红-蓝）</div><b id="oGap">—</b></div>
+      <div class="kv"><span>验证 loss 最低点</span><span id="oBest" class="good">—</span></div>
+      <p class="note">这就是"什么时候不该继续微调"的图形版：验证集不降反升，立刻停。</p>
+    </section>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="core.js"></script>
+<script>
+var L = LabCore(), G = L.groups, label = L.label, box = L.box, lerp = L.lerp;
+
+L.add('dot', {r:11.5, th:0.02, ph:1.02, ty:0.5}, kUpd, null);
+L.add('gd',  {r:19, th:0.35, ph:0.95, ty:2.0}, gUpd, null);
+L.add('over',{r:15, th:0.2, ph:1.0, ty:1.6}, oUpd, null);
+
+/* ============ ① 点积 ============ */
+var LA = 5, LB = 3.4, kDeg = 30, grpA, grpB, tipLine, dotVal;
+var OX = -2.4;
+(function () {
+  var g = G.dot;
+  var org = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), new THREE.MeshLambertMaterial({color: 0x17203a}));
+  org.position.set(OX, 0.3, 0); g.add(org);
+
+  grpA = new THREE.Group(); grpA.position.set(OX, 0.3, 0); g.add(grpA);
+  var a = box(LA, 0.2, 0.2, 0x2563eb); a.position.set(LA / 2, 0, 0); grpA.add(a);
+  var al = label('句子 A', {h: 0.48, color: '#2563eb'}); al.position.set(LA / 2 + 0.4, 0.75, 0); grpA.add(al);
+
+  grpB = new THREE.Group(); grpB.position.set(OX, 0.3, 0); g.add(grpB);
+  var b = box(LB, 0.2, 0.2, 0xf59e0b); b.position.set(LB / 2, 0, 0); grpB.add(b);
+  var bl = label('句子 B', {h: 0.48, color: '#b45309'}); bl.position.set(LB / 2 + 0.3, 0.72, 0); grpB.add(bl);
+
+  var arc = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.16, 48, 1, 0, 0.52), new THREE.MeshBasicMaterial({color: 0x0d9488, side: THREE.DoubleSide}));
+  arc.rotation.x = -Math.PI / 2; arc.position.set(OX, 0.31, 0); g.add(arc);
+  G.dot.userData.arc = arc;
+
+  dotVal = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), new THREE.MeshLambertMaterial({color: 0x10b981}));
+  dotVal.position.set(OX, 0.3, 0); g.add(dotVal);
+
+  tipLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+    new THREE.LineDashedMaterial({color: 0x94a3b8, dashSize: 0.25, gapSize: 0.18}));
+  g.add(tipLine);
+})();
+
+function dotCalc() {
+  var rad = kDeg * Math.PI / 180;
+  var cosv = Math.cos(rad), dot = LA * LB * cosv;
+  grpB.rotation.y = -rad;
+  var tipX = OX + Math.cos(rad) * LB, tipZ = Math.sin(rad) * LB;
+  dotVal.position.set(tipX, 0.3, tipZ);
+  tipLine.geometry.setFromPoints([new THREE.Vector3(tipX, 0.3, tipZ), new THREE.Vector3(tipX, 0.3, 0)]);
+  tipLine.computeLineDistances();
+  G.dot.userData.arc.geometry.dispose();
+  G.dot.userData.arc.geometry = new THREE.RingGeometry(1.1, 1.16, 48, 1, 0, Math.max(0.001, rad));
+  document.getElementById('kCos').textContent = cosv.toFixed(2);
+  document.getElementById('kDot').textContent = dot.toFixed(1);
+  var el = document.getElementById('kSay');
+  if (cosv > 0.5) { el.textContent = '很像'; el.className = 'good'; }
+  else if (cosv > -0.5) { el.textContent = cosv > 0.05 ? '有点关系' : '基本无关'; el.className = cosv > 0.05 ? '' : 'warn'; }
+  else { el.textContent = '反义/无关'; el.className = 'warn'; }
+}
+function kUpd(dt) { dotVal.scale.setScalar(1 + 0.1 * Math.sin(performance.now() / 320)); }
+document.getElementById('kSlider').addEventListener('input', function () {
+  kDeg = parseInt(this.value, 10);
+  document.getElementById('kDeg').textContent = kDeg;
+  dotCalc();
+});
+
+/* ============ ② 梯度下降 ============ */
+var gLr = 0.1, gX = 9, gnX = 9, gRunning = false, gStepT = 0, gTrail = [], gStateTxt = '待开始', gOsc = 0, gPrevSign = 1;
+function lossAt(x) { return 0.06 * x * x; }
+
+(function () {
+  var g = G.gd;
+  var pts = [];
+  for (var i = 0; i <= 60; i++) { var x = -10 + i / 3; pts.push(new THREE.Vector3(x, lossAt(x), 0)); }
+  var ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x8b5cf6}));
+  g.add(ln);
+  var fl = box(20, 0.08, 2.4, 0xe9eef6); fl.position.set(0, -0.12, 0); g.add(fl);
+  var l1 = label('loss 高', {h: 0.42, color: '#8a93a8'}); l1.position.set(-9.2, 6.3, 0); g.add(l1);
+  var l2 = label('锅底 = 最优解', {h: 0.42, color: '#0d9488'}); l2.position.set(1.2, -0.55, 0); g.add(l2);
+  var l3 = label('学习率太大 → 冲出锅外', {h: 0.4, color: '#ef4444'}); l3.position.set(8.2, 11, 0); g.add(l3);
+
+  G.gd.userData.ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 18, 18), new THREE.MeshLambertMaterial({color: 0x0d9488}));
+  g.add(G.gd.userData.ball);
+  G.gd.userData.label = label('参数', {h: 0.4}); g.add(G.gd.userData.label);
+})();
+
+function gReset() {
+  gX = 9; gnX = 9; gRunning = false; gStepT = 0; gOsc = 0; gPrevSign = 1;
+  gTrail.forEach(function (m) { G.gd.remove(m); }); gTrail = [];
+  gStateTxt = '待开始';
+  document.getElementById('gState').textContent = gStateTxt;
+  document.getElementById('gLoss').textContent = lossAt(9).toFixed(1);
+  document.getElementById('gX').textContent = '9.00';
+  gUpd(0);
+}
+function gUpd(dt) {
+  var ball = G.gd.userData.ball, lb = G.gd.userData.label;
+  if (gRunning) {
+    gStepT += dt;
+    if (gStepT > 0.02) {
+      gStepT -= 0.02;
+      var grad = 0.12 * gnX;
+      gnX = gnX - gLr * grad;
+      if (gTrail.length < 26) {
+        var t = box(0.09, 0.09, 0.09, 0xb6e3dc);
+        t.position.set(gnX, lossAt(gnX) + 0.4, 0);
+        G.gd.add(t); gTrail.push(t);
+      }
+      if (gnX * gnX > 400) { gRunning = false; gStateTxt = '发散（冲出去了）'; }
+      else if (Math.abs(gnX) < 0.12) { gRunning = false; gStateTxt = '收敛到锅底'; }
+      else {
+        var sg = gnX > 0 ? 1 : -1;
+        if (sg !== gPrevSign) { gOsc++; gPrevSign = sg; }
+        gStateTxt = gOsc > 6 ? '来回震荡（步子太大）' : '下坡中';
+      }
+      document.getElementById('gLoss').textContent = Math.min(999, lossAt(gnX)).toFixed(2);
+      document.getElementById('gX').textContent = gnX.toFixed(2);
+      document.getElementById('gState').textContent = gStateTxt;
+    }
+  }
+  gX = lerp(gX, Math.max(-13, Math.min(13, gnX)), 0.12);
+  ball.position.set(gX, lossAt(gX) + 0.4, 0);
+  lb.position.set(gX, lossAt(gX) + 1.15, 0);
+}
+document.getElementById('gSlider').addEventListener('input', function () {
+  gLr = parseFloat(this.value);
+  document.getElementById('gLr').textContent = gLr.toFixed(2);
+});
+document.getElementById('gRun').addEventListener('click', function () { gReset(); gRunning = true; });
+document.getElementById('gReset').addEventListener('click', gReset);
+
+/* ============ ③ 过拟合 ============ */
+var oEp = 60, oN = 40, oBarsB = [], oBarsR = [], oCurEpoch = 0, oRunning = false, oBest = null, oMark;
+var MAXEP = 60;
+function trLoss(e) { return 0.9 * Math.exp(-e / 12) + 0.05; }
+function vaLoss(e) { var base = 0.9 * Math.exp(-e / 12) + 0.05; var over = Math.max(0, (e - 24) / 30); return base + over * over * 1.5; }
+
+(function () {
+  var g = G.over;
+  for (var i = 0; i < oN; i++) {
+    var b = box(0.26, 1, 0.26, 0x2563eb); b.geometry.translate(0, 0.5, 0);
+    b.position.set(-7 + i * 0.36, 0, -1.6); g.add(b); oBarsB.push(b);
+    var r = box(0.26, 1, 0.26, 0xef4444); r.geometry.translate(0, 0.5, 0);
+    r.position.set(-7 + i * 0.36, 0, 1.6); g.add(r); oBarsR.push(r);
+  }
+  var b1 = label('训练 loss（背过的题）', {h: 0.42, color: '#2563eb'}); b1.position.set(-4.6, 0.15, -2.7); g.add(b1);
+  var b2 = label('验证 loss（没见过的题）', {h: 0.42, color: '#ef4444'}); b2.position.set(-4.6, 0.15, 2.7); g.add(b2);
+  oMark = box(0.42, 0.1, 3.6, 0x10b981); oMark.position.set(-7, 0.04, 0); oMark.visible = false; g.add(oMark);
+})();
+
+function oPaint() {
+  var maxE = oRunning ? oCurEpoch : oEp;
+  for (var i = 0; i < oN; i++) {
+    var e = (i + 1) / oN * MAXEP;
+    var on = e <= maxE;
+    var b = oBarsB[i], r = oBarsR[i];
+    b.visible = on; r.visible = on;
+    if (!on) continue;
+    b.scale.y = Math.max(0.03, trLoss(e) * 3.2);
+    r.scale.y = Math.max(0.03, vaLoss(e) * 3.2);
+  }
+  var gap = vaLoss(maxE) - trLoss(maxE);
+  document.getElementById('oGap').textContent = gap.toFixed(2);
+  var el = document.getElementById('oGap'); el.className = gap > 0.6 ? 'warn' : '';
+  document.getElementById('oEp').textContent = Math.round(maxE);
+}
+function oUpd(dt) {
+  if (oRunning) {
+    oCurEpoch += dt * 14;
+    if (oCurEpoch >= oEp) { oCurEpoch = oEp; oRunning = false; }
+    oPaint();
+  }
+}
+document.getElementById('oSlider').addEventListener('input', function () {
+  oEp = parseInt(this.value, 10);
+  oRunning = false; oCurEpoch = oEp; oPaint();
+});
+document.getElementById('oRun').addEventListener('click', function () {
+  oCurEpoch = 1; oRunning = true; oMark.visible = false; oPaint();
+});
+document.getElementById('oStop').addEventListener('click', function () {
+  var bestE = 1, bestV = 1e9;
+  for (var e = 1; e <= oEp; e++) { var v = vaLoss(e); if (v < bestV) { bestV = v; bestE = e; } }
+  oMark.visible = true;
+  oMark.position.x = -7 + (bestE / MAXEP) * oN * 0.36 - 0.08;
+  document.getElementById('oBest').textContent = '第 ' + Math.round(bestE) + ' 轮';
+});
+
+L.activate('dot');
+dotCalc(); gReset(); oCurEpoch = oEp; oPaint();
+</script>
+</body>
+</html>

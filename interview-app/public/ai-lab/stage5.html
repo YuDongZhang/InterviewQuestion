@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>阶段 5 · 冲刺 · 3D 实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310b981'/%3E%3Ctext x='16' y='22' font-size='13' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3E5%3C/text%3E%3C/svg%3E" />
+<style>
+:root{--bg:#f4f7fb;--surface:#fff;--line:#e2e8f2;--text:#17203a;--soft:#4a5570;--muted:#8a93a8;--accent:#10b981;--blue:#2563eb;--teal:#0d9488;--amber:#f59e0b;--red:#ef4444;--purple:#8b5cf6}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.65;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px}.brand em{font-style:normal;color:#047857}
+.nav{display:flex;gap:6px;font-size:12px}
+.nav a{color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.nav a.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
+aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.panel{display:none}.panel.on{display:block}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel .one{font-size:13px;color:var(--soft);background:#ecfdf5;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1.5px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--soft);border-color:var(--line)}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat .lab{font-size:11px;color:var(--muted);font-weight:700}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
+.warn{color:var(--red);font-weight:800}.good{color:var(--green,#10b981);font-weight:800}
+.note{font-size:11px;color:var(--muted);margin-top:10px}
+@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">阶段 5 · <em>冲刺</em> · 3D 实验室</div>
+  <div class="nav"><a href="index.html">总览</a><a href="stage0.html">阶段0</a><a href="stage1.html">阶段1</a><a href="stage2.html">阶段2</a><a href="stage3.html">阶段3</a><a href="math.html">数学</a><a href="stage4.html">阶段4</a><a class="on" href="stage5.html">阶段5</a></div>
+  <div class="tabs">
+    <button class="tab on" data-s="repo">① 收进仓库</button>
+    <button class="tab" data-s="cut">② 砍范围</button>
+    <button class="tab" data-s="funnel">③ 投递漏斗</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+  <aside>
+    <section class="panel on" id="p-repo">
+      <h2>① 四件交付物，收进一个仓库</h2>
+      <p class="one">面试官不会翻你的笔记，只会看一个链接。README 一页纸、数字放最前——他 30 秒内要看到"通过率从多少到多少"。</p>
+      <div class="row"><button class="btn" id="rRun">打包成仓库</button><button class="btn ghost" id="rReset">清空</button></div>
+      <div class="stat"><div class="lab">已入库</div><b id="rCount">0 / 4</b></div>
+      <div class="kv"><span>README 一页纸</span><span id="rReadme" class="warn">未写</span></div>
+      <div class="kv"><span>数字在最前</span><span id="rNum" class="warn">未放</span></div>
+      <p class="note">四个方块：带引用的 RAG、带护栏的 Agent、50 条评测报告、端侧 demo 录屏。</p>
+    </section>
+
+    <section class="panel" id="p-cut">
+      <h2>② 时间不够时，砍什么不砍什么</h2>
+      <p class="one">规则只有一条：可以砍范围，不可以停。阶段 4 先掉，阶段 3 变选做，0–2 无论如何保住——它们是面试能讲的主干。</p>
+      <div class="ctl"><label>还剩几周 <b id="cWeek">3</b></label><input type="range" id="cSlider" min="0" max="5" step="1" value="3" /></div>
+      <div class="kv"><span>阶段 4 · 部署</span><span id="cS4">保留</span></div>
+      <div class="kv"><span>阶段 3 · 端侧</span><span id="cS3">保留</span></div>
+      <div class="kv"><span>阶段 0–2 · 地基+应用</span><span id="cS2" class="good">死保</span></div>
+      <p class="note">红色方块=被砍掉。左侧那叠永远不会变灰。</p>
+    </section>
+
+    <section class="panel" id="p-funnel">
+      <h2>③ 投递漏斗：先攒面试题，不是攒 offer</h2>
+      <p class="one">W8 起每周 2–3 投。前 20 投的目标不是录用，是把你不知道的考点问出来——它们会回流成你的补课清单。</p>
+      <div class="ctl"><label>累计投递 <b id="fN">20</b></label><input type="range" id="fSlider" min="0" max="40" step="1" value="20" /></div>
+      <div class="kv"><span>约面试</span><span id="fItv">—</span></div>
+      <div class="kv"><span>约二面</span><span id="fSec">—</span></div>
+      <div class="kv"><span>约 offer</span><span id="fOff" class="good">—</span></div>
+      <div class="kv"><span>收到的新考点</span><span id="fQ">—</span></div>
+      <p class="note">转化率按 25% / 50% / 40% 估算，仅示意量级。</p>
+    </section>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="core.js"></script>
+<script>
+var L = LabCore(), G = L.groups, label = L.label, box = L.box, lerp = L.lerp;
+
+L.add('repo',   {r:12, th:0.5, ph:1.0, ty:2.2}, rUpd2, null);
+L.add('cut',    {r:13, th:0.42, ph:0.9, ty:2.6}, cUpd2, null);
+L.add('funnel', {r:15, th:0.3, ph:1.05, ty:2.0}, fUpd, null);
+
+/* ============ ① 收进仓库 ============ */
+var DELIV = [
+  {n:'带引用的 RAG', c:0x2563eb, x:-7, z:-3},
+  {n:'带护栏 Agent', c:0x8b5cf6, x:-7, z:3},
+  {n:'50 条评测报告', c:0xf59e0b, x:7, z:-3},
+  {n:'端侧 demo 录屏', c:0x10b981, x:7, z:3}
+];
+var items = [], repoBox, readmePlate, numBar, rPacked = 0, rT = 0;
+var TARGET = [[-1.15, 2.25, -1.15], [1.15, 2.25, -1.15], [-1.15, 2.25, 1.15], [1.15, 2.25, 1.15]];
+
+(function () {
+  var g = G.repo;
+  repoBox = box(4.4, 1.6, 4.4, 0xb8c4d6); repoBox.position.set(0, 0.8, 0); g.add(repoBox);
+  var rl = label('GitHub 仓库', {h: 0.5, bg: 'rgba(255,255,255,0.92)'}); rl.position.set(0, 0.2, 2.6); g.add(rl);
+
+  DELIV.forEach(function (d, i) {
+    var m = box(1.7, 1.15, 1.7, d.c); m.position.set(d.x, 0.62, d.z); g.add(m); items.push(m);
+    var s = label(d.n, {h: 0.4, bg: 'rgba(255,255,255,0.9)'}); s.position.set(d.x, 1.45, d.z); g.add(s);
+  });
+
+  readmePlate = box(3.6, 0.07, 2.4, 0xffffff); readmePlate.position.set(0, 3.7, 0); g.add(readmePlate);
+  var rt = label('README 一页纸', {h: 0.4, color: '#047857'}); rt.position.set(0, 4.4, 0); g.add(rt);
+  G.repo.userData.rt = rt;
+
+  numBar = box(3.6, 0.24, 0.34, 0x10b981); numBar.position.set(0, 4.0, 0); numBar.visible = false; g.add(numBar);
+})();
+
+function rPack() {
+  rPacked = 0; rT = 0;
+  items.forEach(function (m) { m.position.set(DELIV[items.indexOf(m)].x, 0.62, DELIV[items.indexOf(m)].z); });
+  readmePlate.position.set(0, 3.2, 0);
+  numBar.visible = false;
+  document.getElementById('rCount').textContent = '0 / 4';
+  document.getElementById('rReadme').textContent = '未写';
+  document.getElementById('rReadme').className = 'warn';
+  document.getElementById('rNum').textContent = '未放';
+  document.getElementById('rNum').className = 'warn';
+  rT = 0.01;
+}
+function rUpd2(dt) {
+  if (rT <= 0) return;
+  rT += dt;
+  var step = Math.floor(rT / 0.45);
+  if (step > rPacked && rPacked < 4) {
+    var m = items[rPacked], t = TARGET[rPacked];
+    m.position.set(t[0], t[1], t[2]);
+    rPacked++;
+    document.getElementById('rCount').textContent = rPacked + ' / 4';
+    if (rPacked === 4) {
+      readmePlate.position.set(0, 4.55, 0);
+      document.getElementById('rReadme').textContent = '一页纸 ✓';
+      document.getElementById('rReadme').className = 'good';
+      numBar.visible = true;
+      numBar.position.set(0, 4.85, 0);
+      document.getElementById('rNum').textContent = '通过率 61% → 88%';
+      document.getElementById('rNum').className = 'good';
+    }
+  }
+}
+document.getElementById('rRun').addEventListener('click', rPack);
+document.getElementById('rReset').addEventListener('click', function () {
+  rT = 0; rPacked = 0;
+  items.forEach(function (m, i) { m.position.set(DELIV[i].x, 0.62, DELIV[i].z); });
+  readmePlate.position.set(0, 3.7, 0); numBar.visible = false;
+  document.getElementById('rCount').textContent = '0 / 4';
+  document.getElementById('rReadme').textContent = '未写'; document.getElementById('rReadme').className = 'warn';
+  document.getElementById('rNum').textContent = '未放'; document.getElementById('rNum').className = 'warn';
+});
+
+/* ============ ② 砍范围 ============ */
+var STAGES = [
+  {n:'5 冲刺', c:0x10b981, x:0},
+  {n:'4 部署', c:0xf59e0b, x:0},
+  {n:'3 端侧', c:0x0d9488, x:0},
+  {n:'2 应用层', c:0x2563eb, x:0},
+  {n:'1 模型能跑', c:0x8b5cf6, x:0},
+  {n:'0 地基', c:0x64748b, x:0}
+];
+var sBlocks = [], cw = 3, blockY = [];
+(function () {
+  var g = G.cut;
+  STAGES.forEach(function (s, i) {
+    var yy = 0.4 + (5 - i) * 1.0;
+    var b = box(4.2, 0.8, 4.2, s.c);
+    b.position.set(0, yy, 0); g.add(b); sBlocks.push(b);
+    blockY.push(yy);
+    var l = label(s.n, {h: 0.46, bg: 'rgba(255,255,255,0.92)'});
+    l.position.set(-3.4, yy, 0); g.add(l);
+  });
+  var base = box(6, 0.12, 6, 0xdbe3ef); base.position.set(0, 0, 0); g.add(base);
+})();
+function cApply() {
+  var keepS4 = cw >= 4, keepS3 = cw >= 2, keepS5 = cw >= 5;
+  sBlocks.forEach(function (b, i) {
+    var keep = true;
+    if (i === 0) keep = keepS5;
+    if (i === 1) keep = keepS4;
+    if (i === 2) keep = keepS3;
+    b.material.color.setHex(keep ? STAGES[i].c : 0xfca5a5);
+    b.scale.y = keep ? 1 : 0.12;
+    b.position.y = keep ? blockY[i] : blockY[i] + 0.3;
+  });
+  document.getElementById('cS4').textContent = keepS4 ? '保留' : '先砍掉';
+  document.getElementById('cS4').className = keepS4 ? '' : 'warn';
+  document.getElementById('cS3').textContent = keepS3 ? '保留' : '降为选做';
+  document.getElementById('cS3').className = keepS3 ? '' : 'warn';
+  document.getElementById('cS2').textContent = '死保';
+}
+function cUpd2(dt) {}
+document.getElementById('cSlider').addEventListener('input', function () {
+  cw = parseInt(this.value, 10);
+  document.getElementById('cWeek').textContent = cw;
+  cApply();
+});
+
+/* ============ ③ 投递漏斗 ============ */
+var FLOORS = [
+  {n:'投递 100%', w:7, c:0x2563eb},
+  {n:'一面 25%', w:5.2, c:0x0d9488},
+  {n:'二面 12%', w:3.4, c:0xf59e0b},
+  {n:'offer 5%', w:1.8, c:0x10b981}
+];
+var fBars = [], fN = 20;
+(function () {
+  var g = G.funnel;
+  FLOORS.forEach(function (f, i) {
+    var yy = 0.25 + (3 - i) * 1.4;
+    var b = box(f.w, 0.5, f.w, f.c);
+    b.position.set(0, yy, 0); g.add(b); fBars.push(b);
+    var l = label(f.n, {h: 0.44, bg: 'rgba(255,255,255,0.92)'}); l.position.set(-5.6, yy, 0); g.add(l);
+  });
+})();
+function fCalc() {
+  var itv = Math.floor(fN * 0.25), sec = Math.floor(fN * 0.12), off = Math.floor(fN * 0.05);
+  var q = Math.floor(itv * 1.6);
+  document.getElementById('fItv').textContent = itv + ' 次';
+  document.getElementById('fSec').textContent = sec + ' 次';
+  document.getElementById('fOff').textContent = off + ' 个';
+  document.getElementById('fQ').textContent = q + ' 个考点';
+  document.getElementById('fOff').className = off > 0 ? 'good' : '';
+}
+function fUpd(dt) {
+  fBars.forEach(function (b, i) {
+    var s = lerp(b.scale.x, 0.25 + fN / 40 * 0.75, 0.1);
+    b.scale.x = s; b.scale.z = s;
+  });
+}
+document.getElementById('fSlider').addEventListener('input', function () {
+  fN = parseInt(this.value, 10);
+  document.getElementById('fN').textContent = fN;
+  fCalc();
+});
+
+L.activate('repo');
+cApply(); fCalc();
+</script>
+</body>
+</html>
