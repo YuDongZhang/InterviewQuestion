@@ -45,7 +45,11 @@ pre.code .kw{color:#7dd3fc}
 .steps li b{color:var(--text)}
 .pit{margin:10px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:8px 11px;font-size:12.5px}
 .pit b{color:var(--text)}
-.demo{flex:none;height:380px;margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;display:flex;overflow:hidden}
+.demo{margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;user-select:none}
+.demo-bar .demo-title{margin:0}
+.demo-body{display:flex;height:380px}
+.demo-body[hidden]{display:none}
 .demo-stage{flex:1;position:relative;min-width:0}
 #stage{width:100%;height:100%}
 #stage canvas{display:block}
@@ -53,6 +57,9 @@ pre.code .kw{color:#7dd3fc}
 .demo-title{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;margin:0 0 12px}
 .demo-ctl{display:none}
 .demo-ctl.on{display:block}
+.btn.sm{padding:4px 12px;font-size:12px}
+.jump{margin:14px 0 0;border:1.5px dashed var(--teal);background:#ecfdf5;color:var(--teal);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.jump:hover{background:#d1fae5}
 .hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
 .ctl{margin-bottom:12px}
 .ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
@@ -75,7 +82,7 @@ pre.code .kw{color:#7dd3fc}
 .kv:last-child{border-bottom:0}
 .kv span:last-child{font-weight:700;font-variant-numeric:tabular-nums}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
-@media (max-width:900px){ .demo{flex-direction:column;height:auto} .demo-stage{height:300px;flex:none} .demo-side{width:100%;border-left:0;border-top:1px solid var(--line)} }
+@media (max-width:900px){ .demo-body{flex-direction:column;height:auto} .demo-stage{height:300px;flex:none} .demo-side{width:100%;border-left:0;border-top:1px solid var(--line)} }
 </style>
 </head>
 <body>
@@ -292,10 +299,14 @@ print(trainable / total)            <span class="cm"># 可训练参数占比</sp
     </section>
   </div></div>
 
-  <div class="demo">
+  <div class="demo" id="demo">
+    <div class="demo-bar" id="demoBar">
+      <span class="demo-title">动态演示 · 可交互（点开看动画）</span>
+      <button class="btn ghost sm" id="demoToggle">展开演示 ▾</button>
+    </div>
+    <div class="demo-body" id="demoBody" hidden>
     <div class="demo-stage" id="stage"><div class="hint">拖动旋转 · 滚轮缩放 · 点击方块看详情</div></div>
     <aside class="demo-side">
-      <div class="demo-title">动态演示 · 可交互</div>
       <div class="demo-ctl on" data-s="tok">
         <div class="ctl"><label>输入一句话，点切分</label>
           <input type="text" id="tokText" value="今天天气真不错 hello world 12345" />
@@ -381,6 +392,7 @@ print(trainable / total)            <span class="cm"># 可训练参数占比</sp
         <p class="note">多数业务先试 prompt 和 RAG；格式/口径不稳才 LoRA；全参个人基本用不到。</p>
       </div>
     </aside>
+    </div>
   </div>
 </div>
 
@@ -708,6 +720,23 @@ function resize(){
   renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 window.addEventListener('resize',resize);
+
+/* ---------- 演示区折叠 / 跳转 ---------- */
+var demoBody=document.getElementById('demoBody'),
+    demoToggle=document.getElementById('demoToggle'),
+    demoBar=document.getElementById('demoBar');
+function setDemo(open){
+  demoBody.hidden=!open;
+  demoToggle.textContent=open?'收起演示 ▴':'展开演示 ▾';
+  if(open){ resize(); setTimeout(resize,80); document.getElementById('demo').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+}
+demoToggle.addEventListener('click',function(e){e.stopPropagation();setDemo(demoBody.hidden);});
+demoBar.addEventListener('click',function(e){ if(e.target.closest('button'))return; setDemo(demoBody.hidden); });
+document.querySelectorAll('.doc-body').forEach(function(b){
+  var j=document.createElement('button'); j.className='jump'; j.textContent='▶ 查看动态演示';
+  j.addEventListener('click',function(){ setDemo(true); });
+  b.appendChild(j);
+});
 
 /* ---------- 主循环 ---------- */
 var last=performance.now(), frames=0;
