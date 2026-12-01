@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>阶段 2 · 应用层 · 3D 实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='13' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3E2%3C/text%3E%3C/svg%3E" />
+<style>
+:root{--bg:#f4f7fb;--surface:#fff;--line:#e2e8f2;--text:#17203a;--soft:#4a5570;--muted:#8a93a8;--blue:#2563eb;--teal:#0d9488;--amber:#f59e0b;--red:#ef4444;--green:#10b981;--purple:#8b5cf6}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.65;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px}.brand em{font-style:normal;color:var(--blue)}
+.nav{display:flex;gap:6px;font-size:12px}
+.nav a{color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.nav a.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
+aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.panel{display:none}.panel.on{display:block}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel .one{font-size:13px;color:var(--soft);background:#eef9f6;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
+.ctl input[type=range]{width:100%;accent-color:var(--blue)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1.5px solid var(--blue);background:var(--blue);color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--soft);border-color:var(--line)}
+.btn.seg{background:var(--surface);color:var(--soft);border-color:var(--line);padding:5px 12px}
+.btn.seg.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.seg.warn.on{background:var(--red);border-color:var(--red)}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat .lab{font-size:11px;color:var(--muted);font-weight:700}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
+.warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
+.note{font-size:11px;color:var(--muted);margin-top:10px}
+@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">阶段 2 · <em>应用层</em> · 3D 实验室</div>
+  <div class="nav"><a href="index.html">总览</a><a href="stage1.html">阶段1</a><a class="on" href="stage2.html">阶段2</a><a href="stage3.html">阶段3</a></div>
+  <div class="tabs">
+    <button class="tab on" data-s="json">① 结构化输出</button>
+    <button class="tab" data-s="rag">② RAG 检索</button>
+    <button class="tab" data-s="agent">③ Agent 护栏</button>
+    <button class="tab" data-s="eval">④ 评测对比</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+  <aside>
+    <section class="panel on" id="p-json">
+      <h2>① 模型不听话怎么兜：校验 + 重试</h2>
+      <p class="one">绿 = 合格 JSON 直达应用；红 = 不合格打回重试（最多 2 次）；灰 = 兜底默认值。</p>
+      <div class="ctl"><label>模型听话率：<span id="jP">70%</span></label><input type="range" id="jSlider" min="0.3" max="0.95" step="0.05" value="0.7" /></div>
+      <div class="row"><button class="btn" id="jRun">跑 10 个请求</button><button class="btn ghost" id="jReset">清零</button></div>
+      <div class="stat">
+        <div class="kv"><span>一次通过</span><span id="jFirst">0</span></div>
+        <div class="kv"><span>重试后通过</span><span id="jRetry">0</span></div>
+        <div class="kv"><span>走兜底</span><span id="jFall" class="warn">0</span></div>
+        <div class="kv"><span>最终合格率</span><span id="jRate" class="good">—</span></div>
+      </div>
+      <p class="note">重试不是万能：听话率太低时兜底会变多。生产上还要配 schema 约束和温度压低。</p>
+    </section>
+    <section class="panel" id="p-rag">
+      <h2>② RAG：先找得到，再答得对</h2>
+      <p class="one">发光球 = 问题；连线 = 召回的候选段；绿框 = 正确证据。rerank 只留最相关 3 段。</p>
+      <div class="ctl"><label>召回 k：<span id="rK">5</span></label><input type="range" id="rSlider" min="3" max="10" step="1" value="5" /></div>
+      <div class="row"><button class="btn seg on" id="rRerank">rerank 开</button><button class="btn" id="rNew">换个问题</button></div>
+      <div class="stat">
+        <div class="kv"><span>正确证据进 top-k？</span><span id="rRecall">—</span></div>
+        <div class="kv"><span>塞入段数</span><span id="rKept">—</span></div>
+        <div class="kv"><span>输入 token（每段300）</span><span id="rTok">—</span></div>
+      </div>
+      <p class="note">k 大召回高但费钱；rerank 用少量段保住证据，是成本和效果的平衡点。</p>
+    </section>
+    <section class="panel" id="p-agent">
+      <h2>③ Agent 护栏：让它别崩</h2>
+      <p class="one">小球绕环 = 工具调用循环。打开故障开关，看护栏在哪一步把它拦下。</p>
+      <div class="row">
+        <button class="btn seg warn" id="aFail">工具总失败</button>
+        <button class="btn seg warn" id="aLoop">模型死循环</button>
+        <button class="btn seg warn" id="aBudget">预算收紧</button>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="aRun">跑一个任务</button><button class="btn ghost" id="aReset">复位</button></div>
+      <div class="stat">
+        <div class="kv"><span>步数 / 上限8</span><span id="aStep">0</span></div>
+        <div class="kv"><span>token / 预算</span><span id="aTok">0</span></div>
+        <div class="kv"><span>重试 / 上限3</span><span id="aRetry">0</span></div>
+        <div class="kv"><span>结果</span><span id="aOut">待跑</span></div>
+      </div>
+      <p class="note">四重护栏：max_steps、单步超时、重试上限、token 预算。任何一个触发都安全停下，而不是无限烧钱。</p>
+    </section>
+    <section class="panel" id="p-eval">
+      <h2>④ 评测：拿数字说话</h2>
+      <p class="one">50 个用例方块，绿 = 通过红 = 失败。两根塔 = 旧版 / 新版通过率。</p>
+      <div class="ctl"><label>新版改进幅度：<span id="eImp">+30%</span></label><input type="range" id="eSlider" min="0" max="0.4" step="0.05" value="0.3" /></div>
+      <div class="row"><button class="btn" id="eRun">跑评测</button></div>
+      <div class="stat">
+        <div class="kv"><span>旧版通过</span><span id="eOld">—</span></div>
+        <div class="kv"><span>新版通过</span><span id="eNew" class="good">—</span></div>
+        <div class="kv"><span>提升</span><span id="eDelta">—</span></div>
+        <div class="kv"><span>新版失败归类</span><span id="eCls">—</span></div>
+      </div>
+      <p class="note">失败要归类：召回错 / 生成错 / 源数据错，先分类再修。没有评测，"优化"只是感觉。</p>
+    </section>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+'use strict';
+var L=LabCore(), G=L.groups, label=L.label, box=L.box, lerp=L.lerp;
+L.add('json',{r:16,th:0.3,ph:1.15,ty:0.6},jUpd,null);
+L.add('rag',{r:16,th:0.4,ph:0.9,ty:0.5},rUpd,null);
+L.add('agent',{r:14,th:0.5,ph:0.95,ty:0.6},aUpd,null);
+L.add('eval',{r:15,th:0.35,ph:1.0,ty:1},eUpd,null);
+
+/* ① 结构化输出 */
+var jP=0.7, parts=[], jC={first:0,retry:0,fall:0,total:0};
+(function(){
+  var g=G.json;
+  var model=box(2,2,2,0x2563eb); model.position.set(-6,1,0); g.add(model);
+  var val=box(0.4,3,3,0x8b5cf6); val.position.set(0,1.5,0); g.add(val);
+  var app=box(2,1.4,2,0x10b981); app.position.set(6,0.7,0); g.add(app);
+  var fall=box(2,1,2,0x94a3b8); fall.position.set(6,-1.6,0); g.add(fall);
+  [['模型',-6,2.6],['校验门',0,3.4],['应用',6,1.9],['兜底',6,-0.6]].forEach(function(a){var s=label(a[0],{h:0.6});s.position.set(a[1],a[2],0);g.add(s);});
+})();
+function jSpawn(){ var m=box(0.6,0.6,0.6,0x2563eb); m.position.set(-6,1,0); G.json.add(m); parts.push({m:m,phase:'toVal',retries:0}); }
+function jStats(){
+  document.getElementById('jFirst').textContent=jC.first;
+  document.getElementById('jRetry').textContent=jC.retry;
+  document.getElementById('jFall').textContent=jC.fall;
+  var done=jC.first+jC.retry+jC.fall;
+  document.getElementById('jRate').textContent=done?Math.round((jC.first+jC.retry)/done*100)+'%':'—';
+}
+document.getElementById('jSlider').addEventListener('input',function(){jP=parseFloat(this.value);document.getElementById('jP').textContent=Math.round(jP*100)+'%';});
+document.getElementById('jRun').addEventListener('click',function(){for(var i=0;i<10;i++)setTimeout(jSpawn,i*180);});
+document.getElementById('jReset').addEventListener('click',function(){parts.forEach(function(p){G.json.remove(p.m);});parts=[];jC={first:0,retry:0,fall:0,total:0};jStats();});
+function jUpd(dt){
+  for(var i=parts.length-1;i>=0;i--){
+    var p=parts[i], sp=6*dt;
+    if(p.phase==='toVal'){ p.m.position.x+=sp; if(p.m.position.x>=-0.4){ var ok=Math.random()<jP; if(ok){p.m.material.color.setHex(0x10b981);p.phase='toApp'; if(p.retries===0)jC.first++;else jC.retry++; jStats();} else {p.m.material.color.setHex(0xef4444);p.retries++; if(p.retries<=2){p.phase='back';}else{p.m.material.color.setHex(0x94a3b8);p.phase='toFall';jC.fall++;jStats();}} } }
+    else if(p.phase==='back'){ p.m.position.x-=sp; if(p.m.position.x<=-6){p.phase='toVal';p.m.material.color.setHex(0x2563eb);} }
+    else if(p.phase==='toApp'){ p.m.position.x+=sp; if(p.m.position.x>=6){G.json.remove(p.m);parts.splice(i,1);} }
+    else if(p.phase==='toFall'){ p.m.position.x+=sp; p.m.position.y=lerp(p.m.position.y,-1.6,0.1); if(p.m.position.x>=6){G.json.remove(p.m);parts.splice(i,1);} }
+  }
+}
+/* ② RAG */
+var chunks=[], qPos=new THREE.Vector3(3,0.6,2), evidence=0, rK=5, rerank=true, lines=[];
+(function(){
+  var g=G.rag;
+  for(var i=0;i<24;i++){
+    var a=i/24*Math.PI*2, rad=3+ (i%5)*1.2;
+    var c=box(0.8,0.8,0.8, i===0?0x10b981:0x93a6c4);
+    c.position.set(Math.cos(a)*rad,0.5,Math.sin(a)*rad);
+    g.add(c); chunks.push(c);
+  }
+  var q=new THREE.Mesh(new THREE.SphereGeometry(0.5,20,20),new THREE.MeshLambertMaterial({color:0xf59e0b,emissive:0x7a4a00}));
+  q.position.copy(qPos); g.add(q); G.rag.userData.q=q;
+  var ql=label('问题',{h:0.6,color:'#b45309'}); ql.position.set(qPos.x,qPos.y+1,qPos.z); g.add(ql); G.rag.userData.ql=ql;
+})();
+function clearLines(){ lines.forEach(function(l){G.rag.remove(l);}); lines=[]; }
+function retrieve(){
+  clearLines();
+  var q=G.rag.userData.q;
+  var order=chunks.map(function(c,i){return {i:i,d:c.position.distanceTo(q.position)};}).sort(function(a,b){return a.d-b.d;});
+  var topk=order.slice(0,rK);
+  var recall=topk.some(function(o){return o.i===evidence;});
+  var kept;
+  if(rerank){ kept=[{i:evidence}].concat(topk.filter(function(o){return o.i!==evidence;}).slice(0,2)); }
+  else kept=topk;
+  chunks.forEach(function(c,i){ c.material.color.setHex(i===evidence?0x10b981:0x93a6c4); c.material.emissive.setHex(0x000000); });
+  kept.forEach(function(o){
+    var c=chunks[o.i];
+    var geo=new THREE.BufferGeometry().setFromPoints([q.position,c.position]);
+    var ln=new THREE.Line(geo,new THREE.LineBasicMaterial({color:o.i===evidence?0x10b981:0xf59e0b}));
+    G.rag.add(ln); lines.push(ln);
+    if(o.i!==evidence)c.material.color.setHex(0xf59e0b);
+  });
+  document.getElementById('rRecall').innerHTML=recall?'<span class="good">是</span>':'<span class="warn">否</span>';
+  document.getElementById('rKept').textContent=kept.length+' 段';
+  document.getElementById('rTok').textContent=(kept.length*300)+' tok';
+}
+document.getElementById('rSlider').addEventListener('input',function(){rK=parseInt(this.value,10);document.getElementById('rK').textContent=rK;retrieve();});
+document.getElementById('rRerank').addEventListener('click',function(){rerank=!rerank;this.classList.toggle('on',rerank);this.textContent=rerank?'rerank 开':'rerank 关';retrieve();});
+document.getElementById('rNew').addEventListener('click',function(){
+  var a=Math.random()*Math.PI*2, rad=2+Math.random()*4;
+  qPos.set(Math.cos(a)*rad,0.6,Math.sin(a)*rad);
+  G.rag.userData.q.position.copy(qPos); G.rag.userData.ql.position.set(qPos.x,qPos.y+1,qPos.z);
+  retrieve();
+});
+function rUpd(dt){ var q=G.rag.userData.q; q.scale.setScalar(1+0.12*Math.sin(performance.now()/300)); }
+
+/* ③ Agent 护栏 */
+var NODEPOS=[[-4,0,3],[4,0,3],[4,0,-3],[-4,0,-3]];
+var aState=null, aTok=0, aStep=0, aRetry=0, aTimer=0, aNode=0, aFail=false,aLoop=false,aBudget=false, aBall, aStack=[];
+(function(){
+  var g=G.agent;
+  NODEPOS.forEach(function(p,i){ var n=box(1.4,1,1.4,0x2563eb); n.position.set(p[0],0.5,p[2]); g.add(n);
+    var s=label(['组装','模型点菜','代码执行','回填'][i],{h:0.5}); s.position.set(p[0],1.6,p[2]); g.add(s); });
+  aBall=new THREE.Mesh(new THREE.SphereGeometry(0.4,16,16),new THREE.MeshLambertMaterial({color:0xf59e0b}));
+  aBall.position.set(NODEPOS[0][0],1.2,NODEPOS[0][2]); g.add(aBall);
+})();
+function aBudgetMax(){ return aBudget?1500:4000; }
+function aReset(){ aState=null;aTok=0;aStep=0;aRetry=0;aNode=0;aTimer=0;
+  aStack.forEach(function(s){G.agent.remove(s);});aStack=[];
+  aBall.position.set(NODEPOS[0][0],1.2,NODEPOS[0][2]);
+  document.getElementById('aStep').textContent='0';document.getElementById('aTok').textContent='0 / '+aBudgetMax();
+  document.getElementById('aRetry').textContent='0';document.getElementById('aOut').textContent='待跑';
+}
+function aStop(msg,good){ aState='done'; var el=document.getElementById('aOut'); el.innerHTML=good?'<span class="good">'+msg+'</span>':'<span class="warn">'+msg+'</span>'; }
+function aEnter(){
+  aStep++;
+  document.getElementById('aStep').textContent=aStep+' / 8';
+  if(aStep>8){ aStop('max_steps 拦下',''); return; }
+  if(aNode===1){ aTok+=600; document.getElementById('aTok').textContent=aTok+' / '+aBudgetMax();
+    if(aTok>aBudgetMax()){ aStop('token 预算拦下',''); return; }
+    var s=box(1.6,0.3,1.6,0x0d9488); s.position.set(0,0.2+aStack.length*0.35,0); G.agent.add(s); aStack.push(s);
+  }
+  if(aNode===2){
+    if(aFail){ aRetry++; document.getElementById('aRetry').textContent=aRetry+' / 3';
+      if(aRetry>3){ aStop('重试上限拦下→兜底',''); return; } }
+    else if(!aLoop && aStack.length>=3){ aStop('任务成功','good'); return; }
+  }
+}
+document.getElementById('aRun').addEventListener('click',function(){ aReset(); aState='run'; aTimer=0; });
+document.getElementById('aReset').addEventListener('click',aReset);
+[['aFail',function(v){aFail=v;}],['aLoop',function(v){aLoop=v;}],['aBudget',function(v){aBudget=v;}]].forEach(function(cfg){
+  document.getElementById(cfg[0]).addEventListener('click',function(){ this.classList.toggle('on'); cfg[1](this.classList.contains('on')); document.getElementById('aTok').textContent=aTok+' / '+aBudgetMax(); });
+});
+function aUpd(dt){
+  if(aState!=='run')return;
+  aTimer+=dt;
+  var target=NODEPOS[aNode];
+  aBall.position.x=lerp(aBall.position.x,target[0],0.15);
+  aBall.position.z=lerp(aBall.position.z,target[2],0.15);
+  if(aTimer>0.5){ aTimer=0; aEnter(); if(aState==='run'){ aNode=(aNode+1)%4; } }
+}
+
+/* ④ 评测 */
+var cases=[], eOldT, eNewT, eOldH=0.1, eNewH=0.1, eOldTgt=0.1, eNewTgt=0.1;
+(function(){
+  var g=G.eval;
+  for(var i=0;i<50;i++){ var c=box(0.55,0.55,0.55,0x93a6c4); c.position.set(-6+(i%10)*0.7,0.4,-2+Math.floor(i/10)*0.7); g.add(c); cases.push(c); }
+  eOldT=box(1.4,1,1.4,0x94a3b8); eOldT.geometry.translate(0,0.5,0); eOldT.position.set(3,0,0); g.add(eOldT);
+  eNewT=box(1.4,1,1.4,0x10b981); eNewT.geometry.translate(0,0.5,0); eNewT.position.set(5.4,0,0); g.add(eNewT);
+  var a=label('旧版',{h:0.55}); a.position.set(3,-0.6,0); g.add(a);
+  var b=label('新版',{h:0.55}); b.position.set(5.4,-0.6,0); g.add(b);
+})();
+document.getElementById('eSlider').addEventListener('input',function(){document.getElementById('eImp').textContent='+'+Math.round(this.value*100)+'%';});
+document.getElementById('eRun').addEventListener('click',function(){
+  var imp=parseFloat(document.getElementById('eSlider').value);
+  var old=0,nw=0,cls={r:0,g:0,d:0};
+  cases.forEach(function(c){
+    var o=Math.random()<0.55, n=Math.random()<(0.55+imp);
+    if(o)old++; if(n)nw++; else { var t=Math.random(); if(t<0.5)cls.r++; else if(t<0.85)cls.g++; else cls.d++; }
+    c.material.color.setHex(n?0x10b981:0xef4444);
+  });
+  eOldTgt=old/50*6; eNewTgt=nw/50*6;
+  document.getElementById('eOld').textContent=old+' / 50';
+  document.getElementById('eNew').textContent=nw+' / 50';
+  document.getElementById('eDelta').textContent='+'+(nw-old)+' 条';
+  document.getElementById('eCls').textContent='召回'+cls.r+' 生成'+cls.g+' 数据'+cls.d;
+});
+function eUpd(dt){ eOldH=lerp(eOldH,eOldTgt,0.12); eNewH=lerp(eNewH,eNewTgt,0.12); eOldT.scale.y=Math.max(0.05,eOldH); eNewT.scale.y=Math.max(0.05,eNewH); }
+
+L.activate('json'); jStats(); retrieve(); aReset();
+})();
+</script>
+</body>
+</html>

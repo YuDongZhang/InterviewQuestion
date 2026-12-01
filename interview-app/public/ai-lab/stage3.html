@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>阶段 3 · 端侧 · 3D 实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d9488'/%3E%3Ctext x='16' y='22' font-size='13' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3E3%3C/text%3E%3C/svg%3E" />
+<style>
+:root{--bg:#f4f7fb;--surface:#fff;--line:#e2e8f2;--text:#17203a;--soft:#4a5570;--muted:#8a93a8;--blue:#2563eb;--teal:#0d9488;--amber:#f59e0b;--red:#ef4444;--green:#10b981;--purple:#8b5cf6}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.65;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px}.brand em{font-style:normal;color:var(--teal)}
+.nav{display:flex;gap:6px;font-size:12px}
+.nav a{color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.nav a.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--teal);border-color:var(--teal);color:#fff}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
+aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.panel{display:none}.panel.on{display:block}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel .one{font-size:13px;color:var(--soft);background:#eef9f6;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1.5px solid var(--teal);background:var(--teal);color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.btn.seg{background:var(--surface);color:var(--soft);border-color:var(--line);padding:5px 12px}
+.btn.seg.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
+.warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
+.note{font-size:11px;color:var(--muted);margin-top:10px}
+@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">阶段 3 · <em>端侧</em> · 3D 实验室</div>
+  <div class="nav"><a href="index.html">总览</a><a href="stage1.html">阶段1</a><a href="stage2.html">阶段2</a><a class="on" href="stage3.html">阶段3</a></div>
+  <div class="tabs">
+    <button class="tab on" data-s="quant">① 量化瘦身</button>
+    <button class="tab" data-s="edge">② 端侧 vs 云</button>
+    <button class="tab" data-s="ops">③ 算子兼容</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+  <aside>
+    <section class="panel on" id="p-quant">
+      <h2>① 量化：用精度换体积和速度</h2>
+      <p class="one">每个方块 = 一份权重。精度越低，方块越小、颜色越浅，模型越瘦越快，质量略掉。</p>
+      <div class="row" id="qSeg">
+        <button class="btn seg on" data-q="fp16">fp16</button>
+        <button class="btn seg" data-q="int8">int8</button>
+        <button class="btn seg" data-q="int4">int4</button>
+      </div>
+      <div class="stat">
+        <div class="kv"><span>1B 模型体积</span><span id="qSize">2 GB</span></div>
+        <div class="kv"><span>质量保持（示意）</span><span id="qQual">100%</span></div>
+        <div class="kv"><span>相对速度（示意）</span><span id="qSpeed">1.0×</span></div>
+      </div>
+      <p class="note">0.5–1B 用 int8；1–3B 一律 int4。int8 的 1–3B 在中端手机会 OOM，别撞这堵墙。</p>
+    </section>
+    <section class="panel" id="p-edge">
+      <h2>② 端侧 vs 云：首 token 延迟</h2>
+      <p class="one">上路 = 云端（要先过网络）；下路 = 端侧（本地直接算）。网络越差，云端越慢甚至断。</p>
+      <div class="row" id="nSeg">
+        <button class="btn seg on" data-n="good">网络好</button>
+        <button class="btn seg" data-n="weak">弱网</button>
+        <button class="btn seg" data-n="off">断网</button>
+      </div>
+      <div class="stat">
+        <div class="kv"><span>云端首 token</span><span id="eCloud">—</span></div>
+        <div class="kv"><span>端侧首 token</span><span id="eLocal" class="good">—</span></div>
+        <div class="kv"><span>断网时</span><span id="eOff">—</span></div>
+      </div>
+      <p class="note">端侧的价值不是更快，而是"断网也能用、隐私不出设备"。弱网降级是车机/手机的硬需求。</p>
+    </section>
+    <section class="panel" id="p-ops">
+      <h2>③ 算子兼容：转换不是免费的</h2>
+      <p class="one">左 = 模型算子；中 = 转换器；右 = 目标运行时。红 = 不支持，掉回 CPU 变慢。</p>
+      <div class="row" id="oSeg">
+        <button class="btn seg on" data-o="onnx">ONNX Runtime</button>
+        <button class="btn seg" data-o="litert">LiteRT</button>
+      </div>
+      <div class="stat">
+        <div class="kv"><span>支持算子</span><span id="oOk">—</span></div>
+        <div class="kv"><span>掉回 CPU</span><span id="oFall" class="warn">—</span></div>
+        <div class="kv"><span>预估速度</span><span id="oSpeed">—</span></div>
+      </div>
+      <p class="note">换运行时不是换个名字：算子支持集不同，不支持的掉 CPU，延迟立刻上来。选型要实测。</p>
+    </section>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+'use strict';
+var L=LabCore(), G=L.groups, label=L.label, box=L.box, lerp=L.lerp;
+L.add('quant',{r:12,th:0.5,ph:0.9,ty:0.5},qUpd,null);
+L.add('edge',{r:16,th:0.3,ph:1.1,ty:1.4},eUpd,null);
+L.add('ops',{r:15,th:0.4,ph:1.05,ty:0.4},oUpd,null);
+
+/* ① 量化 */
+var qCubes=[], qMode='fp16';
+var Q={fp16:{s:1,size:'2 GB',qual:'100%',spd:'1.0×',c:0x2563eb},int8:{s:0.7,size:'1 GB',qual:'~97%',spd:'1.6×',c:0x0d9488},int4:{s:0.5,size:'0.5 GB',qual:'~93%',spd:'2.2×',c:0x8b5cf6}};
+(function(){
+  var g=G.quant;
+  for(var i=0;i<64;i++){ var c=box(0.7,0.7,0.7,0x2563eb); c.position.set(-3+(i%8)*0.85,0.5,-3+Math.floor(i/8)*0.85); g.add(c); qCubes.push(c); }
+  var t=label('权重矩阵（示意）',{h:0.6}); t.position.set(0,2.4,0); g.add(t);
+})();
+function qUpd(dt){ var t=Q[qMode]; qCubes.forEach(function(c){ var s=lerp(c.scale.x,t.s,0.12); c.scale.set(s,s,s); c.material.color.lerp(new THREE.Color(t.c),0.12); }); }
+document.getElementById('qSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return; qMode=b.dataset.q;
+  this.querySelectorAll('.seg').forEach(function(x){x.classList.toggle('on',x===b);});
+  var t=Q[qMode];
+  document.getElementById('qSize').textContent=t.size;
+  document.getElementById('qQual').textContent=t.qual;
+  document.getElementById('qSpeed').textContent=t.spd;
+});
+/* ② 端侧 vs 云 */
+var nMode='good', cloudBar, localBar, cloudH=0.1, localH=0.1, cloudTgt=0.1, localTgt=0.1, cloudPath, netSeg;
+(function(){
+  var g=G.edge;
+  var phone=box(1.2,2,0.6,0x17203a); phone.position.set(-6,1,0); g.add(phone);
+  var pl=label('手机/车机',{h:0.55}); pl.position.set(-6,2.6,0); g.add(pl);
+  var cloud=box(2,1.2,1.4,0x2563eb); cloud.position.set(5,3,0); g.add(cloud);
+  var cl=label('云端',{h:0.55}); cl.position.set(5,4.2,0); g.add(cl);
+  var local=box(1.6,1,1.2,0x0d9488); local.position.set(5,0.6,0); g.add(local);
+  var ll=label('端侧模型',{h:0.55}); ll.position.set(5,1.8,0); g.add(ll);
+  cloudPath=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-5.4,1.4,0),new THREE.Vector3(4,3,0)]),new THREE.LineBasicMaterial({color:0x2563eb})); g.add(cloudPath);
+  netSeg=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-2,2,0),new THREE.Vector3(2,2.6,0)]),new THREE.LineBasicMaterial({color:0xf59e0b})); g.add(netSeg);
+  var nl=label('网络段',{h:0.5,color:'#b45309'}); nl.position.set(0,3.2,0); g.add(nl);
+  var lp=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-5.4,0.8,0),new THREE.Vector3(4.2,0.6,0)]),new THREE.LineBasicMaterial({color:0x0d9488})); g.add(lp);
+  cloudBar=box(1,1,1,0x2563eb); cloudBar.geometry.translate(0,0.5,0); cloudBar.position.set(-1.5,0,2.5); g.add(cloudBar);
+  localBar=box(1,1,1,0x0d9488); localBar.geometry.translate(0,0.5,0); localBar.position.set(0.5,0,2.5); g.add(localBar);
+  var a=label('云首token',{h:0.5}); a.position.set(-1.5,-0.6,2.5); g.add(a);
+  var b=label('端侧首token',{h:0.5}); b.position.set(0.5,-0.6,2.5); g.add(b);
+})();
+function eCalc(){
+  var prefillCloud=120, prefillLocal=260;
+  var rtt = nMode==='good'?40 : nMode==='weak'?300 : Infinity;
+  var cloud = nMode==='off'? Infinity : rtt+prefillCloud;
+  var local = prefillLocal;
+  cloudTgt = isFinite(cloud)? Math.min(6,cloud/120) : 6;
+  localTgt = local/120;
+  document.getElementById('eCloud').innerHTML = isFinite(cloud)? cloud+' ms' : '<span class="warn">断网不可用</span>';
+  document.getElementById('eLocal').textContent = local+' ms';
+  document.getElementById('eOff').innerHTML = nMode==='off'? '<span class="good">端侧仍可用</span>' : '—';
+  cloudPath.material.color.setHex(nMode==='off'?0xef4444:0x2563eb);
+  netSeg.material.color.setHex(nMode==='good'?0xf59e0b:0xef4444);
+}
+document.getElementById('nSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return; nMode=b.dataset.n;
+  this.querySelectorAll('.seg').forEach(function(x){x.classList.toggle('on',x===b);});
+  eCalc();
+});
+function eUpd(dt){ cloudH=lerp(cloudH,cloudTgt,0.12); localH=lerp(localH,localTgt,0.12); cloudBar.scale.y=Math.max(0.05,cloudH); localBar.scale.y=Math.max(0.05,localH); }
+/* ③ 算子兼容 */
+var OPS=['MatMul','Softmax','LayerNorm','GELU','Attention','RoPE','Conv','Embedding'];
+var SUPPORT={onnx:[1,1,1,1,1,1,1,1], litert:[1,1,1,0,0,0,1,1]};
+var oMode='onnx', opNodes=[];
+(function(){
+  var g=G.ops;
+  OPS.forEach(function(n,i){ var c=box(1,0.7,0.7,0x10b981); c.position.set(-6,0.5,-3+i*0.9); g.add(c); opNodes.push(c);
+    var s=label(n,{h:0.42}); s.position.set(-6,1.3,-3+i*0.9); g.add(s); });
+  var conv=box(1.4,2,2,0x8b5cf6); conv.position.set(-1,1,0); g.add(conv);
+  var cvl=label('转换器',{h:0.55}); cvl.position.set(-1,2.6,0); g.add(cvl);
+  var rt=box(1.6,2,2,0x0d9488); rt.position.set(4,1,0); g.add(rt);
+  var rtl=label('运行时',{h:0.55}); rtl.position.set(4,2.6,0); g.add(rtl);
+  var cpu=box(1.4,1,1.4,0xef4444); cpu.position.set(4,-1.6,0); g.add(cpu);
+  var cpul=label('CPU 兜底',{h:0.5,color:'#ef4444'}); cpul.position.set(4,-0.6,0); g.add(cpul);
+})();
+function oCalc(){
+  var sup=SUPPORT[oMode], ok=0, fall=0;
+  opNodes.forEach(function(c,i){ var s=sup[i]; if(s)ok++; else fall++; c.userData.tc=new THREE.Color(s?0x10b981:0xef4444); });
+  document.getElementById('oOk').textContent=ok+' / 8';
+  document.getElementById('oFall').textContent=fall+' 个';
+  document.getElementById('oSpeed').textContent= fall===0?'满速':(fall<=2?'略降':'明显降');
+}
+document.getElementById('oSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return; oMode=b.dataset.o;
+  this.querySelectorAll('.seg').forEach(function(x){x.classList.toggle('on',x===b);});
+  oCalc();
+});
+function oUpd(dt){ opNodes.forEach(function(c){ if(c.userData.tc)c.material.color.lerp(c.userData.tc,0.12); }); }
+L.activate('quant'); eCalc(); oCalc();
+})();
+</script>
+</body>
+</html>

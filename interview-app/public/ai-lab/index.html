@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 应用工程 · 3D 实验室总览</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d9488'/%3E%3Ctext x='16' y='22' font-size='12' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3ELAB%3C/text%3E%3C/svg%3E" />
+<style>
+:root{--bg:#f4f7fb;--surface:#fff;--line:#e2e8f2;--text:#17203a;--soft:#4a5570;--muted:#8a93a8;--teal:#0d9488;--blue:#2563eb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:860px;margin:0 auto;padding:48px 24px}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.01em}
+.tag{color:var(--teal);font-weight:700;margin:0 0 10px}
+.sub{color:var(--soft);margin:0 0 30px}
+.cards{display:flex;flex-direction:column;gap:14px}
+a.card{display:block;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px;text-decoration:none;color:var(--text);transition:.15s}
+a.card:hover{border-color:var(--teal);box-shadow:0 8px 24px rgba(20,25,45,.08);transform:translateY(-2px)}
+.card h2{margin:0 0 4px;font-size:18px}
+.card .n{display:inline-block;font-size:12px;font-weight:800;color:#fff;background:var(--teal);border-radius:8px;padding:2px 10px;margin-right:8px;vertical-align:2px}
+.card p{margin:6px 0 0;color:var(--soft);font-size:14px}
+.card .scenes{margin-top:8px;font-size:12px;color:var(--muted)}
+.foot{margin-top:26px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI 应用工程 · 3D 实验室</h1>
+  <p class="tag">不造轮子 · 工程优先 · 动手拧一遍就懂</p>
+  <p class="sub">把作战图里阶段 1–3 的核心概念做成可交互 3D 场景。左边拖动旋转、滚轮缩放，右边拧滑块、点按钮，看数字和形状实时变化。</p>
+  <div class="cards">
+    <a class="card" href="stage1.html">
+      <h2><span class="n">阶段 1</span>模型能跑</h2>
+      <p>先看清这台机器和它的账单：token、温度、上下文、显存、微调。</p>
+      <div class="scenes">① 切词 · ② 温度采样 · ③ 上下文窗口 · ④ 显存账本 · ⑤ 微调三选</div>
+    </a>
+    <a class="card" href="stage2.html">
+      <h2><span class="n" style="background:var(--blue)">阶段 2</span>应用层</h2>
+      <p>岗位最多的一层：让模型有据可查、别崩、能被证明变好了。</p>
+      <div class="scenes">① 结构化输出重试 · ② RAG 检索 · ③ Agent 护栏 · ④ 评测对比</div>
+    </a>
+    <a class="card" href="stage3.html">
+      <h2><span class="n">阶段 3</span>端侧</h2>
+      <p>把模型塞进手机/车机：量化、端云取舍、算子兼容。</p>
+      <div class="scenes">① 量化瘦身 · ② 端侧 vs 云 · ③ 算子兼容</div>
+    </a>
+  </div>
+  <p class="foot">零外部依赖（three.js 已本地化），双击文件离线可开。数字为教学示意，实测以官方工具为准。</p>
+</div>
+</body>
+</html>

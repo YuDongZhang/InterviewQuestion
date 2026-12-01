@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>阶段 1 · 模型能跑 · 3D 实验室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d9488'/%3E%3Ctext x='16' y='22' font-size='13' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3E3D%3C/text%3E%3C/svg%3E" />
+<style>
+:root{
+  --bg:#f4f7fb; --surface:#ffffff; --line:#e2e8f2; --text:#17203a; --soft:#4a5570; --muted:#8a93a8;
+  --blue:#2563eb; --teal:#0d9488; --amber:#f59e0b; --red:#ef4444; --green:#10b981; --purple:#8b5cf6; --pink:#ec4899;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.65;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px}
+.brand em{font-style:normal;color:var(--teal)}
+.nav{display:flex;gap:6px;font-size:12px}
+.nav a{color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.nav a.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.tab:hover{border-color:var(--teal);color:var(--teal)}
+.tab.on{background:var(--teal);border-color:var(--teal);color:#fff}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0}
+#stage canvas{display:block}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
+aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.panel{display:none}
+.panel.on{display:block}
+.panel h2{font-size:17px;margin:0 0 6px}
+.panel .one{font-size:13px;color:var(--soft);background:#eefaf7;border-left:3px solid var(--teal);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.ctl{margin-bottom:12px}
+.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
+.ctl input[type=range]{width:100%;accent-color:var(--teal)}
+.ctl input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;font-family:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1.5px solid var(--teal);background:var(--teal);color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--surface);color:var(--soft);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--teal);color:var(--teal)}
+.btn.seg{background:var(--surface);color:var(--soft);border-color:var(--line);padding:5px 12px}
+.btn.seg.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat .lab{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+.stat .warn{color:var(--red);font-weight:800}
+.stat .good{color:var(--green);font-weight:800}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--soft);margin-top:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}
+.kv span:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+.note{font-size:11px;color:var(--muted);margin-top:10px}
+@media (max-width:900px){ main{flex-direction:column} aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%} #stage{min-height:55%} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">阶段 1 · <em>模型能跑</em> · 3D 实验室</div>
+  <div class="nav"><a href="index.html">总览</a><a class="on" href="stage1.html">阶段1</a><a href="stage2.html">阶段2</a><a href="stage3.html">阶段3</a></div>
+  <div class="tabs">
+    <button class="tab on" data-s="tok">① 切词</button>
+    <button class="tab" data-s="soft">② 温度采样</button>
+    <button class="tab" data-s="ctx">③ 上下文窗口</button>
+    <button class="tab" data-s="vram">④ 显存账本</button>
+    <button class="tab" data-s="ft">⑤ 微调三选</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放 · 点击方块看详情</div></div>
+  <aside>
+    <section class="panel on" id="p-tok">
+      <h2>① 文本是怎么变成 token 的</h2>
+      <p class="one">模型不认识「字」，只认识 token。每个方块 = 一个计费单位。</p>
+      <div class="ctl"><label>输入一句话，点切分</label>
+        <input type="text" id="tokText" value="今天天气真不错 hello world 12345" />
+      </div>
+      <div class="row"><button class="btn" id="tokGo">切分 →</button></div>
+      <div class="stat"><div class="lab">TOKEN 数</div><b id="tokCount">0</b> 个
+        <div id="tokPick" class="note">点一个方块看它的编号。</div>
+      </div>
+      <p class="note">这里是示意切分（中文按字、英文按词）。真实分词用官方 tokenizer，中文常见字约 1 字 1 token，生僻字和 emoji 拆得更碎。</p>
+    </section>
+
+    <section class="panel" id="p-soft">
+      <h2>② logits → softmax → 温度 → 掷骰子</h2>
+      <p class="one">柱子高度 = 概率。温度小，高分词必中；温度大，冷门词也有机会。</p>
+      <div class="ctl"><label>temperature：<span id="tVal">1.0</span></label>
+        <input type="range" id="tSlider" min="0.2" max="2" step="0.1" value="1" />
+      </div>
+      <div class="row">
+        <button class="btn" id="draw1">抽一次</button>
+        <button class="btn ghost" id="draw20">连抽 20</button>
+        <button class="btn ghost" id="drawReset">清零</button>
+      </div>
+      <div class="stat"><div class="lab">已抽样</div><b id="drawTotal">0</b> 次
+        <div class="note">输入固定「今天天气真」，logits 固定 [4, 3, 2, 0.5, −2]，变的只有温度。</div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-ctx">
+      <h2>③ 上下文窗口是工作台，不是硬盘</h2>
+      <p class="one">摆得下 ≠ 记得住。中间位置最暗 = 最容易被忽略（lost in the middle）。</p>
+      <div class="ctl"><label>对话轮数：<span id="turnVal">6</span> 轮</label>
+        <input type="range" id="turnSlider" min="0" max="30" step="1" value="6" />
+      </div>
+      <div class="stat">
+        <div class="kv"><span>已占用</span><span id="ctxUsed">—</span></div>
+        <div class="kv"><span>窗口容量</span><span>128K（示意 64 格 × 2K）</span></div>
+        <div class="kv"><span>被截断的旧对话</span><span id="ctxCut" class="warn">0 段</span></div>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#64748b"></i>系统</span>
+        <span><i class="dot" style="background:#2563eb"></i>历史对话</span>
+        <span><i class="dot" style="background:#f59e0b"></i>检索资料</span>
+        <span><i class="dot" style="background:#10b981"></i>本轮问题</span>
+      </div>
+      <p class="note">超窗时丢最旧的历史（蓝色），系统提示、资料、问题保住。每轮都要重发全部历史——账单随轮数涨。</p>
+    </section>
+
+    <section class="panel" id="p-vram">
+      <h2>④ 显存账本：权重 + KV + 激活</h2>
+      <p class="one">权重 = 参数量 × 每参数字节；KV cache 随 seq × batch 涨。红线 = 24GB 显卡上限。</p>
+      <div class="ctl"><label>模型规模</label>
+        <div class="row" id="mSeg">
+          <button class="btn seg" data-m="0.5B">0.5B</button>
+          <button class="btn seg" data-m="1.5B">1.5B</button>
+          <button class="btn seg on" data-m="7B">7B</button>
+          <button class="btn seg" data-m="13B">13B</button>
+        </div>
+      </div>
+      <div class="ctl"><label>权重精度</label>
+        <div class="row" id="qSeg">
+          <button class="btn seg on" data-q="2">fp16</button>
+          <button class="btn seg" data-q="1">int8</button>
+          <button class="btn seg" data-q="0.5">int4</button>
+        </div>
+      </div>
+      <div class="ctl"><label>序列长度：<span id="seqVal">2048</span></label>
+        <input type="range" id="seqSlider" min="512" max="8192" step="512" value="2048" />
+      </div>
+      <div class="ctl"><label>batch：<span id="batchVal">1</span></label>
+        <input type="range" id="batchSlider" min="1" max="8" step="1" value="1" />
+      </div>
+      <div class="stat">
+        <div class="kv"><span>权重</span><span id="vW">—</span></div>
+        <div class="kv"><span>KV cache</span><span id="vK">—</span></div>
+        <div class="kv"><span>激活等（示意）</span><span>0.8 GB</span></div>
+        <div class="kv"><span>合计 / 24 GB</span><span id="vT">—</span></div>
+        <div id="vOOM"></div>
+      </div>
+      <p class="note">层数/宽度按常见配置取整示意；KV 始终按 fp16 计。7B·fp16·seq2048·batch1 的 KV ≈ 1.07GB，可手算核对：2×32层×4096×2048×2字节。</p>
+    </section>
+
+    <section class="panel" id="p-ft">
+      <h2>⑤ 微调三选：动哪里，花多少</h2>
+      <p class="one">全参 = 整栋重装；LoRA = 外挂小模块；只训头 = 只换出口。绿色 = 在训练，灰蓝 = 冻结。</p>
+      <div class="row" id="ftSeg">
+        <button class="btn seg" data-f="full">全参</button>
+        <button class="btn seg on" data-f="lora">LoRA</button>
+        <button class="btn seg" data-f="head">只训头部</button>
+      </div>
+      <div class="stat">
+        <div class="kv"><span>可训练参数占比</span><span id="ftPct">—</span></div>
+        <div class="kv"><span>显存门槛</span><span id="ftMem">—</span></div>
+        <div class="kv"><span>什么时候用</span><span id="ftUse" style="font-weight:600">—</span></div>
+      </div>
+      <p class="note">多数业务问题先试 prompt 和 RAG；格式/口径不稳才 LoRA；只有极窄分类任务才考虑只训头。全参微调个人基本用不到。</p>
+    </section>
+  </aside>
+</main>
+
+<script src="three.min.js"></script>
+<script>
+(function(){
+'use strict';
+var stage=document.getElementById('stage');
+var renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0xf4f7fb);
+var camera=new THREE.PerspectiveCamera(45,1,0.1,500);
+scene.add(new THREE.HemisphereLight(0xffffff,0xdde3ee,0.95));
+var dl=new THREE.DirectionalLight(0xffffff,0.65); dl.position.set(6,12,8); scene.add(dl);
+var grid=new THREE.GridHelper(60,60,0xd3dae6,0xe4e9f2); grid.position.y=-0.01; scene.add(grid);
+
+/* ---------- 相机（自写轨道控制） ---------- */
+var cam={r:16,th:0.4,ph:1.1,ty:2}, camT={r:16,th:0.4,ph:1.1,ty:2};
+var PRESET={tok:{r:13,th:0.25,ph:1.15,ty:0.6},soft:{r:13,th:0.4,ph:1.12,ty:2.6},ctx:{r:19,th:0.12,ph:0.82,ty:0.4},vram:{r:20,th:0.5,ph:1.15,ty:4.2},ft:{r:11,th:0.6,ph:1.15,ty:2.8}};
+function applyCam(){
+  cam.r+=(camT.r-cam.r)*0.1; cam.th+=(camT.th-cam.th)*0.15; cam.ph+=(camT.ph-cam.ph)*0.15; cam.ty+=(camT.ty-cam.ty)*0.1;
+  camera.position.set(cam.r*Math.sin(cam.ph)*Math.sin(cam.th), cam.r*Math.cos(cam.ph), cam.r*Math.sin(cam.ph)*Math.cos(cam.th));
+  camera.lookAt(0,cam.ty,0);
+}
+var drag=null;
+renderer.domElement.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,moved:0};});
+window.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  var dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY; drag.moved+=Math.abs(dx)+Math.abs(dy);
+  camT.th-=dx*0.005; camT.ph=Math.max(0.2,Math.min(1.45,camT.ph-dy*0.005));
+});
+window.addEventListener('pointerup',function(e){
+  if(drag&&drag.moved<6) pick(e);
+  drag=null;
+});
+renderer.domElement.addEventListener('wheel',function(e){e.preventDefault();camT.r=Math.max(6,Math.min(60,camT.r*(1+e.deltaY*0.001)));},{passive:false});
+
+/* ---------- 文字标签 ---------- */
+function label(text,opt){
+  opt=opt||{};
+  var size=opt.size||44, color=opt.color||'#17203a', pad=14;
+  var cv=document.createElement('canvas'), ctx=cv.getContext('2d');
+  ctx.font='bold '+size+'px "Microsoft YaHei",sans-serif';
+  var w=Math.ceil(ctx.measureText(text).width)+pad*2, h=size+pad*2;
+  cv.width=w; cv.height=h;
+  ctx.font='bold '+size+'px "Microsoft YaHei",sans-serif';
+  if(opt.bg){ctx.fillStyle=opt.bg;ctx.beginPath();ctx.roundRect?ctx.roundRect(0,0,w,h,12):ctx.rect(0,0,w,h);ctx.fill();}
+  ctx.fillStyle=color; ctx.textBaseline='middle'; ctx.fillText(text,pad,h/2);
+  var tex=new THREE.CanvasTexture(cv); tex.minFilter=THREE.LinearFilter;
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+  var wh=opt.h||0.7; sp.scale.set(w/h*wh,wh,1);
+  sp.userData.setText=function(t){
+    var old=sp.material.map;
+    var c2=document.createElement('canvas'),x2=c2.getContext('2d');
+    x2.font='bold '+size+'px "Microsoft YaHei",sans-serif';
+    var w2=Math.ceil(x2.measureText(t).width)+pad*2;
+    c2.width=w2;c2.height=h;
+    x2.font='bold '+size+'px "Microsoft YaHei",sans-serif';
+    if(opt.bg){x2.fillStyle=opt.bg;x2.fillRect(0,0,w2,h);}
+    x2.fillStyle=color;x2.textBaseline='middle';x2.fillText(t,pad,h/2);
+    var t2=new THREE.CanvasTexture(c2);t2.minFilter=THREE.LinearFilter;
+    sp.material.map=t2;sp.scale.set(w2/h*wh,wh,1);
+    if(old)old.dispose();
+  };
+  return sp;
+}
+function box(w,h,d,color){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:color}));}
+function lerp(a,b,t){return a+(b-a)*t;}
+var PALETTE=[0x2563eb,0x0d9488,0xf59e0b,0xef4444,0x8b5cf6,0xec4899,0x10b981];
+
+/* ---------- 场景组 ---------- */
+var groups={}; ['tok','soft','ctx','vram','ft'].forEach(function(k){groups[k]=new THREE.Group();groups[k].visible=false;scene.add(groups[k]);});
+var active='tok'; groups.tok.visible=true;
+var pickables={tok:[],ctx:[]};
+var ray=new THREE.Raycaster(), mouse=new THREE.Vector2();
+function pick(e){
+  var list=pickables[active]; if(!list||!list.length)return;
+  var r=renderer.domElement.getBoundingClientRect();
+  mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(mouse,camera);
+  var hit=ray.intersectObjects(list)[0];
+  if(!hit)return;
+  var u=hit.object.userData;
+  if(active==='tok'){
+    list.forEach(function(m){m.material.emissive.setHex(0x000000);});
+    hit.object.material.emissive.setHex(0x224466);
+    document.getElementById('tokPick').innerHTML='选中：<b>「'+u.text+'」</b> · token #'+u.idx+'（示意编号）';
+  }else if(active==='ctx'){
+    document.getElementById('ctxUsed').textContent=u.info;
+  }
+}
+
+/* ---------- ① 切词 ---------- */
+var tokBlocks=[];
+function buildTok(){
+  var g=groups.tok;
+  tokBlocks.forEach(function(b){g.remove(b.mesh);g.remove(b.lab);});
+  tokBlocks=[];pickables.tok=[];
+  var text=document.getElementById('tokText').value||'今天天气真不错';
+  var toks=text.match(/[\u4e00-\u9fa5]|[a-zA-Z]+|[0-9]{1,3}|[^\s]/g)||[];
+  var capped=toks.slice(0,36);
+  var n=capped.length, gap=1.15, x0=-(n-1)*gap/2;
+  capped.forEach(function(t,i){
+    var c=PALETTE[i%PALETTE.length];
+    var m=box(0.92,0.92,0.92,c);
+    m.position.set(x0+i*gap,7+i*0.15,0);
+    m.userData={text:t,idx:1000+i*7,ty:0.46};
+    var lb=label(t,{h:0.62,color:'#17203a'});
+    lb.position.set(x0+i*gap,1.55,0);
+    g.add(m);g.add(lb);
+    tokBlocks.push({mesh:m,lab:lb,tx:x0+i*gap});
+    pickables.tok.push(m);
+  });
+  document.getElementById('tokCount').textContent=toks.length+(toks.length>36?'（画面只显示前 36 个）':'');
+  document.getElementById('tokPick').textContent='点一个方块看它的编号。';
+}
+document.getElementById('tokGo').addEventListener('click',buildTok);
+document.getElementById('tokText').addEventListener('keydown',function(e){if(e.key==='Enter')buildTok();});
+
+/* ---------- ② 温度采样 ---------- */
+var CAND=[{t:'好',z:4,c:0x0d9488},{t:'不错',z:3,c:0x2563eb},{t:'热',z:2,c:0xf59e0b},{t:'糟',z:0.5,c:0xef4444},{t:'香蕉',z:-2,c:0x8b5cf6}];
+var T=1, bars=[], counts=[0,0,0,0,0], balls=[], spawnQ=[];
+(function(){
+  var g=groups.soft;
+  CAND.forEach(function(c,i){
+    var x=(i-2)*2.3;
+    var geo=new THREE.BoxGeometry(1.25,1,1.25); geo.translate(0,0.5,0);
+    var m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c.c}));
+    m.position.set(x,0,0); m.scale.y=0.05;
+    var pct=label('0%',{h:0.6,color:'#17203a'}); pct.position.set(x,1,0);
+    var tok=label(c.t,{h:0.66,color:'#ffffff',bg:'#'+c.c.toString(16).padStart(6,'0')}); tok.position.set(x,0.55,1.7);
+    var cnt=label('',{h:0.5,color:'#8a93a8'}); cnt.position.set(x,0.55,2.6);
+    g.add(m);g.add(pct);g.add(tok);g.add(cnt);
+    bars.push({m:m,pct:pct,cnt:cnt,x:x,h:0.05,th:0.05});
+  });
+})();
+function probs(){var ex=CAND.map(function(c){return Math.exp(c.z/T);});var s=ex.reduce(function(a,b){return a+b;},0);return ex.map(function(v){return v/s;});}
+function updSoft(){
+  var p=probs();
+  bars.forEach(function(b,i){
+    b.th=Math.max(0.06,p[i]*9);
+    b.pct.userData.setText((p[i]*100>=0.1?(p[i]*100).toFixed(1):'<0.1')+'%');
+  });
+}
+function sample(n){
+  var p=probs();
+  for(var k=0;k<n;k++){
+    (function(k){
+      spawnQ.push({delay:k*0.07,p:p.slice()});
+    })(k);
+  }
+}
+function spawnBall(p){
+  var r=Math.random(),acc=0,idx=p.length-1;
+  for(var i=0;i<p.length;i++){acc+=p[i];if(r<acc){idx=i;break;}}
+  var s=new THREE.Mesh(new THREE.SphereGeometry(0.3,20,20),new THREE.MeshLambertMaterial({color:CAND[idx].c}));
+  s.position.set(bars[idx].x,12,0);
+  groups.soft.add(s);
+  balls.push({m:s,vy:0,idx:idx,landed:0});
+}
+document.getElementById('tSlider').addEventListener('input',function(){T=parseFloat(this.value);document.getElementById('tVal').textContent=T.toFixed(1);updSoft();});
+document.getElementById('draw1').addEventListener('click',function(){sample(1);});
+document.getElementById('draw20').addEventListener('click',function(){sample(20);});
+document.getElementById('drawReset').addEventListener('click',function(){
+  counts=[0,0,0,0,0];bars.forEach(function(b){b.cnt.userData.setText('');});
+  document.getElementById('drawTotal').textContent='0';
+});
+
+/* ---------- ③ 上下文窗口 ---------- */
+var SLOTS=64, slotW=0.36;
+var tray=box(SLOTS*slotW+0.6,0.18,1.5,0xcbd5e1); tray.position.y=-0.09; groups.ctx.add(tray);
+for(var gi=0;gi<SLOTS;gi++){
+  var ghost=new THREE.Mesh(new THREE.BoxGeometry(slotW*0.86,0.1,0.95),new THREE.MeshLambertMaterial({color:0xe8edf5}));
+  ghost.position.set(-SLOTS*slotW/2+slotW/2+gi*slotW,0.02,0);
+  groups.ctx.add(ghost);
+}
+var capL=label('窗口起点（记得牢）',{h:0.5,color:'#4a5570'}); capL.position.set(-SLOTS*slotW/2,1.6,0); groups.ctx.add(capL);
+var capR=label('窗口末端（记得牢）',{h:0.5,color:'#4a5570'}); capR.position.set(SLOTS*slotW/2,1.6,0); groups.ctx.add(capR);
+var capM=label('中间（容易被忽略）',{h:0.5,color:'#8a93a8'}); capM.position.set(0,1.6,0); groups.ctx.add(capM);
+var ctxBlocks=[];
+function buildCtx(){
+  var g=groups.ctx;
+  ctxBlocks.forEach(function(b){g.remove(b);});
+  ctxBlocks=[];pickables.ctx=[];
+  var turns=parseInt(document.getElementById('turnSlider').value,10);
+  document.getElementById('turnVal').textContent=turns;
+  var items=[];
+  items.push({role:'系统提示',c:0x64748b,slots:2,fixed:true});
+  for(var i=0;i<turns;i++)items.push({role:'第 '+(i+1)+' 轮对话',c:0x2563eb,slots:2,fixed:false});
+  items.push({role:'检索资料',c:0xf59e0b,slots:8,fixed:true});
+  items.push({role:'本轮问题',c:0x10b981,slots:1,fixed:true});
+  var total=items.reduce(function(a,b){return a+b.slots;},0);
+  var cut=0;
+  while(total>SLOTS){
+    for(var j=0;j<items.length;j++){
+      if(!items[j].fixed){items.splice(j,1);total-=2;cut++;break;}
+    }
+  }
+  var x=-SLOTS*slotW/2+slotW/2, n=total;
+  var idx=0;
+  items.forEach(function(it){
+    for(var s=0;s<it.slots;s++){
+      var pos=idx/(Math.max(1,n-1));
+      var bright=1-0.55*Math.sin(Math.PI*pos);
+      var col=new THREE.Color(it.c).multiplyScalar(0.45+0.55*bright);
+      var m=box(slotW*0.86,0.55,0.95,col.getHex());
+      m.position.set(x,0.28,0);
+      m.userData={info:it.role+' · 占 '+it.slots+' 格（'+(it.slots*2)+'K tok，示意）'};
+      g.add(m);ctxBlocks.push(m);pickables.ctx.push(m);
+      x+=slotW;idx++;
+    }
+  });
+  document.getElementById('ctxUsed').textContent=(total*2)+'K / 128K（'+total+' 格）';
+  document.getElementById('ctxCut').textContent=cut+' 段';
+}
+document.getElementById('turnSlider').addEventListener('input',buildCtx);
+
+/* ---------- ④ 显存账本 ---------- */
+var MODELS={'0.5B':{p:0.5,L:24,h:896},'1.5B':{p:1.5,L:28,h:1536},'7B':{p:7,L:32,h:4096},'13B':{p:13,L:40,h:5120}};
+var vModel='7B', vBytes=2, vSeq=2048, vBatch=1, GB=0.34;
+var vW=box(3,1,3,0x2563eb), vK=box(3,1,3,0xf59e0b), vA=box(3,1,3,0x94a3b8);
+[vW,vK,vA].forEach(function(m){m.geometry.translate(0,0.5,0);groups.vram.add(m);});
+var lim=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.MeshBasicMaterial({color:0xef4444,transparent:true,opacity:0.14,side:THREE.DoubleSide}));
+lim.rotation.x=-Math.PI/2; lim.position.y=24*GB; groups.vram.add(lim);
+var limEdge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(9,9)),new THREE.LineBasicMaterial({color:0xef4444}));
+limEdge.rotation.x=-Math.PI/2; limEdge.position.y=24*GB; groups.vram.add(limEdge);
+var limLab=label('24GB 显卡上限',{h:0.6,color:'#ef4444'}); limLab.position.set(5.6,24*GB,0); groups.vram.add(limLab);
+var labW=label('权重',{h:0.6,color:'#2563eb'}), labK=label('KV cache',{h:0.6,color:'#b45309'}), labA=label('激活',{h:0.55,color:'#64748b'}), labT=label('合计',{h:0.75,color:'#17203a'});
+[labW,labK,labA,labT].forEach(function(l){groups.vram.add(l);});
+var vCur={w:0.1,k:0.1,a:0.1}, vTar={w:0.1,k:0.1,a:0.1};
+function updVram(){
+  var M=MODELS[vModel];
+  var w=M.p*vBytes;
+  var k=2*M.L*M.h*vSeq*vBatch*2/1e9;
+  var a=0.8, tot=w+k+a;
+  vTar={w:w*GB,k:k*GB,a:a*GB};
+  labW.userData.setText('权重 '+w.toFixed(1)+'GB');
+  labK.userData.setText('KV '+k.toFixed(2)+'GB');
+  labT.userData.setText('合计 '+tot.toFixed(1)+'GB');
+  document.getElementById('vW').textContent=w.toFixed(1)+' GB';
+  document.getElementById('vK').textContent=k.toFixed(2)+' GB';
+  var tEl=document.getElementById('vT');
+  tEl.textContent=tot.toFixed(1)+' GB';
+  tEl.className=tot>24?'warn':'good';
+  document.getElementById('vOOM').innerHTML=tot>24?'<span class="warn">OOM！超上限 '+(tot-24).toFixed(1)+'GB —— 换 int4 / 砍 seq / 减 batch</span>':'<span class="good">装得下，余量 '+(24-tot).toFixed(1)+'GB</span>';
+  document.getElementById('seqVal').textContent=vSeq;
+  document.getElementById('batchVal').textContent=vBatch;
+}
+document.getElementById('mSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  vModel=b.dataset.m;
+  this.querySelectorAll('.seg').forEach(function(x){x.classList.toggle('on',x===b);});
+  updVram();
+});
+document.getElementById('qSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  vBytes=parseFloat(b.dataset.q);
+  this.querySelectorAll('.seg').forEach(function(x){x.classList.toggle('on',x===b);});
+  updVram();
+});
+document.getElementById('seqSlider').addEventListener('input',function(){vSeq=parseInt(this.value,10);updVram();});
+document.getElementById('batchSlider').addEventListener('input',function(){vBatch=parseInt(this.value,10);updVram();});
+
+/* ---------- ⑤ 微调三选 ---------- */
+var LAYERS=6, slabs=[], adapters=[], head, ftMode='lora', ftLoraLab;
+(function(){
+  var g=groups.ft;
+  for(var i=0;i<LAYERS;i++){
+    var s=box(5.6,0.55,3,0x93a6c4);
+    s.position.y=0.4+i*0.85;
+    g.add(s);slabs.push(s);
+    var ad=box(0.7,0.4,0.9,0xf59e0b);
+    ad.position.set(3.4,0.4+i*0.85,0);
+    g.add(ad);adapters.push(ad);
+    var lb=label('Layer '+(i+1),{h:0.42,color:'#4a5570'});
+    lb.position.set(-3.9,0.4+i*0.85,0); g.add(lb);
+  }
+  head=box(4,0.6,2.4,0xec4899); head.position.y=0.4+LAYERS*0.85+0.35; g.add(head);
+  var hl=label('输出头',{h:0.5,color:'#ec4899'}); hl.position.set(0,head.position.y+0.85,0); g.add(hl);
+  ftLoraLab=label('LoRA 小模块',{h:0.5,color:'#b45309'}); ftLoraLab.position.set(4.9,2.5,0); g.add(ftLoraLab);
+})();
+var FT={
+  full:{pct:'100%',mem:'多卡起步（优化器状态≈权重×数倍）',use:'几乎不用：改底座才需要',train:'all'},
+  lora:{pct:'约 0.1%–1%（示意）',mem:'单卡可跑',use:'格式/口径不稳、领域风格适配',train:'lora'},
+  head:{pct:'<0.1%（示意）',mem:'最省',use:'极窄分类/打分任务',train:'head'}
+};
+function updFt(){
+  var f=FT[ftMode];
+  if(ftLoraLab)ftLoraLab.visible=(ftMode==='lora');
+  document.getElementById('ftPct').textContent=f.pct;
+  document.getElementById('ftMem').textContent=f.mem;
+  document.getElementById('ftUse').textContent=f.use;
+  slabs.forEach(function(s,i){
+    var train=f.train==='all';
+    s.userData.tc=new THREE.Color(train?0x10b981:0x93a6c4);
+    adapters[i].userData.ts=train?0.001:(f.train==='lora'?1:0.001);
+  });
+  head.userData.tc=new THREE.Color(f.train==='head'||f.train==='all'?0x10b981:0xec4899);
+}
+document.getElementById('ftSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  ftMode=b.dataset.f;
+  this.querySelectorAll('.seg').forEach(function(x){x.classList.toggle('on',x===b);});
+  updFt();
+});
+
+/* ---------- 切换 ---------- */
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===t);});
+    document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('on');});
+    document.getElementById('p-'+t.dataset.s).classList.add('on');
+    active=t.dataset.s;
+    Object.keys(groups).forEach(function(k){groups[k].visible=(k===active);});
+    var p=PRESET[active]; camT={r:p.r,th:p.th,ph:p.ph,ty:p.ty};
+  });
+});
+
+/* ---------- 尺寸 ---------- */
+function resize(){
+  var w=stage.clientWidth,h=stage.clientHeight;
+  renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);
+
+/* ---------- 主循环 ---------- */
+var last=performance.now(), frames=0;
+var dbg=document.createElement('div'); dbg.id='dbg'; dbg.style.display='none'; document.body.appendChild(dbg);
+window.addEventListener('error',function(e){dbg.textContent='ERR:'+e.message;});
+function step(now){
+  var dt=Math.min(0.05,(now-last)/1000); last=now; frames++;
+  if(frames%15===0)dbg.textContent='f'+frames;
+  applyCam();
+  if(active==='tok'){
+    tokBlocks.forEach(function(b){b.mesh.position.y=lerp(b.mesh.position.y,b.mesh.userData.ty,0.12);});
+  }
+  if(active==='soft'){
+    bars.forEach(function(b){
+      b.h=lerp(b.h,b.th,0.15); b.m.scale.y=b.h;
+      b.pct.position.y=b.h+0.55;
+    });
+    for(var i=spawnQ.length-1;i>=0;i--){
+      spawnQ[i].delay-=dt;
+      if(spawnQ[i].delay<=0){spawnBall(spawnQ[i].p);spawnQ.splice(i,1);}
+    }
+    for(var j=balls.length-1;j>=0;j--){
+      var b=balls[j];
+      if(!b.landed){
+        b.vy-=30*dt; b.m.position.y+=b.vy*dt;
+        var floor=bars[b.idx].h+0.3;
+        if(b.m.position.y<=floor){
+          b.m.position.y=floor;b.landed=0.001;
+          counts[b.idx]++;
+          bars[b.idx].cnt.userData.setText('×'+counts[b.idx]);
+          document.getElementById('drawTotal').textContent=counts.reduce(function(a,c){return a+c;},0);
+        }
+      }else{
+        b.landed+=dt;
+        b.m.material.transparent=true;
+        b.m.material.opacity=Math.max(0,1-b.landed*1.6);
+        if(b.landed>0.7){groups.soft.remove(b.m);balls.splice(j,1);}
+      }
+    }
+  }
+  if(active==='vram'){
+    vCur.w=lerp(vCur.w,vTar.w,0.12);vCur.k=lerp(vCur.k,vTar.k,0.12);vCur.a=lerp(vCur.a,vTar.a,0.12);
+    vW.scale.y=Math.max(0.02,vCur.w); vW.position.y=0;
+    vK.scale.y=Math.max(0.02,vCur.k); vK.position.y=vCur.w;
+    vA.scale.y=Math.max(0.02,vCur.a); vA.position.y=vCur.w+vCur.k;
+    labW.position.set(3.2,vCur.w/2,0);
+    labK.position.set(3.2,vCur.w+vCur.k/2,0);
+    labA.position.set(3.2,vCur.w+vCur.k+vCur.a/2,0);
+    labT.position.set(0,vCur.w+vCur.k+vCur.a+1,0);
+  }
+  if(active==='ft'){
+    slabs.forEach(function(s,i){
+      if(s.userData.tc)s.material.color.lerp(s.userData.tc,0.12);
+      var ad=adapters[i], ts=ad.userData.ts==null?1:ad.userData.ts;
+      var cs=lerp(ad.scale.x,ts,0.15);
+      ad.scale.set(cs,cs,cs);
+    });
+    if(head.userData.tc)head.material.color.lerp(head.userData.tc,0.12);
+  }
+  renderer.render(scene,camera);
+}
+
+/* ---------- 初始化 ---------- */
+buildTok(); updSoft(); buildCtx(); updVram(); updFt();
+var p0=PRESET.tok; cam={r:p0.r,th:p0.th,ph:p0.ph,ty:p0.ty}; camT={r:p0.r,th:p0.th,ph:p0.ph,ty:p0.ty};
+resize();
+step(performance.now());            // 立即渲染首帧，避免黑屏
+setInterval(function(){step(performance.now());},33);  // 定时器驱动，绕开 rAF 节流
+})();
+</script>
+</body>
+</html>
