@@ -17,13 +17,42 @@ header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tab{border:1.5px solid var(--line);background:var(--surface);color:var(--soft);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer}
 .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
-main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;min-width:0}#stage canvas{display:block}
-.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
-aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:18px}
+.wrap{display:block}
+.doc-inner{max-width:880px;margin:0 auto;padding:22px 24px 10px}
 .panel{display:none}.panel.on{display:block}
-.panel h2{font-size:17px;margin:0 0 6px}
-.panel .one{font-size:13px;color:var(--soft);background:#f5f2ff;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:8px 10px;margin:0 0 14px}
+.doc-body h2{font-size:20px;margin:0 0 4px}
+.lead{font-size:13.5px;color:var(--soft);background:#f5f2ff;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:9px 12px;margin:12px 0}
+.tut{margin:18px 0}
+.tut>h3{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.tut>h3 .no{width:22px;height:22px;border-radius:7px;background:var(--accent);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tut p{font-size:13.5px;color:var(--soft);margin:6px 0}
+.tut ul{margin:6px 0;padding-left:18px;font-size:13.5px;color:var(--soft)}
+.tut li{margin:5px 0}
+.tut li b,.tut p b{color:var(--text)}
+pre.code{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 16px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.7;overflow-x:auto;margin:8px 0}
+pre.code .cm{color:#64748b}
+pre.code .kw{color:#7dd3fc}
+.steps{counter-reset:st;list-style:none;padding:0;margin:8px 0}
+.steps li{counter-increment:st;position:relative;padding:7px 0 7px 38px;font-size:13.5px;color:var(--soft);border-bottom:1px dashed var(--line)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:8px;background:#f5f2ff;color:var(--accent);font-weight:800;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.steps li b{color:var(--text)}
+.pit{margin:10px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:8px 11px;font-size:12.5px}
+.pit b{color:var(--text)}
+.demo{margin:0 18px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.demo-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;cursor:pointer;user-select:none}
+.demo-bar .demo-title{margin:0}
+.demo-body{display:flex;height:380px}
+.demo-body[hidden]{display:none}
+.demo-stage{flex:1;position:relative;min-width:0}
+#stage{width:100%;height:100%}#stage canvas{display:block}
+.demo-side{width:300px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:14px}
+.demo-title{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.05em;margin:0 0 12px}
+.demo-ctl{display:none}
+.demo-ctl.on{display:block}
+.btn.sm{padding:4px 12px;font-size:12px}
+.jump{margin:14px 0 0;border:1.5px dashed var(--accent);background:#f5f2ff;color:var(--accent);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.jump:hover{background:#ede9fe}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:8px;padding:3px 10px;pointer-events:none}
 .ctl{margin-bottom:12px}.ctl label{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
 .ctl input[type=range]{width:100%;accent-color:var(--accent)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -38,17 +67,7 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
 .kv:last-child{border-bottom:0}.kv span:last-child{font-weight:700}
 .warn{color:var(--red);font-weight:800}.good{color:var(--green);font-weight:800}
 .note{font-size:11px;color:var(--muted);margin-top:10px}
-.learn{margin:10px 0 0;border:1px solid var(--line);background:#fff;border-radius:12px}
-.learn>summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:800;color:var(--text);user-select:none}
-.learn>summary::-webkit-details-marker{display:none}
-.learn>summary::before{content:"▸ ";color:var(--accent)}
-.learn[open]>summary::before{content:"▾ "}
-.learn-in{padding:2px 12px 10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft);line-height:1.75}
-.learn-in ul{margin:8px 0 0;padding-left:16px}
-.learn-in li{margin:5px 0}
-.learn-in b{color:var(--text)}
-.learn-in .pit{margin:9px 0 0;background:#fff7ed;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;padding:7px 10px;font-size:12px}
-@media (max-width:900px){main{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:45%}#stage{min-height:55%}}
+@media (max-width:900px){.demo-body{flex-direction:column;height:auto}.demo-stage{height:300px;flex:none}.demo-side{width:100%;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -61,84 +80,168 @@ aside{width:360px;flex:none;background:var(--surface);border-left:1px solid var(
     <button class="tab" data-s="rent">③ 租卡烧钱</button>
   </div>
 </header>
-<main>
-  <div id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
-  <aside>
+<div class="wrap">
+  <div class="doc-inner">
     <section class="panel on" id="p-docker">
-      <h2>① Docker：改一行代码，不该重建整台机器</h2>
-      <p class="one">镜像是叠起来的只读层。改了上面一层，下面全部命中缓存直接复用——所以 Dockerfile 要按「变得最少」的顺序写。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>① Docker：改一行代码，不该重建整台机器</h2>
+        <p class="lead">镜像是叠起来的只读层。改了上面一层，下面全部命中缓存直接复用——所以 Dockerfile 要按「变得最少」的顺序写。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>构建是一层层叠上去的只读层</b>。改了第 k 层，k 以上全要重建，k 以下直接复用已有层（缓存命中）。</li>
             <li><b>顺序原则</b>：很少变的（系统包、依赖）放下面，经常改的（你的代码）放最上面。先 COPY 依赖、后 COPY 源码就是这个道理。</li>
             <li><b>层越小复用越多</b>：别把整个目录一股脑 COPY 进来；依赖没装完之前，源码变动不该让依赖层失效。</li>
-            <li><b>体积</b>：基础镜像选小的（alpine / distroless），少装没用的包。</li>
+            <li><b>体积</b>：基础镜像选小的（slim / alpine / distroless），少装没用的包。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 顺序：少变的在下，常改的在上</span>
+FROM python:3.11-slim        <span class="cm"># 基础镜像，最小</span>
+WORKDIR /app
+
+COPY requirements.txt .      <span class="cm"># 依赖先拷</span>
+RUN pip install -r requirements.txt   <span class="cm"># 依赖层单独缓存</span>
+
+COPY . .                     <span class="cm"># 源码最后拷，改代码只重建这层</span></pre>
+          <p><b>逐行看</b>：基础镜像在最底层；requirements 单独成一层装依赖；源码放最后，改代码不会让依赖层失效。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>写 Dockerfile</b>：依赖 COPY 放在源码 COPY 之前。</li>
+            <li><b>连建两次</b>：第二次只改源码，观察依赖层是否命中缓存、不再重装。</li>
+            <li><b>比体积</b>：基础镜像换成 slim/alpine，看镜像体积差多少。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>先 COPY 源码再装依赖，每次改代码都重装一遍依赖，缓存全废。</p>
         </div>
-      </details>
-      <div class="ctl"><label>你改动了哪一层</label>
-        <input type="range" id="dSlider" min="0" max="4" step="1" value="4" />
-        <div style="font-size:12px;margin-top:4px" id="dPick">第 5 层：你的代码</div>
       </div>
-      <div class="row"><button class="btn" id="dRun">重建镜像</button><button class="btn ghost" id="dReset">复位</button></div>
-      <div class="stat"><div class="lab">构建耗时</div><b id="dTime">—</b><div style="font-size:12px;color:var(--muted);margin-top:4px">全量重建是 <span id="dFull">10.2</span> 秒</div></div>
-      <div class="kv"><span>缓存命中（复用）</span><span id="dReuse">4 层</span></div>
-      <div class="kv"><span>需要重建</span><span id="dBuild">1 层</span></div>
-      <p class="note">绿色=命中缓存 · 灰色=待重建 · 红色=正在重建 · 浅绿=刚建完。把改动挪到最底层试试。</p>
     </section>
 
     <section class="panel" id="p-req">
-      <h2>② 一次请求的生死：校验挡在前，超时兜在后</h2>
-      <p class="one">FastAPI 的路由只是外壳。真正保护你的是三道闸：参数校验（挡脏数据）、超时（挡挂死）、失败降级（挡雪崩）。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>② 一次请求的生死：校验挡在前，超时兜在后</h2>
+        <p class="lead">FastAPI 的路由只是外壳。真正保护你的是三道闸：参数校验（挡脏数据）、超时（挡挂死）、失败降级（挡雪崩）。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>链路</b>：客户端 → 网关 → 参数校验 → 模型调用 → 返回。</li>
             <li><b>Pydantic 校验挡在最前</b>：类型、必填、枚举、范围不合规直接 422，脏参数进不了业务。</li>
             <li><b>超时必须自己设</b>：模型调用可能挂很久；超时一到就切断，要么重试要么降级，不能让请求无限等。</li>
             <li><b>异常统一兜住</b>：网关层统一捕获，超时回 504、参数错回 422，别把栈信息抛给前端。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="kw">from</span> fastapi <span class="kw">import</span> FastAPI, HTTPException
+<span class="kw">from</span> pydantic <span class="kw">import</span> BaseModel
+<span class="kw">import</span> httpx
+
+app = FastAPI()
+
+<span class="kw">class</span> Req(BaseModel):
+    question: str            <span class="cm"># 必填</span>
+    top_k: int = 3
+
+@app.post(<span class="cm">"/ask"</span>)
+<span class="kw">def</span> ask(body: Req):
+    <span class="kw">try</span>:
+        r = httpx.post(MODEL_URL, json=..., timeout=2.0)  <span class="cm"># 超时自己设</span>
+        r.raise_for_status()
+        <span class="kw">return</span> {<span class="cm">"answer"</span>: r.json()[<span class="cm">"text"</span>]}
+    <span class="kw">except</span> httpx.TimeoutException:
+        <span class="kw">raise</span> HTTPException(504, <span class="cm">"模型超时"</span>)</pre>
+          <p><b>逐行看</b>：Pydantic 校验 Req 字段；httpx <code>timeout=2.0</code> 到点切断；超时转 504，不把栈抛给前端。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>定义请求模型</b>：标好必填、类型、范围。</li>
+            <li><b>包超时</b>：模型调用显式传 timeout，套 try/except。</li>
+            <li><b>验两种错</b>：非法参数看是否 422；拖到超时看是否 504。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>只写 happy path，超时和异常分支没人管，一压测就全挂。</p>
         </div>
-      </details>
-      <div class="ctl"><label>超时阈值 <b id="rTo">2.5</b> s（模型本身要 1.6 s）</label><input type="range" id="rSlider" min="0.5" max="4" step="0.1" value="2.5" /></div>
-      <div class="row"><button class="btn" id="rRun">发一个请求</button><button class="btn seg" id="rBad">带非法参数</button></div>
-      <div class="stat"><div class="lab">最近一次耗时</div><b id="rMs">—</b></div>
-      <div class="kv"><span>正常返回</span><span id="rOk" class="good">0</span></div>
-      <div class="kv"><span>422 校验挡下</span><span id="r422">0</span></div>
-      <div class="kv"><span>504 超时切断</span><span id="r504" class="warn">0</span></div>
-      <p class="note">把超时拉到 1 秒以下，模型永远答不完——好在你提前切断了，用户不用等到天荒地老。</p>
+      </div>
     </section>
 
     <section class="panel" id="p-rent">
-      <h2>③ 租卡：钱是按小时烧的</h2>
-      <p class="one">按小时计费的 GPU 是唯一会「你睡着了还在花钱」的成本项。任务跑完就关，是这条路上最赚钱的一个动作。</p>
-      <details class="learn" open>
-        <summary>这个概念到底是什么</summary>
-        <div class="learn-in">
+      <div class="doc-body">
+        <h2>③ 租卡：钱是按小时烧的</h2>
+        <p class="lead">按小时计费的 GPU 是唯一会「你睡着了还在花钱」的成本项。任务跑完就关，是这条路上最赚钱的一个动作。</p>
+        <div class="tut">
+          <h3><span class="no">1</span>概念讲解</h3>
           <ul>
             <li><b>开机就烧钱</b>：GPU 按小时计费，和本地电脑不一样。</li>
             <li><b>流程</b>：选镜像（环境预装好）→ 挂数据盘（代码/数据集持久化）→ 用完关机；关机不计费，但磁盘留着，别直接删实例。</li>
             <li><b>三个坑</b>：镜像选错要重装环境；数据不存盘关机就丢；忘关机跑一夜就是白交一天钱。</li>
             <li><b>原则</b>：按时计费、用完就关；实验先用 0.5B–3B 小模型压住预算。</li>
           </ul>
+        </div>
+        <div class="tut">
+          <h3><span class="no">2</span>代码讲解</h3>
+          <pre class="code"><span class="cm"># 1. 选镜像（环境预装），挂数据盘存代码和数据集</span>
+<span class="cm"># 2. 跑实验，用完关机——关机不计费，磁盘保留</span>
+<span class="cm"># 3. 别直接删实例；小模型先压预算</span>
+
+<span class="cm"># 流程：开机 -&gt; 上传代码/数据 -&gt; 训练/推理 -&gt; 关机</span></pre>
+          <p><b>逐行看</b>：镜像定环境，数据盘持久化，关机省钱但不丢盘。</p>
+        </div>
+        <div class="tut">
+          <h3><span class="no">3</span>实操步骤</h3>
+          <ol class="steps">
+            <li><b>选对镜像</b>：开机前确认环境预装，避免重装。</li>
+            <li><b>数据放盘</b>：代码/数据集挂数据盘，别放系统盘。</li>
+            <li><b>跑完就关</b>：任务结束立刻关机；实验先用 0.5B–3B 小模型。</li>
+          </ol>
           <p class="pit"><b>别踩坑：</b>租大卡跑小模型，或者任务跑完实例一直挂着。</p>
         </div>
-      </details>
-      <div class="ctl"><label>租了多久：<b id="pHour">24</b> 小时</label><input type="range" id="pSlider" min="1" max="48" step="1" value="24" /></div>
-      <div class="row"><button class="btn" id="pShut">跑完就关机（6h）</button><button class="btn ghost" id="pBack">重新租上</button></div>
-      <div class="stat"><div class="lab">这一单账单</div><b id="pBill">—</b><div style="font-size:12px;color:var(--muted);margin-top:4px">单价 ¥1.68 / 卡时</div></div>
-      <div class="kv"><span>忘了关机</span><span id="pWaste" class="warn">—</span></div>
-      <div class="kv"><span>跑完关机</span><span id="pSave" class="good">—</span></div>
-      <div class="kv"><span>省下</span><span id="pDiff">—</span></div>
-      <p class="note">前柱=忘了关 · 后柱=6 小时关机。柱子越高越贵。</p>
+      </div>
     </section>
-  </aside>
-</main>
+  </div>
+
+  <div class="demo" id="demo">
+    <div class="demo-bar" id="demoBar">
+      <span class="demo-title">动态演示 · 可交互（点开看动画）</span>
+      <button class="btn ghost sm" id="demoToggle">展开演示 ▾</button>
+    </div>
+    <div class="demo-body" id="demoBody" hidden>
+      <div class="demo-stage" id="stage"><div class="hint">拖动旋转 · 滚轮缩放</div></div>
+      <aside class="demo-side">
+        <div class="demo-ctl on" data-s="docker">
+          <div class="ctl"><label>你改动了哪一层</label>
+            <input type="range" id="dSlider" min="0" max="4" step="1" value="4" />
+            <div style="font-size:12px;margin-top:4px" id="dPick">第 5 层：你的代码</div>
+          </div>
+          <div class="row"><button class="btn" id="dRun">重建镜像</button><button class="btn ghost" id="dReset">复位</button></div>
+          <div class="stat"><div class="lab">构建耗时</div><b id="dTime">—</b><div style="font-size:12px;color:var(--muted);margin-top:4px">全量重建是 <span id="dFull">10.2</span> 秒</div></div>
+          <div class="kv"><span>缓存命中（复用）</span><span id="dReuse">4 层</span></div>
+          <div class="kv"><span>需要重建</span><span id="dBuild">1 层</span></div>
+          <p class="note">绿色=命中缓存 · 灰色=待重建 · 红色=正在重建 · 浅绿=刚建完。把改动挪到最底层试试。</p>
+        </div>
+        <div class="demo-ctl" data-s="req">
+          <div class="ctl"><label>超时阈值 <b id="rTo">2.5</b> s（模型本身要 1.6 s）</label><input type="range" id="rSlider" min="0.5" max="4" step="0.1" value="2.5" /></div>
+          <div class="row"><button class="btn" id="rRun">发一个请求</button><button class="btn seg" id="rBad">带非法参数</button></div>
+          <div class="stat"><div class="lab">最近一次耗时</div><b id="rMs">—</b></div>
+          <div class="kv"><span>正常返回</span><span id="rOk" class="good">0</span></div>
+          <div class="kv"><span>422 校验挡下</span><span id="r422">0</span></div>
+          <div class="kv"><span>504 超时切断</span><span id="r504" class="warn">0</span></div>
+          <p class="note">把超时拉到 1 秒以下，模型永远答不完——好在你提前切断了。</p>
+        </div>
+        <div class="demo-ctl" data-s="rent">
+          <div class="ctl"><label>租了多久：<b id="pHour">24</b> 小时</label><input type="range" id="pSlider" min="1" max="48" step="1" value="24" /></div>
+          <div class="row"><button class="btn" id="pShut">跑完就关机（6h）</button><button class="btn ghost" id="pBack">重新租上</button></div>
+          <div class="stat"><div class="lab">这一单账单</div><b id="pBill">—</b><div style="font-size:12px;color:var(--muted);margin-top:4px">单价 ¥1.68 / 卡时</div></div>
+          <div class="kv"><span>忘了关机</span><span id="pWaste" class="warn">—</span></div>
+          <div class="kv"><span>跑完关机</span><span id="pSave" class="good">—</span></div>
+          <div class="kv"><span>省下</span><span id="pDiff">—</span></div>
+          <p class="note">前柱=忘了关 · 后柱=6 小时关机。柱子越高越贵。</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
 <script src="three.min.js"></script>
 <script src="core.js"></script>
 <script>
@@ -347,6 +450,23 @@ document.getElementById('pBack').addEventListener('click', function () { shut = 
 
 L.activate('docker');
 dPaint(); dStats(); rStats(); pStats();
+
+/* 演示区折叠 / 跳转 */
+var demoBody=document.getElementById('demoBody'),
+    demoToggle=document.getElementById('demoToggle'),
+    demoBar=document.getElementById('demoBar');
+function setDemo(open){
+  demoBody.hidden=!open;
+  demoToggle.textContent=open?'收起演示 ▴':'展开演示 ▾';
+  if(open){ L.resize(); setTimeout(L.resize,80); document.getElementById('demo').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+}
+demoToggle.addEventListener('click',function(e){e.stopPropagation();setDemo(demoBody.hidden);});
+demoBar.addEventListener('click',function(e){ if(e.target.closest('button'))return; setDemo(demoBody.hidden); });
+document.querySelectorAll('.doc-body').forEach(function(b){
+  var j=document.createElement('button'); j.className='jump'; j.textContent='▶ 查看动态演示';
+  j.addEventListener('click',function(){ setDemo(true); });
+  b.appendChild(j);
+});
 </script>
 </body>
 </html>

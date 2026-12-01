@@ -73,6 +73,7 @@ window.LabCore = function () {
     active = key;
     document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x.dataset.s === key); });
     document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('on', p.id === 'p-' + key); });
+    document.querySelectorAll('.demo-ctl').forEach(function (c) { c.classList.toggle('on', c.dataset.s === key); });
     Object.keys(groups).forEach(function (k) { groups[k].visible = (k === key); });
     var p = presets[key]; camT = { r: p.r, th: p.th, ph: p.ph, ty: p.ty };
   }
@@ -92,5 +93,5 @@ window.LabCore = function () {
   step(performance.now());
   setInterval(function () { step(performance.now()); }, 33);
 
-  return { add: add, activate: activate, groups: groups, label: label, box: box, lerp: lerp, PALETTE: PALETTE, hit: hit, scene: scene, camera: camera, renderer: renderer, stage: stage, getActive: function () { return active; } };
+  return { add: add, activate: activate, groups: groups, label: label, box: box, lerp: lerp, PALETTE: PALETTE, hit: hit, scene: scene, camera: camera, renderer: renderer, stage: stage, resize: resize, getActive: function () { return active; } };
 };
