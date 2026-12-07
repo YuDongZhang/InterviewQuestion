@@ -1,0 +1,16 @@
+# ❌ 反例（踩坑对照，不要用于构建）
+#
+# 先 COPY 源码、再装依赖：源码是最常改的一层，放在依赖层之下。
+# 后果：任何一处源码改动都会让下面的 RUN pip install 缓存失效，
+#       每次改代码都重装一遍依赖，依赖层缓存全废。
+#
+# 正确顺序见 Dockerfile：依赖 COPY / install 在源码 COPY 之前。
+
+FROM python:3.11-slim
+WORKDIR /app
+
+COPY . .                                             # 源码先进来（常改）
+RUN pip install --no-cache-dir -r requirements.txt  # 依赖层被源码改动反复击穿
+
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

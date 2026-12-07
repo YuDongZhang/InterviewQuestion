@@ -1,0 +1,7 @@
+# 不进构建上下文，避免本地虚拟环境/缓存被 COPY 进镜像
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.git/
