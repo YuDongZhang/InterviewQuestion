@@ -11,7 +11,7 @@
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from llm_client import LocalLLM, BackendUnavailable
+from backend import get_llm
 
 SAMPLES = [
     "今天天气怎么样？",
@@ -31,7 +31,7 @@ def fallback_split(text: str):
     print("              它是模型词表里的子词单位，数量决定上下文占用和成本。")
 
 
-def real_tokenize(llm: LocalLLM, text: str):
+def real_tokenize(llm, text: str):
     ids = llm.tokenize(text)
     print(f"  原文        : {text}")
     print(f"  字符数      : {len(text)}")
@@ -41,17 +41,15 @@ def real_tokenize(llm: LocalLLM, text: str):
 
 
 def main():
-    llm = LocalLLM()
+    llm = get_llm()
     if not llm.ping():
-        print("[后端未连接] 先启动 Ollama 并拉模型：")
-        print("    ollama pull qwen2.5:1.5b")
-        print("  下面用退化方式演示概念。\n")
+        print("[后端未就绪] 本地依赖或模型不可用，下面用退化方式演示概念。\n")
         for s in SAMPLES:
             fallback_split(s)
             print("-" * 48)
         return
 
-    print(f"[后端已连接] 模型 = {llm.model}\n")
+    print(f"[后端已连接] 模型 = {getattr(llm, 'model_id', getattr(llm, 'model', ''))}\n")
     for s in SAMPLES:
         real_tokenize(llm, s)
         print("-" * 48)

@@ -1,4 +1,11 @@
-# 本目录教学脚本默认只用 Python 标准库，无需 pip 安装。
-#
-# 可选（换用其它后端时才需要）：
-# requests>=2.31
+# 本地 transformers 后端（当前已跑通的 CPU 推理链路）
+# 安装：python -m pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+torch>=2.15
+transformers>=5.26
+accelerate>=1.16
+numpy>=2.5
+safetensors>=0.4
+tokenizers>=0.23
+modelscope>=1.40
+
+# 备用：Ollama HTTP 后端不需要上面这些，只走标准库 urllib。

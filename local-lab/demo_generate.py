@@ -12,13 +12,13 @@ import os
 import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from llm_client import LocalLLM, BackendUnavailable
+from backend import get_llm
 
 PROMPT = "用三句话解释：为什么 RAG 能减少模型胡说。"
 TEMPS = [0.2, 0.9]
 
 
-def run_one(llm: LocalLLM, temp: float) -> dict:
+def run_one(llm, temp: float) -> dict:
     t0 = time.perf_counter()
     out = llm.generate(PROMPT, temperature=temp, num_ctx=2048)
     wall_ms = (time.perf_counter() - t0) * 1000
@@ -27,23 +27,20 @@ def run_one(llm: LocalLLM, temp: float) -> dict:
 
 
 def main():
-    llm = LocalLLM()
+    llm = get_llm()
     if not llm.ping():
-        print("[后端未连接] 本地模型还没起来，按下面步骤准备：")
-        print("  1. 安装 Ollama 并启动（托盘出现小狗图标）")
-        print("  2. 拉教学模型：  ollama pull qwen2.5:1.5b")
-        print("  3. 再跑本脚本：  python demo_generate.py")
+        print("[后端未就绪] 本地模型还没起来，先检查依赖与模型目录。")
         return
 
-    print(f"[后端已连接] 模型 = {llm.model}\n")
+    print(f"[后端已连接] 模型 = {getattr(llm, 'model_id', getattr(llm, 'model', ''))}\n")
     print(f"提示词：{PROMPT}\n")
 
     for temp in TEMPS:
         print(f"===== temperature = {temp} =====")
         try:
             out = run_one(llm, temp)
-        except BackendUnavailable as e:
-            print(f"  后端中断：{e}")
+        except Exception as e:
+            print(f"  生成中断：{e}")
             return
         print(f"  回答：\n{out['text'].strip()}")
         print(f"  输入 token : {out['prompt_count']}")
