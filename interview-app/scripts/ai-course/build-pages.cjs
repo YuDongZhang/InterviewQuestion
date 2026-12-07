@@ -552,13 +552,16 @@ function chapterPage(ch) {
 }
 
 function indexPage() {
-  const cards = DATA.chapters.map((c) =>
-    '<a class="ch-card" href="' + esc(c.file) + '">' +
-    '<span class="ch-no">' + esc(String(c.no).padStart(2, '0')) + '</span>' +
-    '<span><span class="ch-title" data-edit="' + esc(c.id) + '" data-def="' + esc(c.title) + '">' + esc(c.title) + '</span>' +
-    (c.intro ? '<p class="ch-intro">' + esc(c.intro) + '</p>' : '') + '</span>' +
-    '<span class="ch-meta">' + c.lessons.length + ' 课</span>' +
-    '</a>').join('');
+  const cards = DATA.chapters.map((c) => {
+    const mins = c.lessons.reduce((a, l) => a + (Number(l.minutes) || 0), 0);
+    return '<a class="ch-card" href="' + esc(c.file) + '">' +
+      '<span class="ch-no">' + esc(String(c.no).padStart(2, '0')) + '</span>' +
+      '<span class="ch-title" data-edit="' + esc(c.id) + '" data-def="' + esc(c.title) + '">' + esc(c.title) + '</span>' +
+      (c.intro ? '<p class="ch-intro">' + esc(c.intro) + '</p>' : '<p class="ch-intro"></p>') +
+      '<span class="ch-meta">' + c.lessons.length + ' 课' + (mins ? ' · 约 ' + mins + ' 分钟' : '') + '</span>' +
+      '<span class="ch-arrow" aria-hidden="true">›</span>' +
+      '</a>';
+  }).join('');
 
   const total = DATA.chapters.reduce((a, c) => a + c.lessons.length, 0);
 
@@ -566,10 +569,10 @@ function indexPage() {
     '<div class="landing-kicker">AI 应用工程 · 学习作战图</div>' +
     '<h1>把大模型做成<br><em>能交付的系统</em></h1>' +
     '<p class="landing-sub">一章一条主线，一课一个能验收的结论。每节课都是一张完整的页面：先看一句话结论，再拆过程，最后自己判断一次。</p>' +
-    '<p class="landing-note">全站 ' + DATA.chapters.length + ' 章 · ' + total + ' 课。页面是静态的，没有任何数据加载；' +
-    '章名和课名可以直接在页面上改，改完存本地。</p>' +
+    '<p class="landing-note">全站 ' + DATA.chapters.length + ' 章 · ' + total + ' 课。整站是静态页面，打开就是内容，' +
+    '不加载任何数据；章名和课名可以直接在页面上改。</p>' +
     '<div class="ch-grid">' + cards + '</div>' +
-    '<div class="landing-foot">' + esc((DATA.meta && DATA.meta.subtitle) || '') + '</div>' +
+    '<div class="landing-foot">读法：从第一章顺着读，每课先看那句话结论，再点图解走一遍，最后做一次自测。</div>' +
     '</div>';
 
   return shell('AI 应用工程 · 学习作战图', 'landing', body);

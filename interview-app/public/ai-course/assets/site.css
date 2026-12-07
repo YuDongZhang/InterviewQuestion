@@ -596,8 +596,12 @@ body.editing .lesson .ed-btn { display: inline-flex; }
 .ch-grid { display: grid; gap: 0.85rem; margin-top: 2.6rem; }
 .ch-card {
   display: grid;
-  grid-template-columns: 54px 1fr auto;
-  gap: 1rem;
+  grid-template-columns: 54px 1fr auto auto;
+  grid-template-areas:
+    'no title meta arrow'
+    'no intro meta arrow';
+  column-gap: 1rem;
+  row-gap: 2px;
   align-items: center;
   padding: 1.05rem 1.3rem;
   color: inherit;
@@ -608,11 +612,32 @@ body.editing .lesson .ed-btn { display: inline-flex; }
   transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 .ch-card:hover { border-color: var(--accent-color); box-shadow: 0 8px 26px rgba(15, 23, 42, 0.07); transform: translateY(-1px); }
-.ch-no { font-size: 1.45rem; font-weight: 700; line-height: 1; color: var(--accent-color); opacity: 0.5; }
-.ch-title { font-size: 1.04rem; font-weight: 600; line-height: 1.45; }
-.ch-intro { margin-top: 3px; font-size: 0.83rem; color: var(--text-secondary); line-height: 1.65; }
-.ch-meta { font-size: 0.76rem; color: var(--text-faint); white-space: nowrap; }
+.ch-no { grid-area: no; align-self: center; font-size: 1.45rem; font-weight: 700; line-height: 1; color: var(--accent-color); opacity: 0.5; }
+.ch-title { grid-area: title; align-self: end; font-size: 1.04rem; font-weight: 600; line-height: 1.45; }
+.ch-intro { grid-area: intro; align-self: start; margin-top: 3px; font-size: 0.83rem; color: var(--text-secondary); line-height: 1.65; }
+.ch-meta { grid-area: meta; align-self: center; font-size: 0.76rem; color: var(--text-faint); white-space: nowrap; }
+.ch-arrow { grid-area: arrow; align-self: center; font-size: 1.15rem; line-height: 1; color: var(--text-faint); transition: color 0.18s ease, transform 0.18s ease; }
+.ch-card:hover .ch-arrow { color: var(--accent-color); transform: translateX(3px); }
 .landing-foot { margin-top: 2.4rem; padding-top: 1.2rem; border-top: 1px solid var(--border-color); font-size: 0.76rem; color: var(--text-faint); }
+
+@media (max-width: 640px) {
+  .landing-wrap { padding: 2.6rem 1.15rem 3.4rem; }
+  .landing-wrap h1 { font-size: 1.72rem; }
+  .landing-sub { font-size: 0.93rem; }
+  .ch-grid { margin-top: 1.8rem; }
+  .ch-card {
+    grid-template-columns: 40px 1fr auto;
+    grid-template-areas:
+      'no title arrow'
+      'no intro intro'
+      'no meta meta';
+    align-items: start;
+    padding: 0.95rem 1rem;
+  }
+  .ch-no { align-self: start; font-size: 1.15rem; padding-top: 2px; }
+  .ch-title { align-self: start; font-size: 0.98rem; }
+  .ch-meta { align-self: start; margin-top: 4px; }
+}
 
 @media (max-width: 900px) {
   .sidebar { width: 236px; padding: 1rem 0.8rem; }
