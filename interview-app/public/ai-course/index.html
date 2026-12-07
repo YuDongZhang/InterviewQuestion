@@ -1,56 +1,13 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="AI 从入门到精通独立教程：原理、应用、工程、端侧四条轨道。当前为骨架页，内容分批填充。" />
-  <title>AI 学习教程 · 从入门到精通</title>
-  <link rel="stylesheet" href="style.css" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='21' font-size='12' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EAI%3C/text%3E%3C/svg%3E" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 应用工程 · 学习作战图</title>
+<link rel="stylesheet" href="assets/site.css" />
 </head>
-<body>
-  <div class="layout">
-    <div class="scrim" id="scrim"></div>
-
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark">AI</div>
-        <div class="brand-text">
-          <strong>AI 学习教程</strong>
-          <span>从入门到精通</span>
-        </div>
-      </div>
-
-      <nav class="toc" id="toc" aria-label="课程目录">
-        <div class="toc-empty">目录待填充</div>
-      </nav>
-
-      <div class="side-foot">
-        <span class="side-note">骨架页 · 内容分批写入</span>
-        <div class="side-actions">
-          <a id="backLink" href="../#ai">← 返回知识库</a>
-        </div>
-      </div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录">☰</button>
-        <div class="crumb" id="crumb">AI · 从入门到精通</div>
-        <div class="top-actions">
-          <span class="badge">独立教程</span>
-          <button type="button" class="icon-btn" id="themeBtn" aria-label="切换深浅色" title="切换深浅色">◐</button>
-        </div>
-      </header>
-
-      <div class="content" id="content"></div>
-    </main>
-  </div>
-
-  <noscript>这门教程需要启用 JavaScript 才能显示目录与内容。</noscript>
-
-  <!-- AI_COURSE 里放数据；现在还空着，页面会显示骨架状态 -->
-  <script src="course-data.js"></script>
-  <script src="app.js"></script>
+<body class="landing">
+<div class="landing-wrap"><div class="landing-kicker">AI 应用工程 · 学习作战图</div><h1>把大模型做成<br><em>能交付的系统</em></h1><p class="landing-sub">一章一条主线，一课一个能验收的结论。每节课都是一张完整的页面：先看一句话结论，再拆过程，最后自己判断一次。</p><p class="landing-note">全站 4 章 · 16 课。页面是静态的，没有任何数据加载；章名和课名可以直接在页面上改，改完存本地。</p><div class="ch-grid"><a class="ch-card" href="ch1.html"><span class="ch-no">01</span><span><span class="ch-title" data-edit="a1" data-def="工程底座：把「能跑」变成「能交付」">工程底座：把「能跑」变成「能交付」</span><p class="ch-intro">一次请求怎么走完、超时怎么处理、流式怎么不卡、配置怎么不泄密</p></span><span class="ch-meta">4 课</span></a><a class="ch-card" href="ch2.html"><span class="ch-no">02</span><span><span class="ch-title" data-edit="a2" data-def="模型与 API：把模型当成一个有脾气的组件">模型与 API：把模型当成一个有脾气的组件</span><p class="ch-intro">Token 怎么算、采样改了什么、怎么让它稳定吐 JSON、什么时候该换模型</p></span><span class="ch-meta">4 课</span></a><a class="ch-card" href="ch3.html"><span class="ch-no">03</span><span><span class="ch-title" data-edit="a3" data-def="上下文工程：窗口是预算，不是仓库">上下文工程：窗口是预算，不是仓库</span><p class="ch-intro">预算怎么分、提示怎么分层、示例怎么给、长对话怎么压缩</p></span><span class="ch-meta">4 课</span></a><a class="ch-card" href="ch4.html"><span class="ch-no">04</span><span><span class="ch-title" data-edit="a4" data-def="工具调用与 Agent：让模型伸手，但别让它乱伸">工具调用与 Agent：让模型伸手，但别让它乱伸</span><p class="ch-intro">调用闭环、schema 设计、循环终止、多工具编排与失败恢复</p></span><span class="ch-meta">4 课</span></a></div><div class="landing-foot">把大模型做成可交付系统：一章一条主线，一课一个能验收的结论</div></div>
+<script src="assets/site.js"></script>
 </body>
 </html>
