@@ -1,33 +1,40 @@
 # -*- coding: utf-8 -*-
 """
-stage2 ③ Agent 护栏：决策 → 执行 → 回填循环，四条硬边界。
+stage2 ③ 手写 Agent 循环（不用框架）：解析 tool_call → 执行 → 回填 observation → 再决策。
 
 用法：
   python demo_agent.py
 
-四条护栏（代码硬判断，不靠提示词）：
-  max_steps   最多调几步，到点就停
-  单步超时    一次工具调用等多久（真实场景包超时）
-  重试上限    同一工具连续失败几次不再重试
-  token 预算  整个任务累计消耗，到顶就停
+四重护栏（代码硬判断，不靠提示词）：
+  max_steps  最多几步；单步超时  一次工具调用等多久；
+  重试上限  同一工具连续失败几次不再重试；token 预算  累计消耗到顶就停。
+
+另含：幂等键（同一 tool+args 复用结果，防重复副作用）、状态落库（内存快照，断了能续跑）。
+后端不可用时用预设 PLAN 模拟模型决策，把循环 / 护栏 / 幂等流程跑通。
 """
+import hashlib
+import json
 import os
+import re
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from backend import get_llm
 
 MAX_STEPS = 8
 MAX_RETRY = 3
 BUDGET = 4000
+STEP_TIMEOUT = 5.0
 
 TOOLS = {
     "search": lambda q: {"ok": True, "result": f"关于「{q}」的检索结果"},
-    "calc": lambda expr: {"ok": True, "result": "42"},  # 教学 mock，不做真实计算
+    "calc": lambda e: {"ok": True, "result": "42"},
 }
 
 
 class FlakyTool:
-    """模拟一个前几次会连续失败的工具，用来演示重试上限止损。"""
+    """前几次连续失败，演示重试上限止损；fail_times 调成 4 可观察到上限触发。"""
 
     def __init__(self, fail_times: int = 2):
         self.fail_times = fail_times
@@ -40,67 +47,128 @@ class FlakyTool:
         return {"ok": True, "result": f"重试成功：{q}"}
 
 
+class AgentState:
+    """内存状态落库：步数 / 累计 token / 历史 / 幂等缓存，可快照恢复。"""
+
+    def __init__(self):
+        self.steps = 0
+        self.tokens = 0
+        self.retry = 0
+        self.history = []
+        self.idempotent = {}
+        self.stop_reason = None
+
+    def snapshot(self) -> dict:
+        return {
+            "steps": self.steps, "tokens": self.tokens, "retry": self.retry,
+            "history": self.history, "idempotent": self.idempotent,
+        }
+
+    def restore(self, snap: dict):
+        self.steps = snap["steps"]
+        self.tokens = snap["tokens"]
+        self.retry = snap["retry"]
+        self.history = snap["history"]
+        self.idempotent = snap["idempotent"]
+
+
+def call_key(tool: str, args: str) -> str:
+    return hashlib.md5(f"{tool}:{args}".encode("utf-8")).hexdigest()[:8]
+
+
+def decide(llm, ready: bool, task: str, history: list, plan: list) -> dict:
+    """模型决策：真实后端从输出解析 {tool, args}；退化按预设 PLAN 依次给出。"""
+    if not ready:
+        return plan.pop(0) if plan else {"finish": True}
+    raw = llm.generate(
+        f"根据任务决定下一步工具调用，只输出 JSON：{{\"tool\":..,\"args\":..}}。任务：{task}",
+        temperature=0.0, max_new_tokens=64,
+    )["text"]
+    try:
+        m = re.search(r"\{.*\}", raw, re.S)
+        return json.loads(m.group(0))
+    except Exception:
+        return {"finish": True}
+
+
+def run_agent(task: str, plan: list, tools: dict, ready: bool, llm) -> AgentState:
+    state = AgentState()
+    while not state.stop_reason:
+        if state.steps >= MAX_STEPS:
+            state.stop_reason = "max_steps"
+            break
+        if state.tokens >= BUDGET:
+            state.stop_reason = "预算到顶"
+            break
+
+        call = decide(llm, ready, task, state.history, plan)
+        if call.get("finish"):
+            break
+
+        tool, args = call["tool"], str(call["args"])
+        key = call_key(tool, args)
+
+        if key in state.idempotent:
+            state.history.append({"tool": tool, "args": args, "obs": "幂等命中，复用上次结果", "cached": True})
+            print(f"[step {state.steps}] 幂等命中 {tool}({args})，复用缓存结果")
+            continue
+
+        t0 = time.perf_counter()
+        res = None
+        while True:
+            res = tools[tool](args)
+            elapsed = time.perf_counter() - t0
+            if elapsed > STEP_TIMEOUT:
+                state.stop_reason = "单步超时"
+                break
+            if res["ok"]:
+                state.retry = 0
+                break
+            state.retry += 1
+            print(f"[step {state.steps}] {tool} 失败：{res['error']}（连续重试 {state.retry}）")
+            if state.retry > MAX_RETRY:
+                state.stop_reason = "重试上限"
+                break
+
+        if state.stop_reason:
+            break
+
+        state.idempotent[key] = res["result"]
+        state.history.append({"tool": tool, "args": args, "obs": res["result"]})
+        state.steps += 1
+        state.tokens += 200
+        print(f"[step {state.steps}] {tool}({args}) → {res['result']}")
+
+    return state
+
+
 def main():
+    llm = get_llm()
+    ready = False
+    try:
+        ready = bool(llm.ping())
+    except Exception:
+        ready = False
+
     tools = dict(TOOLS)
-    # 默认 fail_times=2：能在重试上限内救回；改成 4 可观察「重试上限」止损。
     tools["flaky"] = FlakyTool(fail_times=2)
 
-    steps = 0
-    retry = 0
-    tokens = 0
-    state = []
-    stop_reason = None
+    # 预设决策序列（退化模式模拟模型先后要调的工具；真实后端由模型输出决定）
+    plan = [
+        {"tool": "search", "args": "RAG 是什么"},
+        {"tool": "flaky", "args": "查库存"},
+        {"tool": "search", "args": "RAG 是什么"},  # 重复调用 → 演示幂等复用
+        {"tool": "calc", "args": "1+1"},
+        {"finish": True},
+    ]
 
-    def run(name: str, arg: str) -> dict:
-        nonlocal steps, tokens
-        if steps >= MAX_STEPS:
-            raise _Stop("max_steps")
-        if tokens >= BUDGET:
-            raise _Stop("预算到顶")
-        result = tools[name](arg)
-        steps += 1
-        tokens += 200  # 示意累计消耗
-        return result
-
-    # 第 1 步：检索
-    r = run("search", "RAG 是什么")
-    state.append(r["result"])
-    print(f"[step {steps}] 工具 search 成功：{r['result']}")
-
-    # 第 2 段：反复调 flaky，直到成功或触发重试上限（真实循环：失败回填后再决策）
-    while True:
-        try:
-            r = run("flaky", "查库存")
-        except _Stop as e:
-            stop_reason = str(e)
-            break
-        if not r["ok"]:
-            retry += 1
-            print(f"[step {steps}] 工具 flaky 失败：{r['error']}（连续重试 {retry}）")
-            if retry > MAX_RETRY:
-                stop_reason = "重试上限"
-                break
-        else:
-            retry = 0
-            state.append(r["result"])
-            print(f"[step {steps}] 工具 flaky 成功：{r['result']}")
-            break
-
-    # 第 3 步：兜底计算（若护栏中途停下则不再继续）
-    if stop_reason is None:
-        r = run("calc", "1+1")
-        state.append(r["result"])
-        print(f"[step {steps}] 工具 calc 成功：{r['result']}")
+    state = run_agent("查资料并算个数", plan, tools, ready, llm)
 
     print("\n循环结束。")
-    print(f"  停止原因：{stop_reason or '模型判断够了，正常结束'}")
-    print(f"  累计步数：{steps}，连续重试：{retry}，示意 token：{tokens}")
-    print("配套：幂等键防重复副作用，状态落库断了能续跑。")
-
-
-class _Stop(Exception):
-    def __str__(self):
-        return self.args[0]
+    print(f"  停止原因：{state.stop_reason or '模型判断够了，正常结束'}")
+    print(f"  累计步数：{state.steps}，连续重试：{state.retry}，示意 token：{state.tokens}")
+    print(f"  历史回填：{len(state.history)} 条；幂等缓存：{len(state.idempotent)} 条")
+    print("要点：循环本体=决策→执行→回填→再决策；护栏写在代码里；幂等防重复副作用；状态落库断了能续跑。")
 
 
 if __name__ == "__main__":

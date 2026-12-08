@@ -26,19 +26,22 @@
 |---|---|---|
 | ① 切词 | `demo_tokenizer.py` | token ≠ 字符 ≠ 字节，真实分词对照 |
 | ② 温度采样 | `demo_softmax.py` | 固定 logits，变温度看概率分布与抽样命中 |
-| ② 真实生成 | `demo_generate.py` | 同提示词对比温度 0.2 / 0.9，看长度与吞吐 |
+| ② 真实生成 | `demo_generate.py` | 同提示词温度 0.2 / 1.2 各 5 次存证，看长度与吞吐 |
 | ③ 上下文 | `demo_context.py` | 按 token 预算截断历史，先保系统/资料/问题 |
 | ④ 显存账本 | `demo_vram.py` | 权重 + KV + 激活，多规模 × 精度对照 24GB |
 | ⑤ 微调三选 | 见 `README.md` 对照表 | 全参 / LoRA / 只训头，概念对照不实操 |
 | 结构化输出 | `demo_structured.py` | Pydantic 校验 + 带错重试(≤2) + 兜底默认值 |
-| RAG 检索 | `demo_rag.py` | 13 段语料 / bge 真实向量优先、词袋回退 / 粗筛 top10 / 精排 top3，带段编号引用 |
-| Agent 护栏 | `demo_agent.py` | 决策→执行→回填循环，步数/重试/预算四边界 |
+| RAG 检索 | `demo_rag.py` | 13 段语料 / 向量路 + 关键词路 RRF 混合 / 粗筛 top10 / 精排 top3，带段编号引用 |
+| Agent 循环 | `demo_agent.py` | 解析 tool_call→执行→回填→再决策；四重护栏 + 幂等键 + 状态快照 |
 | 评测对比 | `demo_eval.py` | golden set 通过率 + 失败归类 + 新旧 prompt 对比 |
+| 韧性路由 | `demo_resilience.py` | 熔断降级四路径 + 难度路由大小模型 + trace 与 token 成本记账 |
+| 注入防护 | `demo_guard.py` | 分区隔离 / 敏感指令扫描 / 工具夹带检测 |
+| 会话状态 | `demo_session.py` | String 压缩 state / List 最近 N 轮 / Set 幂等键内存模拟 |
 | 数学 | `demo_math.py` | 余弦相似度 / 梯度下降 / 过拟合早停 |
 | 端侧量化 | `demo_quant.py` | 体积对照 + 位宽建议；端云取舍、算子兼容要点 |
 | 部署容量 | `demo_capacity.py` | 并发吞吐/P95 曲线 + 算卡数 |
 
-基础设施：`backend.py`（后端工厂）、`hf_client.py`（本地 transformers）、`llm_client.py`（备用 Ollama）、`embed_client.py`（中文 bge 向量）、`env_check.py`（环境探测）、`download_model.py`（拉生成模型）、`download_embedding.py`（拉 bge）、`check_retrieval.py`（检索命中率核对）、`smoke_hf.py`（冒烟）。评测题集：`local-lab/data/golden_set.jsonl`（20 条）。
+基础设施：`backend.py`（后端工厂）、`hf_client.py`（本地 transformers）、`llm_client.py`（备用 Ollama）、`embed_client.py`（中文 bge 向量）、`env_check.py`（环境探测）、`download_model.py`（拉生成模型）、`download_embedding.py`（拉 bge）、`check_retrieval.py`（recall/MRR/nDCG 核对）、`smoke_hf.py`（冒烟）。评测题集：`local-lab/data/golden_set.jsonl`（50 条）。
 
 ## 快速开始
 
@@ -73,7 +76,7 @@ local-lab\.venv\Scripts\python.exe local-lab\download_model.py
 |---|---|
 | 阶段0 地基 | `stage0-lab/`：FastAPI 三道闸 + Docker 分层 + 租卡要点 |
 | 阶段1 模型基础 | `demo_tokenizer / softmax / context / vram / generate` |
-| 阶段2 应用层 | `demo_structured / rag / agent / eval` |
+| 阶段2 应用层 | `demo_structured / rag / agent / eval / resilience / guard / session` |
 | 数学最小集 | `demo_math` |
 | 阶段3 端侧（选做） | `demo_quant`；导出与真机测速受环境限制 |
 | 阶段4 部署（选做） | `demo_capacity`；vLLM/AWQ 实操需 GPU |

@@ -1,0 +1,7 @@
+services:
+  stage0-lab:
+    build: .
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    # 本机无 Docker 环境，文件就绪；有 Docker 后在本目录执行 `docker compose up --build`

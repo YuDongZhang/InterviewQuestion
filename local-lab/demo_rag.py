@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-stage2 ② RAG 最小闭环：切块 → 向量 → 粗筛 top10 → 精排 top3，回答带原文引用。
+stage2 ② RAG 最小闭环：切块 → 向量化 → 混合检索（向量路 + 关键词路 RRF 合并）
+→ 粗筛 top10 → 精排 top3，回答带原文引用。
 
 用法：
   python demo_rag.py
 
-优先用本地 bge-small-zh 真实 embedding；模型缺失时回退词袋向量演示检索流程。
-后端可用时，把 top3 证据拼进 prompt 交本地模型作答，并标注证据来源段；未就绪只演示检索链路。
+- 向量路：优先本地 bge-small-zh 真实 embedding；模型缺失时回退词袋向量。
+- 关键词路：词面重叠，补向量不擅长的专有名词 / 编号。
+- 两路用 RRF（Reciprocal Rank Fusion）合并排序；后端可用时把 top3 证据拼进 prompt 作答。
+
+切分长度要点（W6-7）：256 token 保局部完整、512 上下文连贯但易混主题；
+相邻块留约 32 token 重叠，别把一句答案从中间切断。本机语料已是分好的小段，不做真实切块。
 """
 import math
 import os
@@ -37,6 +42,7 @@ DOCS = [
 ]
 
 QUESTION = "RAG 是怎么把相关资料找出来的？"
+RRF_K = 60
 
 embed = EmbedClient()
 USE_EMBED = embed.available()
@@ -65,7 +71,10 @@ def bag_cosine(a: dict, b: dict) -> float:
     return dot / (na * nb) if na and nb else 0.0
 
 
-def retrieve(question: str, top_k: int = 3):
+# ---------- 两路检索 ----------
+
+def _vec_rank(question: str) -> list:
+    """向量路：返回 doc index 按相似度降序的排名列表。"""
     if USE_EMBED:
         docs_vec = embed.encode([d["text"] for d in DOCS])
         qv = embed.encode([question])[0]
@@ -74,9 +83,34 @@ def retrieve(question: str, top_k: int = 3):
         vecs = [bag(tokenize(d["text"])) for d in DOCS]
         qv = bag(tokenize(question))
         scores = [bag_cosine(qv, v) for v in vecs]
+    return sorted(range(len(DOCS)), key=lambda i: scores[i], reverse=True)
 
+
+def _kw_rank(question: str) -> list:
+    """关键词路：词面重叠数降序（简化 BM25，教学演示）。"""
+    q_tokens = set(tokenize(question))
+
+    def overlap(i: int) -> int:
+        return len(q_tokens & set(tokenize(DOCS[i]["text"])))
+
+    return sorted(range(len(DOCS)), key=lambda i: overlap(i), reverse=True)
+
+
+def _rrf(rank_lists: list, k: int = RRF_K) -> tuple[list, dict]:
+    """RRF 合并：score = Σ 1/(k+rank+1)，只看排名不看原始分，避免两路量纲不一致。"""
+    scores: dict = {i: 0.0 for i in range(len(DOCS))}
+    for rl in rank_lists:
+        for rank, i in enumerate(rl):
+            scores[i] += 1.0 / (k + rank + 1)
     order = sorted(range(len(DOCS)), key=lambda i: scores[i], reverse=True)
-    return order[:10], order[:top_k], scores
+    return order, scores
+
+
+def retrieve(question: str, top_k: int = 3):
+    vec_order = _vec_rank(question)
+    kw_order = _kw_rank(question)
+    mixed, scores = _rrf([vec_order, kw_order])
+    return mixed[:10], mixed[:top_k], scores
 
 
 def main():
@@ -91,10 +125,10 @@ def main():
     backend = "真实 embedding（bge-small-zh）" if USE_EMBED else "词袋向量（回退）"
 
     print(f"问题：{QUESTION}")
-    print(f"向量化后端：{backend}\n")
-    print("粗筛 top10 得分：")
+    print(f"向量后端：{backend}；检索方式：向量路 + 关键词路 RRF 混合\n")
+    print("粗筛 top10（RRF 分）：")
     for i in top10:
-        print(f"  {scores[i]:.3f}  [{DOCS[i]['id']}] {DOCS[i]['text'][:26]}")
+        print(f"  {scores[i]:.4f}  [{DOCS[i]['id']}] {DOCS[i]['text'][:26]}")
 
     print("\n精排 top3（塞进 prompt 的证据，带引用）：")
     for rank, i in enumerate(top3, 1):

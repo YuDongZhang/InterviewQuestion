@@ -45,6 +45,12 @@ COPY . .                             # 源码最后拷，改代码只重建这�
 
 先 `COPY . .` 再装依赖：源码最常改，放在依赖层之下，任何改动都会击穿依赖层缓存，每次改代码重装一遍依赖。
 
+### 一键起服务（有 Docker 环境时）
+
+```powershell
+docker compose up --build     # 等价于构建镜像并把 8000 端口映射出来
+```
+
 ### 有 Docker 环境时验证缓存
 
 ```powershell
@@ -74,5 +80,6 @@ GPU 按小时计费，是唯一「睡着了还在花钱」的成本项；本机�
 - `main.py` —— 服务本体（`/healthz`、`/ask`、`/ask/slow`）
 - `requirements.txt` —— 顶层依赖版本（与本机 venv 实测一致）
 - `Dockerfile` —— 正确分层顺序
+- `docker-compose.yml` —— 一键 `docker compose up --build` 起服务，映射 8000 端口
 - `Dockerfile.bad` —— 反例对照（先源码后依赖）
 - `.dockerignore` —— 排除 `.venv/`、缓存、日志，不进构建上下文

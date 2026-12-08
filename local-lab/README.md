@@ -33,9 +33,9 @@ token、embedding、上下文、温度、吞吐这些概念。
 |---|---|---|---|---|
 | bge-small-zh-v1.5 | 512 | 约 92MB | `E:\models\bge-small-zh` | BERT 类，CPU 可跑；mean pooling + L2 归一化，归一化后点积即 cos |
 
-**检索实测**（20 条 golden set，bge 真实向量）：top1 命中 19/20，top3 命中 20/20。
-唯一 top1 偏差的是 Agent 护栏题：与结构化输出题都含"重试/失败"语义，目标段已进 top3。
-模型目录缺失时 `demo_rag.py` 自动回退词袋向量演示流程。
+**检索实测**（50 条 golden set，bge 真实向量 + 关键词路 RRF 混合）：
+recall@3 **50/50**，recall@1 44/50，MRR 0.933，nDCG@3 0.950。
+少量 top1 偏差的目标段均已进 top3；模型目录缺失时 `demo_rag.py` 自动回退词袋向量演示流程。
 
 ### token ≠ 字符 ≠ 字节（真实分词）
 
@@ -55,16 +55,19 @@ token、embedding、上下文、温度、吞吐这些概念。
 | `llm_client.py` | 备用：Ollama HTTP API 封装，接口同上 | 被上层调用 |
 | `embed_client.py` | 中文 embedding 客户端：bge-small-zh 编码 + mean pooling + L2 归一化；模型缺失供上层回退 | 被上层调用 |
 | `download_embedding.py` | 从 ModelScope 拉 bge-small-zh-v1.5 到 `E:\models\bge-small-zh` | 一次性 |
-| `data/golden_set.jsonl` | 20 条评测题集：q / answer(关键词) / kind / source(对应语料段 c1–c13) | 数据文件 |
+| `data/golden_set.jsonl` | 50 条评测题集：q / answer(关键词) / kind / source(对应语料段 c1–c13) | 数据文件 |
 | `demo_tokenizer.py` | 演示 token ≠ 字符 ≠ 字节；有后端用真实分词，无后端退化讲概念 | 可降级 |
-| `demo_generate.py` | 同提示词对比 temperature 0.2 / 0.9，看输出长度与吞吐 | 可降级 |
+| `demo_generate.py` | 同一 prompt，温度 0.2 / 1.2 各跑 5 次存证，统计平均输出长度与吞吐 | 可降级 |
 | `demo_softmax.py` | 固定 logits 下变温度（0.3/1.0/1.8），看概率分布与抽样命中；纯标准库 | 否 |
 | `demo_context.py` | 按 token 预算截断历史，先保系统/资料/问题，旧对话从旧往新丢；可降级 | 可降级 |
 | `demo_vram.py` | 权重 + KV + 激活显存账本，多规模 × 精度对照 24GB 上限；纯计算 | 否 |
 | `demo_structured.py` | 结构化输出：Pydantic 校验 + 带错重试(≤2) + 兜底默认值 | 可降级 |
-| `demo_rag.py` | 最小 RAG：13 段语料 / 真实 bge 向量优先、词袋回退 / 粗筛 top10 / 精排 top3，回答带段编号引用；后端可接模型作答 | 可降级 |
-| `check_retrieval.py` | 逐题核对 top1 / top3 是否命中 jsonl 标注的 source 段，打印检索命中率 | 否（仅检索） |
-| `demo_agent.py` | Agent 护栏循环：步数 / 重试上限 / token 预算；救回与上限止损两路径 | 否 |
+| `demo_rag.py` | 最小 RAG：13 段语料 / 向量路 + 关键词路 RRF 混合 / 粗筛 top10 / 精排 top3，回答带段编号引用；后端可接模型作答 | 可降级 |
+| `check_retrieval.py` | 检索质量核对：recall@1/3、MRR、nDCG@3，逐题对照 jsonl 标注的 source 段 | 否（仅检索） |
+| `demo_agent.py` | 手写 Agent 循环：解析 tool_call→执行→回填→再决策；四重护栏 + 幂等键 + 状态快照 | 否 |
+| `demo_resilience.py` | 熔断降级四路径 + 按难度模型路由 + 调用 trace 与 token 成本记账；纯逻辑 | 否 |
+| `demo_guard.py` | prompt 注入最小规则防护：分区隔离 / 敏感指令扫描 / 工具夹带检测 | 否 |
+| `demo_session.py` | 会话状态内存模拟：String 压缩 state / List 最近 N 轮 / Set 幂等键；短期压缩与长期召回概念 | 否 |
 | `demo_eval.py` | golden set 通过率 + 失败归类 + 新旧 prompt 对比 | 可降级 |
 | `demo_math.py` | 余弦相似度 / 梯度下降学习率轨迹 / 过拟合早停；纯标准库计算 | 否 |
 | `demo_quant.py` | 量化体积对照 + 位宽规格建议；端云取舍、算子兼容要点；纯计算 | 否 |
@@ -111,8 +114,11 @@ cd E:\webprojects\InterviewQuestion\local-lab
 .venv\Scripts\python.exe demo_vram.py        # 显存账本估算（权重+KV+激活）
 .venv\Scripts\python.exe demo_structured.py # 结构化输出：校验/重试/兜底
 .venv\Scripts\python.exe demo_rag.py         # RAG 两段式检索最小闭环
-.venv\Scripts\python.exe check_retrieval.py # 核对 20 题检索命中率
-.venv\Scripts\python.exe demo_agent.py      # Agent 护栏四条硬边界
+.venv\Scripts\python.exe check_retrieval.py # 核对检索命中率与 MRR/nDCG
+.venv\Scripts\python.exe demo_agent.py      # 手写 Agent 循环 + 护栏 + 幂等落库
+.venv\Scripts\python.exe demo_resilience.py # 熔断降级 / 模型路由 / 成本记账
+.venv\Scripts\python.exe demo_guard.py      # prompt 注入规则防护
+.venv\Scripts\python.exe demo_session.py    # 会话状态三结构模拟
 .venv\Scripts\python.exe demo_eval.py        # golden set 通过率与新旧对比
 .venv\Scripts\python.exe demo_math.py        # 余弦相似度 / 梯度下降 / 过拟合早停
 .venv\Scripts\python.exe demo_quant.py      # 量化体积对照与位宽建议
@@ -130,7 +136,7 @@ cd E:\webprojects\InterviewQuestion\local-lab
 | 课程阶段 | 本目录对应实验 |
 |---|---|
 | 阶段1 模型基础：tokenizer / 温度采样 / 上下文 / 显存 / 微调 | `demo_tokenizer.py`、`demo_softmax.py`、`demo_context.py`、`demo_vram.py`、`demo_generate.py` |
-| 阶段2 应用层：结构化 / RAG / Agent / 评测 | `demo_structured.py`、`demo_rag.py`、`demo_agent.py`、`demo_eval.py`；用 `HfLocalLLM.generate` 替换课程在线模型调用 |
+| 阶段2 应用层：结构化 / RAG / Agent / 评测 / 韧性 / 安全 / 会话 | `demo_structured.py`、`demo_rag.py`、`demo_agent.py`、`demo_eval.py`、`demo_resilience.py`、`demo_guard.py`、`demo_session.py`；用 `HfLocalLLM.generate` 替换课程在线模型调用 |
 | 数学最小集：点积余弦 / 梯度下降 / 过拟合 | `demo_math.py`（纯计算，配阶段1 温度、阶段2 embedding 选型） |
 | 阶段3 端侧（选做）：量化 / 端云 / 算子 | `demo_quant.py`；ONNX/LiteRT 导出与真机测速受本机环境限制，只记规格与要点 |
 | 阶段4 部署（选做）：批处理 / 并发 / 算卡数 | `demo_capacity.py`；vLLM 压测、AWQ 实操需 GPU，本机只做容量估算 |
@@ -169,3 +175,14 @@ cd E:\webprojects\InterviewQuestion\local-lab
 - 纯 CPU 推理下，首 token 延迟和长文生成都别期待太高；教学重点是流程和指标。
 - 备用 Ollama 后端：设 `LAB_BACKEND=ollama` 即用 `llm_client.py` 连 `http://localhost:11434`，
   接口与本地后端一致，上层演示脚本不用改。
+
+## 八、受本机环境限制、只记要点不实操的项
+
+| 类别 | 作战图要求 | 本机现状 / 替代做法 |
+|---|---|---|
+| GPU 实测 | `nvidia-smi` 核对显存、vLLM 并发压测、AWQ/GGUF 真机导出 | 无 N 卡；`demo_vram.py`/`demo_capacity.py` 只做规格与容量估算 |
+| 端侧真机 | ONNX Runtime / LiteRT 跑同一模型、首帧延迟与峰值内存实测 | 无 Android 真机与 GPU；`demo_quant.py` 记位宽规格与端云取舍 |
+| 外部服务 | pgvector 向量库、Redis 会话存储、Docker 构建 | 本机未装；`demo_session.py` 用内存数据结构对齐三结构接口与概念 |
+| 框架生态 | LangGraph（State/Node/Edge/Interrupt/检查点）、Mem0/MemGPT、Dify/n8n/Coze、多智能体协作 | 了解项，面试能讲概念与适用边界即可，本机不搭框架 |
+| 模型训练 | LoRA / QLoRA / 全参微调实操 | 无 CUDA、未装 peft；只保留三选对照表与"什么时候不该微调" |
+| 检索选型 | embedding 实测 2 个候选对比 | 当前仅落 bge-small-zh 一个；选型维度（维度、延迟、中文召回、体积）见 `demo_rag.py` 注释 |
