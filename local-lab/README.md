@@ -45,6 +45,9 @@ token、embedding、上下文、温度、吞吐这些概念。
 | `llm_client.py` | 备用：Ollama HTTP API 封装，接口同上 | 被上层调用 |
 | `demo_tokenizer.py` | 演示 token ≠ 字符 ≠ 字节；有后端用真实分词，无后端退化讲概念 | 可降级 |
 | `demo_generate.py` | 同提示词对比 temperature 0.2 / 0.9，看输出长度与吞吐 | 可降级 |
+| `demo_softmax.py` | 固定 logits 下变温度（0.3/1.0/1.8），看概率分布与抽样命中；纯标准库 | 否 |
+| `demo_context.py` | 按 token 预算截断历史，先保系统/资料/问题，旧对话从旧往新丢；可降级 | 可降级 |
+| `demo_vram.py` | 权重 + KV + 激活显存账本，多规模 × 精度对照 24GB 上限；纯计算 | 否 |
 | `download_model.py` | 从 ModelScope 拉教学模型到 `E:\models` | 一次性 |
 | `smoke_hf.py` | 最小冒烟：加载模型 + 生成一句话，打印 token 数与吞吐 | 一次性 |
 | `requirements.txt` | transformers 后端依赖清单 | — |
@@ -74,6 +77,9 @@ cd E:\webprojects\InterviewQuestion\local-lab
 .venv\Scripts\python.exe env_check.py        # 再看一遍本机档位
 .venv\Scripts\python.exe demo_tokenizer.py  # 看真实 token 切分
 .venv\Scripts\python.exe demo_generate.py    # 看吞吐、耗时、temperature 对比
+.venv\Scripts\python.exe demo_softmax.py     # 温度怎么改变概率分布和采样
+.venv\Scripts\python.exe demo_context.py      # 上下文超窗怎么截旧历史
+.venv\Scripts\python.exe demo_vram.py        # 显存账本估算（权重+KV+激活）
 ```
 
 ### 4. 换模型（可选）
@@ -86,11 +92,21 @@ cd E:\webprojects\InterviewQuestion\local-lab
 
 | 课程阶段 | 本目录对应实验 |
 |---|---|
-| 阶段1 模型基础：tokenizer / 上下文 / 温度 | `demo_tokenizer.py`、`demo_generate.py` |
+| 阶段1 模型基础：tokenizer / 温度采样 / 上下文 / 显存 / 微调 | `demo_tokenizer.py`、`demo_softmax.py`、`demo_context.py`、`demo_vram.py`、`demo_generate.py` |
 | 阶段2 应用层：结构化输出 / RAG / Agent / 评测 | 用 `HfLocalLLM.generate` 替换课程里的在线模型调用 |
 | 阶段4 部署：吞吐、算卡数 | `demo_generate.py` 打出的 `tok_per_s` 就是单卡吞吐估算的原始数据 |
 
-## 五、网络实测备注（2026-12 本机）
+## 五、微调三选（概念对照，本机不实操训练）
+
+| 方式 | 可训练占比 | 显存门槛 | 什么时候用 |
+|---|---|---|---|
+| 全参 | 100% | 多卡起步，优化器状态≈权重数倍 | 几乎不用：改底座才需要；数据少上全参会训坏 |
+| LoRA | 约 0.1%–1% | 单卡可跑 | 格式/口径不稳、领域风格适配；应用层最常用 |
+| 只训头部 | <0.1% | 最省 | 极窄分类/打分任务 |
+
+**顺序**：先改 prompt、补 RAG、洗数据；格式口径稳不住再 LoRA；微调是最后手段。本机无 CUDA、未装 peft，这块只记对照，不跑训练。
+
+## 六、网络实测备注（2026-12 本机）
 
 | 源 | 连通性 | 用途 / 备注 |
 |---|---|---|
@@ -106,7 +122,7 @@ cd E:\webprojects\InterviewQuestion\local-lab
   当前网络下不优先；本地教学走 transformers + ModelScope 已跑通。
 - 已持久化：`OLLAMA_MODELS=E:\ollama-models`（用户级环境变量），将来若装 Ollama，模型直接落 E 盘。
 
-## 六、备注
+## 七、备注
 
 - 本地后端在 Python 进程内直接加载权重；每次启动首跑含权重加载时间，
   后续同进程重复生成不再重复加载。
