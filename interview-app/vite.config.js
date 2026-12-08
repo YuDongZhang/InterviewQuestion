@@ -107,9 +107,44 @@ const legacySaveHandler = async (req, res, setId) => {
   }
 }
 
+// ai-lab 教程页「看配套代码」只读接口：白名单目录 + 白名单后缀，防路径穿越
+const LAB_CODE_ROOTS = ['local-lab', 'stage0-lab']
+const LAB_CODE_EXT = new Set(['.py', '.md', '.json', '.jsonl', '.txt', '.yml', '.yaml', '.dockerignore', '.ps1'])
+
+const labFileHandler = (req, res) => {
+  const url = new URL(req.url, 'http://localhost')
+  const rel = (url.searchParams.get('p') || '').replace(/\\/g, '/').replace(/^\/+/, '')
+  const root = LAB_CODE_ROOTS.find((r) => rel === r || rel.startsWith(r + '/'))
+  if (!root || rel.includes('..')) {
+    sendJson(res, 400, { ok: false, error: '路径不在白名单' })
+    return
+  }
+  const abs = path.join(__dirname, '..', rel)
+  const ext = path.extname(abs) || (rel.endsWith('.dockerignore') ? '.dockerignore' : '')
+  if (!LAB_CODE_EXT.has(ext)) {
+    sendJson(res, 400, { ok: false, error: '后缀不允许' })
+    return
+  }
+  try {
+    const stat = fs.statSync(abs)
+    if (!stat.isFile() || stat.size > 400 * 1024) {
+      sendJson(res, 400, { ok: false, error: '文件不存在或过大' })
+      return
+    }
+    const text = fs.readFileSync(abs, 'utf8')
+    sendJson(res, 200, { ok: true, path: rel, ext, bytes: stat.size, text })
+  } catch (error) {
+    sendJson(res, 404, { ok: false, error: '读取失败：' + error.message })
+  }
+}
+
 const handleRequest = (req, res) => {
   if (req.url === '/api/save-category' && req.method === 'POST') {
     saveCategoryHandler(req, res)
+    return true
+  }
+  if (req.url.startsWith('/api/lab-file') && req.method === 'GET') {
+    labFileHandler(req, res)
     return true
   }
   const legacySet = LEGACY_ENDPOINTS[req.url]
