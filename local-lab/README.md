@@ -48,6 +48,10 @@ token、embedding、上下文、温度、吞吐这些概念。
 | `demo_softmax.py` | 固定 logits 下变温度（0.3/1.0/1.8），看概率分布与抽样命中；纯标准库 | 否 |
 | `demo_context.py` | 按 token 预算截断历史，先保系统/资料/问题，旧对话从旧往新丢；可降级 | 可降级 |
 | `demo_vram.py` | 权重 + KV + 激活显存账本，多规模 × 精度对照 24GB 上限；纯计算 | 否 |
+| `demo_structured.py` | 结构化输出：Pydantic 校验 + 带错重试(≤2) + 兜底默认值 | 可降级 |
+| `demo_rag.py` | 最小 RAG：切块 / 词袋向量 / 粗筛 top10 / 精排 top3；后端可接模型作答 | 可降级 |
+| `demo_agent.py` | Agent 护栏循环：步数 / 重试上限 / token 预算；救回与上限止损两路径 | 否 |
+| `demo_eval.py` | golden set 通过率 + 失败归类 + 新旧 prompt 对比 | 可降级 |
 | `download_model.py` | 从 ModelScope 拉教学模型到 `E:\models` | 一次性 |
 | `smoke_hf.py` | 最小冒烟：加载模型 + 生成一句话，打印 token 数与吞吐 | 一次性 |
 | `requirements.txt` | transformers 后端依赖清单 | — |
@@ -80,6 +84,10 @@ cd E:\webprojects\InterviewQuestion\local-lab
 .venv\Scripts\python.exe demo_softmax.py     # 温度怎么改变概率分布和采样
 .venv\Scripts\python.exe demo_context.py      # 上下文超窗怎么截旧历史
 .venv\Scripts\python.exe demo_vram.py        # 显存账本估算（权重+KV+激活）
+.venv\Scripts\python.exe demo_structured.py # 结构化输出：校验/重试/兜底
+.venv\Scripts\python.exe demo_rag.py         # RAG 两段式检索最小闭环
+.venv\Scripts\python.exe demo_agent.py      # Agent 护栏四条硬边界
+.venv\Scripts\python.exe demo_eval.py        # golden set 通过率与新旧对比
 ```
 
 ### 4. 换模型（可选）
@@ -93,7 +101,7 @@ cd E:\webprojects\InterviewQuestion\local-lab
 | 课程阶段 | 本目录对应实验 |
 |---|---|
 | 阶段1 模型基础：tokenizer / 温度采样 / 上下文 / 显存 / 微调 | `demo_tokenizer.py`、`demo_softmax.py`、`demo_context.py`、`demo_vram.py`、`demo_generate.py` |
-| 阶段2 应用层：结构化输出 / RAG / Agent / 评测 | 用 `HfLocalLLM.generate` 替换课程里的在线模型调用 |
+| 阶段2 应用层：结构化 / RAG / Agent / 评测 | `demo_structured.py`、`demo_rag.py`、`demo_agent.py`、`demo_eval.py`；用 `HfLocalLLM.generate` 替换课程在线模型调用 |
 | 阶段4 部署：吞吐、算卡数 | `demo_generate.py` 打出的 `tok_per_s` 就是单卡吞吐估算的原始数据 |
 
 ## 五、微调三选（概念对照，本机不实操训练）
