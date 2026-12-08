@@ -125,6 +125,13 @@ cd E:\webprojects\InterviewQuestion\local-lab
 .venv\Scripts\python.exe demo_capacity.py   # 并发曲线与算卡数
 ```
 
+也可以在课程站里直接点“▶ 运行看输出”（`interview-app` 起 `npm run dev` 后访问 `/ai-lab/stage*.html`，打开配套代码弹窗即可）：
+
+- 退化模式：`LAB_BACKEND=ollama`，不加载模型，秒级出结果，适合看链路与打印；
+- 真实后端：`LAB_BACKEND=hf`，加载本地 Qwen2.5-0.5B / bge，十几秒到一分钟；
+- 执行方是 `local-lab\.venv\Scripts\python.exe`，cwd=`local-lab`，超时 180s 终止、stdout/stderr 各 600KB 截断；
+- 接口只放行 `local-lab/*.py`，`stage0-lab/main.py` 是常驻服务不放行（端口会撞）。
+
 ### 4. 换模型（可选）
 
 改 `hf_client.py` 顶部 `DEFAULT_MODEL`，或构造时传 `model=`：

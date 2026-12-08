@@ -98,6 +98,15 @@
     '.lc-no{display:table-cell;width:1%;padding:0 10px 0 14px;text-align:right;color:#475569;user-select:none;border-right:1px solid #1e293b;white-space:nowrap}',
     '.lc-src{display:table-cell;padding:0 16px;color:#e2e8f0;white-space:pre-wrap;word-break:break-word}',
     '.lc-err{padding:24px;color:#fca5a5;font-size:13px}',
+    '.lc-mode{border:1.5px solid #cbd5e1;border-radius:8px;padding:5px 8px;font-size:12px;font-weight:800;color:#334155;background:#fff;outline:none;cursor:pointer}',
+    '.lc-out{margin-top:12px;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff}',
+    '.lc-out-head{display:flex;align-items:center;gap:12px;padding:8px 12px;background:#0f172a;color:#cbd5e1;font-size:12px;font-weight:800}',
+    '.lc-out-head .ok{color:#34d399}.lc-out-head .bad{color:#f87171}.lc-out-head .warn{color:#fbbf24}',
+    '.lc-out pre{margin:0;padding:12px 14px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12.5px;line-height:1.62;white-space:pre-wrap;word-break:break-word;background:#fff;color:#0f172a;max-height:48vh;overflow:auto}',
+    '.lc-out pre.err{background:#fef2f2;color:#b91c1c;border-top:1px dashed #fecaca;max-height:18vh}',
+    '.lc-copy{border:1px solid #475569;background:transparent;color:#e2e8f0;border-radius:6px;padding:3px 10px;font-size:11.5px;font-weight:700;cursor:pointer}',
+    '.lc-copy:hover{background:#1e293b}',
+    '.lc-hint{font-size:11.5px;color:#8a93a8;align-self:center}',
     '.lc-toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:#0f172a;color:#fff;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:700;z-index:10000;opacity:0;transition:.2s;pointer-events:none}',
     '.lc-toast.on{opacity:1;bottom:52px}',
     '@media(max-width:640px){.lc-src{font-size:11.5px}.lc-no{padding:0 6px}}'
@@ -172,6 +181,7 @@
     var mask = document.createElement('div');
     mask.className = 'lc-mask';
     var cmd = runCmd(rel);
+    var runnable = rel.indexOf('local-lab/') === 0 && /\.py$/.test(rel);
     mask.innerHTML =
       '<div class="lc-dialog" role="dialog" aria-label="配套代码">' +
         '<div class="lc-dlg-head"><span class="lc-dlg-path">' + esc(rel) + '</span>' +
@@ -180,7 +190,10 @@
         '<div class="lc-actions">' +
           '<button class="lc-btn" data-act="path">复制路径</button>' +
           '<button class="lc-btn" data-act="vscode">在 VS Code 打开</button>' +
-          (cmd ? '<button class="lc-btn primary" data-act="run">复制运行命令</button>' : '') +
+          (runnable ? '<select class="lc-mode" id="lcMode"><option value="fast">退化模式（快）</option><option value="real">真实后端（慢）</option></select>' : '') +
+          (runnable ? '<button class="lc-btn primary" id="lcRun">▶ 运行看输出</button>' : '') +
+          (cmd ? '<button class="lc-btn" data-act="run">复制命令</button>' : '') +
+          (rel.endsWith('.py') && !runnable ? '<span class="lc-hint">常驻服务脚本，需手动起 uvicorn</span>' : '') +
           '<button class="lc-btn" data-act="all">复制全文</button>' +
         '</div>' +
         '<div class="lc-body" id="lcBody"><div class="lc-err">加载中…</div></div>' +
@@ -213,16 +226,114 @@
       var lines = d.text.replace(/\r\n/g, '\n').split('\n');
       meta.textContent = lines.length + ' 行 · ' + (d.bytes / 1024).toFixed(1) + ' KB';
       body.innerHTML =
+        '<div id="lcCodeWrap">' +
         '<div class="lc-code">' +
         lines.map(function (ln, i) {
           return '<div class="lc-row"><span class="lc-no">' + (i + 1) + '</span>' +
             '<span class="lc-src">' + (esc(ln) || ' ') + '</span></div>';
         }).join('') +
-        '</div>';
+        '</div></div>';
     }).catch(function (err) {
       body.innerHTML = '<div class="lc-err">读取失败：' + esc(err.message) +
         '<br>确认 dev server 在运行（npm run dev），且文件在 local-lab / stage0-lab 目录下。</div>';
     });
+
+    /* ---------- 运行脚本：调 /api/lab-run，输出回填到弹窗 ---------- */
+    var runBtn = mask.querySelector('#lcRun');
+    var modeSel = mask.querySelector('#lcMode');
+    var running = false;
+
+    function renderOut(data) {
+      var box = mask.querySelector('#lcOut');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'lc-out';
+        box.id = 'lcOut';
+        body.appendChild(box);
+      }
+      var badge;
+      if (data.timedOut) badge = '<span class="warn">⏱ 超过 180s 被终止</span>';
+      else if (data.ok) badge = '<span class="ok">✓ 退出码 0</span>';
+      else badge = '<span class="bad">✗ 退出码 ' + esc(String(data.code)) + '</span>';
+      var secs = (data.ms / 1000).toFixed(1);
+      box.innerHTML =
+        '<div class="lc-out-head">' + badge +
+          '<span>耗时 ' + secs + ' s</span>' +
+          '<span>模式 ' + (data.mode === 'real' ? '真实后端' : '退化模式') + '</span>' +
+          (data.truncated ? '<span class="warn">输出已截断</span>' : '') +
+          '<span style="flex:1"></span>' +
+          '<button class="lc-copy" id="lcBack">← 看代码</button>' +
+          '<button class="lc-copy" id="lcCopyOut">复制输出</button>' +
+        '</div>' +
+        (data.stdout
+          ? '<pre>' + esc(data.stdout) + '</pre>'
+          : '<pre style="color:#8a93a8">（stdout 无输出）</pre>') +
+        (data.stderr ? '<pre class="err">' + esc(data.stderr) + '</pre>' : '');
+      var cp = box.querySelector('#lcCopyOut');
+      if (cp) cp.addEventListener('click', function () { copy([data.stdout, data.stderr].filter(Boolean).join('\n'), '已复制输出'); });
+      var back = box.querySelector('#lcBack');
+      var wrap = mask.querySelector('#lcCodeWrap');
+      if (wrap) wrap.style.display = 'none';
+      box.style.margin = '12px';
+      body.scrollTop = 0;
+      if (back) back.addEventListener('click', function () {
+        box.style.display = 'none';
+        if (wrap) wrap.style.display = '';
+        body.scrollTop = 0;
+      });
+    }
+
+    if (runBtn) {
+      runBtn.addEventListener('click', function () {
+        if (running) return;
+        running = true;
+        runBtn.disabled = true;
+        var old = runBtn.textContent;
+        runBtn.textContent = '运行中…';
+        var mode = modeSel ? modeSel.value : 'fast';
+        var pending = mask.querySelector('#lcOut');
+        if (pending) pending.remove();
+        var wrap0 = mask.querySelector('#lcCodeWrap');
+        if (wrap0) wrap0.style.display = 'none';
+        var box0 = document.createElement('div');
+        box0.className = 'lc-out';
+        box0.id = 'lcOut';
+        box0.style.margin = '12px';
+        box0.innerHTML = '<div class="lc-out-head"><span class="warn">⏳ 运行中…</span>' +
+          '<span>模式 ' + (mode === 'real' ? '真实后端（首次加载模型，约 20–60s）' : '退化模式') + '</span></div>' +
+          '<pre style="color:#64748b">脚本已启动，等待 stdout…（上限 180s，超时会被终止）</pre>';
+        body.appendChild(box0);
+        body.scrollTop = 0;
+        fetch('/api/lab-run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p: rel, mode: mode }),
+          signal: AbortSignal.timeout(200000),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d.ok && d.error && !d.stdout && !d.stderr) {
+              renderOut({ ok: false, code: -1, ms: 0, mode: mode, stdout: '', stderr: d.error });
+            } else {
+              renderOut(d);
+            }
+          })
+          .catch(function (err) {
+            renderOut({ ok: false, code: -1, ms: 0, mode: mode, stdout: '', stderr: '请求失败：' + err.message });
+          })
+          .finally(function () {
+            running = false;
+            runBtn.disabled = false;
+            runBtn.textContent = old;
+          });
+      });
+    }
+
+    // ?code=xxx&run=1 打开即自动跑一遍，方便把“跑给你看”的链接直接发人
+    try {
+      var q = new URLSearchParams(window.location.search);
+      if (runBtn && q.get('run') === '1' && q.get('code') === rel) setTimeout(function () { runBtn.click(); }, 300);
+    } catch (e) {}
   }
 
   function buildBlock(items) {

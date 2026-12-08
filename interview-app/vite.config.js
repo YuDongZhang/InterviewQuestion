@@ -8,6 +8,7 @@ import { createRequire } from 'module'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
 const { splitAll, readConfig, SRC_DIR } = require('./scripts/split-data.cjs')
+const { spawn } = require('child_process')
 
 // 必须先把 Buffer 收齐再一次性转字符串。
 // 以前是每收到一个 chunk 就 chunk.toString() 再拼起来，汉字一旦跨在 chunk 边界上，
@@ -138,6 +139,78 @@ const labFileHandler = (req, res) => {
   }
 }
 
+const LAB_RUN_MAX_MS = 180000
+const LAB_RUN_MAX_BYTES = 600 * 1024
+const LAB_RUN_LOCK = { busy: false }
+
+const labRunHandler = async (req, res) => {
+  let payload
+  try {
+    payload = JSON.parse(await readBody(req))
+  } catch {
+    sendJson(res, 400, { ok: false, error: '请求体不是 JSON' })
+    return
+  }
+  const rel = String(payload.p || '').replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!rel.startsWith('local-lab/') || rel.includes('..') || !rel.endsWith('.py')) {
+    sendJson(res, 400, { ok: false, error: '只允许运行 local-lab 下的 .py 教学脚本' })
+    return
+  }
+  const abs = path.join(__dirname, '..', rel)
+  if (!fs.existsSync(abs)) {
+    sendJson(res, 404, { ok: false, error: '脚本不存在：' + rel })
+    return
+  }
+  if (LAB_RUN_LOCK.busy) {
+    sendJson(res, 429, { ok: false, error: '上一个脚本还在跑，等它结束再来' })
+    return
+  }
+  const py = path.join(__dirname, '..', 'local-lab', '.venv', 'Scripts', 'python.exe')
+  if (!fs.existsSync(py)) {
+    sendJson(res, 500, { ok: false, error: '找不到 local-lab 的 venv python：' + py })
+    return
+  }
+
+  const mode = payload.mode === 'real' ? 'real' : 'fast'
+  const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', LAB_BACKEND: mode === 'real' ? 'hf' : 'ollama' }
+  LAB_RUN_LOCK.busy = true
+  const t0 = Date.now()
+  const child = spawn(py, [abs], { cwd: path.join(__dirname, '..', 'local-lab'), env, windowsHide: true })
+
+  let out = ''
+  let err = ''
+  let truncated = false
+  let timedOut = false
+  const append = (s, chunk) => {
+    if (s.length >= LAB_RUN_MAX_BYTES) {
+      truncated = true
+      return s
+    }
+    const next = s + chunk
+    if (next.length > LAB_RUN_MAX_BYTES) {
+      truncated = true
+      return next.slice(0, LAB_RUN_MAX_BYTES)
+    }
+    return next
+  }
+
+  child.stdout.on('data', (d) => { out = append(out, d.toString('utf8')) })
+  child.stderr.on('data', (d) => { err = append(err, d.toString('utf8')) })
+  const timer = setTimeout(() => { timedOut = true; child.kill() }, LAB_RUN_MAX_MS)
+  child.on('close', (code, signal) => {
+    clearTimeout(timer)
+    LAB_RUN_LOCK.busy = false
+    sendJson(res, 200, {
+      ok: code === 0, code, signal, ms: Date.now() - t0, truncated, timedOut, mode, path: rel, stdout: out, stderr: err,
+    })
+  })
+  child.on('error', (e) => {
+    clearTimeout(timer)
+    LAB_RUN_LOCK.busy = false
+    sendJson(res, 500, { ok: false, error: e.message })
+  })
+}
+
 const handleRequest = (req, res) => {
   if (req.url === '/api/save-category' && req.method === 'POST') {
     saveCategoryHandler(req, res)
@@ -145,6 +218,10 @@ const handleRequest = (req, res) => {
   }
   if (req.url.startsWith('/api/lab-file') && req.method === 'GET') {
     labFileHandler(req, res)
+    return true
+  }
+  if (req.url === '/api/lab-run' && req.method === 'POST') {
+    labRunHandler(req, res)
     return true
   }
   const legacySet = LEGACY_ENDPOINTS[req.url]
