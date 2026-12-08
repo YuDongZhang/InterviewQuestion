@@ -31,14 +31,14 @@
 | ④ 显存账本 | `demo_vram.py` | 权重 + KV + 激活，多规模 × 精度对照 24GB |
 | ⑤ 微调三选 | 见 `README.md` 对照表 | 全参 / LoRA / 只训头，概念对照不实操 |
 | 结构化输出 | `demo_structured.py` | Pydantic 校验 + 带错重试(≤2) + 兜底默认值 |
-| RAG 检索 | `demo_rag.py` | 切块 / 词袋向量 / 粗筛 top10 / 精排 top3 |
+| RAG 检索 | `demo_rag.py` | 13 段语料 / bge 真实向量优先、词袋回退 / 粗筛 top10 / 精排 top3，带段编号引用 |
 | Agent 护栏 | `demo_agent.py` | 决策→执行→回填循环，步数/重试/预算四边界 |
 | 评测对比 | `demo_eval.py` | golden set 通过率 + 失败归类 + 新旧 prompt 对比 |
 | 数学 | `demo_math.py` | 余弦相似度 / 梯度下降 / 过拟合早停 |
 | 端侧量化 | `demo_quant.py` | 体积对照 + 位宽建议；端云取舍、算子兼容要点 |
 | 部署容量 | `demo_capacity.py` | 并发吞吐/P95 曲线 + 算卡数 |
 
-基础设施：`backend.py`（后端工厂）、`hf_client.py`（本地 transformers）、`llm_client.py`（备用 Ollama）、`env_check.py`（环境探测）、`download_model.py`（拉模型）、`smoke_hf.py`（冒烟）。
+基础设施：`backend.py`（后端工厂）、`hf_client.py`（本地 transformers）、`llm_client.py`（备用 Ollama）、`embed_client.py`（中文 bge 向量）、`env_check.py`（环境探测）、`download_model.py`（拉生成模型）、`download_embedding.py`（拉 bge）、`check_retrieval.py`（检索命中率核对）、`smoke_hf.py`（冒烟）。评测题集：`local-lab/data/golden_set.jsonl`（20 条）。
 
 ## 快速开始
 

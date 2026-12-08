@@ -1,0 +1,20 @@
+{"q": "RAG 三个步骤是什么？", "answer": ["切块", "embedding", "检索"], "kind": "检索", "source": "c1"}
+{"q": "温度 T 大于 1 会怎样？", "answer": ["随机", "多样", "压平"], "kind": "概念", "source": "c2"}
+{"q": "KV cache 跟什么有关？", "answer": ["序列", "batch"], "kind": "概念", "source": "c3"}
+{"q": "切块长度建议是多少？", "answer": ["256", "512"], "kind": "抽取", "source": "c4"}
+{"q": "rerank 精排一般留几段？", "answer": ["3"], "kind": "抽取", "source": "c5"}
+{"q": "混合检索补的是什么？", "answer": ["关键词", "编号"], "kind": "检索", "source": "c6"}
+{"q": "上下文超窗时历史怎么处理？", "answer": ["最旧", "截断"], "kind": "概念", "source": "c7"}
+{"q": "显存装哪几块？", "answer": ["权重", "KV", "激活"], "kind": "概念", "source": "c8"}
+{"q": "1 到 3B 端侧一般用什么量化？", "answer": ["int4"], "kind": "抽取", "source": "c9"}
+{"q": "学习率太大会怎样？", "answer": ["横跳", "震荡", "发散"], "kind": "概念", "source": "c10"}
+{"q": "验证 loss 回升时该怎么办？", "answer": ["早停", "停"], "kind": "概念", "source": "c11"}
+{"q": "结构化输出校验失败怎么办？", "answer": ["重试", "校验", "兜底"], "kind": "概念", "source": "c12"}
+{"q": "Agent 同一工具连续失败几次就不再重试？", "answer": ["重试上限"], "kind": "概念", "source": "c13"}
+{"q": "0.5 到 1B 模型一般用什么量化？", "answer": ["int8"], "kind": "抽取", "source": "c9"}
+{"q": "GGUF 格式适合什么部署目标？", "answer": ["CPU", "端侧"], "kind": "概念", "source": "c9"}
+{"q": "AWQ 格式适合什么部署目标？", "answer": ["GPU", "服务"], "kind": "概念", "source": "c9"}
+{"q": "上下文里首尾和中间，哪个记得更牢？", "answer": ["首尾"], "kind": "概念", "source": "c7"}
+{"q": "fp16 每个参数占几字节？", "answer": ["2"], "kind": "抽取", "source": "c8"}
+{"q": "梯度下降更新往哪个方向走？", "answer": ["反方向"], "kind": "概念", "source": "c10"}
+{"q": "训练集和验证集应该怎么放？", "answer": ["分开"], "kind": "概念", "source": "c11"}

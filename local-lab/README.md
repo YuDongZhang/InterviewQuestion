@@ -27,6 +27,16 @@ token、embedding、上下文、温度、吞吐这些概念。
 > 0.5B 回答质量有限（会把 RAG 误认成别的技术），教学重点是流程与指标，
 > 不是回答对错。
 
+### 中文 embedding 模型（RAG 检索用）
+
+| 模型 | 维度 | 体积 | 落盘路径 | 说明 |
+|---|---|---|---|---|
+| bge-small-zh-v1.5 | 512 | 约 92MB | `E:\models\bge-small-zh` | BERT 类，CPU 可跑；mean pooling + L2 归一化，归一化后点积即 cos |
+
+**检索实测**（20 条 golden set，bge 真实向量）：top1 命中 19/20，top3 命中 20/20。
+唯一 top1 偏差的是 Agent 护栏题：与结构化输出题都含"重试/失败"语义，目标段已进 top3。
+模型目录缺失时 `demo_rag.py` 自动回退词袋向量演示流程。
+
 ### token ≠ 字符 ≠ 字节（真实分词）
 
 | 原文 | 字符 | UTF-8 字节 | token |
@@ -43,13 +53,17 @@ token、embedding、上下文、温度、吞吐这些概念。
 | `backend.py` | 后端工厂：`LAB_BACKEND=hf`(默认) / `ollama` | — |
 | `hf_client.py` | 本地 transformers 后端封装，`generate / tokenize / ping` | 被上层调用 |
 | `llm_client.py` | 备用：Ollama HTTP API 封装，接口同上 | 被上层调用 |
+| `embed_client.py` | 中文 embedding 客户端：bge-small-zh 编码 + mean pooling + L2 归一化；模型缺失供上层回退 | 被上层调用 |
+| `download_embedding.py` | 从 ModelScope 拉 bge-small-zh-v1.5 到 `E:\models\bge-small-zh` | 一次性 |
+| `data/golden_set.jsonl` | 20 条评测题集：q / answer(关键词) / kind / source(对应语料段 c1–c13) | 数据文件 |
 | `demo_tokenizer.py` | 演示 token ≠ 字符 ≠ 字节；有后端用真实分词，无后端退化讲概念 | 可降级 |
 | `demo_generate.py` | 同提示词对比 temperature 0.2 / 0.9，看输出长度与吞吐 | 可降级 |
 | `demo_softmax.py` | 固定 logits 下变温度（0.3/1.0/1.8），看概率分布与抽样命中；纯标准库 | 否 |
 | `demo_context.py` | 按 token 预算截断历史，先保系统/资料/问题，旧对话从旧往新丢；可降级 | 可降级 |
 | `demo_vram.py` | 权重 + KV + 激活显存账本，多规模 × 精度对照 24GB 上限；纯计算 | 否 |
 | `demo_structured.py` | 结构化输出：Pydantic 校验 + 带错重试(≤2) + 兜底默认值 | 可降级 |
-| `demo_rag.py` | 最小 RAG：切块 / 词袋向量 / 粗筛 top10 / 精排 top3；后端可接模型作答 | 可降级 |
+| `demo_rag.py` | 最小 RAG：13 段语料 / 真实 bge 向量优先、词袋回退 / 粗筛 top10 / 精排 top3，回答带段编号引用；后端可接模型作答 | 可降级 |
+| `check_retrieval.py` | 逐题核对 top1 / top3 是否命中 jsonl 标注的 source 段，打印检索命中率 | 否（仅检索） |
 | `demo_agent.py` | Agent 护栏循环：步数 / 重试上限 / token 预算；救回与上限止损两路径 | 否 |
 | `demo_eval.py` | golden set 通过率 + 失败归类 + 新旧 prompt 对比 | 可降级 |
 | `demo_math.py` | 余弦相似度 / 梯度下降学习率轨迹 / 过拟合早停；纯标准库计算 | 否 |
@@ -77,6 +91,14 @@ E:\webprojects\InterviewQuestion\local-lab\.venv\Scripts\python.exe E:\webprojec
 
 模型落 `E:\models\qwen2.5-0.5b`。
 
+### 2.5 下载中文 embedding 模型（约 92MB，RAG 检索用）
+
+```powershell
+.venv\Scripts\python.exe download_embedding.py
+```
+
+落 `E:\models\bge-small-zh`；不下载也能跑，`demo_rag.py` 会回退词袋向量。
+
 ### 3. 跑演示
 
 ```powershell
@@ -89,6 +111,7 @@ cd E:\webprojects\InterviewQuestion\local-lab
 .venv\Scripts\python.exe demo_vram.py        # 显存账本估算（权重+KV+激活）
 .venv\Scripts\python.exe demo_structured.py # 结构化输出：校验/重试/兜底
 .venv\Scripts\python.exe demo_rag.py         # RAG 两段式检索最小闭环
+.venv\Scripts\python.exe check_retrieval.py # 核对 20 题检索命中率
 .venv\Scripts\python.exe demo_agent.py      # Agent 护栏四条硬边界
 .venv\Scripts\python.exe demo_eval.py        # golden set 通过率与新旧对比
 .venv\Scripts\python.exe demo_math.py        # 余弦相似度 / 梯度下降 / 过拟合早停
