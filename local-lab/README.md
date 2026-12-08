@@ -53,6 +53,8 @@ token、embedding、上下文、温度、吞吐这些概念。
 | `demo_agent.py` | Agent 护栏循环：步数 / 重试上限 / token 预算；救回与上限止损两路径 | 否 |
 | `demo_eval.py` | golden set 通过率 + 失败归类 + 新旧 prompt 对比 | 可降级 |
 | `demo_math.py` | 余弦相似度 / 梯度下降学习率轨迹 / 过拟合早停；纯标准库计算 | 否 |
+| `demo_quant.py` | 量化体积对照 + 位宽规格建议；端云取舍、算子兼容要点；纯计算 | 否 |
+| `demo_capacity.py` | 并发吞吐/P95 曲线 + 算卡数；纯计算，不起服务 | 否 |
 | `download_model.py` | 从 ModelScope 拉教学模型到 `E:\models` | 一次性 |
 | `smoke_hf.py` | 最小冒烟：加载模型 + 生成一句话，打印 token 数与吞吐 | 一次性 |
 | `requirements.txt` | transformers 后端依赖清单 | — |
@@ -90,6 +92,8 @@ cd E:\webprojects\InterviewQuestion\local-lab
 .venv\Scripts\python.exe demo_agent.py      # Agent 护栏四条硬边界
 .venv\Scripts\python.exe demo_eval.py        # golden set 通过率与新旧对比
 .venv\Scripts\python.exe demo_math.py        # 余弦相似度 / 梯度下降 / 过拟合早停
+.venv\Scripts\python.exe demo_quant.py      # 量化体积对照与位宽建议
+.venv\Scripts\python.exe demo_capacity.py   # 并发曲线与算卡数
 ```
 
 ### 4. 换模型（可选）
@@ -105,6 +109,8 @@ cd E:\webprojects\InterviewQuestion\local-lab
 | 阶段1 模型基础：tokenizer / 温度采样 / 上下文 / 显存 / 微调 | `demo_tokenizer.py`、`demo_softmax.py`、`demo_context.py`、`demo_vram.py`、`demo_generate.py` |
 | 阶段2 应用层：结构化 / RAG / Agent / 评测 | `demo_structured.py`、`demo_rag.py`、`demo_agent.py`、`demo_eval.py`；用 `HfLocalLLM.generate` 替换课程在线模型调用 |
 | 数学最小集：点积余弦 / 梯度下降 / 过拟合 | `demo_math.py`（纯计算，配阶段1 温度、阶段2 embedding 选型） |
+| 阶段3 端侧（选做）：量化 / 端云 / 算子 | `demo_quant.py`；ONNX/LiteRT 导出与真机测速受本机环境限制，只记规格与要点 |
+| 阶段4 部署（选做）：批处理 / 并发 / 算卡数 | `demo_capacity.py`；vLLM 压测、AWQ 实操需 GPU，本机只做容量估算 |
 | 阶段4 部署：吞吐、算卡数 | `demo_generate.py` 打出的 `tok_per_s` 就是单卡吞吐估算的原始数据 |
 
 ## 五、微调三选（概念对照，本机不实操训练）
