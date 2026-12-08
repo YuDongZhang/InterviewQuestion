@@ -161,12 +161,31 @@ cd E:\webprojects\InterviewQuestion\local-lab
 | registry.ollama.ai | 通 | 备用 Ollama 拉模型 |
 | hf-mirror.com | 通但大文件限流/卡死 | 只适合取小配置文件，权重别从这拉 |
 | pypi.org | 直连文件域不通 | 走阿里镜像 |
-| github.com | **不通（被墙）** | Ollama 安装包、llama.cpp 二进制都在这 |
+| github.com | 首页 200，但 release 大文件 0.02MB/s 卡死 | Ollama 安装包、llama.cpp 二进制都在这 |
 | huggingface.co | 不通 | 别直连 HF |
 
-- Ollama 安装包托管 GitHub releases：直连被墙，走 Clash 代理大文件仅 0.12–0.4MB/s 且易断，
+- Ollama 安装包托管 GitHub releases：直连 release 大文件 0.02MB/s 卡死；公共代理实测也不可用（见下表），
   当前网络下不优先；本地教学走 transformers + ModelScope 已跑通。
 - 已持久化：`OLLAMA_MODELS=E:\ollama-models`（用户级环境变量），将来若装 Ollama，模型直接落 E 盘。
+
+### GitHub 代理 / 镜像渠道实测（2026-12-08，同一 1.66GB release 资产）
+
+| 渠道 | 本机实测 | 说明 |
+|---|---|---|
+| GitHub 直连 release | 0.02 MB/s | 基本卡死 |
+| gh-proxy.com 前缀代理 | 0.06 MB/s | 极慢 |
+| ghfast.top 前缀代理 | 403 Forbidden | 拒绝下载 |
+| ghproxy.net / gh.llkk.cc | 连接超时 | 不可用 |
+| hub.gitmirror.com | 域名不存在 | 不可用 |
+| api.gitproxy.dev 前缀代理 | 0.23 MB/s | 目前最快，但仍要约 2 小时且易断 |
+
+- **腾讯云 / 阿里云官方镜像站不反代 GitHub release 二进制**：只同步系统包、pip/npm/Maven、容器镜像；
+  没有大厂官方的 GitHub 下载代理。`ollama.aliyuncs.com` 本机已解析失败。
+- Gitee / kkgithub / gitclone 等国产站只镜像源码仓库，不带 release 二进制附件，对安装包无效。
+- winget 仓库有 Ollama 0.40.21（含 Portable），但安装地址仍指向 GitHub release，无国内 CDN 缓存；
+  Portable 包 SHA256：`fa72024c5efea1161a595d09838e045f2a100feb8ab0c01f4d5b3c9d92c64130`，下完可校验。
+- 决断：当前不装 Ollama，备用后端接口已在 `llm_client.py` 留好；将来网络通畅再装。
+  若必须装，用 api.gitproxy.dev 前缀挂断点续传拉 Portable zip，切勿用来历不明的网盘 / 聚合站安装包。
 
 ## 七、备注
 
