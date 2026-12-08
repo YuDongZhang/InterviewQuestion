@@ -120,6 +120,18 @@ const handleRequest = (req, res) => {
   return false
 }
 
+// dev 下把 /ai-lab/ 目录请求直接落到静态教程总览页，避免被 SPA 回退成 React 题库壳
+const aiLabFallback = (req, res) => {
+  const pathname = req.url.replace(/\?.*/, '')
+  if (pathname === '/ai-lab/' || pathname === '/ai-lab') {
+    const html = fs.readFileSync(path.join(__dirname, 'public', 'ai-lab', 'index.html'), 'utf8')
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.end(html)
+    return true
+  }
+  return false
+}
+
 // 启动时把 src/data 同步成 public/data，并在流水线改动 src/data 时自动重拆
 const dataSyncPlugin = () => {
   let timer = null
@@ -162,12 +174,14 @@ const apiPlugin = () => ({
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       if (handleRequest(req, res)) return
+      if (aiLabFallback(req, res)) return
       next()
     })
   },
   configurePreviewServer(server) {
     server.middlewares.use((req, res, next) => {
       if (handleRequest(req, res)) return
+      if (aiLabFallback(req, res)) return
       next()
     })
   },
