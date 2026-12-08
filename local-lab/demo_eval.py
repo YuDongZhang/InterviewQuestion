@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backend import get_llm
+import demo_rag
 
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "golden_set.jsonl")
 
@@ -61,10 +62,22 @@ def judge(ans: str, keywords: list) -> bool:
     return any(k in ans for k in keywords)
 
 
+def classify(case: dict) -> str:
+    """失败归类：目标段没进 top3 → 召回错；进了 top3 仍答错 → 生成错。
+    源数据错（文档过期/矛盾）需人工复核，脚本不自动判定。"""
+    source = case.get("source")
+    if not source:
+        return "未知"
+    _, top3, _ = demo_rag.retrieve(case["q"])
+    ids = [demo_rag.DOCS[i]["id"] for i in top3]
+    return "召回错" if source not in ids else "生成错"
+
+
 def run(llm, prompt_tpl: str, ready: bool, cases: list):
     passed = 0
     fails = []
     by_kind: dict = {}
+    by_class: dict = {}
     for c in cases:
         prompt = prompt_tpl.format(q=c["q"])
         if ready:
@@ -79,7 +92,9 @@ def run(llm, prompt_tpl: str, ready: bool, cases: list):
             by_kind[c["kind"]][0] += 1
         else:
             fails.append(c["kind"])
-    return passed / len(cases), fails, by_kind
+            cls = classify(c)
+            by_class[cls] = by_class.get(cls, 0) + 1
+    return passed / len(cases), fails, by_kind, by_class
 
 
 def main():
@@ -94,10 +109,12 @@ def main():
     print(f"golden set：{len(cases)} 条（{'真实后端' if ready else '退化 mock'}）\n")
 
     for label, tpl in [("旧 prompt", OLD_PROMPT), ("新 prompt", NEW_PROMPT)]:
-        rate, fails, by_kind = run(llm, tpl, ready, cases)
+        rate, fails, by_kind, by_class = run(llm, tpl, ready, cases)
         kind_str = "  ".join(f"{k} {v[0]}/{v[1]}" for k, v in by_kind.items())
+        class_str = "  ".join(f"{k} {v}" for k, v in by_class.items()) or "无"
         print(f"[{label}] 通过率 {rate * 100:.0f}%  失败题型：{fails or '无'}")
         print(f"         分组：{kind_str}")
+        print(f"         失败归类：{class_str}")
 
     print("\n失败先归类：召回错（没找到证据）/ 生成错（证据在但编错）/ 源数据错（文档过期矛盾）。")
     print("版本对比：通过率差值要能解释是哪类题变了；质量 + 延迟两条线一起看。")
