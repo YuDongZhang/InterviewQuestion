@@ -88,7 +88,7 @@
     '.lc-meta{font-size:11.5px;color:#8a93a8;font-variant-numeric:tabular-nums}',
     '.lc-x{border:0;background:#ef4444;color:#fff;border-radius:8px;width:28px;height:28px;font-size:14px;font-weight:800;cursor:pointer}',
     '.lc-actions{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #e2e8f2}',
-    '.lc-btn{border:1.5px solid #99e0d3;background:#fff;color:#0f766e;border-radius:8px;padding:5px 12px;font-size:12.5px;font-weight:800;cursor:pointer}',
+    '.lc-btn{border:1.5px solid #99e0d3;background:#fff;color:#0f766e;border-radius:8px;padding:6px 14px;font-size:12.5px;font-weight:800;line-height:1.5;text-decoration:none;outline:none;cursor:pointer}',
     '.lc-btn:hover{background:#ecfdf5}',
     '.lc-btn.primary{background:#0d9488;border-color:#0d9488;color:#fff}',
     '.lc-btn.primary:hover{background:#0f766e}',
@@ -269,6 +269,10 @@
       docBody.appendChild(jump);
       docBody.appendChild(buildBlock(items));
     });
+
+    // 深链接：/ai-lab/stage2.html?code=local-lab/demo_rag.py 直接弹开该文件
+    var want = new URLSearchParams(location.search).get('code');
+    if (want) openDialog(want, '');
   }
 
   if (document.readyState === 'loading') {
