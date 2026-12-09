@@ -331,7 +331,113 @@
     };
   }
 
-  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop };
+  /* 第 5 章：端云协同 —— 设备里的小模型接住大部分请求，复杂请求上云，断网时全部留在端侧 */
+  function edge(THREE, pal) {
+    var b = base(THREE, [0, 0.35, 10.2], 30);
+    var group = new THREE.Group();
+    b.scene.add(group);
+
+    // 设备（车机 / 手机）：一个线框盒子，里面是端侧小模型
+    var DEV = new THREE.Vector3(-2.45, -0.6, 0);
+    var devFrame = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(3.3, 2.3, 1.7)),
+      new THREE.LineBasicMaterial({ color: pal.muted })
+    );
+    devFrame.position.copy(DEV);
+    group.add(devFrame);
+
+    var local = new THREE.Group();
+    local.position.copy(DEV);
+    for (var i = 0; i < 4; i++) {
+      var lm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.56, 0.56),
+        solid(THREE, { color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.22 })
+      );
+      lm.position.set((i % 2 - 0.5) * 0.8, (Math.floor(i / 2) - 0.5) * 0.8, 0);
+      lm.rotation.set(0.4, 0.6, 0.1);
+      local.add(lm);
+    }
+    group.add(local);
+
+    // 云端大模型：右上一团球
+    var CLOUD = new THREE.Vector3(2.95, 1.2, 0);
+    var cloud = new THREE.Group();
+    cloud.position.copy(CLOUD);
+    var blobs = [[0, 0, 0, 0.62], [0.64, 0.12, 0.1, 0.46], [-0.6, 0.08, -0.1, 0.44], [0.14, 0.5, 0, 0.4], [0.26, -0.42, 0.1, 0.38]];
+    var cloudMats = [];
+    blobs.forEach(function (bl) {
+      var mat = solid(THREE, { color: 0xffffff, emissive: pal.accent, emissiveIntensity: 0 });
+      var sp = new THREE.Mesh(new THREE.SphereGeometry(bl[3], 24, 16), mat);
+      sp.position.set(bl[0], bl[1], bl[2]);
+      cloud.add(sp);
+      cloudMats.push(mat);
+    });
+    group.add(cloud);
+
+    // 端云链路
+    var linkMat = new THREE.LineBasicMaterial({ color: pal.faint });
+    group.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        DEV.clone().add(new THREE.Vector3(1.65, 1.15, 0)),
+        CLOUD.clone().add(new THREE.Vector3(-0.72, -0.2, 0))
+      ]),
+      linkMat
+    ));
+
+    // 请求光点：一部分在端侧闭环，一部分上云
+    var IN = new THREE.Vector3(-4.75, 0.35, 0);
+    var N = 10, dots = [];
+    for (var k = 0; k < N; k++) {
+      var d = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color: pal.accent }));
+      group.add(d);
+      dots.push({ mesh: d, phase: k / N, idx: k });
+    }
+
+    function along(p0, p1, t) { return new THREE.Vector3().lerpVectors(p0, p1, t); }
+
+    var DUR = 12;
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 10.2, fitH: 5.45,
+      step: function (t) {
+        var u = (t % DUR) / DUR;
+        var mode = u < 0.5 ? 0 : u < 0.78 ? 1 : 2;   // 0 端侧为主 · 1 上云高亮 · 2 断网兜底
+        var offline = mode === 2;
+
+        local.rotation.y = t * 0.6;
+        cloudMats.forEach(function (m) {
+          m.color.setHex(offline ? pal.border : 0xffffff);
+          m.emissiveIntensity = offline ? 0 : (mode === 1 ? 0.5 : 0.16);
+        });
+        linkMat.color.setHex(offline ? pal.border : pal.faint);
+
+        dots.forEach(function (d) {
+          var p = (t * 0.26 + d.phase) % 1;
+          var goCloud = !offline && (mode === 1 ? d.idx % 2 === 0 : d.idx % 4 === 0);
+          var pos;
+          if (goCloud) {
+            if (p < 0.25) pos = along(IN, DEV, ease(p / 0.25));
+            else if (p < 0.55) pos = along(DEV, CLOUD, ease((p - 0.25) / 0.3));
+            else if (p < 0.8) pos = along(CLOUD, DEV, ease((p - 0.55) / 0.25));
+            else pos = along(DEV, IN, ease((p - 0.8) / 0.2));
+          } else if (p < 0.3) {
+            pos = along(IN, DEV, ease(p / 0.3));
+          } else if (p < 0.75) {
+            var q = (p - 0.3) / 0.45;
+            pos = new THREE.Vector3(DEV.x + Math.cos(q * Math.PI * 2) * 1.0, DEV.y + Math.sin(q * Math.PI * 2) * 0.6, 0.55);
+          } else {
+            pos = along(DEV, IN, ease((p - 0.75) / 0.25));
+          }
+          d.mesh.position.copy(pos);
+          d.mesh.material.color.setHex(goCloud ? pal.warn : pal.accent);
+        });
+
+        group.rotation.y = Math.sin(t * 0.2) * 0.16;
+        return mode;
+      }
+    };
+  }
+
+  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop, edge: edge };
   if (!SCENES[kind]) return;
 
   function setLegend(i) {
