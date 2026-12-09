@@ -543,6 +543,7 @@ function chapterPage(ch) {
     '<div class="list-kicker">第 ' + esc(ch.no) + ' 章</div>' +
     '<h1>' + esc(ch.title) + '</h1>' +
     (ch.intro ? '<p class="list-intro">' + esc(ch.intro) + '</p>' : '') +
+    (ch.why ? '<p class="list-why">' + esc(ch.why) + '</p>' : '') +
     '</div><div class="list-meta">共 ' + ch.lessons.length + ' 课</div></div>' +
     '<div class="list-content">' + ch.lessons.map(lessonHtml).join('') + '</div>' +
     '</main>';
