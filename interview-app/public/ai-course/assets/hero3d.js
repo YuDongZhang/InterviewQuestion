@@ -1,0 +1,441 @@
+/* AI 应用工程 · 章节首屏 3D 场景（three.js）
+   每章一个场景，只表达这一章的主线，不做装饰；文字一律交给下面的 HTML 图例，3D 里不放字。
+   懒加载：画布进入视口才加载 three；不可见、标签页隐藏、用户暂停时全部停帧。
+   不支持 WebGL 时整块退化成静态渐变，正文不受影响。 */
+(function () {
+  'use strict';
+
+  var hero = document.querySelector('[data-hero]');
+  if (!hero) return;
+
+  var canvas = hero.querySelector('canvas');
+  var steps = hero.querySelectorAll('.hero-step');
+  var toggle = hero.querySelector('.hero-toggle');
+  var kind = hero.getAttribute('data-hero');
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function hex(str) {
+    str = String(str || '').trim();
+    var m = str.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      var p = m[1].split(',').map(function (v) { return parseFloat(v); });
+      return ((p[0] | 0) << 16) | ((p[1] | 0) << 8) | (p[2] | 0);
+    }
+    var s = str.replace('#', '');
+    if (s.length === 3) s = s.split('').map(function (c) { return c + c; }).join('');
+    var n = parseInt(s, 16);
+    return isNaN(n) ? 0x0ea5e9 : n;
+  }
+
+  function palette() {
+    var cs = getComputedStyle(document.documentElement);
+    function pick(name, fallback) {
+      var v = cs.getPropertyValue(name);
+      return hex(v && v.trim() ? v : fallback);
+    }
+    return {
+      accent: pick('--accent-color', '#0ea5e9'),
+      faint: pick('--text-faint', '#94a3b8'),
+      muted: pick('--text-secondary', '#64748b'),
+      border: pick('--border-color', '#e2e8f0'),
+      success: pick('--success-color', '#22c55e'),
+      warn: pick('--warn-color', '#f59e0b'),
+      danger: pick('--danger-color', '#ef4444')
+    };
+  }
+
+  function ease(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+
+  function angDiff(a, b) {
+    var d = (a - b) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function base(THREE, cam, fov) {
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(fov || 30, 2, 0.1, 100);
+    camera.position.set(cam[0], cam[1], cam[2]);
+    camera.lookAt(0, 0, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xe0f2fe, 1.2));
+    var sun = new THREE.DirectionalLight(0xffffff, 1.1);
+    sun.position.set(4, 6, 8);
+    scene.add(sun);
+    return { scene: scene, camera: camera };
+  }
+
+  function solid(THREE, extra) {
+    var o = { color: 0xffffff, roughness: 0.45, metalness: 0.05 };
+    for (var k in extra) o[k] = extra[k];
+    return new THREE.MeshStandardMaterial(o);
+  }
+
+  /* 第 1 章：一次请求的七个交接点 —— 光点沿链路走，走到的节点亮起 */
+  function pipeline(THREE, pal) {
+    var b = base(THREE, [0, 0.9, 9.6], 30);
+    var group = new THREE.Group();
+    b.scene.add(group);
+
+    var N = 7, pts = [];
+    for (var i = 0; i < N; i++) {
+      var u = i / (N - 1);
+      pts.push(new THREE.Vector3((u - 0.5) * 11.4, Math.sin(u * Math.PI * 2) * 1.15, Math.cos(u * Math.PI * 2) * 1.1));
+    }
+    var curve = new THREE.CatmullRomCurve3(pts);
+    group.add(new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 140, 0.055, 8),
+      new THREE.MeshBasicMaterial({ color: pal.faint })
+    ));
+
+    var nodes = pts.map(function (p) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.78, 0.78), solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 }));
+      m.position.copy(p);
+      m.rotation.set(0.5, 0.7, 0.2);
+      group.add(m);
+      return m;
+    });
+
+    var dot = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), new THREE.MeshBasicMaterial({ color: pal.accent }));
+    dot.add(new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), new THREE.MeshBasicMaterial({ color: pal.accent, transparent: true, opacity: 0.2 })));
+    group.add(dot);
+
+    var DUR = 9;
+    return {
+      scene: b.scene, camera: b.camera, count: N, fitW: 12.8, fitH: 5.15,
+      step: function (t) {
+        var u = (t % DUR) / DUR;
+        var f = u * (N - 1);
+        var i = Math.min(N - 2, Math.floor(f));
+        var k = f - i;
+        // 光点浮在链路外侧，贴着方块走时不会被方块挡住
+        dot.position.lerpVectors(pts[i], pts[i + 1], ease(k));
+        dot.position.y += 0.62;
+        dot.position.z += 0.55;
+        var active = k < 0.5 ? i : i + 1;
+        nodes.forEach(function (n, j) {
+          var on = j === active;
+          n.material.color.setHex(on ? pal.accent : pal.border);
+          n.material.emissiveIntensity = on ? 0.45 : 0;
+          n.scale.setScalar(on ? 1.2 : 1);
+        });
+        group.rotation.y = Math.sin(t * 0.22) * 0.28;
+        return active;
+      }
+    };
+  }
+
+  /* 第 2 章：预填充一次读完，解码一个一个吐 —— 方阵先整体点亮，再逐个变亮 */
+  function tokens(THREE, pal) {
+    var b = base(THREE, [0, 0.35, 8.9], 30);
+    var COLS = 13, ROWS = 4, GAP = 0.82, N = COLS * ROWS;
+    var mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), solid(THREE), N);
+    b.scene.add(mesh);
+
+    var dummy = new THREE.Object3D();
+    var cIdle = new THREE.Color(pal.border);
+    var cWarm = new THREE.Color(pal.accent).lerp(new THREE.Color(0xffffff), 0.32);
+    var cHot = new THREE.Color(pal.accent);
+    var cDone = new THREE.Color(pal.success);
+
+    function place(i, s, dy) {
+      var c = i % COLS, r = Math.floor(i / COLS);
+      dummy.position.set((c - (COLS - 1) / 2) * GAP, ((ROWS - 1) / 2 - r) * GAP + (dy || 0), 0);
+      dummy.scale.setScalar(s);
+      dummy.rotation.set(0.35, 0.5, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+
+    var DUR = 9;
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 11.4, fitH: 4.77,
+      step: function (t) {
+        var u = (t % DUR) / DUR;
+        var lit, mode;
+        if (u < 0.22) { mode = 0; lit = Math.floor(ease(u / 0.22) * N); }
+        else if (u < 0.85) { mode = 1; lit = Math.min(N, Math.floor((u - 0.22) / 0.63 * N) + 1); }
+        else { mode = 2; lit = N; }
+
+        for (var i = 0; i < N; i++) {
+          var s = 1, col = cIdle, dy = 0;
+          if (mode === 0) {
+            if (i < lit) col = cWarm;
+          } else if (mode === 1) {
+            if (i < lit - 1) col = cWarm;
+            else if (i === lit - 1) { col = cHot; s = 1.26; dy = 0.14; }
+          } else {
+            col = cDone;
+            s = 1 + Math.sin((u - 0.85) / 0.15 * Math.PI) * 0.12;
+          }
+          place(i, s, dy);
+          mesh.setColorAt(i, col);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        b.scene.rotation.y = Math.sin(t * 0.2) * 0.2;
+        return mode;
+      }
+    };
+  }
+
+  /* 第 3 章：窗口是预算 —— 方块往框里堆，堆满后最底下一层先被挤出去 */
+  function windowScene(THREE, pal) {
+    var b = base(THREE, [0, 0.75, 7.9], 30);
+    var group = new THREE.Group();
+    b.scene.add(group);
+
+    var COLS = 4, ROWS = 3, BW = 1.15, BH = 0.62, GX = 0.22, GY = 0.2;
+    var W = COLS * BW + (COLS - 1) * GX + 0.5;
+    var H = ROWS * BH + (ROWS - 1) * GY + 0.5;
+    var frameMat = new THREE.LineBasicMaterial({ color: pal.muted });
+    var frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, 1.3)), frameMat);
+    group.add(frame);
+
+    var geo = new THREE.BoxGeometry(BW, BH, 0.9);
+    var cBlock = new THREE.Color(pal.accent).lerp(new THREE.Color(0xffffff), 0.58);
+    var cols = [];
+    for (var c = 0; c < COLS; c++) cols.push([]);
+    var dying = [];
+    var state = 0, timer = 0;
+    var TICK = 0.5;
+
+    function slotY(row) { return row * (BH + GY) - (H - 0.5) / 2 + BH / 2; }
+    function slotX(col) { return (col - (COLS - 1) / 2) * (BW + GX); }
+
+    function spawn() {
+      var c = 0;
+      for (var i = 1; i < COLS; i++) if (cols[i].length < cols[c].length) c = i;
+      if (cols[c].length >= ROWS) return false;
+      var m = new THREE.Mesh(geo, solid(THREE, { color: cBlock, transparent: true, opacity: 1, emissive: pal.accent, emissiveIntensity: 0.75 }));
+      var y = slotY(cols[c].length);
+      m.position.set(slotX(c), y + 4.4, 0);
+      m.userData = { y: y, evict: 0 };
+      group.add(m);
+      cols[c].push(m);
+      return true;
+    }
+
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 6.8, fitH: 4.23,
+      step: function (t, dt) {
+        timer += dt;
+        if (state === 0) {
+          if (timer >= TICK) {
+            timer = 0;
+            if (!spawn()) { state = 1; timer = 0; }
+          }
+        } else if (state === 1) {
+          if (timer >= 0.8) {
+            state = 2;
+            timer = 0;
+            cols.forEach(function (col) {
+              dying.push(col.shift());
+              col.forEach(function (m, i) { m.userData.y = slotY(i); });
+            });
+          }
+        } else if (timer >= 1.15) {
+          state = 0;
+          timer = 0;
+        }
+
+        cols.forEach(function (col) {
+          col.forEach(function (m) {
+            m.position.y += (m.userData.y - m.position.y) * Math.min(1, dt * 9);
+            m.material.emissiveIntensity = Math.max(0, m.material.emissiveIntensity - dt * 0.9);
+          });
+        });
+        for (var i = dying.length - 1; i >= 0; i--) {
+          var d = dying[i];
+          d.userData.evict += dt;
+          var k = d.userData.evict / 0.9;
+          d.position.y -= dt * 2.3;
+          d.material.opacity = Math.max(0, 1 - k);
+          if (k >= 1) { group.remove(d); d.material.dispose(); dying.splice(i, 1); }
+        }
+
+        frameMat.color.setHex(state === 1 ? pal.warn : state === 2 ? pal.danger : pal.muted);
+        group.rotation.y = Math.sin(t * 0.22) * 0.26;
+        group.rotation.x = Math.sin(t * 0.17) * 0.06;
+        return state;
+      }
+    };
+  }
+
+  /* 第 4 章：Agent 是一个圈 —— 光点绕环走，经过「想 / 调工具 / 看结果」，调工具时外面的工具被推亮 */
+  function loop(THREE, pal) {
+    var b = base(THREE, [0, 0, 10.6], 30);
+    var group = new THREE.Group();
+    b.scene.add(group);
+
+    var R = 2.1;
+    group.add(new THREE.Mesh(new THREE.TorusGeometry(R, 0.05, 8, 120), new THREE.MeshBasicMaterial({ color: pal.faint })));
+
+    var stations = [90, 210, 330].map(function (deg, i) {
+      var a = deg * Math.PI / 180;
+      var m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 16), solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 }));
+      m.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
+      group.add(m);
+      return { mesh: m, a: a, i: i };
+    });
+
+    var callStation = stations[1];
+    var outward = new THREE.Vector3(Math.cos(callStation.a), Math.sin(callStation.a), 0);
+    var lineMat = new THREE.LineBasicMaterial({ color: pal.faint });
+    var tools = [];
+    for (var k = 0; k < 3; k++) {
+      var ang = callStation.a + (k - 1) * 0.55;
+      var p = new THREE.Vector3(Math.cos(ang) * (R + 1.6), Math.sin(ang) * (R + 1.6), (k - 1) * 0.7);
+      var m = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), solid(THREE, { emissive: pal.success, emissiveIntensity: 0 }));
+      m.position.copy(p);
+      m.rotation.set(0.4, 0.6, 0.1);
+      group.add(m);
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([callStation.mesh.position.clone(), p]), lineMat));
+      tools.push({ mesh: m, base: p.clone() });
+    }
+
+    var marker = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 16), new THREE.MeshBasicMaterial({ color: pal.accent }));
+    marker.add(new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 12), new THREE.MeshBasicMaterial({ color: pal.accent, transparent: true, opacity: 0.18 })));
+    group.add(marker);
+
+    var DUR = 7.5;
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 9.2, fitH: 5.68,
+      step: function (t) {
+        var a = Math.PI / 2 - (t % DUR) / DUR * Math.PI * 2;
+        marker.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
+
+        var active = 0, best = 99;
+        stations.forEach(function (s) {
+          var d = Math.abs(angDiff(a, s.a));
+          if (d < best) { best = d; active = s.i; }
+          s.mesh.material.emissiveIntensity = 0;
+          s.mesh.scale.setScalar(1);
+        });
+        var on = stations[active];
+        on.mesh.material.color.setHex(pal.accent);
+        on.mesh.material.emissiveIntensity = 0.45;
+        on.mesh.scale.setScalar(1.22);
+        stations.forEach(function (s) { if (s !== on) s.mesh.material.color.setHex(pal.border); });
+
+        var calling = active === 1 ? 1 : 0;
+        tools.forEach(function (tl, i) {
+          tl.mesh.material.emissiveIntensity = calling * 0.85;
+          var push = calling * (0.22 + 0.1 * Math.sin(t * 6 + i));
+          tl.mesh.position.copy(tl.base).addScaledVector(outward, push);
+        });
+
+        group.rotation.y = Math.sin(t * 0.25) * 0.3;
+        return active;
+      }
+    };
+  }
+
+  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop };
+  if (!SCENES[kind]) return;
+
+  function setLegend(i) {
+    for (var n = 0; n < steps.length; n++) steps[n].classList.toggle('on', n === i);
+  }
+
+  function boot(THREE) {
+    var renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    } catch (e) {
+      hero.classList.add('no-webgl');
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    var view = SCENES[kind](THREE, palette());
+    var t = 0, last = 0, raf = 0;
+    var running = !REDUCED, visible = true;
+
+    function resize() {
+      var w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      var aspect = w / h;
+      view.camera.aspect = aspect;
+      // 画布变窄时自动把镜头拉远，保证整条链路/整个环都在画面里
+      var half = Math.tan(view.camera.fov * Math.PI / 360);
+      var zh = (view.fitH / 2) / half;
+      var zw = (view.fitW / 2) / (half * aspect);
+      view.camera.position.z = Math.max(zh, zw);
+      view.camera.lookAt(0, 0, 0);
+      view.camera.updateProjectionMatrix();
+      if (!running) renderer.render(view.scene, view.camera);
+    }
+
+    function frame(now) {
+      raf = 0;
+      if (!running || !visible) return;
+      var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      t += dt;
+      setLegend(view.step(t, dt));
+      renderer.render(view.scene, view.camera);
+      raf = requestAnimationFrame(frame);
+    }
+
+    function kick() {
+      if (running && visible && !raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+
+    function setRunning(on) {
+      running = on;
+      if (toggle) {
+        toggle.textContent = on ? '暂停' : '播放';
+        toggle.setAttribute('aria-pressed', on ? 'false' : 'true');
+      }
+      if (on) kick();
+      else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }
+
+    setLegend(view.step(0, 0));
+    resize();
+    renderer.render(view.scene, view.camera);
+    hero.classList.add('ready');
+    setRunning(!REDUCED);
+
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(hero);
+    else window.addEventListener('resize', resize);
+
+    if (window.IntersectionObserver) {
+      new IntersectionObserver(function (entries) {
+        visible = entries[0].isIntersecting;
+        if (visible) kick();
+        else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      }, { threshold: 0.05 }).observe(hero);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+      else kick();
+    });
+
+    if (toggle) toggle.addEventListener('click', function () { setRunning(!running); });
+  }
+
+  // 画布进视口才拉 three（约 730KB），不拖慢首屏
+  function load() {
+    import('./vendor/three.module.min.js').then(boot).catch(function () {
+      hero.classList.add('no-webgl');
+    });
+  }
+
+  if (window.IntersectionObserver) {
+    var once = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      once.disconnect();
+      load();
+    }, { rootMargin: '200px' });
+    once.observe(hero);
+  } else {
+    load();
+  }
+})();

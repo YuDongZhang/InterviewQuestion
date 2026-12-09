@@ -495,13 +495,29 @@ function lessonHtml(l, index) {
 }
 
 // ---------------- 页面 ----------------
-function shell(title, bodyClass, bodyHtml) {
+function shell(title, bodyClass, bodyHtml, extraScript) {
   return '<!doctype html>\n<html lang="zh-CN">\n<head>\n' +
     '<meta charset="UTF-8" />\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
     '<title>' + esc(title) + '</title>\n' +
     '<link rel="stylesheet" href="assets/site.css" />\n' +
-    '</head>\n<body class="' + bodyClass + '">\n' + bodyHtml + '\n<script src="assets/site.js"></script>\n</body>\n</html>\n';
+    '</head>\n<body class="' + bodyClass + '">\n' + bodyHtml + '\n<script src="assets/site.js"></script>\n' +
+    (extraScript || '') + '</body>\n</html>\n';
+}
+
+// 章节首屏：three.js 场景 + HTML 图例（3D 里不放字）
+function heroHtml(ch) {
+  const h = ch.hero;
+  if (!h || !h.kind) return '';
+  const legend = (h.legend || []).map((t, i) =>
+    '<li class="hero-step' + (i === 0 ? ' on' : '') + '"><i>' + (i + 1) + '</i>' + esc(t) + '</li>').join('');
+  return '<section class="hero" data-hero="' + esc(h.kind) + '" aria-label="本章主线动画">' +
+    '<div class="hero-stage"><canvas aria-hidden="true"></canvas></div>' +
+    '<div class="hero-side">' +
+    '<p class="hero-cap">' + esc(h.caption || '') + '</p>' +
+    '<ol class="hero-steps">' + legend + '</ol>' +
+    '<button type="button" class="hero-toggle" aria-pressed="false">暂停</button>' +
+    '</div></section>';
 }
 
 function sidebar(activeId) {
@@ -545,11 +561,13 @@ function chapterPage(ch) {
     (ch.intro ? '<p class="list-intro">' + esc(ch.intro) + '</p>' : '') +
     (ch.why ? '<p class="list-why">' + esc(ch.why) + '</p>' : '') +
     '</div><div class="list-meta">共 ' + ch.lessons.length + ' 课</div></div>' +
+    heroHtml(ch) +
     '<div class="list-content">' + ch.lessons.map(lessonHtml).join('') + '</div>' +
     '</main>';
 
   return shell(ch.title + ' · AI 应用工程', 'page-chapter',
-    '<div class="app-container">' + sidebar(ch.id) + main + '</div>');
+    '<div class="app-container">' + sidebar(ch.id) + main + '</div>',
+    '<script type="module" src="assets/hero3d.js"></script>\n');
 }
 
 function indexPage() {

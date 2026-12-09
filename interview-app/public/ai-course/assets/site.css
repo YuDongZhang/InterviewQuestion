@@ -221,6 +221,88 @@ body.editing .nav-item .ed-btn {
   color: var(--text-secondary);
 }
 
+/* ---------------- 章节首屏 3D ---------------- */
+
+.hero {
+  display: flex;
+  align-items: stretch;
+  gap: 1.1rem;
+  margin-bottom: 1.4rem;
+  padding: 0.9rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 0.9rem;
+}
+
+.hero-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 208px;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 20% 0%, var(--accent-soft), transparent 62%),
+    linear-gradient(180deg, #ffffff, var(--bg-color));
+}
+.hero-stage canvas { display: block; width: 100%; height: 100%; }
+.hero.no-webgl .hero-stage canvas { display: none; }
+.hero.no-webgl .hero-toggle { display: none; }
+
+.hero-side {
+  flex: 0 0 264px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.15rem 0.35rem 0.15rem 0;
+  min-width: 0;
+}
+.hero-cap { font-size: 0.84rem; font-weight: 600; line-height: 1.6; color: var(--text-primary); }
+
+.hero-steps { list-style: none; display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; }
+.hero-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--text-faint);
+  transition: background 0.22s ease, color 0.22s ease;
+}
+.hero-step i {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--code-bg);
+  color: var(--text-faint);
+  font-style: normal;
+  font-size: 0.66rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.22s ease, color 0.22s ease;
+}
+.hero-step.on { background: var(--accent-soft); color: var(--text-primary); font-weight: 600; }
+.hero-step.on i { background: var(--accent-color); color: #fff; }
+
+.hero-toggle {
+  align-self: flex-start;
+  padding: 4px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+.hero-toggle:hover { border-color: var(--accent-color); color: var(--accent-color); }
+
 /* 课程卡：与题库题目卡同构 */
 .lesson {
   background: var(--card-bg);
@@ -650,7 +732,29 @@ body.editing .lesson .ed-btn { display: inline-flex; }
   .ch-meta { align-self: start; margin-top: 4px; }
 }
 
+/* 手机：侧栏不再霸占 236px，改成顶部可折叠的一块，正文拿到整屏宽度 */
+@media (max-width: 720px) {
+  body.page-chapter { height: auto; overflow: auto; }
+  .app-container { flex-direction: column; height: auto; }
+  .sidebar {
+    width: 100%;
+    max-height: 40vh;
+    padding: 1rem 1rem 0.8rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .sidebar-nav { flex: 0 1 auto; }
+  .sidebar-foot { display: none; }
+  .main-content { overflow: visible; padding: 1.2rem 1rem 3rem; }
+  .hero-stage { height: 176px; }
+}
+
 @media (max-width: 900px) {
+  .hero { flex-direction: column; gap: 0.7rem; }
+  .hero-stage { height: 168px; flex: 0 0 auto; }
+  .hero-side { flex: 0 0 auto; padding: 0 0.2rem; }
+  .hero-steps { gap: 2px; }
+  .hero-step { padding: 4px 8px; }
   .sidebar { width: 236px; padding: 1rem 0.8rem; }
   .main-content { padding: 1.4rem 1rem 3rem; }
   .list-header { flex-direction: column; align-items: flex-start; }
