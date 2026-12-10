@@ -679,7 +679,229 @@
     };
   }
 
-  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop, edge: edge, cabin: cabin, train: train };
+  /* 第 8 章：评测 —— 样本喂给裁判，裁判打分，分数柱过线才放行 */
+  function evalScene(THREE, pal) {
+    var b = base(THREE, [0, 0.3, 9.6], 30);
+    var group = new THREE.Group();
+    group.position.y = -0.55;
+    b.scene.add(group);
+
+    // 左：评测样本池
+    var POOL = new THREE.Vector3(-4.0, -0.1, 0);
+    var pool = [];
+    for (var i = 0; i < 12; i++) {
+      var pm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 0.4, 0.4),
+        solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 })
+      );
+      pm.position.set(POOL.x + ((i % 3) - 1) * 0.56, POOL.y + (Math.floor(i / 3) - 1.5) * 0.56, 0);
+      pm.rotation.set(0.35, 0.5, 0);
+      group.add(pm);
+      pool.push(pm);
+    }
+
+    // 中：裁判
+    var JUDGE = new THREE.Vector3(0, -0.1, 0);
+    var judge = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.9, 0),
+      solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 })
+    );
+    judge.position.copy(JUDGE);
+    group.add(judge);
+
+    var ringMat = new THREE.MeshBasicMaterial({ color: pal.faint });
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.03, 8, 48), ringMat);
+    ring.position.copy(JUDGE);
+    group.add(ring);
+
+    // 右：五条分数柱 + 一条阈值线
+    var BASE = new THREE.Vector3(3.5, -1.35, 0);
+    var HEIGHTS = [0.55, 1.65, 2.25, 0.85, 1.85];
+    var THRESH = 1.2;
+    var bars = [];
+    for (var k = 0; k < HEIGHTS.length; k++) {
+      var bm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 1, 0.42),
+        solid(THREE, { color: pal.accent, emissive: pal.accent, emissiveIntensity: 0 })
+      );
+      bm.position.set(BASE.x + (k - 2) * 0.56, BASE.y, 0);
+      bm.scale.y = 0.001;
+      group.add(bm);
+      bars.push(bm);
+    }
+    var line = new THREE.Mesh(
+      new THREE.BoxGeometry(3.1, 0.045, 0.12),
+      new THREE.MeshBasicMaterial({ color: pal.warn })
+    );
+    line.position.set(BASE.x, BASE.y + THRESH, 0.3);
+    group.add(line);
+
+    // 样本光点：样本池 → 裁判
+    var N = 8, dots = [], lanes = [];
+    for (var d = 0; d < N; d++) {
+      var dm = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), new THREE.MeshBasicMaterial({ color: pal.accent }));
+      group.add(dm);
+      dots.push({ mesh: dm, phase: d / N });
+      lanes.push({
+        from: new THREE.Vector3(POOL.x + 0.95, POOL.y + ((d % 4) - 1.5) * 0.34, 0.25),
+        to: new THREE.Vector3(JUDGE.x - 1.15, JUDGE.y + ((d % 4) - 1.5) * 0.28, 0.25)
+      });
+    }
+
+    var DUR = 12;
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 10.6, fitH: 4.7,
+      step: function (t) {
+        var u = (t % DUR) / DUR;
+        var mode = u < 0.3 ? 0 : u < 0.68 ? 1 : 2;   // 0 送样本 · 1 裁判打分 · 2 过线放行
+
+        dots.forEach(function (dt, i) {
+          dt.mesh.visible = mode === 0;
+          var p = (t * 0.5 + dt.phase) % 1;
+          dt.mesh.position.lerpVectors(lanes[i].from, lanes[i].to, ease(p));
+        });
+
+        pool.forEach(function (m, i) {
+          m.material.emissiveIntensity = mode === 0 ? 0.18 + 0.24 * (0.5 + 0.5 * Math.sin(t * 4 + i)) : 0;
+        });
+
+        // 裁判：打分阶段转动并发亮
+        judge.rotation.y = t * (mode === 1 ? 1.6 : 0.5);
+        judge.material.color.setHex(mode === 0 ? pal.border : pal.accent);
+        judge.material.emissiveIntensity = mode === 1 ? 0.25 + 0.25 * (0.5 + 0.5 * Math.sin(t * 5)) : 0;
+        ring.scale.setScalar(mode === 1 ? 1 + 0.06 * Math.sin(t * 4) : 1);
+        ringMat.color.setHex(mode === 1 ? pal.accent : pal.faint);
+
+        // 分数柱：打分阶段升起，过线阶段定色
+        var prog = mode === 0 ? 0 : mode === 1 ? Math.min(1, (u - 0.3) / 0.3) : 1;
+        bars.forEach(function (bm, i) {
+          var h = Math.max(0.001, HEIGHTS[i] * ease(prog));
+          bm.scale.y = h;
+          bm.position.y = BASE.y + h / 2;
+          var pass = HEIGHTS[i] >= THRESH;
+          var col = mode === 2 ? (pass ? pal.success : pal.danger) : pal.accent;
+          bm.material.color.setHex(col);
+          bm.material.emissive.setHex(col);
+          bm.material.emissiveIntensity = mode === 2 && pass ? 0.3 + 0.15 * Math.sin(t * 4 + i) : 0;
+        });
+
+        group.rotation.y = Math.sin(t * 0.2) * 0.14;
+        return mode;
+      }
+    };
+  }
+
+  /* 第 9 章：检索增强 —— 长文档切成块，召回离问题最近的几块，送进上下文窗口 */
+  function ragScene(THREE, pal) {
+    var b = base(THREE, [0, 0.3, 9.6], 30);
+    var group = new THREE.Group();
+    group.position.y = -0.5;
+    b.scene.add(group);
+
+    // 左：一份长文档，切成 8 块（初始贴合）
+    var DOC_X = -4.5, TIGHT = 0.27, LOOSE = 0.4;
+    var chunks = [];
+    for (var i = 0; i < 8; i++) {
+      var cm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 1.0, 0.5),
+        solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 })
+      );
+      cm.position.set(DOC_X + i * TIGHT, -0.1, 0);
+      group.add(cm);
+      chunks.push(cm);
+    }
+
+    // 中：向量空间里的资料点
+    var CLOUD = new THREE.Vector3(0, -0.1, 0);
+    var PTS = [
+      [-0.9, 0.55], [0.15, 0.75], [0.95, 0.35], [-0.55, -0.35], [0.35, -0.6],
+      [-1.05, -0.8], [1.05, -0.75], [0.7, 0.95], [-0.2, 0.15], [0.5, 0.05],
+      [-0.75, 0.95], [1.0, -0.2], [-0.1, -0.95], [0.25, 0.35], [-0.95, 0.1]
+    ];
+    var NEAR = [8, 13, 9];   // 离问题最近的三个点
+    var cloud = [];
+    PTS.forEach(function (pt) {
+      var m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 12, 10),
+        new THREE.MeshBasicMaterial({ color: pal.faint })
+      );
+      m.position.set(CLOUD.x + pt[0], CLOUD.y + pt[1], 0);
+      group.add(m);
+      cloud.push(m);
+    });
+
+    // 问题光点
+    var QUES = new THREE.Vector3(CLOUD.x + 0.12, CLOUD.y + 0.3, 0.3);
+    var qdot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: pal.warn }));
+    qdot.position.set(QUES.x, QUES.y + 1.6, 0.3);
+    group.add(qdot);
+
+    // 右：上下文窗口线框 + 被选中的资料块
+    var WIN = new THREE.Vector3(3.9, -0.1, 0);
+    var frameMat = new THREE.LineBasicMaterial({ color: pal.muted });
+    var frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.0, 1.6, 1.2)), frameMat);
+    frame.position.copy(WIN);
+    group.add(frame);
+
+    var picked = NEAR.map(function (idx, n) {
+      var pm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 1.1, 0.2),
+        solid(THREE, { color: pal.accent, emissive: pal.accent, emissiveIntensity: 0.15 })
+      );
+      pm.position.copy(cloud[idx].position);
+      pm.visible = false;
+      group.add(pm);
+      return { mesh: pm, from: cloud[idx].position.clone(), to: new THREE.Vector3(WIN.x + (n - 1) * 0.6, WIN.y, 0) };
+    });
+
+    var DUR = 12;
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 10.6, fitH: 4.7,
+      step: function (t) {
+        var u = (t % DUR) / DUR;
+        var mode = u < 0.3 ? 0 : u < 0.68 ? 1 : 2;   // 0 切分 · 1 召回与重排 · 2 送进上下文
+
+        // 切分：长文档裂成小块，之后保持
+        var cut = mode === 0 ? Math.min(1, u / 0.18) : 1;
+        chunks.forEach(function (m, i) {
+          m.position.x = DOC_X + i * (TIGHT + (LOOSE - TIGHT) * ease(cut));
+          m.material.emissiveIntensity = mode === 0 ? 0.2 * (0.5 + 0.5 * Math.sin(t * 5 - i * 0.7)) : 0;
+        });
+
+        // 召回：问题点落下，最近的三个点亮
+        var land = mode === 0 ? 0 : Math.min(1, (u - 0.3) / 0.16);
+        qdot.visible = mode >= 1;
+        qdot.position.set(QUES.x, QUES.y + (1 - ease(land)) * 1.6, 0.3);
+
+        cloud.forEach(function (m, i) {
+          var isNear = NEAR.indexOf(i) >= 0;
+          if (mode === 2) {
+            m.material.color.setHex(isNear ? pal.accent : pal.faint);
+          } else if (mode === 1 && isNear && land >= 1) {
+            m.material.color.setHex(pal.accent);
+          } else {
+            m.material.color.setHex(pal.faint);
+          }
+          m.scale.setScalar(mode === 1 && isNear && land >= 1 ? 1.35 + 0.15 * Math.sin(t * 5 + i) : 1);
+        });
+
+        // 送进上下文：被选中的块飞进窗口
+        var fly = mode === 2 ? Math.min(1, (u - 0.68) / 0.16) : 0;
+        picked.forEach(function (p, n) {
+          p.mesh.visible = fly > 0;
+          var e = ease(Math.max(0, Math.min(1, fly - n * 0.12)));
+          p.mesh.position.lerpVectors(p.from, p.to, e);
+          p.mesh.scale.setScalar(0.35 + 0.65 * e);
+        });
+        frameMat.color.setHex(fly >= 1 ? pal.success : pal.muted);
+
+        group.rotation.y = Math.sin(t * 0.2) * 0.14;
+        return mode;
+      }
+    };
+  }
+
+  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop, edge: edge, cabin: cabin, train: train, eval: evalScene, rag: ragScene };
   if (!SCENES[kind]) return;
 
   function setLegend(i) {
