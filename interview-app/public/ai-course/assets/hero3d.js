@@ -556,7 +556,130 @@
     };
   }
 
-  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop, edge: edge, cabin: cabin };
+  /* 第 7 章：训练一条线 —— 标注样本一批批喂进网络，损失曲线往下画，
+     训完压小成一个小方块落到设备（车机 / 手机）里 */
+  function train(THREE, pal) {
+    var b = base(THREE, [0, 0.3, 9.6], 30);
+    var group = new THREE.Group();
+    // 内容 y 范围约 -1.25 ~ 2.5，整体下移让画面重心居中
+    group.position.y = -0.62;
+    b.scene.add(group);
+
+    // 左：标注数据池
+    var POOL = new THREE.Vector3(-4.0, -0.2, 0);
+    var pool = [];
+    for (var i = 0; i < 12; i++) {
+      var pm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 0.4, 0.4),
+        solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 })
+      );
+      pm.position.set(POOL.x + ((i % 3) - 1) * 0.56, POOL.y + (Math.floor(i / 3) - 1.5) * 0.56, 0);
+      pm.rotation.set(0.35, 0.5, 0);
+      group.add(pm);
+      pool.push(pm);
+    }
+
+    // 中：网络 = 四层，逐层收窄
+    var NET = new THREE.Vector3(0, -0.2, 0);
+    var layers = [];
+    for (var L = 0; L < 4; L++) {
+      var lm = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5 - L * 0.36, 0.3, 1.5),
+        solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 })
+      );
+      lm.position.set(NET.x, NET.y + (L - 1.5) * 0.5, 0);
+      group.add(lm);
+      layers.push(lm);
+    }
+
+    // 上：损失曲线，训练阶段逐步画出来
+    var SEG = 120, RAD = 6, PER = RAD * 6;
+    var lossPts = [];
+    for (var k = 0; k <= 60; k++) {
+      var u = k / 60;
+      lossPts.push(new THREE.Vector3(
+        -2.7 + u * 5.4,
+        1.55 + 0.95 * Math.exp(-u * 4.5) + 0.07 * Math.sin(u * 26) * Math.exp(-u * 2.5),
+        0
+      ));
+    }
+    var lossGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lossPts), SEG, 0.05, RAD);
+    lossGeo.setDrawRange(0, 0);
+    var loss = new THREE.Mesh(lossGeo, new THREE.MeshBasicMaterial({ color: pal.accent }));
+    group.add(loss);
+
+    // 右：设备线框 + 落进去的小模型
+    var DEV = new THREE.Vector3(4.0, -0.2, 0);
+    var frameMat = new THREE.LineBasicMaterial({ color: pal.muted });
+    var frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.9, 1.5, 1.2)), frameMat);
+    frame.position.copy(DEV);
+    group.add(frame);
+
+    var chip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.62, 0.62),
+      solid(THREE, { color: pal.success, emissive: pal.success, emissiveIntensity: 0.3 })
+    );
+    chip.rotation.set(0.4, 0.6, 0.1);
+    chip.position.copy(DEV);
+    chip.scale.setScalar(0.001);
+    chip.visible = false;
+    group.add(chip);
+
+    // 样本光点：数据池 → 网络
+    var N = 8, dots = [], lanes = [];
+    for (var d = 0; d < N; d++) {
+      var dm = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), new THREE.MeshBasicMaterial({ color: pal.accent }));
+      group.add(dm);
+      dots.push({ mesh: dm, phase: d / N });
+      lanes.push({
+        from: new THREE.Vector3(POOL.x + 0.95, POOL.y + ((d % 4) - 1.5) * 0.34, 0.25),
+        to: new THREE.Vector3(NET.x - 1.35, NET.y + ((d % 4) - 1.5) * 0.3, 0.25)
+      });
+    }
+
+    var DUR = 12;
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 10.6, fitH: 4.7,
+      step: function (t) {
+        var u = (t % DUR) / DUR;
+        var mode = u < 0.3 ? 0 : u < 0.72 ? 1 : 2;   // 0 喂数据 · 1 训练 · 2 导出落地
+
+        // 喂数据阶段样本最密，训练阶段继续但变淡，导出阶段停
+        dots.forEach(function (d, i) {
+          d.mesh.visible = mode !== 2;
+          var p = (t * 0.45 + d.phase) % 1;
+          d.mesh.position.lerpVectors(lanes[i].from, lanes[i].to, ease(p));
+          d.mesh.material.color.setHex(mode === 0 ? pal.accent : pal.faint);
+        });
+
+        pool.forEach(function (m, i) {
+          m.material.emissiveIntensity = mode === 0 ? 0.18 + 0.24 * (0.5 + 0.5 * Math.sin(t * 4 + i)) : 0;
+        });
+
+        // 损失曲线：训练阶段逐步画出来，之后保持
+        var prog = mode === 0 ? 0 : mode === 1 ? (u - 0.3) / 0.42 : 1;
+        lossGeo.setDrawRange(0, Math.floor(Math.min(1, prog) * SEG) * PER);
+
+        layers.forEach(function (lm, i) {
+          lm.material.color.setHex(mode === 0 ? pal.border : pal.accent);
+          lm.material.emissiveIntensity = mode === 1 ? 0.22 + 0.3 * (0.5 + 0.5 * Math.sin(t * 5 - i * 0.9)) : 0;
+        });
+
+        // 导出：压小的小方块从网络飞到设备里
+        var k2 = mode === 2 ? Math.min(1, (u - 0.72) / 0.14) : 0;
+        chip.visible = k2 > 0;
+        chip.scale.setScalar(Math.max(0.001, ease(k2)));
+        chip.position.set(DEV.x - (1 - ease(k2)) * 2.6, DEV.y, 0);
+        chip.material.emissiveIntensity = k2 >= 1 ? 0.35 + 0.2 * Math.sin(t * 4) : 0.3;
+        frameMat.color.setHex(k2 >= 1 ? pal.success : pal.muted);
+
+        group.rotation.y = Math.sin(t * 0.2) * 0.16;
+        return mode;
+      }
+    };
+  }
+
+  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop, edge: edge, cabin: cabin, train: train };
   if (!SCENES[kind]) return;
 
   function setLegend(i) {
