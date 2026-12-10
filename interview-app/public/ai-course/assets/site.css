@@ -733,6 +733,22 @@ body.editing .lesson .ed-btn { display: inline-flex; }
 }
 
 /* 手机：侧栏不再霸占 236px，改成顶部可折叠的一块，正文拿到整屏宽度 */
+@media (max-width: 900px) {
+  .hero { flex-direction: column; gap: 0.7rem; }
+  .hero-stage { height: 168px; flex: 0 0 auto; }
+  .hero-side { flex: 0 0 auto; padding: 0 0.2rem; }
+  .hero-steps { gap: 2px; }
+  .hero-step { padding: 4px 8px; }
+  .sidebar { width: 236px; padding: 1rem 0.8rem; }
+  .main-content { padding: 1.4rem 1rem 3rem; }
+  .list-header { flex-direction: column; align-items: flex-start; }
+  .list-header h1 { font-size: 1.25rem; }
+  .dg-main { flex-direction: column; }
+  .dg-steps { flex: 0 0 auto; max-height: none; flex-direction: row; overflow-x: auto; }
+  .dg-step { flex: 0 0 auto; max-width: 172px; }
+}
+
+/* 手机：放在最后，覆盖 900px 规则里的侧栏宽度 —— 侧栏改成顶部整块，正文拿整屏宽度 */
 @media (max-width: 720px) {
   body.page-chapter { height: auto; overflow: auto; }
   .app-container { flex-direction: column; height: auto; }
@@ -747,19 +763,6 @@ body.editing .lesson .ed-btn { display: inline-flex; }
   .sidebar-foot { display: none; }
   .main-content { overflow: visible; padding: 1.2rem 1rem 3rem; }
   .hero-stage { height: 176px; }
-}
-
-@media (max-width: 900px) {
-  .hero { flex-direction: column; gap: 0.7rem; }
-  .hero-stage { height: 168px; flex: 0 0 auto; }
-  .hero-side { flex: 0 0 auto; padding: 0 0.2rem; }
-  .hero-steps { gap: 2px; }
-  .hero-step { padding: 4px 8px; }
-  .sidebar { width: 236px; padding: 1rem 0.8rem; }
-  .main-content { padding: 1.4rem 1rem 3rem; }
-  .list-header { flex-direction: column; align-items: flex-start; }
-  .list-header h1 { font-size: 1.25rem; }
-  .dg-main { flex-direction: column; }
-  .dg-steps { flex: 0 0 auto; max-height: none; flex-direction: row; overflow-x: auto; }
-  .dg-step { flex: 0 0 auto; max-width: 172px; }
+  .dg-steps { max-width: 100%; }
+  .dg-step { max-width: 168px; }
 }

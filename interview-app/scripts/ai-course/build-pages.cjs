@@ -38,6 +38,54 @@ function textW(s, size) {
   return w;
 }
 
+// 按像素宽度折行，最多 maxLines 行；超出的部分在最后一行截断成省略号
+function wrap(s, maxW, size, maxLines) {
+  const chars = Array.from(String(s || ''));
+  const lines = [];
+  let cur = '', curW = 0;
+  for (const ch of chars) {
+    const w = textW(ch, size);
+    if (cur && curW + w > maxW) { lines.push(cur); cur = ''; curW = 0; }
+    cur += ch; curW += w;
+  }
+  if (cur) lines.push(cur);
+  if (lines.length <= maxLines) return lines;
+  const keep = lines.slice(0, maxLines - 1);
+  const ellW = textW('…', size);
+  let acc = '', accW = 0;
+  for (const ch of Array.from(lines[maxLines - 1])) {
+    const w = textW(ch, size);
+    if (accW + w + ellW > maxW) break;
+    acc += ch; accW += w;
+  }
+  keep.push(acc + '…');
+  return keep;
+}
+
+// 节点盒子的文字排版：标题最多 2 行，注释最多 3 行，高度按实际行数算
+const NODE_LABEL_SIZE = 12, NODE_NOTE_SIZE = 10;
+function nodeBox(n, w) {
+  const inner = Math.max(30, w - 20);
+  const labelLines = wrap(n.label, inner, NODE_LABEL_SIZE, 2);
+  const noteLines = n.note ? wrap(n.note, inner, NODE_NOTE_SIZE, 3) : [];
+  const h = 10 + labelLines.length * 16 + (noteLines.length ? 2 + noteLines.length * 13 : 0) + 8;
+  return { labelLines: labelLines, noteLines: noteLines, h: h };
+}
+
+function nodeTextSvg(box, x, y) {
+  let s = '';
+  box.labelLines.forEach((t, i) => {
+    s += '<text x="' + (x + 10) + '" y="' + (y + 22 + i * 16) + '">' + esc(t) + '</text>';
+  });
+  if (box.noteLines.length) {
+    const ny = y + 10 + box.labelLines.length * 16 + 12;
+    box.noteLines.forEach((t, i) => {
+      s += '<text class="sub" x="' + (x + 10) + '" y="' + (ny + i * 13) + '">' + esc(t) + '</text>';
+    });
+  }
+  return s;
+}
+
 function inlineMd(text) {
   let s = esc(text);
   const codes = [];
@@ -222,22 +270,31 @@ function stateSvg(d) {
   const nodes = d.nodes || [];
   if (!nodes.length) return '';
   const cols = Math.min(2, nodes.length);
-  const rows = Math.ceil(nodes.length / cols);
   const W = 620, pad = 14, gap = 12;
   const bw = (W - pad * 2 - gap * (cols - 1)) / cols;
-  const bh = 62;
-  const H = rows * bh + (rows - 1) * gap + pad * 2;
+  const boxes = {};
+  nodes.forEach((n) => { boxes[n.id] = nodeBox(n, bw); });
+
+  // 每行高度取该行里最高的盒子
+  const rows = Math.ceil(nodes.length / cols);
+  const rowH = [];
+  for (let r = 0; r < rows; r++) {
+    let h = 0;
+    nodes.slice(r * cols, (r + 1) * cols).forEach((n) => { h = Math.max(h, boxes[n.id].h); });
+    rowH.push(h);
+  }
+  const H = rowH.reduce((a, b) => a + b, 0) + (rows - 1) * gap + pad * 2;
 
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(d.title || '') + '">';
+  let y = pad;
   nodes.forEach((n, i) => {
     const col = i % cols, row = Math.floor(i / cols);
+    if (col === 0 && row > 0) y += rowH[row - 1] + gap;
     const x = pad + col * (bw + gap);
-    const y = pad + row * (bh + gap);
     const list = onList((k) => !!hotIds(d, k)[n.id], d.steps.length);
     s += '<g class="dg-node' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '">' +
-      '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="9" />' +
-      '<text x="' + (x + 12) + '" y="' + (y + 24) + '">' + esc(clip(n.label, 18)) + '</text>' +
-      '<text class="sub" x="' + (x + 12) + '" y="' + (y + 44) + '">' + esc(clip(n.note || '', 24)) + '</text>' +
+      '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + rowH[row] + '" rx="9" />' +
+      nodeTextSvg(boxes[n.id], x, y) +
       '</g>';
   });
   return s + '</svg>';
@@ -265,25 +322,27 @@ function treeSvg(d) {
     cursor = next;
   }
 
-  // 一层最多排 3 个，多的换行；盒子宽度按本层个数算，永远不会互相压住
-  // 一层最多 6 个；超过就换行（换行后只在极窄时才出现）
-  const W = 620, pad = 12, gx = 12, bh = 54, vgap = 30, perRow = 6;
+  // 一层最多排 6 个，超过就换行；盒子宽度按本层个数算，永远不会互相压住
+  const W = 620, pad = 12, gx = 12, vgap = 30, perRow = 6;
   const pos = {};
+  const boxes = {};
   let y = pad;
 
   levels.forEach((ids) => {
     const cols = Math.min(ids.length, perRow);
     const rows = Math.ceil(ids.length / perRow);
     const bw = (W - pad * 2 - gx * (cols - 1)) / cols;
-    ids.forEach((id, i) => {
-      const r = Math.floor(i / perRow), c = i % perRow;
-      const inRow = Math.min(perRow, ids.length - r * perRow);
-      const rowW = inRow * bw + (inRow - 1) * gx;
-      const x = (W - rowW) / 2 + c * (bw + gx);
-      const top = y + r * (bh + vgap);
-      pos[id] = { x: x, y: top, w: bw, cx: x + bw / 2, cy: top + bh };
-    });
-    y += rows * (bh + vgap);
+    for (let r = 0; r < rows; r++) {
+      const rowIds = ids.slice(r * perRow, (r + 1) * perRow);
+      let h = 0;
+      rowIds.forEach((id) => { boxes[id] = nodeBox(byId[id], bw); h = Math.max(h, boxes[id].h); });
+      const rowW = rowIds.length * bw + (rowIds.length - 1) * gx;
+      rowIds.forEach((id, c) => {
+        const x = (W - rowW) / 2 + c * (bw + gx);
+        pos[id] = { x: x, y: y, w: bw, h: h, cx: x + bw / 2, top: y, bottom: y + h };
+      });
+      y += h + vgap;
+    }
   });
 
   const H = y - vgap + pad;
@@ -297,24 +356,18 @@ function treeSvg(d) {
       return !!hot[n.id] || !!hot[n.parent];
     }, d.steps.length);
     // 折线走法：父底 → 公共横向总线 → 子顶，比曲线更干净
-    const busY = p.cy + vgap / 2;
-    s += '<path class="dg-edge' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '" d="M ' + p.cx + ' ' + p.cy +
-      ' V ' + busY + ' H ' + c.cx + ' V ' + (c.cy - bh) + '" />';
+    const busY = p.bottom + vgap / 2;
+    s += '<path class="dg-edge' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '" d="M ' + p.cx + ' ' + p.bottom +
+      ' V ' + busY + ' H ' + c.cx + ' V ' + c.top + '" />';
   });
 
   nodes.forEach((n) => {
     const p = pos[n.id];
     if (!p) return;
     const list = onList((k) => !!hotIds(d, k)[n.id], d.steps.length);
-    const labelMax = Math.max(4, Math.floor((p.w - 18) / 11.5));
-    const noteMax = Math.max(4, Math.floor((p.w - 18) / 10));
-    // 盒子太窄时只留标题，注释交给下面的说明条
-    const withNote = p.w >= 118 && n.note;
-    const ty = withNote ? p.y + 22 : p.y + bh / 2 + 4;
     s += '<g class="dg-node' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '">' +
-      '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + bh + '" rx="9" />' +
-      '<text x="' + (p.x + 10) + '" y="' + ty + '">' + esc(clip(n.label, labelMax)) + '</text>' +
-      (withNote ? '<text class="sub" x="' + (p.x + 10) + '" y="' + (p.y + 42) + '">' + esc(clip(n.note, noteMax)) + '</text>' : '') +
+      '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="9" />' +
+      nodeTextSvg(boxes[n.id], p.x, p.y) +
       '</g>';
   });
 
@@ -325,21 +378,31 @@ function treeSvg(d) {
 function chainSvg(d) {
   const nodes = d.nodes || [];
   if (!nodes.length) return '';
-  const W = 620, pad = 12, gx = 26, bh = 64;
+  const W = 620, pad = 12, gx = 26;
   const perRow = Math.min(nodes.length, 5);
   const rows = Math.ceil(nodes.length / perRow);
   const bw = (W - pad * 2 - gx * (perRow - 1)) / perRow;
   const vgap = 40;
-  const H = pad * 2 + rows * bh + (rows - 1) * vgap;
+
+  const boxes = {};
+  nodes.forEach((n) => { boxes[n.id] = nodeBox(n, bw); });
+  const rowH = [];
+  for (let r = 0; r < rows; r++) {
+    let h = 0;
+    nodes.slice(r * perRow, (r + 1) * perRow).forEach((n) => { h = Math.max(h, boxes[n.id].h); });
+    rowH.push(h);
+  }
+  const H = pad * 2 + rowH.reduce((a, b) => a + b, 0) + (rows - 1) * vgap;
 
   const pos = {};
+  let y = pad;
   nodes.forEach((n, i) => {
     const r = Math.floor(i / perRow), c = i % perRow;
+    if (c === 0 && r > 0) y += rowH[r - 1] + vgap;
     const inRow = Math.min(perRow, nodes.length - r * perRow);
     const rowW = inRow * bw + (inRow - 1) * gx;
     const x = (W - rowW) / 2 + c * (bw + gx);
-    const top = pad + r * (bh + vgap);
-    pos[n.id] = { x: x, y: top, w: bw, cx: x + bw / 2, mid: top + bh / 2 };
+    pos[n.id] = { x: x, y: y, w: bw, h: rowH[r], cx: x + bw / 2, mid: y + rowH[r] / 2 };
   });
 
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(d.title || '') + '">';
@@ -360,7 +423,7 @@ function chainSvg(d) {
         '<path d="M ' + (x2 - 2) + ' ' + a.mid + ' l -7 -4 l 0 8 z" fill="currentColor" stroke="none" />' +
         '</g>';
     } else {
-      const y1 = a.y + bh, y2 = b.y, busY = y1 + vgap / 2;
+      const y1 = a.y + a.h, y2 = b.y, busY = y1 + vgap / 2;
       s += '<g class="dg-msg' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '">' +
         '<path d="M ' + a.cx + ' ' + y1 + ' V ' + busY + ' H ' + b.cx + ' V ' + (y2 - 7) + '" />' +
         '<path d="M ' + b.cx + ' ' + (y2 - 2) + ' l -4 -7 l 8 0 z" fill="currentColor" stroke="none" />' +
@@ -371,12 +434,9 @@ function chainSvg(d) {
   nodes.forEach((n) => {
     const p = pos[n.id];
     const list = onList((k) => !!hotIds(d, k)[n.id], d.steps.length);
-    const labelMax = Math.max(4, Math.floor((p.w - 18) / 11.5));
-    const noteMax = Math.max(4, Math.floor((p.w - 18) / 10));
     s += '<g class="dg-node' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '">' +
-      '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + bh + '" rx="9" />' +
-      '<text x="' + (p.x + 10) + '" y="' + (p.y + 24) + '">' + esc(clip(n.label, labelMax)) + '</text>' +
-      '<text class="sub" x="' + (p.x + 10) + '" y="' + (p.y + 46) + '">' + esc(clip(n.note || '', noteMax)) + '</text>' +
+      '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="9" />' +
+      nodeTextSvg(boxes[n.id], p.x, p.y) +
       '</g>';
   });
 
