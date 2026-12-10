@@ -344,21 +344,28 @@ function chainSvg(d) {
 
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(d.title || '') + '">';
 
-  // 箭头：同一行里相邻两个盒子之间
+  // 箭头：同一行里相邻两个盒子之间；换行时画一条折线，从行尾底部绕到下一行开头
   nodes.forEach((n, i) => {
     const next = nodes[i + 1];
     if (!next) return;
     const a = pos[n.id], b = pos[next.id];
-    if (a.y !== b.y) return;
     const list = onList((k) => {
       const hot = hotIds(d, k);
       return !!hot[n.id] && !!hot[next.id];
     }, d.steps.length);
-    const x1 = a.x + a.w, x2 = b.x;
-    s += '<g class="dg-msg' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '">' +
-      '<line x1="' + (x1 + 3) + '" y1="' + a.mid + '" x2="' + (x2 - 6) + '" y2="' + a.mid + '" />' +
-      '<path d="M ' + (x2 - 2) + ' ' + a.mid + ' l -7 -4 l 0 8 z" fill="currentColor" stroke="none" />' +
-      '</g>';
+    if (a.y === b.y) {
+      const x1 = a.x + a.w, x2 = b.x;
+      s += '<g class="dg-msg' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '">' +
+        '<line x1="' + (x1 + 3) + '" y1="' + a.mid + '" x2="' + (x2 - 6) + '" y2="' + a.mid + '" />' +
+        '<path d="M ' + (x2 - 2) + ' ' + a.mid + ' l -7 -4 l 0 8 z" fill="currentColor" stroke="none" />' +
+        '</g>';
+    } else {
+      const y1 = a.y + bh, y2 = b.y, busY = y1 + vgap / 2;
+      s += '<g class="dg-msg' + (list.indexOf('0') >= 0 ? ' on' : '') + '" data-on="' + list + '">' +
+        '<path d="M ' + a.cx + ' ' + y1 + ' V ' + busY + ' H ' + b.cx + ' V ' + (y2 - 7) + '" />' +
+        '<path d="M ' + b.cx + ' ' + (y2 - 2) + ' l -4 -7 l 8 0 z" fill="currentColor" stroke="none" />' +
+        '</g>';
+    }
   });
 
   nodes.forEach((n) => {

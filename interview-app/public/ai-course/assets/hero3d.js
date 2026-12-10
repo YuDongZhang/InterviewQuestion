@@ -437,7 +437,126 @@
     };
   }
 
-  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop, edge: edge };
+  /* 第 6 章：车机座舱 —— 四个座位，主驾一路会话；主副驾同时说话时两路并行；
+     最后底下一排车按批次点亮，表示模型 OTA 的灰度放量 */
+  function cabin(THREE, pal) {
+    var b = base(THREE, [0, 0.25, 8.6], 30);
+    var group = new THREE.Group();
+    // 内容 y 范围约 -1.72 ~ 2.47，整体下移让画面重心居中
+    group.position.y = -0.38;
+    b.scene.add(group);
+
+    var SX = [-3.0, -1.0, 1.0, 3.0], SY = 0.35;
+    var CORE = new THREE.Vector3(0, 2.05, 0);
+
+    // 四个座位
+    var seats = SX.map(function (x) {
+      var m = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.62, 0.9),
+        solid(THREE, { color: pal.border, emissive: pal.accent, emissiveIntensity: 0 })
+      );
+      m.position.set(x, SY, 0);
+      group.add(m);
+      // 靠背
+      var back = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.3, 0.2),
+        solid(THREE, { color: pal.border })
+      );
+      back.position.set(x, SY + 0.44, -0.36);
+      group.add(back);
+      return m;
+    });
+
+    // 助手核心
+    var core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 24, 16),
+      solid(THREE, { color: 0xffffff, emissive: pal.accent, emissiveIntensity: 0.2 })
+    );
+    core.position.copy(CORE);
+    group.add(core);
+
+    // 每个座位到核心的连线
+    var links = seats.map(function (s) {
+      var mat = new THREE.LineBasicMaterial({ color: pal.border });
+      group.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([s.position.clone(), CORE.clone()]),
+        mat
+      ));
+      return mat;
+    });
+
+    // 两路语音光点
+    var dots = [0, 1].map(function () {
+      var d = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshBasicMaterial({ color: pal.accent }));
+      d.add(new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 12), new THREE.MeshBasicMaterial({ color: pal.accent, transparent: true, opacity: 0.2 })));
+      group.add(d);
+      return d;
+    });
+
+    // 底下一排车：OTA 灰度批次
+    var N = 8, fleet = [];
+    for (var i = 0; i < N; i++) {
+      var m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.72, 0.44, 0.6),
+        solid(THREE, { color: pal.border, emissive: pal.success, emissiveIntensity: 0 })
+      );
+      m.position.set((i - (N - 1) / 2) * 1.0, -1.5, 0);
+      group.add(m);
+      fleet.push(m);
+    }
+
+    var DUR = 12;
+    return {
+      scene: b.scene, camera: b.camera, count: 3, fitW: 8.2, fitH: 4.6,
+      step: function (t) {
+        var u = (t % DUR) / DUR;
+        var mode = u < 0.32 ? 0 : u < 0.64 ? 1 : 2;
+        var speaking = mode === 0 ? [0] : mode === 1 ? [0, 1] : [];
+
+        seats.forEach(function (s, i) {
+          var on = speaking.indexOf(i) >= 0;
+          var col = i === 0 ? pal.accent : pal.warn;
+          s.material.color.setHex(on ? col : pal.border);
+          s.material.emissive.setHex(on ? col : pal.accent);
+          s.material.emissiveIntensity = on ? 0.35 + 0.2 * Math.sin(t * 5 + i) : 0;
+          s.scale.setScalar(on ? 1.06 : 1);
+          links[i].color.setHex(on ? col : pal.border);
+        });
+
+        core.material.emissiveIntensity = speaking.length ? 0.45 : 0.16;
+
+        dots.forEach(function (d, k) {
+          var seat = speaking[k];
+          if (seat === undefined) { d.visible = false; return; }
+          d.visible = true;
+          var p = (t * 0.7 + k * 0.37) % 1;
+          d.position.lerpVectors(seats[seat].position, CORE, ease(p));
+          d.position.y += 0.12;
+          var col = seat === 0 ? pal.accent : pal.warn;
+          d.material.color.setHex(col);
+          d.children[0].material.color.setHex(col);
+        });
+
+        // OTA 灰度：1 → 2 → 4 → 8
+        var lit = 0;
+        if (mode === 2) {
+          var k2 = (u - 0.64) / 0.36;
+          lit = k2 < 0.2 ? 1 : k2 < 0.45 ? 2 : k2 < 0.72 ? 4 : N;
+        }
+        fleet.forEach(function (m, i) {
+          var on = i < lit;
+          m.material.color.setHex(on ? pal.success : pal.border);
+          m.material.emissiveIntensity = on ? 0.4 : 0;
+          m.scale.setScalar(on ? 1.08 : 1);
+        });
+
+        group.rotation.y = Math.sin(t * 0.2) * 0.18;
+        return mode;
+      }
+    };
+  }
+
+  var SCENES = { pipeline: pipeline, tokens: tokens, window: windowScene, loop: loop, edge: edge, cabin: cabin };
   if (!SCENES[kind]) return;
 
   function setLegend(i) {
